@@ -54,7 +54,8 @@ namespace {
         return static_cast<deren::engine::runtime*>(glfwGetWindowUserPointer(window));
     }
 
-    void mouse_button_callback(GLFWwindow* window, std::int32_t const button, std::int32_t const action, [[maybe_unused]] std::int32_t const mods) {
+    void mouse_button_callback(GLFWwindow* window, std::int32_t const button, std::int32_t const action,
+                               [[maybe_unused]] std::int32_t const mods) {
         auto* runtime = runtime_from_window(window);
         if (button != GLFW_MOUSE_BUTTON_LEFT) {
             return;
@@ -133,14 +134,17 @@ namespace deren::engine {
     bool contract_write_descriptor_image(rhi::api_core& face, std::uint32_t slot, rhi::image const& resource,
                                          rhi::image_view_desc const& view, rhi::descriptor_type type) noexcept {
         auto* space = rhi::query_extension<rhi::descriptor_space>(face);
-        return space && space->write_image({.slot = slot, .resource = &resource, .view = &view, .type = type}) == rhi::error::ok;
+        return space &&
+               space->write_image({.slot = slot, .resource = &resource, .view = &view, .type = type}) == rhi::error::ok;
     }
     bool contract_write_descriptor_buffer(rhi::api_core& face, std::uint32_t slot, rhi::buffer const& resource,
                                           std::uint64_t size, rhi::descriptor_type type) noexcept {
         auto* space = rhi::query_extension<rhi::descriptor_space>(face);
-        return space && space->write_buffer({.slot = slot, .resource = &resource, .size = size, .type = type}) == rhi::error::ok;
+        return space &&
+               space->write_buffer({.slot = slot, .resource = &resource, .size = size, .type = type}) == rhi::error::ok;
     }
-    bool contract_write_descriptor_structure(rhi::api_core& face, std::uint32_t slot, rhi::acceleration_structure const& resource) noexcept {
+    bool contract_write_descriptor_structure(rhi::api_core& face, std::uint32_t slot,
+                                             rhi::acceleration_structure const& resource) noexcept {
         auto* space = rhi::query_extension<rhi::descriptor_space>(face);
         return space && space->write_acceleration_structure({.slot = slot, .resource = &resource}) == rhi::error::ok;
     }
@@ -174,7 +178,8 @@ namespace deren::engine {
             // both shorter and the only shape a second backend can serve. Zeroed on a device without the
             // extension, which the pass reads as "build no table".
             rhi::device_capabilities* const capabilities = rhi::query_extension<rhi::device_capabilities>(face);
-            return capabilities == nullptr ? deren::promise::rhi::shader_binding_table_properties{} : capabilities->shader_binding_table();
+            return capabilities == nullptr ? deren::promise::rhi::shader_binding_table_properties{}
+                                           : capabilities->shader_binding_table();
         }
 
         bool ray_query_available_of(rhi::api_core& face) noexcept {
@@ -233,9 +238,10 @@ namespace deren::engine {
          */
         [[nodiscard]] rhi::api_core& require_core(rhi::shared_object<rhi::api_core> const& core) {
             if (core == nullptr) {
-                deren::utility::panic(std::source_location::current(),
-                                      "environment: runtime: no device root was handed over (an empty shared_ptr<api_core>) - the "
-                                      "loader (deren.engine.backend_loader::load_api_core) reports why it failed");
+                deren::utility::panic(
+                    std::source_location::current(),
+                    "environment: runtime: no device root was handed over (an empty shared_ptr<api_core>) - the "
+                    "loader (deren.engine.backend_loader::load_api_core) reports why it failed");
             }
             runtime_detail::verify_contract_version(*core);
             return *core;
@@ -255,10 +261,11 @@ namespace deren::engine {
         // (a panic cannot be observed from inside the process it kills).
         std::uint32_t const reported = core.api_version();
         if (reported != rhi::abi_version) {
-            deren::utility::panic(std::source_location::current(),
-                                  "contract violation: runtime: the device root reports abi {} but this executable compiled abi {} - the two "
-                                  "halves disagree about the contract, so no call on it can be made safely",
-                                  reported, rhi::abi_version);
+            deren::utility::panic(
+                std::source_location::current(),
+                "contract violation: runtime: the device root reports abi {} but this executable compiled abi {} - the two "
+                "halves disagree about the contract, so no call on it can be made safely",
+                reported, rhi::abi_version);
         }
     }
 
@@ -280,8 +287,7 @@ namespace deren::engine {
     // (main.cpp reports and exits), and this constructor is where "there is no root" stops being
     // representable.
     runtime::runtime(rhi::shared_object<rhi::api_core> core, deren::promise::rhi::create_info const& options)
-        : runtime(options,
-                  std::move(core),
+        : runtime(options, std::move(core),
                   // THE CLAMP IS APPLIED HERE, BY THE ONE PLACE THAT DEFINES THE RULE: the backend clamps the same
                   // value for the swapchain it sizes, and the engine must size the targets IT creates by
                   // the same number - `render_layout::clamp_render_scale` is that one spelling (see its
@@ -289,7 +295,8 @@ namespace deren::engine {
                   deren::engine::render_layout::clamp_render_scale(options.render_scale)) {
     }
 
-    runtime::runtime(deren::promise::rhi::create_info const& options, rhi::shared_object<rhi::api_core> shared_core, float const clamped_render_scale)
+    runtime::runtime(deren::promise::rhi::create_info const& options, rhi::shared_object<rhi::api_core> shared_core,
+                     float const clamped_render_scale)
         : core_lifetime{std::move(shared_core)}
         , core_face{require_core(this->core_lifetime)}
         , create_options{options}
@@ -302,8 +309,10 @@ namespace deren::engine {
         this->cpu_timings.set_stage_callback(&runtime::cpu_stage_timing, this);
 
         // Two-tier texture streaming is opt-in; preserve the synchronous GPU path as the default.
-        this->progressive_textures = std::getenv("DEREN_PROGRESSIVE_TEXTURES") && std::string_view(std::getenv("DEREN_PROGRESSIVE_TEXTURES")) == "1";
-        this->progressive_mips = progressive_textures && std::getenv("DEREN_PROGRESSIVE_MIPS") && std::string_view(std::getenv("DEREN_PROGRESSIVE_MIPS")) == "1";
+        this->progressive_textures =
+            std::getenv("DEREN_PROGRESSIVE_TEXTURES") && std::string_view(std::getenv("DEREN_PROGRESSIVE_TEXTURES")) == "1";
+        this->progressive_mips = progressive_textures && std::getenv("DEREN_PROGRESSIVE_MIPS") &&
+                                 std::string_view(std::getenv("DEREN_PROGRESSIVE_MIPS")) == "1";
         auto residency_limit = [](char const* name, std::uint64_t initial) {
             auto* value = std::getenv(name);
             if (!value) {
@@ -317,7 +326,9 @@ namespace deren::engine {
         this->progressive_upload_budget = residency_limit("DEREN_PROGRESSIVE_UPLOAD_MB", progressive_upload_budget);
         if (auto* trace = std::getenv("DEREN_PROGRESSIVE_TRACE")) {
             progressive_trace.open(trace);
-            progressive_trace << "update,slot,high_bytes,floor_bytes,pending_bytes,jobs,wanted,high_ready,fallback,started,failed,resident_high_bytes,retired_bytes,checkpoint,update_ms,target_ready,intermediate,full,uploaded_bytes,screen_requests\n";
+            progressive_trace << "update,slot,high_bytes,floor_bytes,pending_bytes,jobs,wanted,high_ready,fallback,started,"
+                                 "failed,resident_high_bytes,retired_bytes,checkpoint,update_ms,target_ready,intermediate,full,"
+                                 "uploaded_bytes,screen_requests\n";
         }
         // Unset means no HZB allocations, pipelines or passes.
         this->hzb_build_enabled = std::getenv("DEREN_HZB_BUILD") != nullptr;
@@ -391,11 +402,11 @@ namespace deren::engine {
         // numbers meet, and a mismatch must PANIC here rather than write past the end of a per-slot
         // array on the first frame. Checked once, at construction, before anything uses the arrays.
         if (this->frame_ring().slot_count() != rhi::max_frames_in_flight) {
-            deren::utility::panic(std::source_location::current(),
-                                  "contract violation: runtime: the backend's frame ring is {} slots but rhi::max_frames_in_flight promises {} - "
-                                  "the engine's per-slot arrays are sized by the contract's number",
-                                  this->frame_ring().slot_count(),
-                                  rhi::max_frames_in_flight);
+            deren::utility::panic(
+                std::source_location::current(),
+                "contract violation: runtime: the backend's frame ring is {} slots but rhi::max_frames_in_flight promises {} - "
+                "the engine's per-slot arrays are sized by the contract's number",
+                this->frame_ring().slot_count(), rhi::max_frames_in_flight);
         }
 
         // ---- THE ONE PLACE THE ORBIT-CAMERA GLFW CALLBACKS ARE INSTALLED, and it stays here now that the WINDOW
@@ -486,8 +497,9 @@ namespace deren::engine {
         for (auto const& source : this->subtilis_page_uploads) {
             auto const result = source->collect_page_uploads();
             if (result.result != rhi::error::ok) {
-                deren::utility::log("runtime: final subtilis page upload completion failed ({}) during shutdown; abandoning the upload",
-                                    static_cast<std::uint32_t>(result.result));
+                deren::utility::log(
+                    "runtime: final subtilis page upload completion failed ({}) during shutdown; abandoning the upload",
+                    static_cast<std::uint32_t>(result.result));
             }
         }
         this->subtilis_page_uploads.clear();
@@ -500,7 +512,8 @@ namespace deren::engine {
         if (this->pending_present.valid()) {
             rhi::error const result = this->pending_present.get();
             if (result != rhi::error::ok && result != rhi::error::out_of_date) {
-                deren::utility::log("runtime: pending present was refused during shutdown ({})", static_cast<std::uint32_t>(result));
+                deren::utility::log("runtime: pending present was refused during shutdown ({})",
+                                    static_cast<std::uint32_t>(result));
             }
             this->pending_present = {};
         }
@@ -587,10 +600,9 @@ namespace deren::engine {
         std::uint64_t const visibility_depth_mismatch = total[6];
         std::uint64_t const visibility_clipped = total[7];
         if (visibility_unresolved != 0u || visibility_depth_mismatch != 0u || visibility_clipped != 0u) {
-            deren::utility::log("visibility resolve: {} pixel(s) could not rebuild their triangle (of which {} crossed the near plane - the clip item 3 lands recovers those), {} pixel(s) had an id/depth disagreement",
-                                visibility_unresolved,
-                                visibility_clipped,
-                                visibility_depth_mismatch);
+            deren::utility::log("visibility resolve: {} pixel(s) could not rebuild their triangle (of which {} crossed the "
+                                "near plane - the clip item 3 lands recovers those), {} pixel(s) had an id/depth disagreement",
+                                visibility_unresolved, visibility_clipped, visibility_depth_mismatch);
         }
         // THE VISIBILITY LANE'S CULL TOTALS (mesh_geometry.slang's ids 8..11): a third mesh stage, and the
         // reason this line exists is the decision it informs - a compute pass that culled the visibility meshlets
@@ -603,36 +615,34 @@ namespace deren::engine {
         // (or the other way round), and the all-zero requirement is "no mesh stage ran", not "the pbr/shadow totals
         // are zero" - the latter would suppress a visibility line that has real numbers.
         bool const mesh_lane_ran = workgroups != 0u || mesh_workgroups != 0u;
-        bool const visibility_lane_ran = visibility_workgroups != 0u || visibility_culled != 0u || visibility_emitted != 0u || visibility_triangles != 0u;
+        bool const visibility_lane_ran =
+            visibility_workgroups != 0u || visibility_culled != 0u || visibility_emitted != 0u || visibility_triangles != 0u;
         if (!mesh_lane_ran && !visibility_lane_ran) {
             return; // no mesh stage ran: a vertex-path session says nothing rather than reporting zeroes
         }
         // THE EXISTING LINES ARE UNCHANGED (same condition, same text, same order) - they describe the pbr/shadow
         // meshlet entries and the non-meshlet mesh path, which the visibility lane's counters do not touch.
         if (mesh_lane_ran) {
-            deren::utility::log("mesh culling: {} meshlet workgroups, {} emitted their triangles, {} were culled ({}% of the workgroups emitted nothing), {} triangles from meshlets",
-                                workgroups,
-                                emitted,
-                                culled,
-                                workgroups == 0u ? 0u : (culled * 100u) / workgroups,
-                                triangles);
-            deren::utility::log("mesh culling: {} workgroups of the NON-meshlet mesh path ran too, so this session's geometry cost {} workgroup launches either way - a compute pass that culled first would record {} fewer",
-                                mesh_workgroups,
-                                workgroups + mesh_workgroups,
-                                culled);
+            deren::utility::log("mesh culling: {} meshlet workgroups, {} emitted their triangles, {} were culled ({}% of the "
+                                "workgroups emitted nothing), {} triangles from meshlets",
+                                workgroups, emitted, culled, workgroups == 0u ? 0u : (culled * 100u) / workgroups, triangles);
+            deren::utility::log(
+                "mesh culling: {} workgroups of the NON-meshlet mesh path ran too, so this session's geometry cost {} "
+                "workgroup launches either way - a compute pass that culled first would record {} fewer",
+                mesh_workgroups, workgroups + mesh_workgroups, culled);
         }
         if (visibility_lane_ran) {
-            deren::utility::log("mesh culling (visibility lane): {} meshlet workgroups, {} emitted their triangles, {} were culled ({}% of the workgroups emitted nothing), {} triangles from meshlets - a compute pass that culled before the dispatch would record {} fewer",
-                                visibility_workgroups,
-                                visibility_emitted,
-                                visibility_culled,
+            deren::utility::log("mesh culling (visibility lane): {} meshlet workgroups, {} emitted their triangles, {} were "
+                                "culled ({}% of the workgroups emitted nothing), {} triangles from meshlets - a compute pass "
+                                "that culled before the dispatch would record {} fewer",
+                                visibility_workgroups, visibility_emitted, visibility_culled,
                                 visibility_workgroups == 0u ? 0u : (visibility_culled * 100u) / visibility_workgroups,
-                                visibility_triangles,
-                                visibility_culled);
+                                visibility_triangles, visibility_culled);
         }
     }
 
-    std::pair<rhi::shared_object<rhi::image>, rhi::shared_object<rhi::image_view>> runtime::create_shared_image(render_resource::resource_id id, rhi::image_desc desc) const {
+    std::pair<rhi::shared_object<rhi::image>, rhi::shared_object<rhi::image_view>>
+    runtime::create_shared_image(render_resource::resource_id id, rhi::image_desc desc) const {
         namespace managed = render_resource::instances;
         auto chain = std::make_shared<pass::pass_chain>();
         auto& provider = chain->emplace<pass::resource_storage_pass>();
@@ -641,7 +651,8 @@ namespace deren::engine {
         request.life = managed::lifetime::scene;
         request.layer_views = false;
         if (!desc.initial_bytes.empty()) {
-            auto upload = std::make_shared<deren::utility::vessel::vector<std::byte> const>(desc.initial_bytes.begin(), desc.initial_bytes.end());
+            auto upload = std::make_shared<deren::utility::vessel::vector<std::byte> const>(desc.initial_bytes.begin(),
+                                                                                            desc.initial_bytes.end());
             request.initial_data = std::shared_ptr<std::byte const>{upload, upload->data()};
             request.initial_data_size = upload->size();
             request.initialization_key = std::make_shared<std::int32_t const>(0);
@@ -661,7 +672,8 @@ namespace deren::engine {
         return {rhi::shared_object<rhi::image>{chain, image}, rhi::shared_object<rhi::image_view>{chain, view}};
     }
 
-    rhi::shared_object<rhi::sampler> runtime::create_shared_sampler(render_resource::resource_id id, rhi::sampler_desc const& desc) const {
+    rhi::shared_object<rhi::sampler> runtime::create_shared_sampler(render_resource::resource_id id,
+                                                                    rhi::sampler_desc const& desc) const {
         namespace managed = render_resource::instances;
         auto chain = std::make_shared<pass::pass_chain>();
         auto& provider = chain->emplace<pass::resource_storage_pass>();
@@ -678,7 +690,8 @@ namespace deren::engine {
         return rhi::shared_object<rhi::sampler>{chain, generation->objects[0].sampler.get()};
     }
 
-    rhi::shared_object<rhi::buffer> runtime::create_shared_upload(std::span<std::byte const> bytes, rhi::buffer_flags flags) const {
+    rhi::shared_object<rhi::buffer> runtime::create_shared_upload(std::span<std::byte const> bytes,
+                                                                  rhi::buffer_flags flags) const {
         if (bytes.empty()) {
             return {};
         }
@@ -748,8 +761,10 @@ namespace deren::engine {
             // with it: this was the last escape use in this function.
             constexpr rhi::image_view_desc white_heap_view{};
             std::uint32_t const white_slot = deren::engine::render_layout::heap_slots::textures + this->white_texture_index;
-            if (!contract_write_descriptor_image(this->rhi_face(), white_slot, *this->scene_textures.back(), white_heap_view, rhi::descriptor_type::sampled_image)) {
-                deren::utility::log("descriptor heap: the white fallback texture did not reach grid slot {}", deren::engine::render_layout::heap_slots::textures + this->white_texture_index);
+            if (!contract_write_descriptor_image(this->rhi_face(), white_slot, *this->scene_textures.back(), white_heap_view,
+                                                 rhi::descriptor_type::sampled_image)) {
+                deren::utility::log("descriptor heap: the white fallback texture did not reach grid slot {}",
+                                    deren::engine::render_layout::heap_slots::textures + this->white_texture_index);
             }
         }
 
@@ -768,18 +783,16 @@ namespace deren::engine {
         // A storage buffer descriptor is just an address range, so this is the simplest descriptor in the
         // renderer: no image view to create, no sampler, no embedded sampler. The buffer has a FIXED capacity and
         // is created above, so its address is stable and one write covers it - which is why this is not a
-        // per-frame write. It goes at its GRID SLOT (deren::engine::render_layout::heap_slots::materials), which is the same number a
-        // heap-native shader bakes as `heap_slots_materials` (source/shaders/heap_slots.glsl): the write and the read are
-        // the same number by construction rather than by review.
+        // per-frame write. It goes at its GRID SLOT (deren::engine::render_layout::heap_slots::materials), which is the same
+        // number a heap-native shader bakes as `heap_slots_materials` (source/shaders/heap_slots.glsl): the write and the read
+        // are the same number by construction rather than by review.
         if (contract_descriptor_ready(this->rhi_face())) {
-            bool const written = this->write_heap_buffer(*this->material_buffer,
-                                                         deren::engine::render_layout::heap_slots::materials,
-                                                         static_cast<std::uint64_t>(deren::engine::material_capacity) * sizeof(material_record),
-                                                         rhi::descriptor_type::storage_buffer);
-            deren::utility::log("descriptor heap: material table {} ({} records, slot {})",
-                                written ? "written" : "NOT written",
-                                deren::engine::material_capacity,
-                                deren::engine::render_layout::heap_slots::materials);
+            bool const written =
+                this->write_heap_buffer(*this->material_buffer, deren::engine::render_layout::heap_slots::materials,
+                                        static_cast<std::uint64_t>(deren::engine::material_capacity) * sizeof(material_record),
+                                        rhi::descriptor_type::storage_buffer);
+            deren::utility::log("descriptor heap: material table {} ({} records, slot {})", written ? "written" : "NOT written",
+                                deren::engine::material_capacity, deren::engine::render_layout::heap_slots::materials);
         }
 
         // ---- THE MATERIAL COLOURS: ONE `vec4` PER LANE PER MATERIAL, WHITE to begin with ----
@@ -793,7 +806,10 @@ namespace deren::engine {
         // A BUFFER OF FLOATS, so the fill below writes 1.0f as a FLOAT - not 0xFF, which is one in a UNORM texture
         // and 0.0 in this. That distinction is the whole reason a colour lane could not reuse the texture lanes.
         {
-            deren::utility::vessel::vector<glm::vec4> neutral_colours(static_cast<std::size_t>(deren::engine::material_capacity) * static_cast<std::size_t>(deren::engine::toon_colour_lane::count), glm::vec4(1.0f));
+            deren::utility::vessel::vector<glm::vec4> neutral_colours(
+                static_cast<std::size_t>(deren::engine::material_capacity) *
+                    static_cast<std::size_t>(deren::engine::toon_colour_lane::count),
+                glm::vec4(1.0f));
             // ... EXCEPT THE OUTLINE LANE'S WIDTH, WHICH IS 0.0 AND NOT 1.0 (`toon_inputs::colours` states the
             // whole argument): three of that lane's four floats are the `_OutlineTintColor` tint, whose neutral is
             // white, and the fourth is `_OutlineWidth`, whose neutral is ZERO - a width of 1.0 would draw a hull
@@ -801,7 +817,8 @@ namespace deren::engine {
             // MATERIAL-major (`material_index * toon_colour_lane::count + lane`, see `register_material`), so the
             // lane to reach is every `count`-th element.
             for (std::size_t material = 0; material < static_cast<std::size_t>(deren::engine::material_capacity); ++material) {
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::outline_edge)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::outline_edge)] =
                     glm::vec4(1.0f, 1.0f, 1.0f, 0.0f);
                 // ... AND THE TWO SCALAR LANES' SENTINEL IS `-1.0` RATHER THAN 1.0, for the same kind of reason:
                 // neither `.x` is a tint but a STRENGTH (`_Specular`) or a DEPTH (`_ParallaxScale`), whose "no
@@ -810,9 +827,11 @@ namespace deren::engine {
                 // states no `_Specular` with a full-strength highlight, and would push every material that states
                 // no `_ParallaxScale` to a parallax offset thirty-three times the one the stage's constant
                 // gives - which is the same failure from the other side.
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::specular_strength)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::specular_strength)] =
                     glm::vec4(-1.0f, 0.0f, 0.0f, 0.0f);
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::parallax_scale)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::parallax_scale)] =
                     glm::vec4(-1.0f, 0.0f, 0.0f, 0.0f);
                 // ... AND THE GOO IRIS BRIGHTNESS LANE'S TWO COMPONENTS ARE BOTH SENTINELS, because both are
                 // BRIGHTNESSES (`Eyes brightness` / `Eyes HightLight brightness`): `0.0` is a value the reference
@@ -820,7 +839,8 @@ namespace deren::engine {
                 // mean "absent", and anything else in range would be a brightness this port made up. The stage
                 // tests each component separately and answers with that interface default (see
                 // `toon_colour_lane::goo_eye_brightness`).
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_eye_brightness)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_eye_brightness)] =
                     glm::vec4(-1.0f, -1.0f, 0.0f, 0.0f);
                 // ... AND THE TWO REWRITTEN CHAIN'S RIM LANES, whose neutrals are the REFERENCE'S interface
                 // defaults rather than one convention (see `toon_colour_lane::goo_rim_colour` /
@@ -829,9 +849,11 @@ namespace deren::engine {
                 // at zero - `Rim_ColorStrength = 0.0` is how its author switches a rim off
                 // (`M_actor_laevat_cloth_03`), and `Use Rimlimitation?` is a BOOLEAN whose default is 0.0. The
                 // stage resolves each of the four separately to that socket's group default (see the shader).
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rim_colour)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rim_colour)] =
                     glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rim_scalars)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rim_scalars)] =
                     glm::vec4(-1.0f, -1.0f, -1.0f, -1.0f);
                 // ... AND THE SCREEN-SPACE RIM'S TWO WIDTHS ARE BOTH SENTINELS TOO, because a width has no no-op
                 // number either: `0.0` is a width the reference's author really states (it collapses the offset
@@ -839,7 +861,8 @@ namespace deren::engine {
                 // material by material), so it cannot mean "absent". The stage answers each component with the
                 // `DepthRim` group's interface default, `0.5` (see `toon_colour_lane::goo_rim_widths`, and
                 // `gooblender/nodes.json`'s `meta.node_groups[DepthRim].interface[]`).
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rim_widths)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rim_widths)] =
                     glm::vec4(-1.0f, -1.0f, -1.0f, -1.0f);
                 // ... AND STEP 4'S SIX LANES, whose NEUTRALS ARE TWO DIFFERENT SHAPES FOR THE SAME REASON THE RIM
                 // LANES ABOVE ALREADY GAVE: two of them ARE the reference's interface defaults
@@ -850,9 +873,11 @@ namespace deren::engine {
                 // stage read those authored values as "not stated" (see `goo_lane_absent` in the shader).
                 // The stage resolves each sentineled component to its group's default - see
                 // `toon_colour_lane::goo_base_colour` .. `goo_direct_occlusion` and `source/shaders/toon/goo_toon.slang`.
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_base_colour)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_base_colour)] =
                     glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_direct_occlusion)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_direct_occlusion)] =
                     glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
                 for (std::uint32_t lane : {
                          static_cast<std::uint32_t>(deren::engine::toon_colour_lane::goo_diffuse_a),
@@ -871,13 +896,17 @@ namespace deren::engine {
                 // of THEIR eight numbers are authored negatives (`CastShadow_center` = `-0.1`,
                 // `GlobalShadowBrightnessAdjustment` = `-1.8`). The scalar lane keeps its sentinel in `.x` only
                 // (the stage resolves it to the reference's `1.0`); the two colour lanes are their fallback.
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_specular_fgd)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_specular_fgd)] =
                     glm::vec4(-1.0f, 1.0f, 1.0f, 1.0f);
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_light_color)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_light_color)] =
                     glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_ambient_tint)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_ambient_tint)] =
                     glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_specular_color)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_specular_color)] =
                     glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
                 // ... AND STEP 7'S FOUR, WHOSE NEUTRALS ARE THREE DIFFERENT SHAPES AGAIN, each one the socket's
                 // `interface[]` default rather than a convention:
@@ -902,9 +931,11 @@ namespace deren::engine {
                     neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + lane] =
                         glm::vec4(-1000.0f, -1000.0f, -1000.0f, -1000.0f);
                 }
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_face_nose_shadow)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_face_nose_shadow)] =
                     glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_face_front_r)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_face_front_r)] =
                     glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
                 // STEP 8'S ONE LANE IS A `-1000` SENTINEL AND NOT THE REFERENCE'S GROUP DEFAULT `1.0`, because the
                 // lane does not carry a tint or a factor that has a neutral - it carries the SWITCH that decides
@@ -912,7 +943,8 @@ namespace deren::engine {
                 // normal the chain had before this step, which is what `laevatain_no_sidecar` and the old chain's
                 // frames are pinned on; `NormalStrength = 0` is a value the reference states on some materials, so
                 // `0` could not be the "not stated" answer (see `goo_normal_strength`).
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_normal_strength)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_normal_strength)] =
                     glm::vec4(-1000.0f, -1000.0f, -1000.0f, -1000.0f);
                 // STEP 10'S ONE IS `(0, 0, 0, 0)`, AND HERE - UNLIKE EVERY OTHER LANE ABOVE - THE NEUTRAL IS
                 // DOING TWO JOBS AT ONCE. It IS the reference's group default, so a material that states no
@@ -924,7 +956,8 @@ namespace deren::engine {
                 // reference does not take - instead of the `0.0` it does. `.z` is recorded and unused, `.w`
                 // reserved; keep the spelling of this initialiser and the two hosts' tables in step, because
                 // `source/tests/test_goo_toon_math.cpp` pins all three.
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_aniso_gate)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_aniso_gate)] =
                     glm::vec4(0.0f, 0.0f, 0.0f, 0.0f);
                 // STEP 12'S ONE IS `(0, 0, 0, 0)` TOO, AND THE TWO JOBS IT DOES ARE STEP 10'S: it IS the
                 // reference's group default (`ng[2].interface[20]` `Aniso_SmoothnessMaxT` = `0.0`,
@@ -935,7 +968,8 @@ namespace deren::engine {
                 // material `rT = (1 - 1)^2 = 0` - a mirror - instead of the `0.0` the graph means. `.z` / `.w`
                 // are reserved. Keep the spelling of this initialiser and the two hosts' tables in step, because
                 // `source/tests/test_goo_toon_math.cpp` pins all three. See `toon_colour_lane::goo_aniso_rough`.
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_aniso_rough)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_aniso_rough)] =
                     glm::vec4(0.0f, 0.0f, 0.0f, 0.0f);
                 // STEP 13'S TWO ARE `(0, 0, 0, 0)` AS WELL, and unlike the two above them the value is not the
                 // reference's group default but the BRANCH'S SWITCH: `_GooRSScalars.x` is `Use RS_Eff?`, so a
@@ -954,9 +988,11 @@ namespace deren::engine {
                 // `main.cpp` is what answers a row that is absent. So this entry is not what makes the twenty
                 // `Use RS_Eff? = 0` materials unchanged; it is the honest statement of the neutral plus a guard
                 // against a future consumer that reads the buffer before any material is registered.
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rs_scalars)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rs_scalars)] =
                     glm::vec4(0.0f, 0.0f, 0.0f, 0.0f);
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rs_tint)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rs_tint)] =
                     glm::vec4(0.0f, 0.0f, 0.0f, 0.0f);
                 // STEP 15'S ONE IS `(0, 0, 0, 0)` FOR BOTH OF STEP 13'S REASONS, and both apply here verbatim: all
                 // four `armA` sockets default to `0.0` in the reference's `interface[]` (so a material stating no
@@ -967,26 +1003,25 @@ namespace deren::engine {
                 // with `Layer weight Value = 1` - a `u` of `0.5` on sheet 0 for every material in the scene. Keep
                 // the spelling of this initialiser and the two hosts' tables in step, because
                 // `source/tests/test_goo_toon_math.cpp` pins all three. See `toon_colour_lane::goo_rs_arm0`.
-                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rs_arm0)] =
+                neutral_colours[material * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                static_cast<std::size_t>(deren::engine::toon_colour_lane::goo_rs_arm0)] =
                     glm::vec4(0.0f, 0.0f, 0.0f, 0.0f);
             }
             std::memcpy(this->toon_colour_mapped, neutral_colours.data(), std::as_bytes(std::span(neutral_colours)).size());
             if (contract_descriptor_ready(this->rhi_face())) {
-                bool const written = this->write_heap_buffer(*this->toon_colour_buffer,
-                                                             deren::engine::render_layout::heap_slots::toon_colours,
-                                                             std::as_bytes(std::span(neutral_colours)).size(),
-                                                             rhi::descriptor_type::storage_buffer);
+                bool const written = this->write_heap_buffer(
+                    *this->toon_colour_buffer, deren::engine::render_layout::heap_slots::toon_colours,
+                    std::as_bytes(std::span(neutral_colours)).size(), rhi::descriptor_type::storage_buffer);
                 deren::utility::log("descriptor heap: toon colour table {} ({} lanes x {} materials, slot {})",
                                     written ? "written" : "NOT written",
                                     static_cast<std::uint32_t>(deren::engine::toon_colour_lane::count),
-                                    deren::engine::material_capacity,
-                                    deren::engine::render_layout::heap_slots::toon_colours);
+                                    deren::engine::material_capacity, deren::engine::render_layout::heap_slots::toon_colours);
             }
         }
 
         // ---- THE TOON LANES BESIDE THE RECORD: ONE `uvec4` PER MATERIAL, and A separate buffer because the
-        //      material record cannot hold them - see deren::engine::render_layout::heap_slots::toon_lanes for the measurement that
-        //      settled that (the record is INLINE in the per-draw push block, and adding a word to it crashed the
+        //      material record cannot hold them - see deren::engine::render_layout::heap_slots::toon_lanes for the measurement
+        //      that settled that (the record is INLINE in the per-draw push block, and adding a word to it crashed the
         //      renderer).
         //
         //      x IS THE FACE SDF LANE (`_SDFLightmap`) and y IS THE METALLIC/GLOSS LANE (`_MetallicGlossMap`); z
@@ -1002,14 +1037,13 @@ namespace deren::engine {
 
         // Allocation and zero initialization are provided by scene_tables_pass.
         if (contract_descriptor_ready(this->rhi_face())) {
-            bool const written = this->write_heap_buffer(*this->toon_lane_buffer,
-                                                         deren::engine::render_layout::heap_slots::toon_lanes,
-                                                         static_cast<std::uint64_t>(deren::engine::material_capacity) * deren::engine::toon_lane_blocks * sizeof(glm::uvec4),
-                                                         rhi::descriptor_type::storage_buffer);
-            deren::utility::log("descriptor heap: toon lane table {} ({} lanes, slot {})",
-                                written ? "written" : "NOT written",
-                                deren::engine::material_capacity,
-                                deren::engine::render_layout::heap_slots::toon_lanes);
+            bool const written =
+                this->write_heap_buffer(*this->toon_lane_buffer, deren::engine::render_layout::heap_slots::toon_lanes,
+                                        static_cast<std::uint64_t>(deren::engine::material_capacity) *
+                                            deren::engine::toon_lane_blocks * sizeof(glm::uvec4),
+                                        rhi::descriptor_type::storage_buffer);
+            deren::utility::log("descriptor heap: toon lane table {} ({} lanes, slot {})", written ? "written" : "NOT written",
+                                deren::engine::material_capacity, deren::engine::render_layout::heap_slots::toon_lanes);
         }
 
         // ---- THE TOON LIGHT RIG: ONE BLOCK FOR THE RUN, and it is not a per-frame pair for the reason the two
@@ -1020,14 +1054,11 @@ namespace deren::engine {
 
             // Allocation and zero initialization are provided by scene_tables_pass.
             if (contract_descriptor_ready(this->rhi_face())) {
-                bool const written = this->write_heap_buffer(*this->toon_rig_buffer,
-                                                             deren::engine::render_layout::heap_slots::toon_rig,
-                                                             static_cast<std::uint64_t>(sizeof(deren::engine::toon_rig)),
-                                                             rhi::descriptor_type::storage_buffer);
-                deren::utility::log("descriptor heap: toon light rig {} ({} B, slot {})",
-                                    written ? "written" : "NOT written",
-                                    sizeof(deren::engine::toon_rig),
-                                    deren::engine::render_layout::heap_slots::toon_rig);
+                bool const written = this->write_heap_buffer(
+                    *this->toon_rig_buffer, deren::engine::render_layout::heap_slots::toon_rig,
+                    static_cast<std::uint64_t>(sizeof(deren::engine::toon_rig)), rhi::descriptor_type::storage_buffer);
+                deren::utility::log("descriptor heap: toon light rig {} ({} B, slot {})", written ? "written" : "NOT written",
+                                    sizeof(deren::engine::toon_rig), deren::engine::render_layout::heap_slots::toon_rig);
             }
         }
 
@@ -1041,15 +1072,13 @@ namespace deren::engine {
 
             // Allocation and zero initialization are provided by scene_tables_pass.
             if (contract_descriptor_ready(this->rhi_face())) {
-                bool const written = this->write_heap_buffer(*this->meshlet_buffer,
-                                                             deren::engine::render_layout::heap_slots::meshlets,
-                                                             static_cast<std::uint64_t>(deren::engine::meshlet_capacity) * sizeof(deren::engine::meshlet),
-                                                             rhi::descriptor_type::storage_buffer);
+                bool const written = this->write_heap_buffer(
+                    *this->meshlet_buffer, deren::engine::render_layout::heap_slots::meshlets,
+                    static_cast<std::uint64_t>(deren::engine::meshlet_capacity) * sizeof(deren::engine::meshlet),
+                    rhi::descriptor_type::storage_buffer);
                 deren::utility::log("descriptor heap: meshlet table {} ({} records of {} B, slot {})",
-                                    written ? "written" : "NOT written",
-                                    deren::engine::meshlet_capacity,
-                                    sizeof(deren::engine::meshlet),
-                                    deren::engine::render_layout::heap_slots::meshlets);
+                                    written ? "written" : "NOT written", deren::engine::meshlet_capacity,
+                                    sizeof(deren::engine::meshlet), deren::engine::render_layout::heap_slots::meshlets);
             }
         }
 
@@ -1084,10 +1113,10 @@ namespace deren::engine {
             // Allocation and zero initialization are provided by scene_tables_pass - THE ALLOCATION SIZE IS THAT
             // PASS'S `descriptions()`, which is where the OTHER copy of this 16 lives; both have to move together.
             if (contract_descriptor_ready(this->rhi_face())) {
-                bool const written = this->write_heap_buffer(*this->meshlet_stats_buffer,
-                                                             deren::engine::render_layout::heap_slots::meshlet_stats,
-                                                             static_cast<std::uint64_t>(this->frame_ring().slot_count()) * 16u * sizeof(std::uint32_t),
-                                                             rhi::descriptor_type::storage_buffer);
+                bool const written = this->write_heap_buffer(
+                    *this->meshlet_stats_buffer, deren::engine::render_layout::heap_slots::meshlet_stats,
+                    static_cast<std::uint64_t>(this->frame_ring().slot_count()) * 16u * sizeof(std::uint32_t),
+                    rhi::descriptor_type::storage_buffer);
                 if (!written) {
                     deren::utility::log("descriptor heap: the mesh culling counters were NOT written - the counters stay zero");
                 }
@@ -1102,10 +1131,11 @@ namespace deren::engine {
 
             // Allocation and zero initialization are provided by scene_tables_pass.
             if (contract_descriptor_ready(this->rhi_face())) {
-                bool const written = this->write_heap_buffer(*this->meshlet_culled_buffer,
-                                                             deren::engine::render_layout::heap_slots::meshlet_culled,
-                                                             static_cast<std::uint64_t>(this->frame_ring().slot_count()) * deren::engine::meshlet_capacity * sizeof(deren::engine::meshlet),
-                                                             rhi::descriptor_type::storage_buffer);
+                bool const written = this->write_heap_buffer(
+                    *this->meshlet_culled_buffer, deren::engine::render_layout::heap_slots::meshlet_culled,
+                    static_cast<std::uint64_t>(this->frame_ring().slot_count()) * deren::engine::meshlet_capacity *
+                        sizeof(deren::engine::meshlet),
+                    rhi::descriptor_type::storage_buffer);
                 if (!written) {
                     deren::utility::log("descriptor heap: the culled meshlet table was NOT written - the draws stay unculled");
                 }
@@ -1123,10 +1153,12 @@ namespace deren::engine {
                 bool const written = this->write_heap_buffer(*this->visibility_items_buffer,
                                                              deren::engine::render_layout::heap_slots::visibility_items,
                                                              static_cast<std::uint64_t>(this->frame_ring().slot_count()) *
-                                                                 static_cast<std::uint64_t>(runtime::visibility_item_capacity) * sizeof(deren::engine::visibility::draw_item),
+                                                                 static_cast<std::uint64_t>(runtime::visibility_item_capacity) *
+                                                                 sizeof(deren::engine::visibility::draw_item),
                                                              rhi::descriptor_type::storage_buffer);
                 if (!written) {
-                    deren::utility::log("descriptor heap: the visibility item table was NOT written - the visibility path cannot bind it");
+                    deren::utility::log(
+                        "descriptor heap: the visibility item table was NOT written - the visibility path cannot bind it");
                 }
             }
         }
@@ -1245,8 +1277,9 @@ namespace deren::engine {
         for (std::int32_t slot = 0; slot < static_cast<std::int32_t>(this->frame_ring().slot_count()); ++slot) {
             // one entry: the alpha-blended pass's secondary (see secondary_pass). The shadow cascades
             // and the main-pass segments hold their buffers elsewhere, because they record concurrently.
-            deren::utility::vessel::array<rhi::mergeable_command_buffer_ref, static_cast<std::size_t>(secondary_pass::count)> pair = {
-                face.commands->make_mergeable_command_buffer({}), // transparent
+            deren::utility::vessel::array<rhi::mergeable_command_buffer_ref, static_cast<std::size_t>(secondary_pass::count)>
+                pair = {
+                    face.commands->make_mergeable_command_buffer({}), // transparent
             };
             this->secondary_command_buffers.push_back(std::move(pair));
 
@@ -1339,7 +1372,8 @@ namespace deren::engine {
         furnace_desc.mip_levels = 1;
         furnace_desc.array_layers = 6;
         furnace_desc.format = deren::engine::render_layout::hdr_format;
-        furnace_desc.flags = rhi::to_bits(rhi::image_flag::sampled) | rhi::to_bits(rhi::image_flag::transfer_destination) | rhi::to_bits(rhi::image_flag::cube_compatible);
+        furnace_desc.flags = rhi::to_bits(rhi::image_flag::sampled) | rhi::to_bits(rhi::image_flag::transfer_destination) |
+                             rhi::to_bits(rhi::image_flag::cube_compatible);
         furnace_desc.debug_name = "furnace environment cube";
         auto furnace = create_shared_image(render_resource::resource_id::furnace_cube, furnace_desc);
         this->furnace_cube_image = std::move(furnace.first);
@@ -1356,7 +1390,8 @@ namespace deren::engine {
         if (software_requested && !this->software_raster_pipeline_failed) {
             this->ensure_software_raster_passes();
         }
-        bool const software_resources_wanted = software_requested && this->software_visibility && this->software_visibility->ready() && this->software_merge &&
+        bool const software_resources_wanted = software_requested && this->software_visibility &&
+                                               this->software_visibility->ready() && this->software_merge &&
                                                this->software_merge->ready();
         if (this->output_targets_provider != nullptr) {
             this->output_targets_provider->select_software_resources(software_resources_wanted);
@@ -1443,13 +1478,15 @@ namespace deren::engine {
             } else {
                 fallback.add(*this->fallback_constants_provider);
             }
-            this->fallback_constants_provider->select_resources(!output_only && missing_light, !output_only && missing_head, missing_camera);
+            this->fallback_constants_provider->select_resources(!output_only && missing_light, !output_only && missing_head,
+                                                                missing_camera);
         } else if (this->fallback_constants_provider != nullptr) {
             this->fallback_constants_provider->bind_resources({});
         }
         deren::utility::vessel::array<bool, pass::output_targets_pass::resource_count> missing_output;
         for (std::size_t i = 0; i < missing_output.size(); ++i) {
-            missing_output[i] = ((i != 15u && i != 16u) || software_resources_wanted) && !primary.find(pass::output_targets_pass::ids[i]);
+            missing_output[i] =
+                ((i != 15u && i != 16u) || software_resources_wanted) && !primary.find(pass::output_targets_pass::ids[i]);
         }
         if (std::ranges::any_of(missing_output, [](bool missing) { return missing; })) {
             if (this->fallback_output_provider == nullptr) {
@@ -1477,31 +1514,36 @@ namespace deren::engine {
         auto const shadow = shadow_view.find(resource_id::shadow_map);
         auto const counts = cluster_view.find(resource_id::cluster_counts);
         auto const indices = cluster_view.find(resource_id::cluster_indices);
-        constexpr std::uint64_t count_bytes = static_cast<std::uint64_t>(deren::engine::max_cluster_count) * sizeof(std::uint32_t);
+        constexpr std::uint64_t count_bytes =
+            static_cast<std::uint64_t>(deren::engine::max_cluster_count) * sizeof(std::uint32_t);
         auto const valid_buffer = [&](std::shared_ptr<managed::generation const> const& value, std::uint64_t bytes) {
             return value && value->description.type == managed::kind::buffer &&
                    value->description.scope == render_resource::resource_scope::per_frame_slot &&
                    value->objects.size() == context.frame_slots && value->description.buffer.size >= bytes &&
                    value->description.buffer.usage == rhi::buffer_usage::storage_coherent &&
                    (value->description.buffer.flags & rhi::to_bits(rhi::buffer_flag::device_address)) != 0 &&
-                   value->description.zero_on_create &&
-                   std::ranges::all_of(value->objects, [bytes](auto const& object) { return object.buffer->mapped().size() >= bytes; });
+                   value->description.zero_on_create && std::ranges::all_of(value->objects, [bytes](auto const& object) {
+                       return object.buffer->mapped().size() >= bytes;
+                   });
         };
         auto const valid_constant = [&](std::shared_ptr<managed::generation const> const& value, std::uint64_t bytes) {
             return value && value->description.type == managed::kind::buffer &&
-                   value->description.scope == render_resource::resource_scope::per_frame_slot && value->objects.size() == context.frame_slots &&
-                   value->description.buffer.size >= bytes && !value->description.zero_on_frame &&
+                   value->description.scope == render_resource::resource_scope::per_frame_slot &&
+                   value->objects.size() == context.frame_slots && value->description.buffer.size >= bytes &&
+                   !value->description.zero_on_frame &&
                    ((value->description.buffer.usage == rhi::buffer_usage::uniform_coherent &&
                      (value->description.buffer.flags & rhi::to_bits(rhi::buffer_flag::storage)) != 0) ||
                     value->description.buffer.usage == rhi::buffer_usage::storage_coherent) &&
                    (value->description.buffer.flags & rhi::to_bits(rhi::buffer_flag::device_address)) != 0 &&
-                   std::ranges::all_of(value->objects, [bytes](auto const& object) { return object.buffer->mapped().size() >= bytes; });
+                   std::ranges::all_of(value->objects,
+                                       [bytes](auto const& object) { return object.buffer->mapped().size() >= bytes; });
         };
         if (!valid_constant(camera, sizeof(camera_ubo))) {
             return rhi::error::invalid_argument;
         }
         deren::utility::vessel::array<managed::resource_snapshot, pass::scene_tables_pass::resource_count> table_views;
-        deren::utility::vessel::array<std::shared_ptr<managed::generation const>, pass::scene_tables_pass::resource_count> tables;
+        deren::utility::vessel::array<std::shared_ptr<managed::generation const>, pass::scene_tables_pass::resource_count>
+            tables;
         auto const required_tables = pass::scene_tables_pass::descriptions(context);
         bool tables_changed = false;
         for (std::size_t i = 0; i < tables.size(); ++i) {
@@ -1510,9 +1552,10 @@ namespace deren::engine {
             auto const value = table_views[i].find(expected.id);
             auto const& desc = value->description;
             if (desc.type != managed::kind::buffer || desc.scope != expected.scope || desc.life != expected.life ||
-                value->objects.size() != 1 || desc.buffer.size < expected.buffer.size || desc.buffer.usage != expected.buffer.usage ||
-                (desc.buffer.flags & expected.buffer.flags) != expected.buffer.flags || !desc.zero_on_create || desc.zero_on_frame ||
-                value->objects[0].buffer->mapped().size() < expected.buffer.size) {
+                value->objects.size() != 1 || desc.buffer.size < expected.buffer.size ||
+                desc.buffer.usage != expected.buffer.usage ||
+                (desc.buffer.flags & expected.buffer.flags) != expected.buffer.flags || !desc.zero_on_create ||
+                desc.zero_on_frame || value->objects[0].buffer->mapped().size() < expected.buffer.size) {
                 return rhi::error::invalid_argument;
             }
             tables[i] = value;
@@ -1525,23 +1568,26 @@ namespace deren::engine {
             auto const id = pass::scene_deformation_pass::ids[i];
             deformation_views[i] = missing_deformation[i] ? fallback_view : primary;
             deformations[i] = deformation_views[i].find(id);
-            if (!valid_buffer(deformations[i], pass::scene_deformation_pass::sizes[i]) || deformations[i]->description.zero_on_frame ||
+            if (!valid_buffer(deformations[i], pass::scene_deformation_pass::sizes[i]) ||
+                deformations[i]->description.zero_on_frame ||
                 deformations[i]->description.life != managed::lifetime::frame_slot) {
                 return rhi::error::invalid_argument;
             }
             deformation_changed[i] = this->deformation_resource_views[i].find(id) != deformations[i];
         }
-        if (!output_only && (!valid_constant(light, sizeof(light_ubo)) || !valid_constant(head, sizeof(head_ubo)) ||
-                             !valid_buffer(counts, count_bytes) || !counts->description.zero_on_frame ||
-                             !valid_buffer(indices, count_bytes * deren::engine::cluster_light_capacity) ||
-                             shadow->description.type != managed::kind::image || shadow->objects.size() != context.frame_slots ||
-                             shadow->description.image.extent.width != context.shadow_map_size ||
-                             shadow->description.image.extent.height != context.shadow_map_size ||
-                             shadow->description.image.array_layers < context.shadow_layers)) {
+        if (!output_only &&
+            (!valid_constant(light, sizeof(light_ubo)) || !valid_constant(head, sizeof(head_ubo)) ||
+             !valid_buffer(counts, count_bytes) || !counts->description.zero_on_frame ||
+             !valid_buffer(indices, count_bytes * deren::engine::cluster_light_capacity) ||
+             shadow->description.type != managed::kind::image || shadow->objects.size() != context.frame_slots ||
+             shadow->description.image.extent.width != context.shadow_map_size ||
+             shadow->description.image.extent.height != context.shadow_map_size ||
+             shadow->description.image.array_layers < context.shadow_layers)) {
             return rhi::error::invalid_argument;
         }
         deren::utility::vessel::array<managed::resource_snapshot, pass::output_targets_pass::resource_count> output_views;
-        deren::utility::vessel::array<std::shared_ptr<managed::generation const>, pass::output_targets_pass::resource_count> outputs;
+        deren::utility::vessel::array<std::shared_ptr<managed::generation const>, pass::output_targets_pass::resource_count>
+            outputs;
         auto const required_outputs = pass::output_targets_pass::descriptions(context);
         bool outputs_changed = false;
         for (std::size_t i = 0; i < outputs.size(); ++i) {
@@ -1552,33 +1598,40 @@ namespace deren::engine {
             output_views[i] = missing_output[i] ? fallback_view : primary;
             auto const value = output_views[i].find(expected.id);
             auto const& desc = value->description;
-            if (desc.type != managed::kind::image || desc.scope != expected.scope ||
-                desc.life != expected.life || value->objects.size() != (expected.scope == render_resource::resource_scope::per_frame_slot ? context.frame_slots : context.output_images) ||
-                desc.image.extent.width != expected.image.extent.width || desc.image.extent.height != expected.image.extent.height ||
-                desc.image.extent.depth != 1 || desc.image.format != expected.image.format ||
-                desc.image.array_layers != 1 || desc.image.mip_levels != 1 ||
+            if (desc.type != managed::kind::image || desc.scope != expected.scope || desc.life != expected.life ||
+                value->objects.size() != (expected.scope == render_resource::resource_scope::per_frame_slot
+                                              ? context.frame_slots
+                                              : context.output_images) ||
+                desc.image.extent.width != expected.image.extent.width ||
+                desc.image.extent.height != expected.image.extent.height || desc.image.extent.depth != 1 ||
+                desc.image.format != expected.image.format || desc.image.array_layers != 1 || desc.image.mip_levels != 1 ||
                 (desc.image.flags & expected.image.flags) != expected.image.flags) {
                 return rhi::error::invalid_argument;
             }
             outputs[i] = value;
             outputs_changed |= this->output_resource_views[i].find(expected.id) != value;
         }
-        auto software_tiles_view = software_resources_wanted && primary.find(resource_id::software_tiles) ? primary : fallback_view;
-        auto software_tiles_generation = software_resources_wanted ? software_tiles_view.find(resource_id::software_tiles) : nullptr;
+        auto software_tiles_view =
+            software_resources_wanted && primary.find(resource_id::software_tiles) ? primary : fallback_view;
+        auto software_tiles_generation =
+            software_resources_wanted ? software_tiles_view.find(resource_id::software_tiles) : nullptr;
         if (software_resources_wanted) {
-            std::uint64_t const expected_tile_bytes = render_resource::software_tiles_buffer_bytes(context.render_extent.width, context.render_extent.height);
+            std::uint64_t const expected_tile_bytes =
+                render_resource::software_tiles_buffer_bytes(context.render_extent.width, context.render_extent.height);
             if (!software_tiles_generation || software_tiles_generation->description.type != managed::kind::buffer ||
                 software_tiles_generation->description.scope != render_resource::resource_scope::device_wide ||
                 software_tiles_generation->description.life != managed::lifetime::frame_slot ||
-                software_tiles_generation->objects.size() != 1u || software_tiles_generation->description.buffer.size < expected_tile_bytes * context.frame_slots ||
+                software_tiles_generation->objects.size() != 1u ||
+                software_tiles_generation->description.buffer.size < expected_tile_bytes * context.frame_slots ||
                 software_tiles_generation->description.buffer.usage != rhi::buffer_usage::storage_coherent ||
                 software_tiles_generation->objects[0].buffer->mapped().size() < expected_tile_bytes * context.frame_slots) {
                 return rhi::error::invalid_argument;
             }
         }
         bool const shadow_changed = !output_only && this->shadow_resource_view.find(resource_id::shadow_map) != shadow;
-        bool const cluster_changed = !output_only && (this->cluster_resource_view.find(resource_id::cluster_counts) != counts ||
-                                                      this->cluster_resource_view.find(resource_id::cluster_indices) != indices);
+        bool const cluster_changed =
+            !output_only && (this->cluster_resource_view.find(resource_id::cluster_counts) != counts ||
+                             this->cluster_resource_view.find(resource_id::cluster_indices) != indices);
         bool const light_changed = !output_only && this->light_resource_view.find(resource_id::light_ubo) != light;
         bool const head_changed = !output_only && this->head_resource_view.find(resource_id::head_ubo) != head;
         bool const camera_changed = this->camera_resource_view.find(resource_id::camera_ubo) != camera;
@@ -1591,30 +1644,16 @@ namespace deren::engine {
         }
         if (tables_changed) {
             deren::utility::vessel::array<decltype(&this->material_buffer), 11> const handles{
-                &this->material_buffer,
-                &this->instance_buffer,
-                &this->toon_colour_buffer,
-                &this->toon_lane_buffer,
-                &this->toon_rig_buffer,
-                &this->meshlet_buffer,
-                &this->mesh_indirect_buffer,
-                &this->meshlet_stats_buffer,
-                &this->meshlet_culled_buffer,
-                &this->visibility_items_buffer,
-                &this->subtilis_cut_items_buffer,
+                &this->material_buffer,         &this->instance_buffer,           &this->toon_colour_buffer,
+                &this->toon_lane_buffer,        &this->toon_rig_buffer,           &this->meshlet_buffer,
+                &this->mesh_indirect_buffer,    &this->meshlet_stats_buffer,      &this->meshlet_culled_buffer,
+                &this->visibility_items_buffer, &this->subtilis_cut_items_buffer,
             };
             deren::utility::vessel::array<decltype(&this->material_mapped), 11> const mappings{
-                &this->material_mapped,
-                &this->instance_mapped,
-                &this->toon_colour_mapped,
-                &this->toon_lane_mapped,
-                &this->toon_rig_mapped,
-                &this->meshlet_mapped,
-                &this->mesh_indirect_mapped,
-                &this->meshlet_stats_mapped,
-                &this->meshlet_culled_mapped,
-                &this->visibility_items_mapped,
-                &this->subtilis_cut_items_mapped,
+                &this->material_mapped,         &this->instance_mapped,           &this->toon_colour_mapped,
+                &this->toon_lane_mapped,        &this->toon_rig_mapped,           &this->meshlet_mapped,
+                &this->mesh_indirect_mapped,    &this->meshlet_stats_mapped,      &this->meshlet_culled_mapped,
+                &this->visibility_items_mapped, &this->subtilis_cut_items_mapped,
             };
             for (std::size_t i = 0; i < tables.size(); ++i) {
                 if (this->scene_table_resource_views[i].find(required_tables[i].id) == tables[i]) {
@@ -1669,7 +1708,8 @@ namespace deren::engine {
             auto& parent = missing_camera ? fallback : *this->frame_chain;
             camera_ubo initial{};
             for (std::uint32_t slot = 0; slot < context.frame_slots; ++slot) {
-                auto const copied = parent.write_frame_buffer(slot, resource_id::camera_ubo, std::as_bytes(std::span(&initial, 1)));
+                auto const copied =
+                    parent.write_frame_buffer(slot, resource_id::camera_ubo, std::as_bytes(std::span(&initial, 1)));
                 if (copied != rhi::error::ok) {
                     return copied;
                 }
@@ -1684,7 +1724,8 @@ namespace deren::engine {
             auto& parent = missing_light ? fallback : *this->frame_chain;
             light_ubo initial{};
             for (std::uint32_t slot = 0; slot < context.frame_slots; ++slot) {
-                auto const copied = parent.write_frame_buffer(slot, resource_id::light_ubo, std::as_bytes(std::span(&initial, 1)));
+                auto const copied =
+                    parent.write_frame_buffer(slot, resource_id::light_ubo, std::as_bytes(std::span(&initial, 1)));
                 if (copied != rhi::error::ok) {
                     return copied;
                 }
@@ -1696,9 +1737,11 @@ namespace deren::engine {
         }
         if (head_changed) {
             auto& parent = missing_head ? fallback : *this->frame_chain;
-            deren::utility::vessel::array<head_ubo, max_game_toon_characters> initial{}; // usable fallback axes, not an all-zero head basis
+            deren::utility::vessel::array<head_ubo, max_game_toon_characters>
+                initial{}; // usable fallback axes, not an all-zero head basis
             for (std::uint32_t slot = 0; slot < context.frame_slots; ++slot) {
-                auto const copied = parent.write_frame_buffer(slot, resource_id::head_ubo, std::as_bytes(std::span(initial.data(), initial.size())));
+                auto const copied = parent.write_frame_buffer(slot, resource_id::head_ubo,
+                                                              std::as_bytes(std::span(initial.data(), initial.size())));
                 if (copied != rhi::error::ok) {
                     return copied;
                 }
@@ -1746,15 +1789,16 @@ namespace deren::engine {
                     views[i] = {generation->objects[i].array_view.get()};
                     if (contract_descriptor_ready(this->rhi_face()) &&
                         !contract_write_descriptor_image(this->rhi_face(), pass::output_targets_pass::heap_slots[family] + i,
-                                                         *images[i], rhi::image_view_desc{.layer_count = 0, .mip_count = 0}, rhi::descriptor_type::sampled_image)) {
+                                                         *images[i], rhi::image_view_desc{.layer_count = 0, .mip_count = 0},
+                                                         rhi::descriptor_type::sampled_image)) {
                         deren::utility::log("descriptor heap: managed output target publication failed");
                     }
                     std::uint32_t const storage_slot = pass::output_targets_pass::storage_slots[family];
                     if (storage_slot != 0 && contract_descriptor_ready(this->rhi_face())) {
                         rhi::image_view_desc range{};
                         range.role = rhi::view_role::storage;
-                        if (!contract_write_descriptor_image(this->rhi_face(), storage_slot + i,
-                                                             *images[i], range, rhi::descriptor_type::storage_image)) {
+                        if (!contract_write_descriptor_image(this->rhi_face(), storage_slot + i, *images[i], range,
+                                                             rhi::descriptor_type::storage_image)) {
                             deren::utility::log("descriptor heap: managed storage target publication failed");
                         }
                     }
@@ -1818,7 +1862,8 @@ namespace deren::engine {
                                          this->software_tiles_buffer->size(), rhi::descriptor_type::storage_buffer)) {
                 deren::utility::log("software raster: CSR tile buffer descriptor publication failed");
             }
-            this->software_raster_resources_ready = static_cast<bool>(this->software_depth_images[0]) && static_cast<bool>(this->software_id_images[0]);
+            this->software_raster_resources_ready =
+                static_cast<bool>(this->software_depth_images[0]) && static_cast<bool>(this->software_id_images[0]);
         }
         this->output_resource_views = output_views;
         this->camera_resource_view = camera_view;
@@ -1840,7 +1885,8 @@ namespace deren::engine {
         return rhi::error::ok;
     }
 
-    rhi::error runtime::upload_scene_constant(std::uint32_t completed_slot, render_resource::resource_id id, std::span<std::byte const> bytes) {
+    rhi::error runtime::upload_scene_constant(std::uint32_t completed_slot, render_resource::resource_id id,
+                                              std::span<std::byte const> bytes) {
         auto* parent = &this->shared_resource_fallback;
         if (this->frame_chain != nullptr && this->frame_chain->resources().snapshot().find(id)) {
             parent = this->frame_chain;
@@ -1853,7 +1899,8 @@ namespace deren::engine {
     void runtime::log_hzb_cull_stats() {
         // THE PHASE-B EVIDENCE LINES (spec §10.3): the ONLY GPU->CPU read of the cull stats block in a phase-B run,
         // taken here because the destructor has already waited for the device.
-        if (!this->hzb_cull_enabled || this->hzb_cull_failed || !this->hzb_cull_stats_valid || this->hzb_results_mapped == nullptr) {
+        if (!this->hzb_cull_enabled || this->hzb_cull_failed || !this->hzb_cull_stats_valid ||
+            this->hzb_results_mapped == nullptr) {
             return;
         }
         auto* const results = static_cast<std::uint32_t*>(this->hzb_results_mapped);
@@ -1864,7 +1911,8 @@ namespace deren::engine {
         std::uint64_t last_culled = 0u;
         std::uint64_t last_survivors = 0u;
         for (std::uint64_t slot = 0u; slot < this->frame_ring().slot_count(); ++slot) {
-            std::uint32_t const* const stats = results + static_cast<std::size_t>(slot) * pass::hzb_results_words_per_lane + pass::hzb_results_stats_offset;
+            std::uint32_t const* const stats =
+                results + static_cast<std::size_t>(slot) * pass::hzb_results_words_per_lane + pass::hzb_results_stats_offset;
             std::uint64_t const candidates = stats[pass::hzb_stat_candidates];
             std::uint64_t const culled = stats[pass::hzb_stat_culled];
             std::uint64_t const survivors = stats[pass::hzb_stat_survivors];
@@ -1885,35 +1933,33 @@ namespace deren::engine {
             }
         }
         if (this->hzb_recovery_enabled) {
-            deren::utility::log("hzb recovery: session {} retested / {} recovered / {} still occluded", this->hzb_recovery_session_retested, this->hzb_recovery_session_recovered, this->hzb_recovery_session_retested - this->hzb_recovery_session_recovered);
+            deren::utility::log("hzb recovery: session {} retested / {} recovered / {} still occluded",
+                                this->hzb_recovery_session_retested, this->hzb_recovery_session_recovered,
+                                this->hzb_recovery_session_retested - this->hzb_recovery_session_recovered);
         }
         std::uint64_t const session_candidates = this->hzb_cull_session_candidates;
         std::uint64_t const session_culled = this->hzb_cull_session_culled;
         std::uint64_t const session_survivors = this->hzb_cull_session_survivors;
         std::uint32_t const frames = this->hzb_cull_session_frames;
-        double const session_share = session_candidates != 0u ? 100.0 * static_cast<double>(session_culled) / static_cast<double>(session_candidates) : 0.0;
-        double const last_share = last_candidates != 0u ? 100.0 * static_cast<double>(last_culled) / static_cast<double>(last_candidates) : 0.0;
+        double const session_share = session_candidates != 0u
+                                         ? 100.0 * static_cast<double>(session_culled) / static_cast<double>(session_candidates)
+                                         : 0.0;
+        double const last_share =
+            last_candidates != 0u ? 100.0 * static_cast<double>(last_culled) / static_cast<double>(last_candidates) : 0.0;
         double const average = frames != 0u ? static_cast<double>(session_candidates) / static_cast<double>(frames) : 0.0;
         // THE SESSION TOTALS AND THE LAST FRAME, one line each: the first is the run's exact cumulative evidence (what
         // every acceptance number is calibrated against), the second names the frame the probe dumped. The overflow
         // count is 0 in every healthy run and names the items whose run could not be described (§9.4), i.e. the only
         // way this stage ever answers "nothing survived" for an item that had candidates.
-        deren::utility::log("hzb cull: session {} candidate(s) / {} culled / {} survivor(s) ({}% culled) over {} culling frame(s), "
-                            "{} candidate(s)/frame; test = conservative sphere-vs-HISTORY-HZB, CPU-reference verified",
-                            session_candidates,
-                            session_culled,
-                            session_survivors,
-                            session_share,
-                            frames,
-                            average);
-        deren::utility::log("hzb cull: last culling frame (slot {}) had {} candidate(s) / {} culled / {} survivor(s) ({}% culled); "
-                            "{} overflow item(s) in the session",
-                            this->hzb_cull_last_slot,
-                            last_candidates,
-                            last_culled,
-                            last_survivors,
-                            last_share,
-                            this->hzb_cull_session_overflow_items);
+        deren::utility::log(
+            "hzb cull: session {} candidate(s) / {} culled / {} survivor(s) ({}% culled) over {} culling frame(s), "
+            "{} candidate(s)/frame; test = conservative sphere-vs-HISTORY-HZB, CPU-reference verified",
+            session_candidates, session_culled, session_survivors, session_share, frames, average);
+        deren::utility::log(
+            "hzb cull: last culling frame (slot {}) had {} candidate(s) / {} culled / {} survivor(s) ({}% culled); "
+            "{} overflow item(s) in the session",
+            this->hzb_cull_last_slot, last_candidates, last_culled, last_survivors, last_share,
+            this->hzb_cull_session_overflow_items);
     }
 
     void runtime::create_shadow_resources() {
@@ -1932,8 +1978,8 @@ namespace deren::engine {
             if (!contract_descriptor_ready(vk) || image == nullptr) {
                 return false;
             }
-            return contract_write_descriptor_image(vk, slot,
-                                                   *image, rhi::image_view_desc{.layer_count = 0, .mip_count = 0}, rhi::descriptor_type::sampled_image);
+            return contract_write_descriptor_image(vk, slot, *image, rhi::image_view_desc{.layer_count = 0, .mip_count = 0},
+                                                   rhi::descriptor_type::sampled_image);
         }
 
         /**
@@ -1945,7 +1991,8 @@ namespace deren::engine {
          * failure rather than a quiet fall back to a descriptor set.
          */
         template <typename Buffer>
-        void write_heap_scene_buffer(rhi::api_core& vk, deren::utility::vessel::vector<Buffer> const& buffers, std::uint32_t const slot_base, std::uint64_t const size, rhi::descriptor_type const type) {
+        void write_heap_scene_buffer(rhi::api_core& vk, deren::utility::vessel::vector<Buffer> const& buffers,
+                                     std::uint32_t const slot_base, std::uint64_t const size, rhi::descriptor_type const type) {
             if (!contract_descriptor_ready(vk)) {
                 return;
             }
@@ -1955,14 +2002,17 @@ namespace deren::engine {
                 if (contract_write_descriptor_buffer(vk, descriptor_slot, *buffers[slot], size, type)) {
                     ++written;
                 } else {
-                    deren::utility::log("descriptor heap: the per-frame buffer for grid slot {} (frame slot {}) did not reach logical slot {}", slot_base, slot, descriptor_slot);
+                    deren::utility::log(
+                        "descriptor heap: the per-frame buffer for grid slot {} (frame slot {}) did not reach logical slot {}",
+                        slot_base, slot, descriptor_slot);
                 }
             }
             // SUCCESS IS LOGGED TOO, and that is not noise: a heap write has no picture to show for itself until
             // the shaders read the heap, so "no failure line" and "the buffers were empty, so nothing was written"
             // look exactly alike. This line is what tells them apart (it is the same reason the texture array and
             // the material table each log their count).
-            deren::utility::log("descriptor heap: {} per-frame descriptor(s) written for grid slots {}..{}", written, slot_base, slot_base + (buffers.empty() ? 0u : static_cast<std::uint32_t>(buffers.size()) - 1u));
+            deren::utility::log("descriptor heap: {} per-frame descriptor(s) written for grid slots {}..{}", written, slot_base,
+                                slot_base + (buffers.empty() ? 0u : static_cast<std::uint32_t>(buffers.size()) - 1u));
         }
     } // namespace
 
@@ -1972,33 +2022,34 @@ namespace deren::engine {
     }
 
     void runtime::publish_deformation_bindings() const {
-        write_heap_scene_buffer(this->core_face, this->motion_buffers, deren::engine::render_layout::heap_slots::previous_transforms, pass::scene_deformation_pass::sizes[0], rhi::descriptor_type::storage_buffer);
-        write_heap_scene_buffer(this->core_face, this->skin_buffers, deren::engine::render_layout::heap_slots::skin_matrices, pass::scene_deformation_pass::sizes[1], rhi::descriptor_type::storage_buffer);
-        write_heap_scene_buffer(this->core_face, this->skin_buffers_previous, deren::engine::render_layout::heap_slots::skin_matrices_previous, pass::scene_deformation_pass::sizes[2], rhi::descriptor_type::storage_buffer);
-        write_heap_scene_buffer(this->core_face, this->morph_buffers, deren::engine::render_layout::heap_slots::morph_data, pass::scene_deformation_pass::sizes[3], rhi::descriptor_type::storage_buffer);
+        write_heap_scene_buffer(this->core_face, this->motion_buffers,
+                                deren::engine::render_layout::heap_slots::previous_transforms,
+                                pass::scene_deformation_pass::sizes[0], rhi::descriptor_type::storage_buffer);
+        write_heap_scene_buffer(this->core_face, this->skin_buffers, deren::engine::render_layout::heap_slots::skin_matrices,
+                                pass::scene_deformation_pass::sizes[1], rhi::descriptor_type::storage_buffer);
+        write_heap_scene_buffer(this->core_face, this->skin_buffers_previous,
+                                deren::engine::render_layout::heap_slots::skin_matrices_previous,
+                                pass::scene_deformation_pass::sizes[2], rhi::descriptor_type::storage_buffer);
+        write_heap_scene_buffer(this->core_face, this->morph_buffers, deren::engine::render_layout::heap_slots::morph_data,
+                                pass::scene_deformation_pass::sizes[3], rhi::descriptor_type::storage_buffer);
     }
 
     void runtime::publish_scene_table_bindings() {
         deren::utility::vessel::array<decltype(this->material_buffer), 11> const handles{
-            this->material_buffer,
-            this->instance_buffer,
-            this->toon_colour_buffer,
-            this->toon_lane_buffer,
-            this->toon_rig_buffer,
-            this->meshlet_buffer,
-            this->mesh_indirect_buffer,
-            this->meshlet_stats_buffer,
-            this->meshlet_culled_buffer,
-            this->visibility_items_buffer,
-            this->subtilis_cut_items_buffer,
+            this->material_buffer,         this->instance_buffer,           this->toon_colour_buffer,
+            this->toon_lane_buffer,        this->toon_rig_buffer,           this->meshlet_buffer,
+            this->mesh_indirect_buffer,    this->meshlet_stats_buffer,      this->meshlet_culled_buffer,
+            this->visibility_items_buffer, this->subtilis_cut_items_buffer,
         };
-        auto const required = pass::scene_tables_pass::descriptions(render_resource::instances::resource_context{.frame_slots = this->frame_ring().slot_count()});
+        auto const required = pass::scene_tables_pass::descriptions(
+            render_resource::instances::resource_context{.frame_slots = this->frame_ring().slot_count()});
         if (!contract_descriptor_ready(this->rhi_face())) {
             return;
         }
         for (std::size_t i = 0; i < handles.size(); ++i) {
             auto const slot = pass::scene_tables_pass::heap_slots[i];
-            if (slot != 0 && !this->write_heap_buffer(*handles[i], slot, required[i].buffer.size, rhi::descriptor_type::storage_buffer)) {
+            if (slot != 0 &&
+                !this->write_heap_buffer(*handles[i], slot, required[i].buffer.size, rhi::descriptor_type::storage_buffer)) {
                 deren::utility::log("descriptor heap: managed scene table publication failed for slot {}", slot);
             }
         }
@@ -2012,14 +2063,16 @@ namespace deren::engine {
         // table. The descriptor covers the WHOLE buffer (every frame-slot lane); a shader picks its lane by
         // indexing `frame_slot * stride + index` INSIDE it - the internal-lane rule the heap slot comments state
         // (§5.3), which is why neither table gets a per-frame descriptor mirror.
-        if (!this->write_heap_buffer(*this->hzb_levels_buffer.get(), deren::engine::render_layout::heap_slots::hzb_levels, this->hzb_levels_buffer.get()->size(),
-                                     rhi::descriptor_type::storage_buffer)) {
-            deren::utility::log("hzb: the levels table did not reach heap slot {}", deren::engine::render_layout::heap_slots::hzb_levels);
+        if (!this->write_heap_buffer(*this->hzb_levels_buffer.get(), deren::engine::render_layout::heap_slots::hzb_levels,
+                                     this->hzb_levels_buffer.get()->size(), rhi::descriptor_type::storage_buffer)) {
+            deren::utility::log("hzb: the levels table did not reach heap slot {}",
+                                deren::engine::render_layout::heap_slots::hzb_levels);
             this->hzb_resources_ready = false;
         }
-        if (!this->write_heap_buffer(*this->hzb_header_buffer.get(), deren::engine::render_layout::heap_slots::hzb_header, this->hzb_header_buffer.get()->size(),
-                                     rhi::descriptor_type::storage_buffer)) {
-            deren::utility::log("hzb: the header table did not reach heap slot {}", deren::engine::render_layout::heap_slots::hzb_header);
+        if (!this->write_heap_buffer(*this->hzb_header_buffer.get(), deren::engine::render_layout::heap_slots::hzb_header,
+                                     this->hzb_header_buffer.get()->size(), rhi::descriptor_type::storage_buffer)) {
+            deren::utility::log("hzb: the header table did not reach heap slot {}",
+                                deren::engine::render_layout::heap_slots::hzb_header);
             this->hzb_resources_ready = false;
         }
         // ---- THE PHASE-B TABLES (M3 phase B1): only when the cull lane is armed, so an A2-only run publishes
@@ -2041,7 +2094,8 @@ namespace deren::engine {
             publication{this->mesh_indirect_buffer.get(), deren::engine::render_layout::heap_slots::hzb_commands, "commands"},
         };
         for (auto const& entry : publications) {
-            if (entry.buffer == nullptr || !this->write_heap_buffer(*entry.buffer, entry.slot, entry.buffer->size(), rhi::descriptor_type::storage_buffer)) {
+            if (entry.buffer == nullptr || !this->write_heap_buffer(*entry.buffer, entry.slot, entry.buffer->size(),
+                                                                    rhi::descriptor_type::storage_buffer)) {
                 deren::utility::log("hzb: the {} table did not reach heap slot {}", entry.what, entry.slot);
                 this->hzb_cull_resources_ready = false;
             }
@@ -2071,12 +2125,14 @@ namespace deren::engine {
             instance->create(this->make_pass_context());
             if (!instance->ready()) {
                 this->hzb_build_failed = true;
-                deren::utility::log("hzb: the build lane is unavailable (the pipeline was refused); no HZB table will be built this run");
+                deren::utility::log(
+                    "hzb: the build lane is unavailable (the pipeline was refused); no HZB table will be built this run");
                 return;
             }
             this->hzb_build = std::move(instance);
-            deren::utility::log("hzb: build lane ARMED (DEREN_HZB_BUILD) - the max pyramid is built from the frame's "
-                                "G-buffer depth and validated by the DEREN_HZB_PROBE_CAPTURE readback; nothing culls against it yet");
+            deren::utility::log(
+                "hzb: build lane ARMED (DEREN_HZB_BUILD) - the max pyramid is built from the frame's "
+                "G-buffer depth and validated by the DEREN_HZB_PROBE_CAPTURE readback; nothing culls against it yet");
         }
         // THE CULL PASS IS A LAZY SECOND PASS, AND A MISSING SHADER DOES NOT BLOCK THE BUILD LANE: the app registers
         // the module under the same two env gates (deren::app::setup_pipeline), so an absent registration means the
@@ -2087,16 +2143,19 @@ namespace deren::engine {
                 instance->create(this->make_pass_context());
                 if (!instance->ready()) {
                     this->hzb_cull_failed = true;
-                    deren::utility::log("hzb: the cull lane is unavailable (the pipeline was refused); no candidate will be tested this run");
+                    deren::utility::log(
+                        "hzb: the cull lane is unavailable (the pipeline was refused); no candidate will be tested this run");
                 } else {
                     this->hzb_cull = std::move(instance);
-                    deren::utility::log("hzb: cull lane ARMED (DEREN_HZB_BUILD + DEREN_HZB_CULL) - per-item groups test the "
-                                        "host-selected candidates against the HISTORY pyramid and publish flags/survivors/counts; "
-                                        "visibility consumes the survivors and GPU indirect commands while the static gate is open");
+                    deren::utility::log(
+                        "hzb: cull lane ARMED (DEREN_HZB_BUILD + DEREN_HZB_CULL) - per-item groups test the "
+                        "host-selected candidates against the HISTORY pyramid and publish flags/survivors/counts; "
+                        "visibility consumes the survivors and GPU indirect commands while the static gate is open");
                 }
             }
         }
-        if (this->hzb_recovery_enabled && !this->hzb_recovery_failed && this->hzb_recovery == nullptr && this->hzb_cull != nullptr) {
+        if (this->hzb_recovery_enabled && !this->hzb_recovery_failed && this->hzb_recovery == nullptr &&
+            this->hzb_cull != nullptr) {
             auto recover = std::make_unique<pass::hzb_cull_pass>();
             recover->create(this->make_pass_context());
             auto raster = std::make_unique<pass::visibility_raster_pass>();
@@ -2108,12 +2167,17 @@ namespace deren::engine {
             } else {
                 this->hzb_recovery = std::move(recover);
                 this->visibility_recovery = std::move(raster);
-                deren::utility::log("hzb recovery: ARMED; current-depth retest and LOAD raster, limits {} radius / {} degrees / {} projection delta", this->hzb_recovery_limits.translation_ratio, this->hzb_recovery_limits.rotation_degrees, this->hzb_recovery_limits.projection_delta);
+                deren::utility::log("hzb recovery: ARMED; current-depth retest and LOAD raster, limits {} radius / {} degrees "
+                                    "/ {} projection delta",
+                                    this->hzb_recovery_limits.translation_ratio, this->hzb_recovery_limits.rotation_degrees,
+                                    this->hzb_recovery_limits.projection_delta);
             }
         }
         rhi::image_extent const extent = this->render_extent();
-        bool const cull_tables_ready = !this->hzb_cull_enabled || this->hzb_cull_failed || (this->hzb_items_buffer && this->hzb_results_buffer && this->hzb_survivors_buffer);
-        if (this->hzb_resources_ready && cull_tables_ready && extent.width == this->hzb_extent.width && extent.height == this->hzb_extent.height) {
+        bool const cull_tables_ready = !this->hzb_cull_enabled || this->hzb_cull_failed ||
+                                       (this->hzb_items_buffer && this->hzb_results_buffer && this->hzb_survivors_buffer);
+        if (this->hzb_resources_ready && cull_tables_ready && extent.width == this->hzb_extent.width &&
+            extent.height == this->hzb_extent.height) {
             this->hzb_build->set_hzb_levels(this->hzb_levels_buffer.get());
             return;
         }
@@ -2123,8 +2187,8 @@ namespace deren::engine {
         // generation's buffers, and two frames in flight is the ring's rule). There is no per-frame stall.
         // The phase-B tables do not depend on the extent, but they are recreated with the same generation so one
         // reuse path (and one invalidation path) covers every HZB table.
-        if (this->hzb_levels_buffer || this->hzb_header_buffer || this->hzb_items_buffer || this->hzb_results_buffer || this->hzb_survivors_buffer ||
-            this->hzb_resources_ready) {
+        if (this->hzb_levels_buffer || this->hzb_header_buffer || this->hzb_items_buffer || this->hzb_results_buffer ||
+            this->hzb_survivors_buffer || this->hzb_resources_ready) {
             this->rhi_face().wait_idle();
         }
         this->hzb_resources_ready = false;
@@ -2145,7 +2209,8 @@ namespace deren::engine {
         std::uint32_t const frame_slots = this->frame_ring().slot_count();
         std::uint32_t const levels = deren::engine::visibility::hzb::level_count(extent.width, extent.height);
         std::uint32_t const words = deren::engine::visibility::hzb::pyramid_words(extent.width, extent.height);
-        std::uint64_t const levels_bytes = static_cast<std::uint64_t>(frame_slots) * deren::engine::visibility::hzb::pyramid_bytes(extent.width, extent.height);
+        std::uint64_t const levels_bytes = static_cast<std::uint64_t>(frame_slots) *
+                                           deren::engine::visibility::hzb::pyramid_bytes(extent.width, extent.height);
         std::uint64_t const header_bytes = static_cast<std::uint64_t>(frame_slots) * pass::hzb_header_byte_capacity;
         if (levels == 0u || words == 0u || levels_bytes == 0u) {
             return; // a degenerate extent has no pyramid: nothing to do, and the next frame's extent may be real
@@ -2185,16 +2250,12 @@ namespace deren::engine {
         }
         this->publish_hzb_bindings();
         this->hzb_build->set_hzb_levels(this->hzb_levels_buffer.get());
-        deren::utility::log("hzb: tables (re)created for {}x{} - {} level(s), {} word(s) per frame lane ({} B), levels table {} B for {} frame slot(s), "
+        deren::utility::log("hzb: tables (re)created for {}x{} - {} level(s), {} word(s) per frame lane ({} B), levels table "
+                            "{} B for {} frame slot(s), "
                             "header {} B per lane; the pyramid is rebuilt from the frame's G-buffer depth every build frame",
-                            extent.width,
-                            extent.height,
-                            levels,
-                            words,
-                            deren::engine::visibility::hzb::pyramid_bytes(extent.width, extent.height),
-                            levels_bytes,
-                            frame_slots,
-                            pass::hzb_header_byte_capacity);
+                            extent.width, extent.height, levels, words,
+                            deren::engine::visibility::hzb::pyramid_bytes(extent.width, extent.height), levels_bytes,
+                            frame_slots, pass::hzb_header_byte_capacity);
     }
 
     void runtime::ensure_software_raster_passes() {
@@ -2231,9 +2292,11 @@ namespace deren::engine {
 
     void runtime::create_hzb_cull_tables(resource_cluster& cluster) {
         std::uint32_t const frame_slots = this->frame_ring().slot_count();
-        std::uint64_t const items_bytes = static_cast<std::uint64_t>(frame_slots) * pass::hzb_cull_item_capacity * sizeof(pass::hzb_item);
+        std::uint64_t const items_bytes =
+            static_cast<std::uint64_t>(frame_slots) * pass::hzb_cull_item_capacity * sizeof(pass::hzb_item);
         std::uint64_t const results_bytes = static_cast<std::uint64_t>(frame_slots) * pass::hzb_results_bytes_per_lane;
-        std::uint64_t const survivors_bytes = static_cast<std::uint64_t>(frame_slots) * pass::hzb_cull_candidate_capacity * sizeof(deren::engine::meshlet);
+        std::uint64_t const survivors_bytes =
+            static_cast<std::uint64_t>(frame_slots) * pass::hzb_cull_candidate_capacity * sizeof(deren::engine::meshlet);
         rhi::buffer_desc items_desc{};
         items_desc.size = items_bytes;
         items_desc.usage = rhi::buffer_usage::storage_coherent; // HOST-written per frame (the item recorder writes the lane)
@@ -2273,25 +2336,25 @@ namespace deren::engine {
         this->hzb_items_mapped = items_bytes_mapped.data();
         this->hzb_results_mapped = results_bytes_mapped.data();
         this->hzb_cull_resources_ready = true;
-        deren::utility::log("hzb cull: tables (re)created - items {} B ({} item(s) x {} frame slot(s), host-written), results {} B "
-                            "({} word(s) per lane: flags[{}] + pass1/pass2 counts[{}] each + stats[{}], host-readable), survivors {} B "
-                            "({} record(s) x {} frame slot(s), GPU-only)",
-                            items_bytes,
-                            pass::hzb_cull_item_capacity,
-                            frame_slots,
-                            results_bytes,
-                            pass::hzb_results_words_per_lane,
-                            pass::hzb_cull_candidate_capacity,
-                            pass::hzb_cull_item_capacity,
-                            pass::hzb_results_stats_capacity,
-                            survivors_bytes,
-                            pass::hzb_cull_candidate_capacity,
-                            frame_slots);
+        deren::utility::log(
+            "hzb cull: tables (re)created - items {} B ({} item(s) x {} frame slot(s), host-written), results {} B "
+            "({} word(s) per lane: flags[{}] + pass1/pass2 counts[{}] each + stats[{}], host-readable), survivors {} B "
+            "({} record(s) x {} frame slot(s), GPU-only)",
+            items_bytes, pass::hzb_cull_item_capacity, frame_slots, results_bytes, pass::hzb_results_words_per_lane,
+            pass::hzb_cull_candidate_capacity, pass::hzb_cull_item_capacity, pass::hzb_results_stats_capacity, survivors_bytes,
+            pass::hzb_cull_candidate_capacity, frame_slots);
     }
 
     void runtime::publish_cluster_bindings() const {
-        write_heap_scene_buffer(this->core_face, this->cluster_count_buffers, deren::engine::render_layout::heap_slots::cluster_counts, static_cast<std::uint64_t>(deren::engine::max_cluster_count) * sizeof(std::uint32_t), rhi::descriptor_type::storage_buffer);
-        write_heap_scene_buffer(this->core_face, this->cluster_index_buffers, deren::engine::render_layout::heap_slots::cluster_indices, static_cast<std::uint64_t>(deren::engine::max_cluster_count) * deren::engine::cluster_light_capacity * sizeof(std::uint32_t), rhi::descriptor_type::storage_buffer);
+        write_heap_scene_buffer(this->core_face, this->cluster_count_buffers,
+                                deren::engine::render_layout::heap_slots::cluster_counts,
+                                static_cast<std::uint64_t>(deren::engine::max_cluster_count) * sizeof(std::uint32_t),
+                                rhi::descriptor_type::storage_buffer);
+        write_heap_scene_buffer(this->core_face, this->cluster_index_buffers,
+                                deren::engine::render_layout::heap_slots::cluster_indices,
+                                static_cast<std::uint64_t>(deren::engine::max_cluster_count) *
+                                    deren::engine::cluster_light_capacity * sizeof(std::uint32_t),
+                                rhi::descriptor_type::storage_buffer);
     }
 
     void runtime::create_cluster_buffers() {
@@ -2306,24 +2369,38 @@ namespace deren::engine {
         // through a StorageBuffer-class pointer, so a rhi::descriptor_type::uniform_buffer here made the Slang
         // G-buffer read a zero camera matrix (velocity NaN, motion channel black) while glslc's Uniform read of
         // the same slot worked. See docs/slang_migration.md, "the storage class that has to match".
-        write_heap_scene_buffer(this->core_face, this->camera_buffers, deren::engine::render_layout::heap_slots::scene_camera, sizeof(camera_ubo), rhi::descriptor_type::storage_buffer);
+        write_heap_scene_buffer(this->core_face, this->camera_buffers, deren::engine::render_layout::heap_slots::scene_camera,
+                                sizeof(camera_ubo), rhi::descriptor_type::storage_buffer);
         // ... and the rest of the per-frame arrays, from the same place and with the SAME sizes the scene block
         // writes them with (see prepare_scene_resources's write_buffer_binding calls): motion (binding 13), skin (9) and
         // morph (10), each a two-slot array whose slot is the frame's. Bound here rather than in the per-slot loop
         // because a heap descriptor is an ADDRESS: the buffers are allocated once, so their addresses do not
         // change per frame, and only the CONTENTS are rewritten (see the per-frame slot rule in runtime.cppm).
-        write_heap_scene_buffer(this->core_face, this->motion_buffers, deren::engine::render_layout::heap_slots::previous_transforms, static_cast<std::uint64_t>(deren::engine::scene_motion_capacity) * sizeof(glm::mat4), rhi::descriptor_type::storage_buffer);
-        write_heap_scene_buffer(this->core_face, this->skin_buffers, deren::engine::render_layout::heap_slots::skin_matrices, static_cast<std::uint64_t>(deren::engine::scene_skin_capacity) * sizeof(glm::mat4), rhi::descriptor_type::storage_buffer);
+        write_heap_scene_buffer(this->core_face, this->motion_buffers,
+                                deren::engine::render_layout::heap_slots::previous_transforms,
+                                static_cast<std::uint64_t>(deren::engine::scene_motion_capacity) * sizeof(glm::mat4),
+                                rhi::descriptor_type::storage_buffer);
+        write_heap_scene_buffer(this->core_face, this->skin_buffers, deren::engine::render_layout::heap_slots::skin_matrices,
+                                static_cast<std::uint64_t>(deren::engine::scene_skin_capacity) * sizeof(glm::mat4),
+                                rhi::descriptor_type::storage_buffer);
         // ... and the previous-frame twin of the skin block, whose CONTENTS advance_motion_deformations()
         // rewrites per frame slot - so it is registered here, from the same size, for the same reason.
-        write_heap_scene_buffer(this->core_face, this->skin_buffers_previous, deren::engine::render_layout::heap_slots::skin_matrices_previous, static_cast<std::uint64_t>(deren::engine::scene_skin_capacity) * sizeof(glm::mat4), rhi::descriptor_type::storage_buffer);
-        write_heap_scene_buffer(this->core_face, this->morph_buffers, deren::engine::render_layout::heap_slots::morph_data, static_cast<std::uint64_t>(deren::engine::scene_morph_capacity) * sizeof(float), rhi::descriptor_type::storage_buffer);
+        write_heap_scene_buffer(this->core_face, this->skin_buffers_previous,
+                                deren::engine::render_layout::heap_slots::skin_matrices_previous,
+                                static_cast<std::uint64_t>(deren::engine::scene_skin_capacity) * sizeof(glm::mat4),
+                                rhi::descriptor_type::storage_buffer);
+        write_heap_scene_buffer(this->core_face, this->morph_buffers, deren::engine::render_layout::heap_slots::morph_data,
+                                static_cast<std::uint64_t>(deren::engine::scene_morph_capacity) * sizeof(float),
+                                rhi::descriptor_type::storage_buffer);
         // THE INSTANCE TRANSFORM TABLE (set 0 binding 6) is the odd one: a SINGLE buffer rather than one per frame
         // slot (see runtime.cppm's member), so it takes ONE grid slot instead of a two-slot array - which is what
         // heap_slots::instance_transforms reserved. Written from the same size the scene block gives it.
         if (contract_descriptor_ready(this->rhi_face())) {
-            if (!this->write_heap_buffer(*this->instance_buffer, deren::engine::render_layout::heap_slots::instance_transforms, static_cast<std::uint64_t>(deren::engine::instance_capacity) * sizeof(glm::mat4), rhi::descriptor_type::storage_buffer)) {
-                deren::utility::log("descriptor heap: the instance transform table did not reach grid slot {}", deren::engine::render_layout::heap_slots::instance_transforms);
+            if (!this->write_heap_buffer(*this->instance_buffer, deren::engine::render_layout::heap_slots::instance_transforms,
+                                         static_cast<std::uint64_t>(deren::engine::instance_capacity) * sizeof(glm::mat4),
+                                         rhi::descriptor_type::storage_buffer)) {
+                deren::utility::log("descriptor heap: the instance transform table did not reach grid slot {}",
+                                    deren::engine::render_layout::heap_slots::instance_transforms);
             }
         }
         this->scene_heap_buffers_published = true;
@@ -2355,8 +2432,11 @@ namespace deren::engine {
             // core::make_depth_array_view uses - this slot's image, the depth format, a 2D-array view and the DEPTH
             // aspect (a colour aspect here would be a validation error, not a wrong picture). Which slot it
             // occupies is the frame's, matching shadow_images[slot].
-            if (!write_heap_grid_image(this->core_face, deren::engine::render_layout::heap_slots::shadow_map + static_cast<std::uint32_t>(slot), &shadow_image)) {
-                deren::utility::log("descriptor heap: the shadow map for frame slot {} did not reach grid slot {}", slot, deren::engine::render_layout::heap_slots::shadow_map + static_cast<std::uint32_t>(slot));
+            if (!write_heap_grid_image(this->core_face,
+                                       deren::engine::render_layout::heap_slots::shadow_map + static_cast<std::uint32_t>(slot),
+                                       &shadow_image)) {
+                deren::utility::log("descriptor heap: the shadow map for frame slot {} did not reach grid slot {}", slot,
+                                    deren::engine::render_layout::heap_slots::shadow_map + static_cast<std::uint32_t>(slot));
             }
 
             // ---- AND THE LIGHT UBO, INTO THE HEAP'S BLOCK FOR THIS SLOT ----
@@ -2368,27 +2448,35 @@ namespace deren::engine {
             // that create info is made of - which is why the shadow map above is written where its image is known.
             if (contract_descriptor_ready(this->rhi_face())) {
                 std::uint32_t const descriptor_slot = deren::engine::render_layout::heap_slots::scene_light + slot;
-                if (!this->write_heap_buffer(*this->light_buffers[static_cast<std::size_t>(slot)], deren::engine::render_layout::heap_slots::scene_light + slot, sizeof(light_ubo), rhi::descriptor_type::storage_buffer)) {
-                    deren::utility::log("descriptor heap: the light UBO did not fit slot {}'s block at logical slot {}", slot, descriptor_slot);
+                if (!this->write_heap_buffer(*this->light_buffers[static_cast<std::size_t>(slot)],
+                                             deren::engine::render_layout::heap_slots::scene_light + slot, sizeof(light_ubo),
+                                             rhi::descriptor_type::storage_buffer)) {
+                    deren::utility::log("descriptor heap: the light UBO did not fit slot {}'s block at logical slot {}", slot,
+                                        descriptor_slot);
                 }
             }
 
             // ---- AND THE HEAD FRAME, into its block for this slot ----
             //
             // its block rather than a field of the light's, because it is a property of the CHARACTER rather
-            // than of the scene's lighting - see `deren::engine::render_layout::heap_slots::scene_head`. Written here beside the light
-            // because it is per-frame-slot for the same reason: on a model whose head turns it changes every
-            // frame, so each slot needs its copy.
+            // than of the scene's lighting - see `deren::engine::render_layout::heap_slots::scene_head`. Written here beside
+            // the light because it is per-frame-slot for the same reason: on a model whose head turns it changes every frame,
+            // so each slot needs its copy.
             if (contract_descriptor_ready(this->rhi_face())) {
                 std::uint32_t const head_slot = deren::engine::render_layout::heap_slots::scene_head + slot;
-                if (!this->write_heap_buffer(*this->head_buffers[static_cast<std::size_t>(slot)], deren::engine::render_layout::heap_slots::scene_head + slot, sizeof(head_ubo) * max_game_toon_characters, rhi::descriptor_type::storage_buffer)) {
-                    deren::utility::log("descriptor heap: the head frame did not fit slot {}'s block at logical slot {}", slot, head_slot);
+                if (!this->write_heap_buffer(*this->head_buffers[static_cast<std::size_t>(slot)],
+                                             deren::engine::render_layout::heap_slots::scene_head + slot,
+                                             sizeof(head_ubo) * max_game_toon_characters,
+                                             rhi::descriptor_type::storage_buffer)) {
+                    deren::utility::log("descriptor heap: the head frame did not fit slot {}'s block at logical slot {}", slot,
+                                        head_slot);
                 }
             }
         }
     }
 
-    bool runtime::set_local_probe(std::span<std::uint8_t const> half, std::uint32_t size, std::uint32_t mips, glm::vec3 position, glm::vec3 minimum, glm::vec3 maximum, float fade, float gain) const {
+    bool runtime::set_local_probe(std::span<std::uint8_t const> half, std::uint32_t size, std::uint32_t mips,
+                                  glm::vec3 position, glm::vec3 minimum, glm::vec3 maximum, float fade, float gain) const {
         if (!probe_detail::valid({position, minimum, maximum, fade, gain}) || size < 16 || size > 512 || (size & (size - 1))) {
             return false;
         }
@@ -2404,7 +2492,8 @@ namespace deren::engine {
             return false;
         }
         for (std::size_t i = 0; i < half.size(); i += 2) {
-            float v = radiance_detail::decode_binary16(static_cast<std::uint16_t>(half[i]) | (static_cast<std::uint16_t>(half[i + 1]) << 8));
+            float v = radiance_detail::decode_binary16(static_cast<std::uint16_t>(half[i]) |
+                                                       (static_cast<std::uint16_t>(half[i + 1]) << 8));
             if (!std::isfinite(v) || v < 0 || ((i % 8) == 6 && v != 1)) {
                 return false;
             }
@@ -2422,7 +2511,8 @@ namespace deren::engine {
         }
         this->rhi_face().wait_idle();
         return contract_write_descriptor_image(this->rhi_face(), render_layout::heap_slots::local_probe, *created.first,
-                                               rhi::image_view_desc{.layer_count = 0, .mip_count = 0}, rhi::descriptor_type::sampled_image);
+                                               rhi::image_view_desc{.layer_count = 0, .mip_count = 0},
+                                               rhi::descriptor_type::sampled_image);
     }
     bool runtime::set_ibl(ibl_input const& info) {
         return this->set_ibl(0u, info);
@@ -2438,17 +2528,20 @@ namespace deren::engine {
         }
         deren::utility::vessel::vector<rhi::shared_object<rhi::image>> images;
         deren::utility::vessel::vector<rhi::shared_object<rhi::image_view>> views;
-        auto const upload = [&](render_resource::resource_id id, std::span<std::uint8_t const> data, std::uint32_t size, std::uint32_t mips, rhi::image_format format, bool cube) {
+        auto const upload = [&](render_resource::resource_id id, std::span<std::uint8_t const> data, std::uint32_t size,
+                                std::uint32_t mips, rhi::image_format format, bool cube) {
             rhi::image_desc desc{};
             desc.extent = {size, size, 1};
             desc.mip_levels = mips;
             desc.array_layers = cube ? 6u : 1u;
             desc.format = format;
-            desc.flags = rhi::to_bits(rhi::image_flag::sampled) | (cube ? rhi::to_bits(rhi::image_flag::cube_compatible) : rhi::no_image_flags);
+            desc.flags = rhi::to_bits(rhi::image_flag::sampled) |
+                         (cube ? rhi::to_bits(rhi::image_flag::cube_compatible) : rhi::no_image_flags);
             desc.initial_bytes = std::as_bytes(data);
             auto created = create_shared_image(id, desc);
             if (!created.first || !created.second) {
-                return false; // NOLINT(readability-simplify-boolean-expr): side effects follow, so the lambda cannot be reduced to a boolean expression.
+                return false; // NOLINT(readability-simplify-boolean-expr): side effects follow, so the lambda cannot be reduced
+                              // to a boolean expression.
             }
             images.push_back(std::move(created.first));
             views.push_back(std::move(created.second));
@@ -2458,9 +2551,12 @@ namespace deren::engine {
         if (environment_slot != 0u) {
             // A CUSTOM SLOT NEEDS ONLY THE ENVIRONMENT PAIR: the BRDF LUT is slot 0's and is shared by every
             // material, so the caller may pass it empty here.
-            if (!upload(resource_id::ibl_env, info.prefiltered_env, info.env_size, info.env_mip_count, rhi::image_format::r16g16b16a16_sfloat, true) ||
-                !upload(resource_id::ibl_irradiance, info.irradiance, info.irr_size, 1, rhi::image_format::r16g16b16a16_sfloat, true)) {
-                deren::utility::log("IBL slot {}: environment images could not be prepared; keeping the previous environment", environment_slot);
+            if (!upload(resource_id::ibl_env, info.prefiltered_env, info.env_size, info.env_mip_count,
+                        rhi::image_format::r16g16b16a16_sfloat, true) ||
+                !upload(resource_id::ibl_irradiance, info.irradiance, info.irr_size, 1, rhi::image_format::r16g16b16a16_sfloat,
+                        true)) {
+                deren::utility::log("IBL slot {}: environment images could not be prepared; keeping the previous environment",
+                                    environment_slot);
                 return false;
             }
             auto& stored = this->custom_ibl_slots[environment_slot - 1u];
@@ -2470,7 +2566,8 @@ namespace deren::engine {
             };
             auto const write = [&](std::size_t index, rhi::image const& image) {
                 return contract_write_descriptor_image(this->rhi_face(), slots[index], image,
-                                                       rhi::image_view_desc{.layer_count = 0, .mip_count = 0}, rhi::descriptor_type::sampled_image);
+                                                       rhi::image_view_desc{.layer_count = 0, .mip_count = 0},
+                                                       rhi::descriptor_type::sampled_image);
             };
             this->rhi_face().wait_idle();
             std::size_t written = 0;
@@ -2492,7 +2589,8 @@ namespace deren::engine {
                     }
                 }
                 this->shared_heap_ready = this->shared_heap_ready && restored;
-                deren::utility::log("IBL slot {}: descriptor publication failed; previous bindings restored: {}", environment_slot, restored);
+                deren::utility::log("IBL slot {}: descriptor publication failed; previous bindings restored: {}",
+                                    environment_slot, restored);
                 return false;
             }
             stored.images = std::move(images);
@@ -2503,8 +2601,10 @@ namespace deren::engine {
         if (!info.lut_size) {
             return false;
         }
-        if (!upload(resource_id::ibl_env, info.prefiltered_env, info.env_size, info.env_mip_count, rhi::image_format::r16g16b16a16_sfloat, true) ||
-            !upload(resource_id::ibl_irradiance, info.irradiance, info.irr_size, 1, rhi::image_format::r16g16b16a16_sfloat, true) ||
+        if (!upload(resource_id::ibl_env, info.prefiltered_env, info.env_size, info.env_mip_count,
+                    rhi::image_format::r16g16b16a16_sfloat, true) ||
+            !upload(resource_id::ibl_irradiance, info.irradiance, info.irr_size, 1, rhi::image_format::r16g16b16a16_sfloat,
+                    true) ||
             !upload(resource_id::brdf_lut, info.brdf_lut, info.lut_size, 1, rhi::image_format::r16g16_sfloat, false)) {
             deren::utility::log("IBL resources could not be prepared; keeping the previous environment");
             return false;
@@ -2524,7 +2624,8 @@ namespace deren::engine {
         };
         auto const write = [&](std::size_t index, rhi::image const& image) {
             return contract_write_descriptor_image(this->rhi_face(), slots[index], image,
-                                                   rhi::image_view_desc{.layer_count = 0, .mip_count = 0}, rhi::descriptor_type::sampled_image);
+                                                   rhi::image_view_desc{.layer_count = 0, .mip_count = 0},
+                                                   rhi::descriptor_type::sampled_image);
         };
         std::size_t written = 0;
         for (; written < slots.size(); ++written) {
@@ -2560,7 +2661,8 @@ namespace deren::engine {
     // THE ARTICLE'S POST LUT (`ZmdLutPost.shader`'s `_LutTex`), uploaded exactly as the BRDF LUT above is - the same
     // `create_image(data, ...)` -> `make_image_view` -> `write_heap_grid_image` triple, because a baked cube and a
     // generated one differ only in who filled the bytes.
-    void runtime::set_post_lut(std::span<std::uint8_t const> const pixels, std::uint32_t const width, std::uint32_t const height) {
+    void runtime::set_post_lut(std::span<std::uint8_t const> const pixels, std::uint32_t const width,
+                               std::uint32_t const height) {
         if (pixels.empty() || width == 0u || height == 0u) {
             deren::utility::log("post LUT: nothing to upload ({} bytes, {}x{})", pixels.size_bytes(), width, height);
             return;
@@ -2584,7 +2686,8 @@ namespace deren::engine {
         }
         this->post_lut_image = std::move(created.first);
         this->post_lut_view = std::move(created.second);
-        deren::utility::log("post LUT uploaded: {}x{}, {} bytes -> grid slot {}", width, height, pixels.size_bytes(), deren::engine::render_layout::heap_slots::post_lut);
+        deren::utility::log("post LUT uploaded: {}x{}, {} bytes -> grid slot {}", width, height, pixels.size_bytes(),
+                            deren::engine::render_layout::heap_slots::post_lut);
     }
 
     // THE GOO REFERENCE'S PRE-INTEGRATED FGD LUT: the same `create_image` -> `make_image_view` ->
@@ -2604,7 +2707,8 @@ namespace deren::engine {
     // group has ONE `ShaderNodeTexImage`, its `users == 3` containers share that data-block, and its coordinate is
     // computed from `sqrt(NoV)` / `perceptualRoughness` / `fresnel0` rather than from a material's UV or a material
     // map - so a lane per material would be eleven sidecar rows pointing at one file for no information at all.
-    void runtime::set_goo_fgd_lut(std::span<std::uint8_t const> const pixels, std::uint32_t const width, std::uint32_t const height) {
+    void runtime::set_goo_fgd_lut(std::span<std::uint8_t const> const pixels, std::uint32_t const width,
+                                  std::uint32_t const height) {
         if (pixels.empty() || width == 0u || height == 0u) {
             deren::utility::log("goo FGD LUT: nothing to upload ({} bytes, {}x{})", pixels.size_bytes(), width, height);
             return;
@@ -2625,13 +2729,15 @@ namespace deren::engine {
             return;
         }
         this->rhi_face().wait_idle();
-        if (!write_heap_grid_image(this->core_face, deren::engine::render_layout::heap_slots::goo_fgd_lut, created.first.get())) {
+        if (!write_heap_grid_image(this->core_face, deren::engine::render_layout::heap_slots::goo_fgd_lut,
+                                   created.first.get())) {
             deren::utility::log("descriptor heap: goo_fgd publication refused; keeping the previous LUT");
             return;
         }
         this->goo_fgd_image = std::move(created.first);
         this->goo_fgd_view = std::move(created.second);
-        deren::utility::log("goo FGD LUT uploaded: {}x{}, {} bytes, R8G8B8A8_UNORM -> grid slot {}", width, height, pixels.size_bytes(), deren::engine::render_layout::heap_slots::goo_fgd_lut);
+        deren::utility::log("goo FGD LUT uploaded: {}x{}, {} bytes, R8G8B8A8_UNORM -> grid slot {}", width, height,
+                            pixels.size_bytes(), deren::engine::render_layout::heap_slots::goo_fgd_lut);
     }
 
     material_id runtime::register_material(primitive_create_info const& info) {
@@ -2641,7 +2747,8 @@ namespace deren::engine {
         //         glTF image, so a raw data pointer is NOT a stable identity; the digest lookup
         //         below is what actually dedups); missing slots point at the white fallback
         //         (element 0).
-        deren::utility::vessel::array<std::pair<texture_input const*, rhi::image_format>, 5 + static_cast<std::size_t>(toon_slot::count)> const slots = {
+        deren::utility::vessel::array<std::pair<texture_input const*, rhi::image_format>,
+                                      5 + static_cast<std::size_t>(toon_slot::count)> const slots = {
             std::pair{&info.albedo, rhi::image_format::rgba8_srgb},
             std::pair{&info.metallic_roughness, rhi::image_format::rgba8_unorm},
             std::pair{&info.normal, rhi::image_format::rgba8_unorm},
@@ -2759,8 +2866,7 @@ namespace deren::engine {
                 std::string_view const text{limit_text};
                 std::uint32_t limit = 0;
                 auto const parsed = std::from_chars(limit_text, limit_text + text.size(), limit);
-                if (parsed.ec == std::errc{} && parsed.ptr == limit_text + text.size() &&
-                    limit > 0 && limit < tex.mip_levels) {
+                if (parsed.ec == std::errc{} && parsed.ptr == limit_text + text.size() && limit > 0 && limit < tex.mip_levels) {
                     auto range = progressive_texture::mip_range(tex.width, tex.height, limit, 0, texture_format);
                     if (range && range->bytes <= tex.data.size_bytes()) {
                         tex.mip_levels = limit;
@@ -2779,11 +2885,13 @@ namespace deren::engine {
             bool const data_slot = (i == 1 || i == 2) && texture_format == rhi::image_format::rgba8_unorm;
             if (info.toon_family == 0 && (albedo || data_slot)) {
                 if (auto const* directory = std::getenv("DEREN_TEXTURE_CACHE"); directory && *directory) {
-                    auto format = albedo ? rhi::image_format::bc7_srgb : (i == 2 ? rhi::image_format::bc5_unorm : rhi::image_format::bc7_unorm);
+                    auto format = albedo ? rhi::image_format::bc7_srgb
+                                         : (i == 2 ? rhi::image_format::bc5_unorm : rhi::image_format::bc7_unorm);
                     auto read_cache = [&](rhi::image_format candidate) {
-                        auto const key = texture_cache::source_key(tex.data, tex.width, tex.height, tex.mip_levels, albedo, candidate);
-                        return texture_cache::load(std::filesystem::path(directory) / (key + ".dds"),
-                                                   tex.width, tex.height, tex.mip_levels, albedo, candidate);
+                        auto const key =
+                            texture_cache::source_key(tex.data, tex.width, tex.height, tex.mip_levels, albedo, candidate);
+                        return texture_cache::load(std::filesystem::path(directory) / (key + ".dds"), tex.width, tex.height,
+                                                   tex.mip_levels, albedo, candidate);
                     };
                     compressed_source = read_cache(format);
                     if (!compressed_source && i == 2) {
@@ -2792,7 +2900,8 @@ namespace deren::engine {
                         compressed_source = read_cache(format);
                     }
                     if (compressed_source) {
-                        auto& available = this->compressed_sampled_available[format == rhi::image_format::bc5_unorm ? 0 : (albedo ? 2 : 1)];
+                        auto& available =
+                            this->compressed_sampled_available[format == rhi::image_format::bc5_unorm ? 0 : (albedo ? 2 : 1)];
                         if (!available.has_value()) {
                             rhi::image_desc probe{};
                             probe.extent = {.width = 4, .height = 4, .depth = 1};
@@ -2817,11 +2926,13 @@ namespace deren::engine {
             // decoded bytes (xxh3-128, the same digest vma uses for GPU-image dedup) and key the
             // slot cache on (digest, format, dimensions): N materials over one image upload
             // once and share the array element. The image itself is also vma-deduped below.
-            deren::utility::xxh3_digest const digest = deren::utility::xxh3_128bits(std::span<std::uint8_t const>(tex.data.data(), tex.data.size_bytes()));
+            deren::utility::xxh3_digest const digest =
+                deren::utility::xxh3_128bits(std::span<std::uint8_t const>(tex.data.data(), tex.data.size_bytes()));
             // key on the digest data_block itself (not a raw byte array): data_block carries the
             // equality/ordering the deren::utility::vessel::map key needs
-            auto const key = std::tuple<deren::utility::xxh3_digest, rhi::image_format, std::uint32_t, std::uint32_t, std::uint32_t>{
-                digest, texture_format, tex.width, tex.height, tex.mip_levels};
+            auto const key =
+                std::tuple<deren::utility::xxh3_digest, rhi::image_format, std::uint32_t, std::uint32_t, std::uint32_t>{
+                    digest, texture_format, tex.width, tex.height, tex.mip_levels};
             auto const cached = this->texture_slot_cache.find(key);
             if (cached != this->texture_slot_cache.end()) {
                 texture_indices[i] = cached->second; // shared texture: reuse its slot
@@ -2835,8 +2946,9 @@ namespace deren::engine {
                 // get close to the cap.
                 if (!this->texture_overflow_logged) {
                     this->texture_overflow_logged = true;
-                    deren::utility::log("scene texture array capacity ({}) exceeded - extra textures render as white (element {})",
-                                        runtime_detail::scene_texture_capacity, this->white_texture_index);
+                    deren::utility::log(
+                        "scene texture array capacity ({}) exceeded - extra textures render as white (element {})",
+                        runtime_detail::scene_texture_capacity, this->white_texture_index);
                 }
                 texture_indices[i] = this->white_texture_index; // white fallback, like an invalid texture
                 continue;
@@ -2869,9 +2981,12 @@ namespace deren::engine {
                     low.initial_bytes = std::as_bytes(tex.data).subspan(suffix->offset, suffix->bytes);
                 } else {
                     reduced = progressive_mips
-                                  ? progressive_texture::resample(std::span(tex.data.data(), tex.data.size_bytes()), tex.width, tex.height,
-                                                                  std::max(1u, tex.width >> low_mip), std::max(1u, tex.height >> low_mip), texture_format == rhi::image_format::rgba8_srgb)
-                                  : progressive_texture::fallback(std::span(tex.data.data(), tex.data.size_bytes()), tex.width, tex.height, texture_format == rhi::image_format::rgba8_srgb);
+                                  ? progressive_texture::resample(std::span(tex.data.data(), tex.data.size_bytes()), tex.width,
+                                                                  tex.height, std::max(1u, tex.width >> low_mip),
+                                                                  std::max(1u, tex.height >> low_mip),
+                                                                  texture_format == rhi::image_format::rgba8_srgb)
+                                  : progressive_texture::fallback(std::span(tex.data.data(), tex.data.size_bytes()), tex.width,
+                                                                  tex.height, texture_format == rhi::image_format::rgba8_srgb);
                     if (!reduced) {
                         deren::utility::panic("contract violation: invalid progressive texture source");
                     }
@@ -2910,11 +3025,13 @@ namespace deren::engine {
                     // fast-panics because there is no allocation left to report with; a device OOM panics
                     // with the code, because the host side can still write the message and crash log.
                     if (lazy.error() == rhi::error::out_of_host_memory) {
-                        deren::utility::fast_panic("environment: failed to create streamed material texture: host memory exhausted");
+                        deren::utility::fast_panic(
+                            "environment: failed to create streamed material texture: host memory exhausted");
                     }
-                    deren::utility::panic(deren::utility::vessel::format("environment: failed to create streamed material texture (error {})",
-                                                                         static_cast<std::uint32_t>(lazy.error())),
-                                          std::source_location::current());
+                    deren::utility::panic(
+                        deren::utility::vessel::format("environment: failed to create streamed material texture (error {})",
+                                                       static_cast<std::uint32_t>(lazy.error())),
+                        std::source_location::current());
                 }
                 if (streamed_textures.size() < scene_textures.size()) {
                     streamed_textures.resize(scene_textures.size());
@@ -2949,30 +3066,34 @@ namespace deren::engine {
                 this->compressed_source_bytes += original ? original->bytes : 0;
                 this->compressed_payload_bytes += tex.data.size_bytes();
                 deren::utility::log("compressed textures: {} unique, source mip bytes {}, compressed mip bytes {}",
-                                    this->compressed_texture_count, this->compressed_source_bytes, this->compressed_payload_bytes);
+                                    this->compressed_texture_count, this->compressed_source_bytes,
+                                    this->compressed_payload_bytes);
             }
             texture_indices[i] = index;
 
             // A texture is registered ONCE, at scene load, and never rewritten - which is why the texture array is
             // the first binding this renderer puts on the heap: there is no per-frame rewrite and therefore no
             // frame-in-flight hazard to design around. The array starts at its grid slot
-            // (deren::engine::render_layout::heap_slots::textures) and advances one SLOT per texture, i.e. 64 B - NOT the device's
-            // imageDescriptorSize: the grid's single stride is what lets a shader index it with
-            // `descriptor_stride = 64` (see docs/descriptor_heap_migration.md). The descriptor is a VIEW TO CREATE
-            // rather than the view above: VkImageDescriptorInfoEXT carries a VkImageViewCreateInfo and the driver
-            // makes the view itself. The values below are the ones core::make_image_view uses, on purpose - a view
-            // that differs in mip range would sample a different image than the descriptor-set path.
+            // (deren::engine::render_layout::heap_slots::textures) and advances one SLOT per texture, i.e. 64 B - NOT the
+            // device's imageDescriptorSize: the grid's single stride is what lets a shader index it with `descriptor_stride =
+            // 64` (see docs/descriptor_heap_migration.md). The descriptor is a VIEW TO CREATE rather than the view above:
+            // VkImageDescriptorInfoEXT carries a VkImageViewCreateInfo and the driver makes the view itself. The values below
+            // are the ones core::make_image_view uses, on purpose - a view that differs in mip range would sample a different
+            // image than the descriptor-set path.
             //
             // Nothing READS the heap yet, so a failure here is a log line and not a wrong frame - but it is the
             // write path that has to work first.
             if (contract_descriptor_ready(this->rhi_face())) {
                 {
                     std::uint32_t const descriptor_slot = deren::engine::render_layout::heap_slots::textures + index;
-                    auto& descriptor_image = streamed_textures[index].image ? *scene_textures[white_texture_index] : *scene_textures.back();
-                    if (contract_write_descriptor_image(this->rhi_face(), descriptor_slot, descriptor_image, tex_range, rhi::descriptor_type::sampled_image)) {
+                    auto& descriptor_image =
+                        streamed_textures[index].image ? *scene_textures[white_texture_index] : *scene_textures.back();
+                    if (contract_write_descriptor_image(this->rhi_face(), descriptor_slot, descriptor_image, tex_range,
+                                                        rhi::descriptor_type::sampled_image)) {
                         ++heap_texture_descriptors;
                     } else {
-                        deren::utility::log("descriptor heap: texture {} did not fit the resource heap at logical slot {}", index, descriptor_slot);
+                        deren::utility::log("descriptor heap: texture {} did not fit the resource heap at logical slot {}",
+                                            index, descriptor_slot);
                     }
                 }
             }
@@ -2983,7 +3104,8 @@ namespace deren::engine {
             if (id >= streamed_textures.size() || (!streamed_textures[id].image && !streamed_textures[id].source)) {
                 continue;
             }
-            bool const pin = texture_residency::pin_material_texture(i, info.factors.alpha_mask, info.factors.alpha_blend, info.toon_family, info.overlay_kind);
+            bool const pin = texture_residency::pin_material_texture(i, info.factors.alpha_mask, info.factors.alpha_blend,
+                                                                     info.toon_family, info.overlay_kind);
             if (pin && !streamed_textures[id].pinned) {
                 streamed_textures[id].pinned = true;
                 auto& entry = streamed_textures[id];
@@ -3002,7 +3124,8 @@ namespace deren::engine {
                 range.mip_count = 0;
                 range.layer_count = 0;
                 auto* pinned_image = entry.source ? entry.high.get() : entry.image.get();
-                if (!contract_write_descriptor_image(rhi_face(), render_layout::heap_slots::textures + id, *pinned_image, range, rhi::descriptor_type::sampled_image)) {
+                if (!contract_write_descriptor_image(rhi_face(), render_layout::heap_slots::textures + id, *pinned_image, range,
+                                                     rhi::descriptor_type::sampled_image)) {
                     deren::utility::panic("environment: failed to publish pinned scene texture");
                 }
                 streamed_textures[id].published = true;
@@ -3024,7 +3147,8 @@ namespace deren::engine {
             // with the heap flag and no layout, dispatched with vkCmdDrawMeshTasksEXT, must read the same slot
             // and come back the same white value. That is the mechanism a mesh-shader geometry path would stand
             // on, and the log line is the proof - the same comparison the other two lines make.
-            this->run_heap_graphics_probe(static_cast<std::uint32_t>(deren::engine::render_layout::heap_slots::materials), true);
+            this->run_heap_graphics_probe(static_cast<std::uint32_t>(deren::engine::render_layout::heap_slots::materials),
+                                          true);
         }
 
         // SAY WHAT WENT INTO THE HEAP, because the success path of a heap write is silent by nature (it returns
@@ -3045,7 +3169,8 @@ namespace deren::engine {
         //      rather than from the indices, because a lane can hold a real texture whose `_Use` flag is off -
         //      and a shader must not read it (see material_record::toon_flags).
         constexpr std::size_t toon_base = 5;
-        record.toon_indices = glm::uvec4(texture_indices[toon_base + 0], texture_indices[toon_base + 1], texture_indices[toon_base + 2], texture_indices[toon_base + 3]);
+        record.toon_indices = glm::uvec4(texture_indices[toon_base + 0], texture_indices[toon_base + 1],
+                                         texture_indices[toon_base + 2], texture_indices[toon_base + 3]);
         record.base_color_factor = info.factors.base_color_factor;
         record.emissive_factor = info.factors.emissive_factor;
         record.metallic_factor = info.factors.metallic_factor;
@@ -3124,17 +3249,18 @@ namespace deren::engine {
         // byte-exact.
         // ---- THE LANES BESIDE THE RECORD ARE PART OF THE DEDUP KEY, and that is a fix rather than tidiness ----
         //
-        // The record does NOT carry these lanes (see deren::engine::render_layout::heap_slots::toon_lanes), so two primitives whose
-        // records are byte-identical but whose materials differ in their SDF or metallic/gloss map would COLLIDE
-        // on the key below: the second would take the early return, never write its lanes, and that material would
-        // silently lose the feature - with the frame showing nothing but a slightly wrong face. MEASURED BEFORE
-        // THIS LINE EXISTED: an instrumented probe showed the SDF texture arriving at this function VALID
-        // (1024x1024, 4 MB) and every material's written lane was nevertheless 0, which is exactly the signature
-        // of the material that holds the map losing the race to one that does not.
-        glm::uvec4 const toon_lanes_extra(texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::sdf_lightmap)],
-                                          texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::metallic_gloss)],
-                                          texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::sdf_mask)],
-                                          texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::emotion)]);
+        // The record does NOT carry these lanes (see deren::engine::render_layout::heap_slots::toon_lanes), so two primitives
+        // whose records are byte-identical but whose materials differ in their SDF or metallic/gloss map would COLLIDE on the
+        // key below: the second would take the early return, never write its lanes, and that material would silently lose the
+        // feature - with the frame showing nothing but a slightly wrong face. MEASURED BEFORE THIS LINE EXISTED: an
+        // instrumented probe showed the SDF texture arriving at this function VALID (1024x1024, 4 MB) and every material's
+        // written lane was nevertheless 0, which is exactly the signature of the material that holds the map losing the race to
+        // one that does not.
+        glm::uvec4 const toon_lanes_extra(
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::sdf_lightmap)],
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::metallic_gloss)],
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::sdf_mask)],
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::emotion)]);
         // THE SECOND BLOCK, whose remaining lane (`w`) is reserved: it exists because a fifth lane does not fit a
         // `uvec4`, and it is zeroed rather than left out so that a shader reading a lane nobody set reads "do not
         // read" - the same contract the first block's lanes follow.
@@ -3147,10 +3273,11 @@ namespace deren::engine {
         // while the sidecar reported `_GooMatcap05 -> texture #27 | ON` - the host never wrote the lane and the
         // shader read 0 (see `deren-ab/goo_step1_result.md`). `test_goo_toon_math` now names this line among the
         // lane's sync points, so the next lane cannot be added to the enum and forgotten here.
-        glm::uvec4 const toon_lanes_extra2(texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::split_normal)],
-                                           texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_matcap05)],
-                                           texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_base_ramp)],
-                                           texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_face_sdf)]);
+        glm::uvec4 const toon_lanes_extra2(
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::split_normal)],
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_matcap05)],
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_base_ramp)],
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_face_sdf)]);
         // THE THIRD BLOCK, WHICH STEP 7 ADDED AND WHICH RAISED `toon_lane_blocks` FROM 2 TO 3: the FACE container's
         // three masks are lanes 11..13, and lane 11 was the last free component of the block above. `w` is reserved
         // and zeroed, the same contract every other block follows ("a lane nobody set reads DO NOT READ"). (Step 17
@@ -3169,16 +3296,17 @@ namespace deren::engine {
         //
         // `test_goo_toon_math` pins this line by name, next to the matcap one that was pinned after step 1, so a
         // further lane cannot be added to the enum and forgotten here either.
-        glm::uvec4 const toon_lanes_extra3(texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_face_cm)],
-                                           texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_face_csumt)],
-                                           texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_rs_mask)],
-                                           // STEP 15'S SHEET IS THIS BLOCK'S `.w`, and it is written HERE rather than
-                                           // left at the `0u` it used to be for the reason the block comment below
-                                           // gives at length: `0` is the shader's "do not read", so a slot packed as
-                                           // `0u` reads as a material that states no sheet. The mask one component to
-                                           // the left was left at `0u` for a whole step with the enum, the format row
-                                           // and the vocabulary row all present, and the frame did not move.
-                                           texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_rs_sheet)]);
+        glm::uvec4 const toon_lanes_extra3(
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_face_cm)],
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_face_csumt)],
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_rs_mask)],
+            // STEP 15'S SHEET IS THIS BLOCK'S `.w`, and it is written HERE rather than
+            // left at the `0u` it used to be for the reason the block comment below
+            // gives at length: `0` is the shader's "do not read", so a slot packed as
+            // `0u` reads as a material that states no sheet. The mask one component to
+            // the left was left at `0u` for a whole step with the enum, the format row
+            // and the vocabulary row all present, and the frame did not move.
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::goo_rs_sheet)]);
         // THE FOURTH BLOCK, WHICH STEP 17 ADDED FOR THE OUTLINE's `_OutlineMask` AND WHICH IS WHY `toon_lane_blocks`
         // IS 4: the three blocks above were full, and this lane cannot be answered on the host - the mask multiplies
         // a PER-VERTEX hull width/depth-offset inside `game_toon/outline.slang`'s mesh stage, so it has to reach a
@@ -3189,10 +3317,8 @@ namespace deren::engine {
         // shader's `Q121 != 0u` gate keeps the captured Q326-ABSENT arm for the face and the hair - exactly the
         // failure the two blocks above record (the matcap at step 1, the RS mask at step 13), and this lane was
         // staged, formatted and vocabulary-named before it had any way to reach the shader at all.
-        glm::uvec4 const toon_lanes_extra4(texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::outline_mask)],
-                                           0u,
-                                           0u,
-                                           0u);
+        glm::uvec4 const toon_lanes_extra4(
+            texture_indices[toon_base + static_cast<std::size_t>(deren::engine::toon_slot::outline_mask)], 0u, 0u, 0u);
         // ---- AND THE COLOUR LANES, THE SAME FIX ONE TABLE FURTHER ALONG ----
         //
         // They are written BELOW, after the early return, which is the whole reason they have to be in the key:
@@ -3206,15 +3332,21 @@ namespace deren::engine {
         // `info.toon.colours` IS the array the table is filled from, lane for lane and in the same order, so
         // keying exactly these bytes dedups precisely the materials whose six rows would come out identical -
         // a pair stating the same values still shares one entry (the control arm of that probe: 0 px).
-        deren::utility::data_block<sizeof(deren::engine::material_record) + deren::engine::toon_lane_blocks * sizeof(glm::uvec4) + static_cast<std::size_t>(deren::engine::toon_colour_lane::count) * sizeof(glm::vec4)> material_key = {};
+        deren::utility::data_block<sizeof(deren::engine::material_record) +
+                                   deren::engine::toon_lane_blocks * sizeof(glm::uvec4) +
+                                   static_cast<std::size_t>(deren::engine::toon_colour_lane::count) * sizeof(glm::vec4)>
+            material_key = {};
         std::memcpy(material_key.data.data(), &record, sizeof(record));
         std::memcpy(material_key.data.data() + sizeof(record), &toon_lanes_extra, sizeof(toon_lanes_extra));
-        std::memcpy(material_key.data.data() + sizeof(record) + sizeof(toon_lanes_extra), &toon_lanes_extra2, sizeof(toon_lanes_extra2));
-        std::memcpy(material_key.data.data() + sizeof(record) + sizeof(toon_lanes_extra) + sizeof(toon_lanes_extra2), &toon_lanes_extra3, sizeof(toon_lanes_extra3));
-        std::memcpy(material_key.data.data() + sizeof(record) + sizeof(toon_lanes_extra) + sizeof(toon_lanes_extra2) + sizeof(toon_lanes_extra3),
-                    &toon_lanes_extra4,
-                    sizeof(toon_lanes_extra4));
-        std::memcpy(material_key.data.data() + sizeof(record) + sizeof(toon_lanes_extra) + sizeof(toon_lanes_extra2) + sizeof(toon_lanes_extra3) + sizeof(toon_lanes_extra4),
+        std::memcpy(material_key.data.data() + sizeof(record) + sizeof(toon_lanes_extra), &toon_lanes_extra2,
+                    sizeof(toon_lanes_extra2));
+        std::memcpy(material_key.data.data() + sizeof(record) + sizeof(toon_lanes_extra) + sizeof(toon_lanes_extra2),
+                    &toon_lanes_extra3, sizeof(toon_lanes_extra3));
+        std::memcpy(material_key.data.data() + sizeof(record) + sizeof(toon_lanes_extra) + sizeof(toon_lanes_extra2) +
+                        sizeof(toon_lanes_extra3),
+                    &toon_lanes_extra4, sizeof(toon_lanes_extra4));
+        std::memcpy(material_key.data.data() + sizeof(record) + sizeof(toon_lanes_extra) + sizeof(toon_lanes_extra2) +
+                        sizeof(toon_lanes_extra3) + sizeof(toon_lanes_extra4),
                     info.toon.colours.data(),
                     static_cast<std::size_t>(deren::engine::toon_colour_lane::count) * sizeof(glm::vec4));
         if (auto const cached = this->material_slot_cache.find(material_key); cached != this->material_slot_cache.end()) {
@@ -3226,7 +3358,8 @@ namespace deren::engine {
             // of crashing; the mesh still draws. Logged once, not per registration.
             if (!this->material_overflow_logged) {
                 this->material_overflow_logged = true;
-                deren::utility::log("material table capacity ({}) exceeded - extra materials render with the default (index 0)", deren::engine::material_capacity);
+                deren::utility::log("material table capacity ({}) exceeded - extra materials render with the default (index 0)",
+                                    deren::engine::material_capacity);
             }
             return {};
         }
@@ -3235,28 +3368,38 @@ namespace deren::engine {
             material_texture_edges.resize(material_index + 1);
         }
         material_texture_edges[material_index].assign(texture_indices.begin(), texture_indices.end());
-        std::memcpy(static_cast<std::uint8_t*>(this->material_mapped) + static_cast<std::size_t>(material_index) * sizeof(material_record), &record, sizeof(record));
+        std::memcpy(static_cast<std::uint8_t*>(this->material_mapped) +
+                        static_cast<std::size_t>(material_index) * sizeof(material_record),
+                    &record, sizeof(record));
         // THE LANES BESIDE THE RECORD, written here rather than into it, and this is the one place that knows both
-        // the material's index and its lanes (see deren::engine::render_layout::heap_slots::toon_lanes for why the record cannot carry
-        // them). They are MATERIAL-indexed, so the shader reaches them with the index it already uses for the
+        // the material's index and its lanes (see deren::engine::render_layout::heap_slots::toon_lanes for why the record
+        // cannot carry them). They are MATERIAL-indexed, so the shader reaches them with the index it already uses for the
         // record.
         //
         // IT SITS AFTER THE DEDUP'S EARLY RETURN, deliberately and safely: that return is for a record ALREADY in
         // the table, whose lanes were written when it was appended. A lane of 0 - no map, or the artist's
         // `_UseSDFLightmap` / `_UseMetallicGlossMap` off, which collapse to the same value here exactly as they do
         // for the record's four - is the "do not read" the shader tests.
-        static_cast<glm::uvec4*>(this->toon_lane_mapped)[static_cast<std::size_t>(material_index) * deren::engine::toon_lane_blocks] = toon_lanes_extra;
-        static_cast<glm::uvec4*>(this->toon_lane_mapped)[static_cast<std::size_t>(material_index) * deren::engine::toon_lane_blocks + 1u] = toon_lanes_extra2;
+        static_cast<glm::uvec4*>(
+            this->toon_lane_mapped)[static_cast<std::size_t>(material_index) * deren::engine::toon_lane_blocks] =
+            toon_lanes_extra;
+        static_cast<glm::uvec4*>(
+            this->toon_lane_mapped)[static_cast<std::size_t>(material_index) * deren::engine::toon_lane_blocks + 1u] =
+            toon_lanes_extra2;
         // ... AND THE THIRD BLOCK, for the reason the second one's note gives: a lane the host never writes
         // reads "do not read" for every material that states it, which on the FACE would silently drop its SDF, its
         // `cm_M` and its brightness switch at once while the log still reported all three as ON (lane 11 is
         // `goo_face_sdf`, i.e. the component that closed the second block - see `toon_slot`).
-        static_cast<glm::uvec4*>(this->toon_lane_mapped)[static_cast<std::size_t>(material_index) * deren::engine::toon_lane_blocks + 2u] = toon_lanes_extra3;
+        static_cast<glm::uvec4*>(
+            this->toon_lane_mapped)[static_cast<std::size_t>(material_index) * deren::engine::toon_lane_blocks + 2u] =
+            toon_lanes_extra3;
         // ... AND THE FOURTH BLOCK, for the reason the two notes above give, and a separate one: the OUTLINE's mask
         // is read per VERTEX by a geometry stage that only has the material index to address the table with, so a
         // block the host never writes reads "do not read" for every material and the Q326 arm is silently the
         // absent branch - the same shape as the step-1 matcap and step-13 RS-mask failures.
-        static_cast<glm::uvec4*>(this->toon_lane_mapped)[static_cast<std::size_t>(material_index) * deren::engine::toon_lane_blocks + 3u] = toon_lanes_extra4;
+        static_cast<glm::uvec4*>(
+            this->toon_lane_mapped)[static_cast<std::size_t>(material_index) * deren::engine::toon_lane_blocks + 3u] =
+            toon_lanes_extra4;
         // AND THE MATERIAL'S COLOURS, at the same index and in the same once-written spirit: the shader addresses
         // them with `material_index * toon_colour_lane::count + lane`, so the two sides' stride has to agree - see
         // `character_toon_colour_lanes` in the stage and the drift check in the sidecar test.
@@ -3272,7 +3415,9 @@ namespace deren::engine {
         // the six lanes' bytes beside the two blocks - see the `material_key` construction above and the note on
         // `material_slot_cache` in `runtime.declarations.cppm`.
         if (this->toon_colour_mapped != nullptr) {
-            glm::vec4* const colours = static_cast<glm::vec4*>(this->toon_colour_mapped) + static_cast<std::size_t>(material_index) * static_cast<std::size_t>(deren::engine::toon_colour_lane::count);
+            glm::vec4* const colours =
+                static_cast<glm::vec4*>(this->toon_colour_mapped) +
+                static_cast<std::size_t>(material_index) * static_cast<std::size_t>(deren::engine::toon_colour_lane::count);
             for (std::uint32_t lane = 0; lane < static_cast<std::uint32_t>(deren::engine::toon_colour_lane::count); ++lane) {
                 colours[lane] = info.toon.colours[lane];
             }
@@ -3285,16 +3430,10 @@ namespace deren::engine {
         // gates on, and a zero here is the difference between "the asset states no ramp" and "the host resolved one
         // and never wrote it" - which is exactly the failure step 1 recorded (the iris rendered a black ball while
         // the sidecar line said `ON`).
-        deren::utility::log("toon: material {} (family {}) -> lanes: sdf {}, metallic/gloss {}, face mask {}, split normal {}, goo matcap {}, goo base ramp {}, outline mask {} of {} texture(s)",
-                            material_index,
-                            record.toon_family,
-                            toon_lanes_extra.x,
-                            toon_lanes_extra.y,
-                            toon_lanes_extra.z,
-                            toon_lanes_extra2.x,
-                            toon_lanes_extra2.y,
-                            toon_lanes_extra2.z,
-                            toon_lanes_extra4.x,
+        deren::utility::log("toon: material {} (family {}) -> lanes: sdf {}, metallic/gloss {}, face mask {}, split normal {}, "
+                            "goo matcap {}, goo base ramp {}, outline mask {} of {} texture(s)",
+                            material_index, record.toon_family, toon_lanes_extra.x, toon_lanes_extra.y, toon_lanes_extra.z,
+                            toon_lanes_extra2.x, toon_lanes_extra2.y, toon_lanes_extra2.z, toon_lanes_extra4.x,
                             this->scene_texture_views.size());
         // ... AND THE SPECULAR STRENGTH, WHICH IS THE ONE LANE WHOSE "NOTHING STATED" IS A SENTINEL RATHER THAN
         // THE TABLE'S NEUTRAL (`-1`, see `toon_colour_lane::specular_strength`), so a log line is the only place
@@ -3302,19 +3441,24 @@ namespace deren::engine {
         // shader as a number, and one of them means the family table answers. Printed for every registered
         // material, because the value is per material and the interesting case is the one that DISAGREES with its
         // family - which is exactly the case a family table cannot show.
-        deren::utility::log("toon: material {} -> specular strength {:.4f}{}",
-                            material_index,
-                            static_cast<double>(info.toon.colours[static_cast<std::size_t>(deren::engine::toon_colour_lane::specular_strength)].x),
-                            info.toon.colours[static_cast<std::size_t>(deren::engine::toon_colour_lane::specular_strength)].x < 0.0f ? "  <- no source stated `_Specular`: the family table's number stands" : "");
+        deren::utility::log(
+            "toon: material {} -> specular strength {:.4f}{}", material_index,
+            static_cast<double>(
+                info.toon.colours[static_cast<std::size_t>(deren::engine::toon_colour_lane::specular_strength)].x),
+            info.toon.colours[static_cast<std::size_t>(deren::engine::toon_colour_lane::specular_strength)].x < 0.0f
+                ? "  <- no source stated `_Specular`: the family table's number stands"
+                : "");
         // ... AND THE PARALLAX DEPTH BESIDE IT, for the same reason one lane up and with one difference that makes
         // the line more useful rather than less: the stage's fallback for it is not a family number but its
         // constant (`character_eye_parallax_depth`, 0.03), so `-1` here reads as "this material keeps the offset
         // the port had before the lane existed". That is the whole expected output for chen: a value on the three
         // materials whose `extras` state the row (0.03 iris / 0.5 brow / 0.5 cloth_01) and the sentinel on the rest.
-        deren::utility::log("toon: material {} -> parallax depth {:.4f}{}",
-                            material_index,
-                            static_cast<double>(info.toon.colours[static_cast<std::size_t>(deren::engine::toon_colour_lane::parallax_scale)].x),
-                            info.toon.colours[static_cast<std::size_t>(deren::engine::toon_colour_lane::parallax_scale)].x < 0.0f ? "  <- no source stated `_ParallaxScale`: the stage's constant stands" : "");
+        deren::utility::log(
+            "toon: material {} -> parallax depth {:.4f}{}", material_index,
+            static_cast<double>(info.toon.colours[static_cast<std::size_t>(deren::engine::toon_colour_lane::parallax_scale)].x),
+            info.toon.colours[static_cast<std::size_t>(deren::engine::toon_colour_lane::parallax_scale)].x < 0.0f
+                ? "  <- no source stated `_ParallaxScale`: the stage's constant stands"
+                : "");
         // ---- AND THE EMISSIVE LANE, WHICH THE TOON STAGE ADDS AND THEREFORE HAS TO BE ABLE TO TRUST ----
         //
         // `s.emissive` is `emissive_factor * the texture at emissive_index`, and index 0 is the WHITE FALLBACK
@@ -3323,15 +3467,14 @@ namespace deren::engine {
         // whole surface. That is the opposite of a missing feature and it is invisible in the log without this
         // line: measured on `chars\chen_full2.glb`, where the cloth's near-black emissive map (mean 0.3/255)
         // resolved in one file and not in the other, the difference is 30% of the frame.
-        deren::utility::log("toon: material {} -> emissive: index {} factor ({:.3f}, {:.3f}, {:.3f}){}",
-                            material_index,
-                            record.emissive_index,
-                            static_cast<double>(record.emissive_factor.x),
-                            static_cast<double>(record.emissive_factor.y),
-                            static_cast<double>(record.emissive_factor.z),
-                            record.emissive_index == 0u && (record.emissive_factor.x != 0.0f || record.emissive_factor.y != 0.0f || record.emissive_factor.z != 0.0f)
-                                ? "  <- FACTOR AGAINST THE WHITE FALLBACK: this material states emission but has no emissive map in the record"
-                                : "");
+        deren::utility::log(
+            "toon: material {} -> emissive: index {} factor ({:.3f}, {:.3f}, {:.3f}){}", material_index, record.emissive_index,
+            static_cast<double>(record.emissive_factor.x), static_cast<double>(record.emissive_factor.y),
+            static_cast<double>(record.emissive_factor.z),
+            record.emissive_index == 0u &&
+                    (record.emissive_factor.x != 0.0f || record.emissive_factor.y != 0.0f || record.emissive_factor.z != 0.0f)
+                ? "  <- FACTOR AGAINST THE WHITE FALLBACK: this material states emission but has no emissive map in the record"
+                : "");
         this->material_slot_cache.emplace(material_key, material_id{material_index});
         // THE TOON FAMILY, LOGGED WHEN IT IS NOT `none`, and this is the one place it can be logged once per
         // MATERIAL rather than once per primitive (the dedup above returns early for a shared record). A
@@ -3340,19 +3483,24 @@ namespace deren::engine {
         // Printing the assignment at import is what makes a mis-classification a line to read instead of a
         // look to argue about. Silent for `none`, which is every non-character model and would be log spam.
         if (record.toon_family != 0u) {
-            deren::utility::log("toon: material {} -> family {} (1=base 2=skin 3=face 4=hair 5=eye 6=cloth)", material_index, record.toon_family);
+            deren::utility::log("toon: material {} -> family {} (1=base 2=skin 3=face 4=hair 5=eye 6=cloth)", material_index,
+                                record.toon_family);
         }
         return material_id{material_index};
     }
 
-    material_id runtime::clone_material(material_id const source, glm::vec3 const tint, float const metallic_scale, float const roughness_scale, float const emissive_scale, bool const unlit, std::uint32_t const environment_slot) {
+    material_id runtime::clone_material(material_id const source, glm::vec3 const tint, float const metallic_scale,
+                                        float const roughness_scale, float const emissive_scale, bool const unlit,
+                                        std::uint32_t const environment_slot) {
         if (this->material_mapped == nullptr || source.value >= this->material_count) {
             return source;
         }
         if (this->material_count >= deren::engine::material_capacity) {
             if (!this->material_overflow_logged) {
                 this->material_overflow_logged = true;
-                deren::utility::log("material table capacity ({}) exceeded - per-object material override keeps the shared material", deren::engine::material_capacity);
+                deren::utility::log(
+                    "material table capacity ({}) exceeded - per-object material override keeps the shared material",
+                    deren::engine::material_capacity);
             }
             return source;
         }
@@ -3378,24 +3526,38 @@ namespace deren::engine {
         if (source.value < this->material_texture_edges.size()) {
             this->material_texture_edges[material_index] = this->material_texture_edges[source.value];
         }
-        std::memcpy(static_cast<std::uint8_t*>(this->material_mapped) + static_cast<std::size_t>(material_index) * sizeof(material_record), &record, sizeof(record));
+        std::memcpy(static_cast<std::uint8_t*>(this->material_mapped) +
+                        static_cast<std::size_t>(material_index) * sizeof(material_record),
+                    &record, sizeof(record));
         if (this->toon_lane_mapped != nullptr) {
             for (std::size_t block = 0; block < deren::engine::toon_lane_blocks; ++block) {
-                static_cast<glm::uvec4*>(this->toon_lane_mapped)[static_cast<std::size_t>(material_index) * deren::engine::toon_lane_blocks + block] =
-                    static_cast<glm::uvec4 const*>(this->toon_lane_mapped)[static_cast<std::size_t>(source.value) * deren::engine::toon_lane_blocks + block];
+                static_cast<glm::uvec4*>(
+                    this->toon_lane_mapped)[static_cast<std::size_t>(material_index) * deren::engine::toon_lane_blocks +
+                                            block] =
+                    static_cast<glm::uvec4 const*>(
+                        this->toon_lane_mapped)[static_cast<std::size_t>(source.value) * deren::engine::toon_lane_blocks +
+                                                block];
             }
         }
         if (this->toon_colour_mapped != nullptr) {
             for (std::size_t lane = 0; lane < static_cast<std::size_t>(deren::engine::toon_colour_lane::count); ++lane) {
-                static_cast<glm::vec4*>(this->toon_colour_mapped)[static_cast<std::size_t>(material_index) * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + lane] =
-                    static_cast<glm::vec4 const*>(this->toon_colour_mapped)[static_cast<std::size_t>(source.value) * static_cast<std::size_t>(deren::engine::toon_colour_lane::count) + lane];
+                static_cast<glm::vec4*>(
+                    this->toon_colour_mapped)[static_cast<std::size_t>(material_index) *
+                                                  static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                              lane] =
+                    static_cast<glm::vec4 const*>(
+                        this->toon_colour_mapped)[static_cast<std::size_t>(source.value) *
+                                                      static_cast<std::size_t>(deren::engine::toon_colour_lane::count) +
+                                                  lane];
             }
         }
         deren::utility::log("material {} cloned from {} for a per-object override", material_index, source.value);
         return material_id{material_index};
     }
 
-    void runtime::update_material_override(material_id const target, material_id const source, glm::vec3 const tint, float const metallic_scale, float const roughness_scale, float const emissive_scale, bool const unlit, std::uint32_t const environment_slot) const {
+    void runtime::update_material_override(material_id const target, material_id const source, glm::vec3 const tint,
+                                           float const metallic_scale, float const roughness_scale, float const emissive_scale,
+                                           bool const unlit, std::uint32_t const environment_slot) const {
         if (this->material_mapped == nullptr || target.value >= this->material_count || source.value >= this->material_count) {
             return;
         }
@@ -3414,7 +3576,9 @@ namespace deren::engine {
             record.flags &= ~512u;
         }
         record.flags = (record.flags & ~(15u << 10u)) | ((environment_slot & 15u) << 10u);
-        std::memcpy(static_cast<std::uint8_t*>(this->material_mapped) + static_cast<std::size_t>(target.value) * sizeof(material_record), &record, sizeof(record));
+        std::memcpy(static_cast<std::uint8_t*>(this->material_mapped) +
+                        static_cast<std::size_t>(target.value) * sizeof(material_record),
+                    &record, sizeof(record));
     }
 
 } // namespace deren::engine

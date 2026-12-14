@@ -42,7 +42,8 @@ namespace deren::engine::animation {
         // assign a keyframe's value block to the output (rotation -> quat, weights -> scalars)
         auto const set_value = [&](std::size_t const key, std::size_t const offset) {
             if (path == channel_path::rotation) {
-                out.quat = glm::quat(read(key, 3, offset), read(key, 0, offset), read(key, 1, offset), read(key, 2, offset)); // glm ctor order (w, x, y, z)
+                out.quat = glm::quat(read(key, 3, offset), read(key, 0, offset), read(key, 1, offset),
+                                     read(key, 2, offset)); // glm ctor order (w, x, y, z)
             } else if (path == channel_path::weights) {
                 out.scalars.resize(comps); // one value per morph target (the only result that needs a heap block)
                 for (std::size_t c = 0; c < comps; ++c) {
@@ -194,8 +195,10 @@ namespace deren::engine::animation {
         this->morph_rigs.clear();
     }
 
-    std::optional<glm::mat4> controller::joint_world(std::size_t const rig_index, std::size_t const joint_index) const noexcept {
-        if (rig_index >= this->skin_readers.size() || this->skin_readers[rig_index] == deren::engine::scene_tree::no_source_index) {
+    std::optional<glm::mat4> controller::joint_world(std::size_t const rig_index,
+                                                     std::size_t const joint_index) const noexcept {
+        if (rig_index >= this->skin_readers.size() ||
+            this->skin_readers[rig_index] == deren::engine::scene_tree::no_source_index) {
             return std::nullopt;
         }
         skin_rig const& rig = this->skin_rigs[this->skin_readers[rig_index]];
@@ -239,12 +242,14 @@ namespace deren::engine::animation {
         if (index >= this->playable_clips.size()) {
             return;
         }
+        this->fade_source = nullptr;
         // reset every animated node to its base pose first, so nodes the PREVIOUS clip moved
         // but the new one does not sample return to rest (same compose rule as update())
         for (auto const& [source, targets] : this->source_nodes) {
             auto const base_it = this->base_poses.find(source);
             node_pose const base = base_it == this->base_poses.end() ? node_pose{} : base_it->second;
-            glm::mat4 const trs = glm::translate(glm::mat4(1.0f), base.translation) * glm::mat4_cast(base.rotation) * glm::scale(glm::mat4(1.0f), base.scale);
+            glm::mat4 const trs = glm::translate(glm::mat4(1.0f), base.translation) * glm::mat4_cast(base.rotation) *
+                                  glm::scale(glm::mat4(1.0f), base.scale);
             for (node_target const& target : targets) {
                 if (target.node == nullptr) {
                     continue; // the node disappeared after a structural edit; rebind() will retry
@@ -259,6 +264,21 @@ namespace deren::engine::animation {
         this->duration = clip_duration(*this->active);
         this->debug_source = this->pick_debug_source(*this->active);
         this->refresh_debug_name();
+    }
+
+    void controller::cross_fade(std::size_t const index, float const seconds) {
+        if (index >= this->playable_clips.size()) {
+            return;
+        }
+        clip const* const source = this->active;
+        float const source_time = this->time;
+        this->select(index);
+        if (source != nullptr && std::isfinite(seconds) && seconds > 0.0f) {
+            this->fade_source = source;
+            this->fade_source_time = source_time;
+            this->fade_duration = seconds;
+            this->fade_elapsed = 0.0f;
+        }
     }
 
     void controller::set_playing(bool const playing) noexcept {
@@ -279,6 +299,7 @@ namespace deren::engine::animation {
 
     void controller::set_time(float const t) {
         // scrub: clamp and pause so the clock does not fight the drag (gui slider semantics)
+        this->fade_source = nullptr;
         this->time = std::clamp(t, 0.0f, this->duration);
         this->playing_flag = false;
     }
@@ -299,7 +320,17 @@ namespace deren::engine::animation {
     bool controller::sample_source(std::size_t const source, deren::utility::vessel::vector<node_target> const& targets) {
         auto const base_it = this->base_poses.find(source);
         node_pose const base = base_it == this->base_poses.end() ? node_pose{} : base_it->second;
-        node_pose const pose = sample_node(*this->active, source, base, this->time);
+        node_pose pose = sample_node(*this->active, source, base, this->time);
+        node_pose previous;
+        float fade_weight = 1.0f;
+        if (this->fade_source != nullptr) {
+            previous = sample_node(*this->fade_source, source, base, this->fade_source_time);
+            fade_weight = std::min(this->fade_elapsed / this->fade_duration, 1.0f);
+            pose.translation = glm::mix(previous.translation, pose.translation, fade_weight);
+            pose.rotation = glm::slerp(previous.rotation, pose.rotation, fade_weight);
+            pose.scale = glm::mix(previous.scale, pose.scale, fade_weight);
+            pose.any_transform = pose.any_transform || previous.any_transform;
+        }
         // Morph weights of every rig of this source: the active clip's sampled weights when it
         // animates this source (pose.weights matches the rig's target count), otherwise the
         // baked DEFAULT weights. Writing the defaults whenever the clip does not drive the
@@ -327,15 +358,27 @@ namespace deren::engine::animation {
                 // than in A separate buffer). Both regions are `rig.target_count` floats, so this is
                 // the ONLY place that has to keep them in step.
                 float* const weight_dst = active_scratch + weight_offset;
-                std::memcpy(weight_dst + rig.target_count, rig.last_weights.data(), static_cast<std::size_t>(rig.target_count) * sizeof(float));
-                std::memcpy(weight_dst, weights.data(), weights.size_bytes());
-                std::ranges::copy(weights, rig.last_weights.begin());
+                std::memcpy(weight_dst + rig.target_count, rig.last_weights.data(),
+                            static_cast<std::size_t>(rig.target_count) * sizeof(float));
+                if (this->fade_source != nullptr) {
+                    std::span<float const> const previous_weights = previous.weights.size() == rig.target_count
+                                                                        ? std::span<float const>(previous.weights)
+                                                                        : std::span<float const>(rig.default_weights);
+                    for (std::size_t i = 0; i < weights.size(); ++i) {
+                        weight_dst[i] = glm::mix(previous_weights[i], weights[i], fade_weight);
+                    }
+                    std::ranges::copy_n(weight_dst, weights.size(), rig.last_weights.begin());
+                } else {
+                    std::memcpy(weight_dst, weights.data(), weights.size_bytes());
+                    std::ranges::copy(weights, rig.last_weights.begin());
+                }
             }
         }
         if (!pose.any_transform) {
             return false; // weights-only channels don't move the node's local transform
         }
-        glm::mat4 const trs = glm::translate(glm::mat4(1.0f), pose.translation) * glm::mat4_cast(pose.rotation) * glm::scale(glm::mat4(1.0f), pose.scale);
+        glm::mat4 const trs = glm::translate(glm::mat4(1.0f), pose.translation) * glm::mat4_cast(pose.rotation) *
+                              glm::scale(glm::mat4(1.0f), pose.scale);
         bool changed = false;
         for (node_target const& target : targets) {
             if (target.node == nullptr) {
@@ -356,41 +399,54 @@ namespace deren::engine::animation {
         return changed;
     }
 
+    void controller::collect_skin_poses() {
+        std::ranges::fill(this->skin_world_cache, glm::mat4(1.0f));
+        std::ranges::fill(this->skin_relative_cache, glm::mat4(1.0f));
+        auto const collect = [this](auto&& self, deren::engine::scene_tree::scene_node const& node,
+                                    glm::mat4 const& parent_world, glm::mat4 const& parent_relative) -> void {
+            glm::mat4 const world = parent_world * node.local;
+            glm::mat4 relative(1.0f);
+            // Reset the relative transform outside the import. Primitive model matrices
+            // already include the gameplay placement above the imported skeleton.
+            if (node.import_instance == this->import_id) {
+                relative = parent_relative * node.local;
+                if (auto const it = this->skin_world_index.find(node.source_index); it != this->skin_world_index.end()) {
+                    this->skin_world_cache[it->second] = world;
+                    this->skin_relative_cache[it->second] = relative;
+                }
+            }
+            for (deren::engine::scene_tree::scene_node const& child : node.children) {
+                self(self, child, world, relative);
+            }
+        };
+        for (deren::engine::scene_tree::scene_node const& root : this->host.scene->roots) {
+            collect(collect, root, glm::mat4(1.0f), glm::mat4(1.0f));
+        }
+    }
+
     void controller::capture_bind_pose() {
         this->bind_captured = true;
         this->bind_inverse.clear();
         if (this->skin_rigs.empty()) {
             return;
         }
-        std::ranges::fill(this->skin_world_cache, glm::mat4(1.0f));
-        auto const collect = [this](auto&& self, deren::engine::scene_tree::scene_node& node, glm::mat4 const& parent_world) -> void {
-            glm::mat4 const world = parent_world * node.local;
-            if (node.import_instance == this->import_id) {
-                if (auto const it = this->skin_world_index.find(node.source_index); it != this->skin_world_index.end()) {
-                    this->skin_world_cache[it->second] = world;
-                }
-            }
-            for (deren::engine::scene_tree::scene_node& child : node.children) {
-                self(self, child, world);
-            }
-        };
-        for (deren::engine::scene_tree::scene_node& root : this->host.scene->roots) {
-            collect(collect, root, glm::mat4(1.0f));
-        }
+        this->collect_skin_poses();
         this->bind_inverse.reserve(this->skin_sources.size());
         for (skin_rig const& rig : this->skin_rigs) {
             for (std::size_t j = 0; j < rig.s.joints.size(); ++j) {
                 glm::mat4 const& ib = j < rig.s.inverse_bind.size() ? rig.s.inverse_bind[j] : glm::mat4(1.0f);
                 auto const it = this->skin_world_index.find(rig.s.joints[j]);
-                glm::mat4 const joint_world = it == this->skin_world_index.end() ? glm::mat4(1.0f) : this->skin_world_cache[it->second];
-                // inverse of the joint's BIND product (world_at_bind * inverse_bind), i.e.
-                // `inverse(ib) * inverse(world)`: it is deliberately NOT assumed to be the mesh
+                glm::mat4 const joint_pose =
+                    it == this->skin_world_index.end() ? glm::mat4(1.0f) : this->skin_relative_cache[it->second];
+                // inverse of the joint's BIND product (pose_at_bind * inverse_bind), i.e.
+                // `inverse(ib) * inverse(pose)`: it is deliberately NOT assumed to be the mesh
                 // world - a converted asset whose joints do not invert onto its mesh world would
                 // otherwise snap by that constant the moment a player takes the skin over.
-                this->bind_inverse.push_back(glm::inverse(ib) * glm::inverse(joint_world));
+                this->bind_inverse.push_back(glm::inverse(ib) * glm::inverse(joint_pose));
             }
         }
-        deren::utility::log("skinning: bind pose captured for {} joint matrix(es) ({} rig(s))", this->bind_inverse.size(), this->skin_rigs.size());
+        deren::utility::log("skinning: bind pose captured for {} joint matrix(es) ({} rig(s))", this->bind_inverse.size(),
+                            this->skin_rigs.size());
     }
 
     void controller::rebind() {
@@ -409,7 +465,8 @@ namespace deren::engine::animation {
             }
         }
         deren::utility::vessel::unordered_map<std::size_t, std::size_t> cursors;
-        auto const collect = [this, &cursors](auto&& self, deren::engine::scene_tree::scene_node& node, bool parent_outside_import) -> void {
+        auto const collect = [this, &cursors](auto&& self, deren::engine::scene_tree::scene_node& node,
+                                              bool parent_outside_import) -> void {
             if (node.import_instance == this->import_id && node.source_index != deren::engine::scene_tree::no_source_index) {
                 auto const it = this->source_nodes.find(node.source_index);
                 if (it != this->source_nodes.end()) {
@@ -450,6 +507,9 @@ namespace deren::engine::animation {
         if (this->active != nullptr) {
             if (this->playing_flag) {
                 this->time += dt_seconds * this->playback_speed;
+                if (this->fade_source != nullptr) {
+                    this->fade_elapsed += dt_seconds;
+                }
                 if (this->time >= this->duration) {
                     this->time = std::fmod(this->time, this->duration);
                 }
@@ -499,6 +559,9 @@ namespace deren::engine::animation {
                     changed = this->sample_source(source, targets) || changed;
                 }
             }
+            if (this->fade_source != nullptr && this->fade_elapsed >= this->fade_duration) {
+                this->fade_source = nullptr;
+            }
             if (changed) {
                 this->host.scene_changed(); // node.locals edited -> culling BVH must track them
             }
@@ -507,29 +570,10 @@ namespace deren::engine::animation {
         // 2. skin matrices: the joint worlds follow the locals above, so rebuild every frame
         //    [identity block | per-rig joint blocks] into the active slot's skin buffer
         if (!this->skin_rigs.empty()) {
-            // collect the world matrix of every wanted node (mesh nodes + joints) into the
-            // REUSED dense cache: skin_world_index maps a source to its cache slot (fixed after
-            // init), so this writes plain vector slots instead of building a fresh
-            // unordered_map every frame. Wanted nodes that the DFS never reaches (not in the
-            // tree) keep the identity they were filled with.
-            std::ranges::fill(this->skin_world_cache, glm::mat4(1.0f));
-            auto const collect_worlds = [this](auto&& self, deren::engine::scene_tree::scene_node& node, glm::mat4 const& parent_world) -> void {
-                glm::mat4 const world = parent_world * node.local;
-                if (node.import_instance == this->import_id) {
-                    if (auto const it = this->skin_world_index.find(node.source_index); it != this->skin_world_index.end()) {
-                        this->skin_world_cache[it->second] = world;
-                    }
-                }
-                for (deren::engine::scene_tree::scene_node& child : node.children) {
-                    self(self, child, world);
-                }
-            };
-            for (deren::engine::scene_tree::scene_node& root : this->host.scene->roots) {
-                collect_worlds(collect_worlds, root, glm::mat4(1.0f));
-            }
-            auto const world_of = [this](std::size_t const source) -> glm::mat4 {
+            this->collect_skin_poses();
+            auto const relative_of = [this](std::size_t const source) -> glm::mat4 {
                 auto const it = this->skin_world_index.find(source);
-                return it == this->skin_world_index.end() ? glm::mat4(1.0f) : this->skin_world_cache[it->second];
+                return it == this->skin_world_index.end() ? glm::mat4(1.0f) : this->skin_relative_cache[it->second];
             };
             deren::utility::vessel::vector<glm::mat4>& matrices = this->skin_matrices_scratch;
             matrices.clear();
@@ -546,9 +590,10 @@ namespace deren::engine::animation {
             for (skin_rig const& rig : this->skin_rigs) {
                 for (std::size_t j = 0; j < rig.s.joints.size(); ++j) {
                     glm::mat4 const& ib = j < rig.s.inverse_bind.size() ? rig.s.inverse_bind[j] : glm::mat4(1.0f);
-                    glm::mat4 const& bind_inverse = bind_cursor < this->bind_inverse.size() ? this->bind_inverse[bind_cursor] : glm::mat4(1.0f);
+                    glm::mat4 const& bind_inverse =
+                        bind_cursor < this->bind_inverse.size() ? this->bind_inverse[bind_cursor] : glm::mat4(1.0f);
                     ++bind_cursor;
-                    matrices.push_back(bind_inverse * world_of(rig.s.joints[j]) * ib);
+                    matrices.push_back(bind_inverse * relative_of(rig.s.joints[j]) * ib);
                 }
             }
             this->host.set_skin_matrices_active(matrices, prepends_identity_block ? 0u : this->skin_region_base);
@@ -557,9 +602,9 @@ namespace deren::engine::animation {
             this->skin_debug_valid = false;
             if (!this->skin_rigs.front().s.joints.empty()) {
                 std::size_t const last_joint = this->skin_rigs.front().s.joints.back();
-                if (this->skin_world_index.contains(last_joint)) {
+                if (auto const it = this->skin_world_index.find(last_joint); it != this->skin_world_index.end()) {
                     this->skin_debug_valid = true;
-                    this->skin_debug_translation = glm::vec3(world_of(last_joint)[0]); // world x axis
+                    this->skin_debug_translation = glm::vec3(this->skin_world_cache[it->second][0]); // world x axis
                 }
             }
         }

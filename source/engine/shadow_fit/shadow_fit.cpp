@@ -17,7 +17,9 @@ namespace deren::engine::shadow_fit {
         }
     } // namespace
 
-    deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> fit_casters(std::span<std::pair<glm::vec3, glm::vec3> const> const world_boxes, glm::vec3 const light_dir, bool& unbounded) {
+    deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>>
+    fit_casters(std::span<std::pair<glm::vec3, glm::vec3> const> const world_boxes, glm::vec3 const light_dir,
+                bool& unbounded) {
         unbounded = false;
         glm::mat4 const rotation = light_rotation_of(glm::normalize(light_dir));
         deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> boxes;
@@ -26,8 +28,7 @@ namespace deren::engine::shadow_fit {
             glm::vec3 caster_min(std::numeric_limits<float>::max());
             glm::vec3 caster_max(std::numeric_limits<float>::lowest());
             for (std::int32_t corner = 0; corner < 8; ++corner) {
-                glm::vec3 const p((corner & 1) != 0 ? world_max.x : world_min.x,
-                                  (corner & 2) != 0 ? world_max.y : world_min.y,
+                glm::vec3 const p((corner & 1) != 0 ? world_max.x : world_min.x, (corner & 2) != 0 ? world_max.y : world_min.y,
                                   (corner & 4) != 0 ? world_max.z : world_min.z);
                 glm::vec3 const ls = glm::vec3(rotation * glm::vec4(p, 1.0f));
                 caster_min = glm::min(caster_min, ls);
@@ -85,12 +86,12 @@ namespace deren::engine::shadow_fit {
         };
 
         // the scene sphere's light-space box, for the unbounded-caster fallback (used by every cascade)
-        std::pair<glm::vec3, glm::vec3> scene_sphere_ls = {glm::vec3(std::numeric_limits<float>::max()), glm::vec3(std::numeric_limits<float>::lowest())};
+        std::pair<glm::vec3, glm::vec3> scene_sphere_ls = {glm::vec3(std::numeric_limits<float>::max()),
+                                                           glm::vec3(std::numeric_limits<float>::lowest())};
         for (std::int32_t corner = 0; corner < 8; ++corner) {
-            glm::vec3 const p = params.scene_center +
-                                glm::vec3((corner & 1) != 0 ? params.scene_radius : -params.scene_radius,
-                                          (corner & 2) != 0 ? params.scene_radius : -params.scene_radius,
-                                          (corner & 4) != 0 ? params.scene_radius : -params.scene_radius);
+            glm::vec3 const p = params.scene_center + glm::vec3((corner & 1) != 0 ? params.scene_radius : -params.scene_radius,
+                                                                (corner & 2) != 0 ? params.scene_radius : -params.scene_radius,
+                                                                (corner & 4) != 0 ? params.scene_radius : -params.scene_radius);
             glm::vec3 const ls = glm::vec3(light_rotation * glm::vec4(p, 1.0f));
             scene_sphere_ls.first = glm::min(scene_sphere_ls.first, ls);
             scene_sphere_ls.second = glm::max(scene_sphere_ls.second, ls);
@@ -99,9 +100,11 @@ namespace deren::engine::shadow_fit {
         // ---- one fit per cascade ----
         float last_texel_world = 0.0f;
         for (std::uint32_t cascade = 0; cascade < cascades; ++cascade) {
-            float const boundary = cascade == 0 ? split_near : split_distance(static_cast<float>(cascade) / static_cast<float>(cascades));
+            float const boundary =
+                cascade == 0 ? split_near : split_distance(static_cast<float>(cascade) / static_cast<float>(cascades));
             float const blend = std::clamp(params.cascade_blend, 0.0f, 0.5f);
-            float const cascade_near = cascade == 0 ? split_near : std::max(split_near, boundary - std::max(boundary * blend, 1e-4f));
+            float const cascade_near =
+                cascade == 0 ? split_near : std::max(split_near, boundary - std::max(boundary * blend, 1e-4f));
             float const cascade_far = split_distance(static_cast<float>(cascade + 1) / static_cast<float>(cascades));
 
             // the camera projection restricted to THIS cascade's depth range (same x/y scaling)
@@ -170,7 +173,8 @@ namespace deren::engine::shadow_fit {
             float const cone_min_y = min_ls.y;
             float const cone_max_y = max_ls.y;
             for (auto const& [caster_min, caster_max] : params.caster_boxes) {
-                bool const overlaps_view = caster_max.x >= cone_min_x && caster_min.x <= cone_max_x && caster_max.y >= cone_min_y && caster_min.y <= cone_max_y;
+                bool const overlaps_view = caster_max.x >= cone_min_x && caster_min.x <= cone_max_x &&
+                                           caster_max.y >= cone_min_y && caster_min.y <= cone_max_y;
                 if (!overlaps_view) {
                     continue; // this caster's shadow cannot land inside this cascade
                 }
@@ -182,11 +186,9 @@ namespace deren::engine::shadow_fit {
                 // let one big floor slab inflate the box to the whole scene; leaving z alone clipped the
                 // caster and leaked the sun through it.
                 min_ls = glm::min(min_ls, glm::vec3(std::clamp(caster_min.x, cone_min_x, cone_max_x),
-                                                    std::clamp(caster_min.y, cone_min_y, cone_max_y),
-                                                    caster_min.z));
+                                                    std::clamp(caster_min.y, cone_min_y, cone_max_y), caster_min.z));
                 max_ls = glm::max(max_ls, glm::vec3(std::clamp(caster_max.x, cone_min_x, cone_max_x),
-                                                    std::clamp(caster_max.y, cone_min_y, cone_max_y),
-                                                    caster_max.z));
+                                                    std::clamp(caster_max.y, cone_min_y, cone_max_y), caster_max.z));
             }
             if (params.unbounded_caster) {
                 // A caster we cannot bound can be anywhere in the scene, so the only sound bound is
@@ -246,17 +248,11 @@ namespace deren::engine::shadow_fit {
         result.valid = true;
 
         if (params.log_summary) {
-            deren::utility::log("shadow cascades: {} over the view range [{:.2f}, {:.2f}] (splits {:.2f}/{:.2f}/{:.2f}), texel world sizes {:.4f}/{:.4f}/{:.4f}/{:.4f}",
-                                cascades,
-                                split_near,
-                                split_far,
-                                result.cascade_splits[0],
-                                result.cascade_splits[1],
-                                result.cascade_splits[2],
-                                result.cascade_texel_world[0],
-                                result.cascade_texel_world[1],
-                                result.cascade_texel_world[2],
-                                result.cascade_texel_world[3]);
+            deren::utility::log("shadow cascades: {} over the view range [{:.2f}, {:.2f}] (splits {:.2f}/{:.2f}/{:.2f}), texel "
+                                "world sizes {:.4f}/{:.4f}/{:.4f}/{:.4f}",
+                                cascades, split_near, split_far, result.cascade_splits[0], result.cascade_splits[1],
+                                result.cascade_splits[2], result.cascade_texel_world[0], result.cascade_texel_world[1],
+                                result.cascade_texel_world[2], result.cascade_texel_world[3]);
         }
         return result;
     }

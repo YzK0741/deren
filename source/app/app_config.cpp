@@ -22,16 +22,15 @@ namespace deren::app {
     namespace {
         void require_existing_path(std::string_view const path, std::string_view label, bool const directory) {
             std::filesystem::path const fs_path(path);
-            std::error_code ec;
-            bool const exists = directory ? std::filesystem::is_directory(fs_path, ec) : std::filesystem::is_regular_file(fs_path, ec);
-            if (exists) {
+            if (std::error_code ec;
+                directory ? std::filesystem::is_directory(fs_path, ec) : std::filesystem::is_regular_file(fs_path, ec)) {
                 return;
             }
             std::error_code cwd_error;
             std::string const cwd = std::filesystem::current_path(cwd_error).string();
-            deren::utility::panic(std::source_location::current(),
-                                  "{} '{}' does not exist (working directory '{}'). Check the config file or pass a valid path.",
-                                  label, path, cwd);
+            utility::panic(std::source_location::current(),
+                           "{} '{}' does not exist (working directory '{}'). Check the config file or pass a valid path.",
+                           label, path, cwd);
         }
 
         void require_existing_directory(std::string_view const path, std::string_view label) {
@@ -80,14 +79,15 @@ namespace deren::app {
     }
 
     // Read a single shader SPIR-V file and print info; panic on failure
-    void load_shader(std::filesystem::path const& dir, std::string_view const file_name, deren::utility::vessel::vector<std::uint8_t>& out) {
+    void load_shader(std::filesystem::path const& dir, std::string_view const file_name,
+                     deren::utility::vessel::vector<std::uint8_t>& out) {
         std::filesystem::path const path = dir / file_name;
         constexpr std::uintmax_t max_shader_bytes = 64ull * 1024 * 1024;
         auto data = deren::utility::read_binary_to_vector(path, max_shader_bytes);
         if (!data) {
-            deren::utility::panic(std::source_location::current(), "cannot read shader file '{}' ({}; cause {}: {})", path.string(),
-                                  deren::utility::file_error_name(data.error().code), data.error().cause.category().name(),
-                                  data.error().cause.value());
+            deren::utility::panic(std::source_location::current(), "cannot read shader file '{}' ({}; cause {}: {})",
+                                  path.string(), deren::utility::file_error_name(data.error().code),
+                                  data.error().cause.category().name(), data.error().cause.value());
         }
         out = std::move(*data);
         deren::utility::log("loaded shader: {} ({} bytes)", path.string(), out.size());
@@ -100,21 +100,20 @@ namespace deren::app {
         // build's shader step. Checking this before the cwd walk is what makes a build-tree run load
         // the SPIR-V its build just compiled instead of resolving `source/shaders/` upward into the source
         // tree - the stale-binary trap the build no longer commits a fallback for.
-        std::filesystem::path const exe_dir = deren::utility::executable_directory();
-        if (!exe_dir.empty()) {
-            std::filesystem::path const candidate = exe_dir / "shaders";
-            if (std::filesystem::is_regular_file(candidate / "pbr.mesh.spv")) {
+        if (std::filesystem::path const exe_dir = utility::executable_directory(); !exe_dir.empty()) {
+            if (std::filesystem::path candidate = exe_dir / "shaders";
+                std::filesystem::is_regular_file(candidate / "pbr.mesh.spv")) {
                 return candidate;
             }
         }
         std::filesystem::path current = std::filesystem::current_path();
         for (std::int32_t depth = 0; depth < 4; ++depth) {
-            std::filesystem::path candidate = current / "shaders";
             // The SAME probe as the executable-relative check above, deliberately: a directory named
             // `shaders` that holds no compiled SPIR-V (the source tree's, since the build writes
             // the .spv into the build tree) is not the answer this function is looking for - returning
             // it only moves the failure into a much less clear "cannot open shader file" panic.
-            if (std::filesystem::is_regular_file(candidate / "pbr.mesh.spv")) {
+            if (std::filesystem::path candidate = current / "shaders";
+                std::filesystem::is_regular_file(candidate / "pbr.mesh.spv")) {
                 return candidate;
             }
             std::filesystem::path const parent = current.parent_path();

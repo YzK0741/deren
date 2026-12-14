@@ -99,14 +99,7 @@ int main() {
 
     // Push bytes are copied; partial overlaps must preserve the earlier non-overwritten bytes.
     std::array bytes{
-        std::byte{1},
-        std::byte{2},
-        std::byte{3},
-        std::byte{4},
-        std::byte{5},
-        std::byte{6},
-        std::byte{7},
-        std::byte{8},
+        std::byte{1}, std::byte{2}, std::byte{3}, std::byte{4}, std::byte{5}, std::byte{6}, std::byte{7}, std::byte{8},
     };
     stream.append<rec::operation_kind::push>({0}, bytes);
     bytes.fill(std::byte{9});
@@ -180,7 +173,10 @@ int main() {
     CHECK(selection[0] == next_selection[0] && selection[1] == next_selection[1]);
     // Deterministic generated streams compare consumer observations, not optimizer internals.
     std::uint32_t random = 1234567;
-    auto next = [&]() { random = random * 1664525u + 1013904223u; return random; };
+    auto next = [&]() {
+        random = random * 1664525u + 1013904223u;
+        return random;
+    };
     for (unsigned trial = 0; trial < 256; ++trial) {
         stream.clear();
         for (unsigned i = 0; i < 96; ++i) {

@@ -91,7 +91,8 @@ namespace deren::engine::pass {
         std::span<std::uint8_t const> const miss = fetch(miss_name);
         std::span<std::uint8_t const> const any_hit = fetch(any_hit_name);
         if (raygen.empty() || closest_hit.empty() || miss.empty() || any_hit.empty()) {
-            deren::utility::log("ray-traced shadows unavailable: the parent has not registered all of {}, {}, {} and {}", raygen_name, closest_hit_name, miss_name, any_hit_name);
+            deren::utility::log("ray-traced shadows unavailable: the parent has not registered all of {}, {}, {} and {}",
+                                raygen_name, closest_hit_name, miss_name, any_hit_name);
             return;
         }
         // Everything this pass reads is a heap slot the shaders name themselves (the scene buffers, the
@@ -113,7 +114,8 @@ namespace deren::engine::pass {
         std::uint32_t const handle_alignment = context.ray_tracing_properties.handle_alignment;
         std::uint32_t const base_alignment = context.ray_tracing_properties.base_alignment;
         if (handle_size == 0 || handle_alignment == 0 || base_alignment == 0 || context.create_upload_buffer == nullptr) {
-            deren::utility::log("ray-traced shadows unavailable: this device published no shader binding table numbers to build one against");
+            deren::utility::log(
+                "ray-traced shadows unavailable: this device published no shader binding table numbers to build one against");
             this->release_contract();
             return;
         }
@@ -122,7 +124,8 @@ namespace deren::engine::pass {
         deren::utility::vessel::vector<std::uint8_t> handles(static_cast<std::size_t>(group_count) * handle_size);
         // THE SBT QUERY, through the basis (abi 22): `out.size()` is the query's dataSize, and the pipeline is
         // the CONTRACT object the backend turns into its native handle - so this file names neither.
-        if (!pass::shader_group_handles(context.face, *this->pass_pipeline->contract, 0, group_count, std::span<std::uint8_t>(handles))) {
+        if (!pass::shader_group_handles(context.face, *this->pass_pipeline->contract, 0, group_count,
+                                        std::span<std::uint8_t>(handles))) {
             deren::utility::log("ray-traced shadows unavailable: the shader group handles could not be read back");
             this->release_contract();
             return;
@@ -133,31 +136,35 @@ namespace deren::engine::pass {
         // (raygen, miss, hit), so `handles[group]` lands in region `group`.
         deren::utility::vessel::vector<std::uint8_t> table(static_cast<std::size_t>(group_count) * region_size, 0);
         for (std::uint32_t group = 0; group < group_count; ++group) {
-            std::memcpy(table.data() + static_cast<std::size_t>(group) * region_size, handles.data() + static_cast<std::size_t>(group) * handle_size, handle_size);
+            std::memcpy(table.data() + static_cast<std::size_t>(group) * region_size,
+                        handles.data() + static_cast<std::size_t>(group) * handle_size, handle_size);
         }
         std::uint64_t address = 0;
         // THE TABLE IS BUILT THROUGH THE CONTRACT NOW (abi 24): the hook takes the contract's `buffer_flags`
         // (a shader binding table asks for `shader_binding_table`), answers the contract handle the RENDERER keeps
         // valid, and writes the device address through the out-parameter - so this file names no Vulkan type for
         // any of it, which is why it no longer includes a Vulkan header at all.
-        deren::promise::rhi::buffer* const table_buffer = context.create_upload_buffer(context.parent, table.data(), static_cast<std::uint64_t>(table.size()),
-                                                                                       deren::promise::rhi::buffer_flags{
-                                                                                           deren::promise::rhi::to_bits(
-                                                                                               deren::promise::rhi::buffer_flag::shader_binding_table),
-                                                                                       },
-                                                                                       &address);
+        deren::promise::rhi::buffer* const table_buffer = context.create_upload_buffer(
+            context.parent, table.data(), static_cast<std::uint64_t>(table.size()),
+            deren::promise::rhi::buffer_flags{
+                deren::promise::rhi::to_bits(deren::promise::rhi::buffer_flag::shader_binding_table),
+            },
+            &address);
         if (table_buffer == nullptr || address == 0) {
             deren::utility::log("ray-traced shadows unavailable: the shader binding table buffer could not be created");
             this->release_contract();
             return;
         }
-        auto const region = [region_size](std::uint64_t const at) { return rhi::shader_binding_table_region{.address = at, .size = region_size, .stride = region_size}; };
+        auto const region = [region_size](std::uint64_t const at) {
+            return rhi::shader_binding_table_region{.address = at, .size = region_size, .stride = region_size};
+        };
         this->raygen_region = region(address);
         this->miss_region = region(address + region_size);
         this->hit_region = region(address + static_cast<std::uint64_t>(2u) * region_size);
         // The line the runtime used to log when it built this pipeline: a pass that says what it built is what
         // makes a missing one visible in the startup log rather than in a frame that looks merely shadowless.
-        deren::utility::log("SUCCESS: ray-traced sun shadow pipeline created (raygen + miss + closest hit + any hit, one ray per pixel, terminated on first hit)");
+        deren::utility::log("SUCCESS: ray-traced sun shadow pipeline created (raygen + miss + closest hit + any hit, one ray "
+                            "per pixel, terminated on first hit)");
     }
 
     void rt_shadow_pass::on_swapchain_recreated(pass_host const&) {
@@ -192,10 +199,13 @@ namespace deren::engine::pass {
         // compute form got from its dispatch and its bounds check. The launch itself is the pass's wrapper: the
         // contract buffer in, the native entry point out of the escape (see `trace_rays` above), and the REGIONS
         // are the contract's type now (see the members).
-        io.list->trace_rays(this->raygen_region, this->miss_region, this->hit_region, this->callable_region, io.extent.width, io.extent.height, 1);
+        io.list->trace_rays(this->raygen_region, this->miss_region, this->hit_region, this->callable_region, io.extent.width,
+                            io.extent.height, 1);
         if (!this->logged) {
             this->logged = true;
-            deren::utility::log("ray-traced shadows: tracing {}x{} rays per frame through the ray-tracing pipeline (one per pixel, terminated on the first hit)", io.extent.width, io.extent.height);
+            deren::utility::log("ray-traced shadows: tracing {}x{} rays per frame through the ray-tracing pipeline (one per "
+                                "pixel, terminated on the first hit)",
+                                io.extent.width, io.extent.height);
         }
         return rhi::error::ok;
     }

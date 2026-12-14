@@ -213,8 +213,9 @@ namespace {
             }
             bool const cpu_visible = p->visibility == gs::projection_visibility::visible;
             CHECK_MSG(cpu_visible == item.visible, item.what);
-            CHECK_MSG(cpu_visible == shader_plane_drawn(c.view_projection, glm::mat4{1}, g),
-                      (deren::utility::vessel::string("the reference and the shader's plane test disagree: ") + item.what).c_str());
+            CHECK_MSG(
+                cpu_visible == shader_plane_drawn(c.view_projection, glm::mat4{1}, g),
+                (deren::utility::vessel::string("the reference and the shader's plane test disagree: ") + item.what).c_str());
         }
     }
 
@@ -276,7 +277,8 @@ namespace {
         covariance[1][1] = 0.04;
         covariance[2][2] = 0.01;
         auto expected_center = pixel(center);
-        CHECK(near(projected->center_pixel.x, static_cast<float>(expected_center.x)) && near(projected->center_pixel.y, static_cast<float>(expected_center.y)));
+        CHECK(near(projected->center_pixel.x, static_cast<float>(expected_center.x)) &&
+              near(projected->center_pixel.y, static_cast<float>(expected_center.y)));
         CHECK(near(projected->covariance.x, static_cast<float>(glm::dot(jx, covariance * jx) + 0.3)));
         CHECK(near(projected->covariance.y, static_cast<float>(glm::dot(jx, covariance * jy))));
         CHECK(near(projected->covariance.z, static_cast<float>(glm::dot(jy, covariance * jy) + 0.3)));
@@ -348,7 +350,9 @@ namespace {
 namespace {
     deren::gaussian::asset raster_source() {
         deren::gaussian::asset a;
-        for (auto const& center : {deren::utility::vessel::array<float, 3>{0, 0, -1}, deren::utility::vessel::array<float, 3>{0, 0, -3}, deren::utility::vessel::array<float, 3>{0, 0, -0.15f}, deren::utility::vessel::array<float, 3>{10, 0, -2}}) {
+        for (auto const& center :
+             {deren::utility::vessel::array<float, 3>{0, 0, -1}, deren::utility::vessel::array<float, 3>{0, 0, -3},
+              deren::utility::vessel::array<float, 3>{0, 0, -0.15f}, deren::utility::vessel::array<float, 3>{10, 0, -2}}) {
             deren::gaussian::particle p;
             p.center = center;
             p.scale = {0.05f, 0.05f, 0.05f};
@@ -358,8 +362,7 @@ namespace {
         }
         return a;
     }
-    template <typename Frame>
-    void check_frame_storage(Frame const& frame) {
+    template <typename Frame> void check_frame_storage(Frame const& frame) {
         if constexpr (requires { frame.resources(); }) {
             namespace rr = deren::engine::render_resource;
             CHECK(frame.resources().size() == 2);
@@ -369,15 +372,16 @@ namespace {
             if (instances && references) {
                 CHECK(instances->description.life == rr::instances::lifetime::frame_slot);
                 CHECK(references->description.scope == rr::resource_scope::device_wide);
-                CHECK(std::memcmp(instances->objects[0].buffer->mapped().data(), frame.instances().data(), frame.instances().size_bytes()) == 0);
-                CHECK(std::memcmp(references->objects[0].buffer->mapped().data(), frame.references().data(), frame.references().size_bytes()) == 0);
+                CHECK(std::memcmp(instances->objects[0].buffer->mapped().data(), frame.instances().data(),
+                                  frame.instances().size_bytes()) == 0);
+                CHECK(std::memcmp(references->objects[0].buffer->mapped().data(), frame.references().data(),
+                                  frame.references().size_bytes()) == 0);
             }
         } else {
             CHECK_MSG(false, "CPU raster uploads must be registered in a passchain snapshot");
         }
     }
-    template <typename core_type>
-    rhi::shared_object<rhi::api_core> test_device_root(core_type& core) {
+    template <typename core_type> rhi::shared_object<rhi::api_core> test_device_root(core_type& core) {
         return rhi::shared_object<rhi::api_core>{std::shared_ptr<core_type>(&core, [](core_type*) {})};
     }
     /// the descriptor heap run_raster_probe asks for before it runs any case.
@@ -405,8 +409,8 @@ namespace {
             return rhi::error::ok;
         }
     };
-    /// the fixture PLUS the descriptor heap the probe requires: together with a core that outlives the probe this is what lets a probe
-    /// run reach its first real case instead of stopping at the setup checks.
+    /// the fixture PLUS the descriptor heap the probe requires: together with a core that outlives the probe this is what lets
+    /// a probe run reach its first real case instead of stopping at the setup checks.
     struct heap_probe_core : raster_probe_core {
         probe_heap heap;
         [[nodiscard]] rhi::extension* query_extension(rhi::extension_kind kind) noexcept override {
@@ -421,11 +425,14 @@ namespace {
         if (!asset) {
             return;
         }
-        auto prepare = [&](auto const& items, auto const& camera_value, gs::foundation_limits limits = {}, gs::raster_frame* reuse = nullptr) {
+        auto prepare = [&](auto const& items, auto const& camera_value, gs::foundation_limits limits = {},
+                           gs::raster_frame* reuse = nullptr) {
             return gs::prepare_raster_frame(probe, items, camera_value, limits, reuse, access);
         };
         CHECK(probe.calls == 2);
-        deren::utility::vessel::array<gs::raster_instance, 2> items = {gs::raster_instance{*asset, glm::mat4{1}, 20}, gs::raster_instance{*asset, glm::translate(glm::mat4{1}, glm::vec3{0, 0, -1}), 10}};
+        deren::utility::vessel::array<gs::raster_instance, 2> items = {
+            gs::raster_instance{*asset, glm::mat4{1}, 20},
+            gs::raster_instance{*asset, glm::translate(glm::mat4{1}, glm::vec3{0, 0, -1}), 10}};
         auto frame = prepare(items, camera());
         CHECK(frame);
         if (!frame) {
@@ -494,7 +501,8 @@ namespace {
         std::weak_ptr<raster_probe_core> root = accessed;
         auto asset = gs::make_raster_asset(*accessed, raster_source(), {}, accessed);
         deren::utility::vessel::array<gs::raster_instance, 1> one{gs::raster_instance{*asset, glm::mat4{1}, 1}};
-        auto frame = gs::prepare_raster_frame(*accessed, one, camera(), {}, nullptr, rhi::shared_object<rhi::api_core>{accessed});
+        auto frame =
+            gs::prepare_raster_frame(*accessed, one, camera(), {}, nullptr, rhi::shared_object<rhi::api_core>{accessed});
         CHECK(frame);
         if (!frame) {
             return;
@@ -502,20 +510,30 @@ namespace {
         auto* reuse = const_cast<gs::raster_frame*>(frame->get());
         auto old = reuse->resources();
         auto push = reuse->params();
-        auto references = deren::utility::vessel::vector<gs::draw_reference>{reuse->references().begin(), reuse->references().end()};
+        auto references =
+            deren::utility::vessel::vector<gs::draw_reference>{reuse->references().begin(), reuse->references().end()};
         deren::utility::vessel::array<gs::raster_instance, 2> growth{one[0], gs::raster_instance{*asset, glm::mat4{1}, 2}};
         accessed->address.zero_at = accessed->calls + 1;
         auto failed = gs::prepare_raster_frame(*accessed, growth, camera(), {}, reuse, accessed);
         CHECK(!failed && failed.error().code == gs::error_code::invalid_address);
         CHECK(reuse->resources().same(old));
-        CHECK(reuse->params().visible_count == push.visible_count && reuse->params().references_address == push.references_address);
-        CHECK(reuse->references().size() == references.size() && std::memcmp(reuse->references().data(), references.data(), references.size() * sizeof(gs::draw_reference)) == 0);
-        CHECK(std::memcmp(old.find(deren::engine::render_resource::resource_id::gaussian_references)->objects[0].buffer->mapped().data(), references.data(), references.size() * sizeof(gs::draw_reference)) == 0);
+        CHECK(reuse->params().visible_count == push.visible_count &&
+              reuse->params().references_address == push.references_address);
+        CHECK(reuse->references().size() == references.size() &&
+              std::memcmp(reuse->references().data(), references.data(), references.size() * sizeof(gs::draw_reference)) == 0);
+        CHECK(
+            std::memcmp(
+                old.find(deren::engine::render_resource::resource_id::gaussian_references)->objects[0].buffer->mapped().data(),
+                references.data(), references.size() * sizeof(gs::draw_reference)) == 0);
         accessed->address.zero_at = 0;
         auto grown = gs::prepare_raster_frame(*accessed, growth, camera(), {}, reuse, accessed);
         CHECK(grown && grown->get() == reuse && !reuse->resources().same(old));
         check_frame_storage(*reuse);
-        CHECK(old.find(deren::engine::render_resource::resource_id::gaussian_references)->objects[0].buffer->size() < reuse->resources().find(deren::engine::render_resource::resource_id::gaussian_references)->objects[0].buffer->size());
+        CHECK(old.find(deren::engine::render_resource::resource_id::gaussian_references)->objects[0].buffer->size() <
+              reuse->resources()
+                  .find(deren::engine::render_resource::resource_id::gaussian_references)
+                  ->objects[0]
+                  .buffer->size());
         auto tracked = reuse->resources();
         one = {};
         growth = {};
@@ -539,7 +557,8 @@ namespace {
         }
         auto* reuse = const_cast<gs::raster_frame*>(frame->get());
         auto old = reuse->resources();
-        auto promoted = gs::prepare_raster_frame(*accessed, one, camera(), {}, reuse, rhi::shared_object<rhi::api_core>{accessed});
+        auto promoted =
+            gs::prepare_raster_frame(*accessed, one, camera(), {}, reuse, rhi::shared_object<rhi::api_core>{accessed});
         CHECK(promoted && promoted->get() == reuse && reuse->resources().same(old));
         raster_probe_core other;
         auto foreign = gs::prepare_raster_frame(other, one, camera(), {}, reuse);
@@ -590,7 +609,14 @@ namespace {
         auto access = test_device_root(core);
         pass::gaussian_splatting_pass p;
         deren::utility::vessel::array<std::uint8_t, 4> shader = {3, 2, 35, 7};
-        pass::pass_context context{.face = &core, .shader = [](void* parent, std::string_view) { return std::span<std::uint8_t const>{*static_cast<deren::utility::vessel::array<std::uint8_t, 4>*>(parent)}; }, .depth_format = rhi::image_format::depth, .parent = &shader};
+        pass::pass_context context{.face = &core,
+                                   .shader =
+                                       [](void* parent, std::string_view) {
+                                           return std::span<std::uint8_t const>{
+                                               *static_cast<deren::utility::vessel::array<std::uint8_t, 4>*>(parent)};
+                                       },
+                                   .depth_format = rhi::image_format::depth,
+                                   .parent = &shader};
         p.create(context);
         CHECK(p.ready());
         CHECK(core.first_stage == rhi::shader_stage::vertex);
@@ -614,8 +640,10 @@ namespace {
         pass::resolved_io io;
         io.list = &commands;
         io.extent = {200, 200};
-        io.target_storage[0] = {.image_handle = reinterpret_cast<rhi::image*>(std::uintptr_t{1}), .view_handle = reinterpret_cast<rhi::image_view*>(std::uintptr_t{2})};
-        io.target_storage[1] = {.image_handle = reinterpret_cast<rhi::image*>(std::uintptr_t{3}), .view_handle = reinterpret_cast<rhi::image_view*>(std::uintptr_t{4})};
+        io.target_storage[0] = {.image_handle = reinterpret_cast<rhi::image*>(std::uintptr_t{1}),
+                                .view_handle = reinterpret_cast<rhi::image_view*>(std::uintptr_t{2})};
+        io.target_storage[1] = {.image_handle = reinterpret_cast<rhi::image*>(std::uintptr_t{3}),
+                                .view_handle = reinterpret_cast<rhi::image_view*>(std::uintptr_t{4})};
         io.targets = std::span{io.target_storage}.first(2);
         io.push_block = {&push, push_frame};
         p.record(io);
@@ -700,7 +728,8 @@ int main() {
     // PROVIDING THAT CORE IS WHAT CARRIES THE PROBE INTO A REAL CASE: the asset and the frame are prepared (the fixture
     // allocates their buffers) before the target image, which this fixture does not create, refuses the readback.
     heap_probe_core reachable_probe;
-    auto reachable = gs::run_raster_probe(reachable_probe, dummy_shader, dummy_shader, {}, false, test_device_root(reachable_probe));
+    auto reachable =
+        gs::run_raster_probe(reachable_probe, dummy_shader, dummy_shader, {}, false, test_device_root(reachable_probe));
     CHECK(!reachable && reachable.error().code == gs::error_code::allocation_failure);
     CHECK(reachable_probe.calls > 0);
     return deren::vk_test::finish("gaussian_raster");

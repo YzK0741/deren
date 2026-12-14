@@ -6,8 +6,7 @@ export import deren.utility.shared;
 export namespace deren::engine::render_graph {
     inline constexpr std::uint32_t invalid_index = std::numeric_limits<std::uint32_t>::max();
     class builder;
-    template <typename Tag>
-    class basic_ref {
+    template <typename Tag> class basic_ref {
         friend class builder;
         std::uint64_t incarnation_ = 0;
         std::uint32_t index_ = invalid_index;
@@ -36,20 +35,10 @@ export namespace deren::engine::render_graph {
         std::uint64_t device = 0, object = 0;
         bool operator==(resource_identity const&) const noexcept = default;
     };
-    enum class resource_kind { texture,
-                               buffer };
-    enum class initial_contents { undefined,
-                                  defined };
-    enum class content_access { read,
-                                discard_write,
-                                preserve_write,
-                                read_write,
-                                invalidate };
-    enum class texture_aspect : std::uint32_t { none = 0,
-                                                color = 1,
-                                                depth = 2,
-                                                stencil = 4,
-                                                all = 0xffffffffU };
+    enum class resource_kind { texture, buffer };
+    enum class initial_contents { undefined, defined };
+    enum class content_access { read, discard_write, preserve_write, read_write, invalidate };
+    enum class texture_aspect : std::uint32_t { none = 0, color = 1, depth = 2, stencil = 4, all = 0xffffffffU };
     constexpr texture_aspect operator|(texture_aspect a, texture_aspect b) noexcept {
         return static_cast<texture_aspect>(static_cast<std::uint32_t>(a) | static_cast<std::uint32_t>(b));
     }
@@ -76,57 +65,61 @@ export namespace deren::engine::render_graph {
         bool operator==(buffer_range const&) const noexcept = default;
     };
     using resource_range = std::variant<texture_range, buffer_range>;
-    enum class pipeline_stage : std::uint32_t { none = 0,
-                                                vertex_shader = 1,
-                                                fragment_shader = 2,
-                                                compute_shader = 4,
-                                                color_output = 8,
-                                                depth_stencil = 16,
-                                                transfer = 32,
-                                                vertex_input = 64,
-                                                draw_indirect = 128,
-                                                task_shader = 256,
-                                                mesh_shader = 512,
-                                                /// RT stage 1: a traceRays LAUNCH's stages. A ray query inside a compute
-                                                /// shader names `compute_shader`; this value names the ray-tracing
-                                                /// pipeline stages, which is what the RT shadow pass writes its
-                                                /// visibility image from.
-                                                ray_tracing = 1024 };
+    enum class pipeline_stage : std::uint32_t {
+        none = 0,
+        vertex_shader = 1,
+        fragment_shader = 2,
+        compute_shader = 4,
+        color_output = 8,
+        depth_stencil = 16,
+        transfer = 32,
+        vertex_input = 64,
+        draw_indirect = 128,
+        task_shader = 256,
+        mesh_shader = 512,
+        /// RT stage 1: a traceRays LAUNCH's stages. A ray query inside a compute
+        /// shader names `compute_shader`; this value names the ray-tracing
+        /// pipeline stages, which is what the RT shadow pass writes its
+        /// visibility image from.
+        ray_tracing = 1024
+    };
     constexpr pipeline_stage operator|(pipeline_stage a, pipeline_stage b) noexcept {
         return static_cast<pipeline_stage>(static_cast<std::uint32_t>(a) | static_cast<std::uint32_t>(b));
     }
     constexpr pipeline_stage operator&(pipeline_stage a, pipeline_stage b) noexcept {
         return static_cast<pipeline_stage>(static_cast<std::uint32_t>(a) & static_cast<std::uint32_t>(b));
     }
-    enum class memory_access : std::uint32_t { none = 0,
-                                               read = 1,
-                                               write = 2 };
+    enum class memory_access : std::uint32_t { none = 0, read = 1, write = 2 };
     constexpr memory_access operator|(memory_access a, memory_access b) noexcept {
         return static_cast<memory_access>(static_cast<std::uint32_t>(a) | static_cast<std::uint32_t>(b));
     }
-    enum class resource_usage { unspecified,
-                                sampled,
-                                storage,
-                                color_attachment,
-                                depth_stencil_attachment,
-                                depth_stencil_read,
-                                transfer_source,
-                                transfer_destination,
-                                uniform_buffer,
-                                vertex_buffer,
-                                index_buffer,
-                                indirect_buffer,
-                                present };
+    enum class resource_usage {
+        unspecified,
+        sampled,
+        storage,
+        color_attachment,
+        depth_stencil_attachment,
+        depth_stencil_read,
+        transfer_source,
+        transfer_destination,
+        uniform_buffer,
+        vertex_buffer,
+        index_buffer,
+        indirect_buffer,
+        present
+    };
     // Abstract usage/layout semantics. Backend lowering may use different native layouts.
-    enum class resource_layout { undefined,
-                                 general,
-                                 shader_read_only,
-                                 color_attachment,
-                                 depth_stencil_attachment,
-                                 depth_stencil_read_only,
-                                 transfer_source,
-                                 transfer_destination,
-                                 present };
+    enum class resource_layout {
+        undefined,
+        general,
+        shader_read_only,
+        color_attachment,
+        depth_stencil_attachment,
+        depth_stencil_read_only,
+        transfer_source,
+        transfer_destination,
+        present
+    };
     struct access_scope {
         resource_usage usage = resource_usage::unspecified;
         pipeline_stage stages = pipeline_stage::none;
@@ -174,22 +167,24 @@ export namespace deren::engine::render_graph {
     struct compile_options {
         bool synchronization = false;
     };
-    enum class error_code { invalid_identity,
-                            foreign_ref,
-                            invalid_ref,
-                            conflicting_import,
-                            conflicting_access,
-                            undefined_read,
-                            undefined_export,
-                            cycle,
-                            frozen_builder,
-                            capacity_exceeded,
-                            invalid_shape,
-                            invalid_range,
-                            invalid_scope,
-                            missing_scope,
-                            missing_initial_state,
-                            unsupported_access };
+    enum class error_code {
+        invalid_identity,
+        foreign_ref,
+        invalid_ref,
+        conflicting_import,
+        conflicting_access,
+        undefined_read,
+        undefined_export,
+        cycle,
+        frozen_builder,
+        capacity_exceeded,
+        invalid_shape,
+        invalid_range,
+        invalid_scope,
+        missing_scope,
+        missing_initial_state,
+        unsupported_access
+    };
     struct graph_error {
         error_code code;
         std::uint32_t pass = invalid_index, resource = invalid_index;
@@ -225,10 +220,8 @@ export namespace deren::engine::render_graph {
         friend class builder;
         std::shared_ptr<void const> value_;
         void const* type_ = nullptr;
-        template <typename T>
-        inline static std::uint8_t type_key = 0;
-        template <typename T>
-        static parameter_snapshot make(T value) {
+        template <typename T> inline static std::uint8_t type_key = 0;
+        template <typename T> static parameter_snapshot make(T value) {
             parameter_snapshot result;
             result.value_ = std::allocate_shared<T const>(deren::utility::memory::allocator<T const>{}, std::move(value));
             result.type_ = &type_key<T>;
@@ -252,12 +245,7 @@ export namespace deren::engine::render_graph {
         bool side_effect = false, live = false;
         parameter_snapshot parameters = {};
     };
-    enum class dependency_reason { value,
-                                   raw,
-                                   war,
-                                   waw,
-                                   explicit_order,
-                                   state_transition };
+    enum class dependency_reason { value, raw, war, waw, explicit_order, state_transition };
     struct dependency {
         std::uint32_t from, to, resource;
         dependency_reason reason;

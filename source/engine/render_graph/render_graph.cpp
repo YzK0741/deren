@@ -33,13 +33,24 @@ namespace deren::engine::render_graph {
         : incarnation(allocate_incarnation()) {
     }
     graph_error builder::error(error_code code, std::uint32_t pass, std::uint32_t resource) const {
-        return {code, pass, resource, pass < passes.size() ? passes[pass].name : vessel::string{}, resource < resources.size() ? resources[resource].name : vessel::string{}, std::nullopt};
+        return {code,
+                pass,
+                resource,
+                pass < passes.size() ? passes[pass].name : vessel::string{},
+                resource < resources.size() ? resources[resource].name : vessel::string{},
+                std::nullopt};
     }
-    std::expected<std::uint32_t, graph_error> builder::import(resource_identity id, initial_contents contents, std::string_view name, resource_kind kind, resource_shape shape, std::optional<resource_state> state) {
+    std::expected<std::uint32_t, graph_error> builder::import(resource_identity id, initial_contents contents,
+                                                              std::string_view name, resource_kind kind, resource_shape shape,
+                                                              std::optional<resource_state> state) {
         if (frozen) {
             return std::unexpected(error(error_code::frozen_builder));
         }
-        auto invalid = [&](error_code code) {auto diagnostic=error(code);diagnostic.resource_name=name;return std::unexpected(std::move(diagnostic)); };
+        auto invalid = [&](error_code code) {
+            auto diagnostic = error(code);
+            diagnostic.resource_name = name;
+            return std::unexpected(std::move(diagnostic));
+        };
         if (!id.device || !id.object) {
             return invalid(error_code::invalid_identity);
         }
@@ -54,7 +65,8 @@ namespace deren::engine::render_graph {
         }
         if (auto found = identities.find(id); found != identities.end()) {
             auto index = found->second;
-            if (resources[index].kind != kind || resources[index].initial != contents || resources[index].shape != shape || resources[index].initial_state != state) {
+            if (resources[index].kind != kind || resources[index].initial != contents || resources[index].shape != shape ||
+                resources[index].initial_state != state) {
                 return std::unexpected(error(error_code::conflicting_import, invalid_index, index));
             }
             return index;
@@ -75,21 +87,26 @@ namespace deren::engine::render_graph {
         identities.emplace(id, index);
         return index;
     }
-    std::expected<texture_ref, graph_error> builder::import_texture(resource_identity id, initial_contents contents, std::string_view name, texture_shape shape, std::optional<resource_state> state) {
+    std::expected<texture_ref, graph_error> builder::import_texture(resource_identity id, initial_contents contents,
+                                                                    std::string_view name, texture_shape shape,
+                                                                    std::optional<resource_state> state) {
         auto result = import(id, contents, name, resource_kind::texture, shape, state);
         if (!result) {
             return std::unexpected(result.error());
         }
         return texture_ref{incarnation, *result};
     }
-    std::expected<buffer_ref, graph_error> builder::import_buffer(resource_identity id, initial_contents contents, std::string_view name, buffer_shape shape, std::optional<resource_state> state) {
+    std::expected<buffer_ref, graph_error> builder::import_buffer(resource_identity id, initial_contents contents,
+                                                                  std::string_view name, buffer_shape shape,
+                                                                  std::optional<resource_state> state) {
         auto result = import(id, contents, name, resource_kind::buffer, shape, state);
         if (!result) {
             return std::unexpected(result.error());
         }
         return buffer_ref{incarnation, *result};
     }
-    std::expected<pass_ref, graph_error> builder::add_pass(std::string_view name, std::span<resource_access const> accesses, pass_options options) {
+    std::expected<pass_ref, graph_error> builder::add_pass(std::string_view name, std::span<resource_access const> accesses,
+                                                           pass_options options) {
         if (frozen) {
             return std::unexpected(error(error_code::frozen_builder));
         }
@@ -99,7 +116,8 @@ namespace deren::engine::render_graph {
         pass_record candidate{vessel::string(name), {}, options.side_effect, false};
         for (auto const& access : accesses) {
             auto fail = [&](error_code code, resource_range const& range) {
-                auto diagnostic = error(code, invalid_index, access.incarnation_ == incarnation ? access.resource_ : invalid_index);
+                auto diagnostic =
+                    error(code, invalid_index, access.incarnation_ == incarnation ? access.resource_ : invalid_index);
                 diagnostic.pass_name = candidate.name;
                 diagnostic.range = range;
                 return std::unexpected(std::move(diagnostic));
@@ -156,7 +174,8 @@ namespace deren::engine::render_graph {
         passes.push_back(std::move(candidate));
         return pass_ref{incarnation, index};
     }
-    std::expected<void, graph_error> builder::export_index(std::uint64_t parent, std::uint32_t index, resource_kind kind, resource_range range) {
+    std::expected<void, graph_error> builder::export_index(std::uint64_t parent, std::uint32_t index, resource_kind kind,
+                                                           resource_range range) {
         if (frozen) {
             return std::unexpected(error(error_code::frozen_builder));
         }
@@ -223,7 +242,8 @@ namespace deren::engine::render_graph {
         }
         ::graph values(passes.size());
         for (auto& resource : result.resources) {
-            resource.final_ranges.push_back({detail::full_range(resource.shape), invalid_index, 0, resource.initial == initial_contents::defined});
+            resource.final_ranges.push_back(
+                {detail::full_range(resource.shape), invalid_index, 0, resource.initial == initial_contents::defined});
         }
         vessel::vector<std::uint32_t> last_write_pass(resources.size(), invalid_index);
         for (std::uint32_t p = 0; p < passes.size(); ++p) {
@@ -235,10 +255,12 @@ namespace deren::engine::render_graph {
                         if (!range) {
                             continue;
                         }
-                        result.reads.push_back({p, access.resource, contents.producer, contents.version, contents.defined, *range});
+                        result.reads.push_back(
+                            {p, access.resource, contents.producer, contents.version, contents.defined, *range});
                         if (contents.producer != invalid_index) {
                             boost::add_edge(contents.producer, p, values);
-                            result.dependencies.push_back({contents.producer, p, access.resource, dependency_reason::value, *range});
+                            result.dependencies.push_back(
+                                {contents.producer, p, access.resource, dependency_reason::value, *range});
                         }
                     }
                 }
@@ -300,12 +322,14 @@ namespace deren::engine::render_graph {
                 return std::unexpected(std::move(diagnostic));
             }
         }
-        std::erase_if(result.dependencies, [&](auto const& edge) { return !result.passes[edge.from].live || !result.passes[edge.to].live; });
+        std::erase_if(result.dependencies,
+                      [&](auto const& edge) { return !result.passes[edge.from].live || !result.passes[edge.to].live; });
         ::graph scheduled(passes.size());
         for (auto const& edge : result.dependencies) {
             boost::add_edge(edge.from, edge.to, scheduled);
         }
-        auto dependency = [&](std::uint32_t from, std::uint32_t to, std::uint32_t resource, dependency_reason reason, resource_range const& range) {
+        auto dependency = [&](std::uint32_t from, std::uint32_t to, std::uint32_t resource, dependency_reason reason,
+                              resource_range const& range) {
             if (from == invalid_index || from == to) {
                 return;
             }
@@ -331,7 +355,8 @@ namespace deren::engine::render_graph {
                 auto touched = detail::isolate(states, access.range);
                 for (auto index : touched) {
                     auto& state = states[index];
-                    if (resources[access.resource].kind == resource_kind::texture && access.scope.usage != resource_usage::unspecified) {
+                    if (resources[access.resource].kind == resource_kind::texture &&
+                        access.scope.usage != resource_usage::unspecified) {
                         auto layout = detail::layout_for(resource_kind::texture, access.scope.usage);
                         if (state.layout && *state.layout != layout) {
                             dependency(state.writer, p, access.resource, dependency_reason::state_transition, state.range);

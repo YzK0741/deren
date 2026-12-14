@@ -8,11 +8,10 @@ export namespace deren::engine::render_graph::execution {
     concept storable_value = std::is_object_v<T> && std::same_as<T, std::remove_cvref_t<T>> &&
                              std::is_nothrow_move_constructible_v<T> && std::is_nothrow_destructible_v<T>;
     namespace detail {
+        template <class T> struct graph_append_result : std::false_type {};
         template <class T>
-        struct graph_append_result : std::false_type {};
-        template <class T>
-        struct graph_append_result<std::expected<T, graph_error>>
-            : std::bool_constant<std::is_void_v<T> || storable_value<T>> {};
+        struct graph_append_result<std::expected<T, graph_error>> : std::bool_constant<std::is_void_v<T> || storable_value<T>> {
+        };
     } // namespace detail
     template <class F>
     concept graph_appender = requires(F& fn, render_graph::builder& graph) {
@@ -20,18 +19,20 @@ export namespace deren::engine::render_graph::execution {
         requires detail::graph_append_result<decltype(std::invoke(fn, graph))>::value;
     };
     template <class F, class Parameters>
-    concept pass_recorder = storable_value<F> && storable_value<Parameters> && pass_parameters<Parameters> &&
-                            requires(F const& fn, Parameters const& parameters, rhi::command_buffer& commands, record_context const& context) {
-                                { std::invoke(fn, parameters, commands, context) } noexcept -> std::same_as<rhi::error>;
-                            };
-    enum class build_error_code { graph,
-                                  execution,
-                                  wrong_graph_ref,
-                                  duplicate_recorder,
-                                  missing_recorder,
-                                  parameter_type_mismatch,
-                                  sealed_builder,
-                                  invalid_argument,
+    concept pass_recorder =
+        storable_value<F> && storable_value<Parameters> && pass_parameters<Parameters> &&
+        requires(F const& fn, Parameters const& parameters, rhi::command_buffer& commands, record_context const& context) {
+            { std::invoke(fn, parameters, commands, context) } noexcept -> std::same_as<rhi::error>;
+        };
+    enum class build_error_code {
+        graph,
+        execution,
+        wrong_graph_ref,
+        duplicate_recorder,
+        missing_recorder,
+        parameter_type_mismatch,
+        sealed_builder,
+        invalid_argument,
     };
     struct build_error {
         build_error_code code = build_error_code::invalid_argument;
@@ -45,8 +46,7 @@ export namespace deren::engine::render_graph::execution {
         resource_state state{};
     };
     namespace detail {
-        template <class P, class F>
-        struct typed_recorder final : recorder {
+        template <class P, class F> struct typed_recorder final : recorder {
             F function;
             explicit typed_recorder(F value) noexcept
                 : function(std::move(value)) {
@@ -109,8 +109,7 @@ export namespace deren::engine::render_graph::execution {
             }
             return {};
         }
-        template <class T>
-        auto import_resource(resource_handle<T> access, import_state initial, std::string_view name) {
+        template <class T> auto import_resource(resource_handle<T> access, import_state initial, std::string_view name) {
             using ref_type = std::conditional_t<std::is_same_v<T, rhi::image>, texture_ref, buffer_ref>;
             using result_type = std::expected<ref_type, build_error>;
             if (auto error = blocked()) {
@@ -125,14 +124,17 @@ export namespace deren::engine::render_graph::execution {
                 if constexpr (std::is_same_v<T, rhi::image>) {
                     rhi::scoped_image_info info{};
                     if (sync->describe(*access.get(), info) != rhi::error::ok) {
-                        return std::unexpected(graph_error{.code = error_code::invalid_identity, .pass_name = {}, .resource_name = {}});
+                        return std::unexpected(
+                            graph_error{.code = error_code::invalid_identity, .pass_name = {}, .resource_name = {}});
                     }
-                    return graph_.import_texture(identity, initial.contents, name,
-                                                 {info.mip_levels, info.array_layers, static_cast<texture_aspect>(info.aspects)}, initial.state);
+                    return graph_.import_texture(
+                        identity, initial.contents, name,
+                        {info.mip_levels, info.array_layers, static_cast<texture_aspect>(info.aspects)}, initial.state);
                 } else {
                     rhi::scoped_buffer_info info{};
                     if (sync->describe(*access.get(), info) != rhi::error::ok) {
-                        return std::unexpected(graph_error{.code = error_code::invalid_identity, .pass_name = {}, .resource_name = {}});
+                        return std::unexpected(
+                            graph_error{.code = error_code::invalid_identity, .pass_name = {}, .resource_name = {}});
                     }
                     return graph_.import_buffer(identity, initial.contents, name, {info.byte_size}, initial.state);
                 }
@@ -183,7 +185,8 @@ export namespace deren::engine::render_graph::execution {
         template <class F>
             requires graph_appender<F>
         auto append(F&& function) {
-            using result_type = std::expected<typename std::invoke_result_t<F&, render_graph::builder&>::value_type, build_error>;
+            using result_type =
+                std::expected<typename std::invoke_result_t<F&, render_graph::builder&>::value_type, build_error>;
             if (auto error = blocked()) {
                 return result_type(std::unexpected(*error));
             }
@@ -245,7 +248,8 @@ export namespace deren::engine::render_graph::execution {
                 }
             }
             using storage = detail::typed_recorder<P, std::remove_cvref_t<F>>;
-            recorders_[ref.index()] = std::allocate_shared<storage>(deren::utility::memory::allocator<storage>{}, std::forward<F>(fn));
+            recorders_[ref.index()] =
+                std::allocate_shared<storage>(deren::utility::memory::allocator<storage>{}, std::forward<F>(fn));
             return {};
         }
         std::expected<void, build_error> bind_barrier_only(pass_ref ref) {
@@ -253,7 +257,8 @@ export namespace deren::engine::render_graph::execution {
             if (!valid) {
                 return valid;
             }
-            recorders_[ref.index()] = std::allocate_shared<detail::barrier_recorder>(deren::utility::memory::allocator<detail::barrier_recorder>{});
+            recorders_[ref.index()] =
+                std::allocate_shared<detail::barrier_recorder>(deren::utility::memory::allocator<detail::barrier_recorder>{});
             return {};
         }
         template <class T>
@@ -269,8 +274,7 @@ export namespace deren::engine::render_graph::execution {
             return {};
         }
         /// a SHARED RHI HANDLE stays valid too (the post chain keeps the LUT view valid this way)
-        template <typename T>
-        std::expected<void, build_error> attach(deren::promise::rhi::shared_object<T> parent) {
+        template <typename T> std::expected<void, build_error> attach(deren::promise::rhi::shared_object<T> parent) {
             if (auto error = blocked()) {
                 return std::unexpected(*error);
             }
@@ -302,7 +306,8 @@ export namespace deren::engine::render_graph::execution {
                     recorders_[i].reset();
                 }
             }
-            auto prepared = detail::composition_access::prepare(core_, std::move(*plan), bindings_, std::move(recorders_), std::move(attached_));
+            auto prepared = detail::composition_access::prepare(core_, std::move(*plan), bindings_, std::move(recorders_),
+                                                                std::move(attached_));
             if (!prepared) {
                 return std::unexpected(execution_error_of(prepared.error()));
             }

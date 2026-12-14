@@ -30,7 +30,8 @@ namespace deren::engine::subtilis::builder_detail {
             faces.reserve(count);
             for (std::uint32_t i = 0; i < count; ++i) {
                 auto first = static_cast<std::size_t>(i) * 3;
-                std::array<std::uint32_t, 3> corners{t.class_of[indices[first]], t.class_of[indices[first + 1]], t.class_of[indices[first + 2]]};
+                std::array<std::uint32_t, 3> corners{t.class_of[indices[first]], t.class_of[indices[first + 1]],
+                                                     t.class_of[indices[first + 2]]};
                 for (std::uint32_t k = 0; k < 3; ++k) {
                     auto a = corners[k];
                     auto b = corners[(k + 1) % 3];
@@ -48,7 +49,8 @@ namespace deren::engine::subtilis::builder_detail {
                     ab[k] = static_cast<double>(b[k]) - a[k];
                     ac[k] = static_cast<double>(c[k]) - a[k];
                 }
-                if (std::hypot(ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]) == 0) {
+                if (std::hypot(ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]) ==
+                    0) {
                     out.unsafe[i] = 1;
                 }
                 std::sort(corners.begin(), corners.end());
@@ -63,7 +65,8 @@ namespace deren::engine::subtilis::builder_detail {
             std::sort(out.edges.begin(), out.edges.end());
             for (std::size_t first = 0; first < out.edges.size();) {
                 std::size_t end = first + 1;
-                while (end < out.edges.size() && out.edges[first][0] == out.edges[end][0] && out.edges[first][1] == out.edges[end][1]) {
+                while (end < out.edges.size() && out.edges[first][0] == out.edges[end][0] &&
+                       out.edges[first][1] == out.edges[end][1]) {
                     ++end;
                 }
                 if (end - first > 2 || (end - first == 2 && out.edges[first][3] == out.edges[first + 1][3])) {
@@ -104,7 +107,9 @@ namespace deren::engine::subtilis::builder_detail {
         topology result;
         vector<std::uint32_t> order(data.positions.size());
         std::iota(order.begin(), order.end(), 0u);
-        std::sort(order.begin(), order.end(), [&](auto a, auto b) { return data.positions[a] != data.positions[b] ? data.positions[a] < data.positions[b] : a < b; });
+        std::sort(order.begin(), order.end(), [&](auto a, auto b) {
+            return data.positions[a] != data.positions[b] ? data.positions[a] < data.positions[b] : a < b;
+        });
         result.class_of.resize(order.size());
         result.seams.resize(order.size(), 0);
         std::uint32_t representative = 0;
@@ -142,12 +147,14 @@ namespace deren::engine::subtilis::builder_detail {
             result.boundary_classes.push_back(edge[1]);
         }
         std::sort(result.boundary_classes.begin(), result.boundary_classes.end());
-        result.boundary_classes.erase(std::unique(result.boundary_classes.begin(), result.boundary_classes.end()), result.boundary_classes.end());
+        result.boundary_classes.erase(std::unique(result.boundary_classes.begin(), result.boundary_classes.end()),
+                                      result.boundary_classes.end());
         for (std::size_t i = 0; i < indices.size(); ++i) {
             result.class_components.push_back({t.class_of[indices[i]], g.parent[i / 3]});
         }
         std::sort(result.class_components.begin(), result.class_components.end());
-        result.class_components.erase(std::unique(result.class_components.begin(), result.class_components.end()), result.class_components.end());
+        result.class_components.erase(std::unique(result.class_components.begin(), result.class_components.end()),
+                                      result.class_components.end());
         for (std::size_t i = 1; i < result.class_components.size(); ++i) {
             if (result.class_components[i][0] == result.class_components[i - 1][0]) {
                 return result;
@@ -159,12 +166,14 @@ namespace deren::engine::subtilis::builder_detail {
         result.valid = true;
         return result;
     }
-    bool preserves_region(source const& data, topology const& t, region const& original, std::span<std::uint32_t const> indices) {
+    bool preserves_region(source const& data, topology const& t, region const& original,
+                          std::span<std::uint32_t const> indices) {
         if (!original.valid || indices.empty() || indices.size() % 3) {
             return false;
         }
         auto candidate = graph(data, t, indices);
-        if (std::find(candidate.unsafe.begin(), candidate.unsafe.end(), 1) != candidate.unsafe.end() || boundary(candidate) != original.boundary) {
+        if (std::find(candidate.unsafe.begin(), candidate.unsafe.end(), 1) != candidate.unsafe.end() ||
+            boundary(candidate) != original.boundary) {
             return false;
         }
         vector<std::uint32_t> components;
@@ -172,7 +181,8 @@ namespace deren::engine::subtilis::builder_detail {
             std::array<std::uint32_t, 3> vertex_origins{};
             for (std::uint32_t k = 0; k < 3; ++k) {
                 auto id = t.class_of[indices[triangle + k]];
-                auto found = std::lower_bound(original.class_components.begin(), original.class_components.end(), id, [](pair const& entry, auto key) { return entry[0] < key; });
+                auto found = std::lower_bound(original.class_components.begin(), original.class_components.end(), id,
+                                              [](pair const& entry, auto key) { return entry[0] < key; });
                 if (found == original.class_components.end() || (*found)[0] != id) {
                     return false;
                 }

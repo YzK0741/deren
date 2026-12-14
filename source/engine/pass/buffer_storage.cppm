@@ -17,7 +17,8 @@ export namespace deren::engine::pass {
         void configure(std::span<render_resource::instances::request const> requests) {
             needs.assign(requests.begin(), requests.end());
         }
-        void describe_resources(render_resource::instances::resource_context const&, deren::utility::vessel::vector<render_resource::instances::request>& requests) const override {
+        void describe_resources(render_resource::instances::resource_context const&,
+                                deren::utility::vessel::vector<render_resource::instances::request>& requests) const override {
             requests.insert(requests.end(), needs.begin(), needs.end());
         }
         void bind_resources(render_resource::instances::resource_snapshot const& snapshot) override {

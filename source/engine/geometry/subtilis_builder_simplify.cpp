@@ -8,17 +8,20 @@ namespace deren::engine::subtilis::builder_detail {
     void initialize_meshoptimizer() {
         static std::once_flag once;
         std::call_once(once, [] {
-            meshopt_setAllocator([](std::size_t size) { return deren::utility::memory::allocate(size, alignof(std::max_align_t)); },
-                                 [](void* pointer) { deren::utility::memory::deallocate(pointer); });
+            meshopt_setAllocator(
+                [](std::size_t size) { return deren::utility::memory::allocate(size, alignof(std::max_align_t)); },
+                [](void* pointer) { deren::utility::memory::deallocate(pointer); });
         });
     }
     namespace {
-        enum class rejection { topology,
-                               reduction,
-                               budget,
+        enum class rejection {
+            topology,
+            reduction,
+            budget,
         };
         std::expected<logical_node, rejection> parent_node(source const& data, topology const& topology,
-                                                           vector<logical_node> const& nodes, vector<std::uint32_t> const& children,
+                                                           vector<logical_node> const& nodes,
+                                                           vector<std::uint32_t> const& children,
                                                            build_options const& options) {
             logical_node parent;
             parent.children = children;
@@ -27,7 +30,8 @@ namespace deren::engine::subtilis::builder_detail {
             for (auto child : children) {
                 auto const& node = nodes[child];
                 parent.indices.insert(parent.indices.end(), node.indices.begin(), node.indices.end());
-                parent.source_triangles.insert(parent.source_triangles.end(), node.source_triangles.begin(), node.source_triangles.end());
+                parent.source_triangles.insert(parent.source_triangles.end(), node.source_triangles.begin(),
+                                               node.source_triangles.end());
                 previous_records += node.records.size();
                 previous_error = std::max(previous_error, node.error);
                 parent.depth = std::max(parent.depth, node.depth + 1);
@@ -50,21 +54,27 @@ namespace deren::engine::subtilis::builder_detail {
             for (std::size_t i = 0; i < original_ids.size(); ++i) {
                 auto id = original_ids[i];
                 for (std::uint32_t axis = 0; axis < 3; ++axis) {
-                    positions[i][axis] = static_cast<float>((static_cast<double>(data.positions[id][axis]) - data.origin[axis]) / data.scale);
+                    positions[i][axis] =
+                        static_cast<float>((static_cast<double>(data.positions[id][axis]) - data.origin[axis]) / data.scale);
                 }
                 attributes[i] = data.attributes[id];
                 auto c = topology.class_of[id];
-                locks[i] = (topology.seams[c] || std::ranges::binary_search(region.boundary_classes, c)) ? meshopt_SimplifyVertex_Lock : 0;
+                locks[i] = (topology.seams[c] || std::ranges::binary_search(region.boundary_classes, c))
+                               ? meshopt_SimplifyVertex_Lock
+                               : 0;
             }
             vector<std::uint32_t> local_indices;
             local_indices.reserve(parent.indices.size());
             for (auto id : parent.indices) {
-                local_indices.push_back(static_cast<std::uint32_t>(std::ranges::lower_bound(original_ids, id) - original_ids.begin()));
+                local_indices.push_back(
+                    static_cast<std::uint32_t>(std::ranges::lower_bound(original_ids, id) - original_ids.begin()));
             }
             vector<std::uint32_t> simplified(local_indices.size());
-            std::array<float, 5> weights{options.normal_weight, options.normal_weight, options.normal_weight, options.uv_weight, options.uv_weight};
+            std::array<float, 5> weights{options.normal_weight, options.normal_weight, options.normal_weight, options.uv_weight,
+                                         options.uv_weight};
             auto input_triangles = local_indices.size() / 3;
-            std::size_t target_triangles = std::max<std::size_t>(1, static_cast<std::size_t>(static_cast<double>(input_triangles) * options.target_ratio));
+            std::size_t target_triangles =
+                std::max<std::size_t>(1, static_cast<std::size_t>(static_cast<double>(input_triangles) * options.target_ratio));
             float step_error = 0;
             // Upstream can discard NaN intermediate errors while returning a finite
             // result. Isolate its floating-point status and keep the children if
@@ -73,9 +83,11 @@ namespace deren::engine::subtilis::builder_detail {
             if (::feholdexcept(&environment) != 0) {
                 return std::unexpected(rejection::topology);
             }
-            auto count = meshopt_simplifyWithAttributes(simplified.data(), local_indices.data(), local_indices.size(), positions[0].data(), positions.size(), 3 * sizeof(float),
-                                                        attributes[0].data(), 5 * sizeof(float), weights.data(), weights.size(), locks.data(),
-                                                        target_triangles * 3, options.max_error, meshopt_SimplifyLockBorder | meshopt_SimplifyErrorAbsolute, &step_error);
+            auto count = meshopt_simplifyWithAttributes(
+                simplified.data(), local_indices.data(), local_indices.size(), positions[0].data(), positions.size(),
+                3 * sizeof(float), attributes[0].data(), 5 * sizeof(float), weights.data(), weights.size(), locks.data(),
+                target_triangles * 3, options.max_error, meshopt_SimplifyLockBorder | meshopt_SimplifyErrorAbsolute,
+                &step_error);
             std::int32_t arithmetic_errors = ::fetestexcept(FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW);
             std::int32_t restored = ::fesetenv(&environment);
             if (arithmetic_errors || restored != 0) {
@@ -103,8 +115,9 @@ namespace deren::engine::subtilis::builder_detail {
             vector<meshopt_Meshlet> meshlets(limit);
             vector<std::uint32_t> vertices(count);
             vector<std::uint8_t> triangles(count);
-            auto cluster_count = meshopt_buildMeshlets(meshlets.data(), vertices.data(), triangles.data(), simplified.data(), count,
-                                                       positions[0].data(), positions.size(), 3 * sizeof(float), 255, meshlet_max_triangles, 0);
+            auto cluster_count =
+                meshopt_buildMeshlets(meshlets.data(), vertices.data(), triangles.data(), simplified.data(), count,
+                                      positions[0].data(), positions.size(), 3 * sizeof(float), 255, meshlet_max_triangles, 0);
             if (!cluster_count || cluster_count >= previous_records) {
                 return std::unexpected(rejection::reduction);
             }
@@ -115,7 +128,8 @@ namespace deren::engine::subtilis::builder_detail {
                 auto first = static_cast<std::uint32_t>(parent.indices.size());
                 if (!cluster.triangle_count || cluster.triangle_count > meshlet_max_triangles || cluster.vertex_count > 255 ||
                     cluster.vertex_offset > vertices.size() || cluster.vertex_count > vertices.size() - cluster.vertex_offset ||
-                    cluster.triangle_offset > triangles.size() || static_cast<std::uint64_t>(cluster.triangle_count) * 3 > triangles.size() - cluster.triangle_offset) {
+                    cluster.triangle_offset > triangles.size() ||
+                    static_cast<std::uint64_t>(cluster.triangle_count) * 3 > triangles.size() - cluster.triangle_offset) {
                     return std::unexpected(rejection::topology);
                 }
                 for (std::size_t corner = 0; corner < static_cast<std::size_t>(cluster.triangle_count) * 3; ++corner) {
@@ -158,13 +172,16 @@ namespace deren::engine::subtilis::builder_detail {
         vector<std::array<float, 3>> positions(data.positions.size());
         for (auto id : data.indices) {
             for (std::uint32_t axis = 0; axis < 3; ++axis) {
-                positions[id][axis] = static_cast<float>((static_cast<double>(data.positions[id][axis]) - data.origin[axis]) / data.scale);
+                positions[id][axis] =
+                    static_cast<float>((static_cast<double>(data.positions[id][axis]) - data.origin[axis]) / data.scale);
             }
         }
         auto frontier = roots;
         vector<std::uint32_t> finished;
         std::uint64_t finished_triangles = 0;
-        auto stable_order = [&](auto a, auto b) { return nodes[a].source_triangles.front() < nodes[b].source_triangles.front(); };
+        auto stable_order = [&](auto a, auto b) {
+            return nodes[a].source_triangles.front() < nodes[b].source_triangles.front();
+        };
         for (std::uint32_t depth = 0; depth < options.max_depth && frontier.size() > 1; ++depth) {
             vector<std::uint32_t> indices;
             vector<std::uint32_t> counts;
@@ -173,8 +190,9 @@ namespace deren::engine::subtilis::builder_detail {
                 indices.insert(indices.end(), nodes[id].indices.begin(), nodes[id].indices.end());
                 counts.push_back(static_cast<std::uint32_t>(nodes[id].indices.size()));
             }
-            auto partition_count = meshopt_partitionClusters(partitions.data(), indices.data(), indices.size(), counts.data(), counts.size(),
-                                                             positions[0].data(), positions.size(), 3 * sizeof(float), options.group_size);
+            auto partition_count =
+                meshopt_partitionClusters(partitions.data(), indices.data(), indices.size(), counts.data(), counts.size(),
+                                          positions[0].data(), positions.size(), 3 * sizeof(float), options.group_size);
             vector<vector<std::uint32_t>> groups(partition_count);
             for (std::size_t i = 0; i < frontier.size(); ++i) {
                 groups[partitions[i]].push_back(frontier[i]);
@@ -182,7 +200,8 @@ namespace deren::engine::subtilis::builder_detail {
             for (auto& group : groups) {
                 std::ranges::sort(group, stable_order);
             }
-            std::sort(groups.begin(), groups.end(), [&](auto const& a, auto const& b) { return stable_order(a.front(), b.front()); });
+            std::sort(groups.begin(), groups.end(),
+                      [&](auto const& a, auto const& b) { return stable_order(a.front(), b.front()); });
             vector<std::uint32_t> next;
             for (auto const& group : groups) {
                 std::expected<logical_node, rejection> parent = std::unexpected(rejection::reduction);

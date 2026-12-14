@@ -76,7 +76,9 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#include <vulkan/vulkan.h> // the migrated module's recording takes the driver's command buffer; a TEST may name it (it is not the engine half)
+// the migrated module's recording takes the driver's command buffer; a TEST may name it (it is not the engine
+// half)
+#include <vulkan/vulkan.h>
 
 import deren.utility.shared;
 
@@ -293,14 +295,16 @@ namespace {
 
         int structure_calls = 0, fail_structure_at = 0;
 
-        rhi::unique_object<rhi::acceleration_structure> create_acceleration_structure(rhi::acceleration_structure_desc const& desc) override {
+        rhi::unique_object<rhi::acceleration_structure>
+        create_acceleration_structure(rhi::acceleration_structure_desc const& desc) override {
 
             if (++structure_calls == fail_structure_at) {
 
                 return nullptr;
             }
 
-            return rhi::unique_object<rhi::acceleration_structure>{new managed_structure{structure_releases, desc.instance_capacity}};
+            return rhi::unique_object<rhi::acceleration_structure>{
+                new managed_structure{structure_releases, desc.instance_capacity}};
         }
     };
 
@@ -348,7 +352,8 @@ namespace {
 
             CHECK(top.structure(0) == nullptr); // Allocation exists before this frame's build is recorded.
 
-            CHECK(top.resources(0).find(rr::resource_id::rt_instance_table)->objects[0].buffer.get() == top.instance_table_buffer(0));
+            CHECK(top.resources(0).find(rr::resource_id::rt_instance_table)->objects[0].buffer.get() ==
+                  top.instance_table_buffer(0));
 
         } else {
 
@@ -603,9 +608,11 @@ namespace {
 
         } caster;
 
-        caster.vertex_buffer = rhi::unique_object<rhi::buffer>{device.resources->create_buffer({.size = 192, .usage = rhi::buffer_usage::storage_gpu_only})};
+        caster.vertex_buffer = rhi::unique_object<rhi::buffer>{
+            device.resources->create_buffer({.size = 192, .usage = rhi::buffer_usage::storage_gpu_only})};
 
-        caster.index_buffer = rhi::unique_object<rhi::buffer>{device.resources->create_buffer({.size = 12, .usage = rhi::buffer_usage::storage_gpu_only})};
+        caster.index_buffer = rhi::unique_object<rhi::buffer>{
+            device.resources->create_buffer({.size = 12, .usage = rhi::buffer_usage::storage_gpu_only})};
 
         caster.vertex_stride = 32;
 
@@ -631,7 +638,8 @@ namespace {
 
         inputs.hooks.mask_ready = [](void*) { return true; };
 
-        inputs.hooks.record_mask_bake = [](void* parent, rhi::command_buffer const&, deren::engine::pass::mask_bake_request const&) { ++*static_cast<int*>(parent); };
+        inputs.hooks.record_mask_bake = [](void* parent, rhi::command_buffer const&,
+                                           deren::engine::pass::mask_bake_request const&) { ++*static_cast<int*>(parent); };
 
         raster_test::raster_probe_commands commands;
 
@@ -689,7 +697,9 @@ namespace {
 
             rhi::error barrier(rhi::barrier_group const& group) override {
 
-                return refuse_barrier && group.has_memory && group.memory.from == rhi::buffer_use::micromap_write ? rhi::error::unsupported : rhi::error::ok;
+                return refuse_barrier && group.has_memory && group.memory.from == rhi::buffer_use::micromap_write
+                           ? rhi::error::unsupported
+                           : rhi::error::ok;
             }
 
         } refused_mm;
@@ -737,7 +747,8 @@ namespace {
 
         inputs.hooks.skin_ready = [](void*) { return true; };
 
-        inputs.hooks.record_skin = [](void*, rhi::command_buffer const&, std::span<deren::engine::ray_tracing::caster_level const>) { return true; };
+        inputs.hooks.record_skin = [](void*, rhi::command_buffer const&,
+                                      std::span<deren::engine::ray_tracing::caster_level const>) { return true; };
 
         deren::engine::ray_tracing::structure_set skinned{device, access};
 
@@ -745,11 +756,13 @@ namespace {
 
         auto skin = skinned.bake_resources(true, 0).find(rr::resource_id::rt_skin_vertices);
 
-        CHECK(skin && skin->description.buffer.usage == rhi::buffer_usage::storage_gpu_only && skin->objects[0].buffer->size() == 96);
+        CHECK(skin && skin->description.buffer.usage == rhi::buffer_usage::storage_gpu_only &&
+              skin->objects[0].buffer->size() == 96);
 
         CHECK(skinned.update(commands, 0, inputs) && skinned.handle(0));
 
-        inputs.hooks.record_skin = [](void*, rhi::command_buffer const&, std::span<deren::engine::ray_tracing::caster_level const>) { return false; };
+        inputs.hooks.record_skin = [](void*, rhi::command_buffer const&,
+                                      std::span<deren::engine::ray_tracing::caster_level const>) { return false; };
 
         auto const failed_update = skinned.update(commands, 0, inputs);
 
@@ -994,7 +1007,8 @@ namespace {
 
             device->sampler_fail = false;
 
-            CHECK(registry.reconcile(device, {}, std::span{&request, 1}) == rhi::error::ok && !registry.snapshot().same(original));
+            CHECK(registry.reconcile(device, {}, std::span{&request, 1}) == rhi::error::ok &&
+                  !registry.snapshot().same(original));
 
         } else {
 
@@ -1162,7 +1176,8 @@ int main(int const argc, char** const argv) {
 
         rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::acceleration_structure_input);
 
-    bool const multi_geometry = std::any_of(argv + 1, argv + argc, [](char const* arg) { return std::string_view(arg) == "--multi-geometry"; });
+    bool const multi_geometry =
+        std::any_of(argv + 1, argv + argc, [](char const* arg) { return std::string_view(arg) == "--multi-geometry"; });
 
     deren::utility::vessel::vector<vertex> vertices{
         {.position = {0.0f, 0.0f, 0.0f}},
@@ -1299,17 +1314,18 @@ int main(int const argc, char** const argv) {
 
     deren::utility::vessel::array<rhi::acceleration_structure_geometry, 2> const geometries{away_geometry, hit_geometry};
 
-    rhi::unique_object<rhi::acceleration_structure> blas = core->resources->create_acceleration_structure(rhi::acceleration_structure_desc{
+    rhi::unique_object<rhi::acceleration_structure> blas =
+        core->resources->create_acceleration_structure(rhi::acceleration_structure_desc{
 
-        .type = rhi::acceleration_structure_type::bottom_level,
+            .type = rhi::acceleration_structure_type::bottom_level,
 
-        .flags = rhi::to_bits(rhi::acceleration_structure_flag::allow_update),
+            .flags = rhi::to_bits(rhi::acceleration_structure_flag::allow_update),
 
-        .geometries = multi_geometry ? geometries.data() : &geometry,
+            .geometries = multi_geometry ? geometries.data() : &geometry,
 
-        .geometry_count = multi_geometry ? static_cast<std::uint32_t>(geometries.size()) : 1u,
+            .geometry_count = multi_geometry ? static_cast<std::uint32_t>(geometries.size()) : 1u,
 
-    });
+        });
 
     if (!blas) {
 
@@ -1318,25 +1334,27 @@ int main(int const argc, char** const argv) {
         return deren::vk_test::finish("test_acceleration_structures");
     }
 
-    rhi::unique_object<rhi::acceleration_structure> static_blas = core->resources->create_acceleration_structure(rhi::acceleration_structure_desc{
+    rhi::unique_object<rhi::acceleration_structure> static_blas =
+        core->resources->create_acceleration_structure(rhi::acceleration_structure_desc{
 
-        .type = rhi::acceleration_structure_type::bottom_level,
+            .type = rhi::acceleration_structure_type::bottom_level,
 
-        .geometries = &geometry,
+            .geometries = &geometry,
 
-        .geometry_count = 1u,
+            .geometry_count = 1u,
 
-    });
+        });
 
     CHECK(static_blas != nullptr);
 
-    rhi::unique_object<rhi::acceleration_structure> tlas = core->resources->create_acceleration_structure(rhi::acceleration_structure_desc{
+    rhi::unique_object<rhi::acceleration_structure> tlas =
+        core->resources->create_acceleration_structure(rhi::acceleration_structure_desc{
 
-        .type = rhi::acceleration_structure_type::top_level,
+            .type = rhi::acceleration_structure_type::top_level,
 
-        .instance_capacity = 1u,
+            .instance_capacity = 1u,
 
-    });
+        });
 
     CHECK(tlas != nullptr);
 
@@ -1377,7 +1395,8 @@ int main(int const argc, char** const argv) {
 
     // (b) A BOTTOM LEVEL HAS NO INSTANCE LIST, refused by name rather than silently dropped.
 
-    CHECK(blas->write_instances(std::span<rhi::acceleration_structure_instance const>(&instance, 1u)) == rhi::error::unsupported);
+    CHECK(blas->write_instances(std::span<rhi::acceleration_structure_instance const>(&instance, 1u)) ==
+          rhi::error::unsupported);
 
     // ---- 5. THE RECORDING: both builds, the refit the flag allows, and the one it does not.
 
@@ -1597,15 +1616,16 @@ int main(int const argc, char** const argv) {
 
                 };
 
-                rhi::unique_object<rhi::acceleration_structure> shaded = core->resources->create_acceleration_structure(rhi::acceleration_structure_desc{
+                rhi::unique_object<rhi::acceleration_structure> shaded =
+                    core->resources->create_acceleration_structure(rhi::acceleration_structure_desc{
 
-                    .type = rhi::acceleration_structure_type::bottom_level,
+                        .type = rhi::acceleration_structure_type::bottom_level,
 
-                    .geometries = &with_micromap,
+                        .geometries = &with_micromap,
 
-                    .geometry_count = 1u,
+                        .geometry_count = 1u,
 
-                });
+                    });
 
                 CHECK(shaded != nullptr);
 
@@ -1619,7 +1639,8 @@ int main(int const argc, char** const argv) {
 
                               .has_memory = true,
 
-                              .memory = rhi::memory_barrier{.from = rhi::buffer_use::micromap_write, .to = rhi::buffer_use::micromap_read},
+                              .memory = rhi::memory_barrier{.from = rhi::buffer_use::micromap_write,
+                                                            .to = rhi::buffer_use::micromap_read},
 
                           }) == rhi::error::ok);
 

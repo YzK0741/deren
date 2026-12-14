@@ -193,6 +193,7 @@ namespace deren.scripting {
         private static delegate* unmanaged<byte*, script_status> window_is_maximized;
         private static delegate* unmanaged<script_status> window_close;
         private static delegate* unmanaged<script_status> window_begin_drag;
+        private static delegate* unmanaged<ulong, node_handle, uint, float, script_status> cross_fade_animation;
 
         internal static bool is_ready() {
             if (!host_call_guard.host_calls_allowed) {
@@ -285,6 +286,7 @@ namespace deren.scripting {
             window_is_maximized = null;
             window_close = null;
             window_begin_drag = null;
+            cross_fade_animation = null;
 
             void* table = null;
             uint byte_size = 0;
@@ -383,6 +385,7 @@ namespace deren.scripting {
             window_is_maximized = resolved.window_is_maximized;
             window_close = resolved.window_close;
             window_begin_drag = resolved.window_begin_drag;
+            cross_fade_animation = resolved.cross_fade_animation;
             return script_status.success;
         }
 
@@ -660,6 +663,12 @@ namespace deren.scripting {
                 : script_status.module_unavailable;
         }
 
+        internal static script_status assign_animation_cross_fade(ulong tree, node_handle node, uint index, float seconds) {
+            return is_ready() && cross_fade_animation != null
+                ? cross_fade_animation(tree, node, index, seconds)
+                : script_status.module_unavailable;
+        }
+
         internal static script_status assign_animation_select(ulong tree, node_handle node, uint index) {
             return is_ready() && select_animation != null
                 ? select_animation(tree, node, index)
@@ -914,6 +923,7 @@ namespace deren.scripting {
         public delegate* unmanaged<byte*, script_status> window_is_maximized;
         public delegate* unmanaged<script_status> window_close;
         public delegate* unmanaged<script_status> window_begin_drag;
+        public delegate* unmanaged<ulong, node_handle, uint, float, script_status> cross_fade_animation;
 
         public readonly bool is_valid() {
             return get_transform != null && set_transform != null && try_spawn != null && try_despawn != null &&

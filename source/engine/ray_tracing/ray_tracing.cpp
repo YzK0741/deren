@@ -34,8 +34,11 @@ namespace deren::engine::ray_tracing {
 
         /// The pair every buffer this module builds a structure FROM carries: an address, and the
         /// acceleration-structure build-input capability (the renderer's `build_input_usage`).
-        constexpr rhi::buffer_flags build_input_flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::acceleration_structure_input);
-        std::shared_ptr<pass::pass_chain> make_bake_storage(rhi::api_core& core, rhi::shared_object<rhi::api_core> const& access, render_resource::resource_id id, std::uint64_t bytes) {
+        constexpr rhi::buffer_flags build_input_flags =
+            rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::acceleration_structure_input);
+        std::shared_ptr<pass::pass_chain> make_bake_storage(rhi::api_core& core,
+                                                            rhi::shared_object<rhi::api_core> const& access,
+                                                            render_resource::resource_id id, std::uint64_t bytes) {
             namespace managed = render_resource::instances;
             auto chain = std::make_shared<pass::pass_chain>();
             auto& provider = chain->emplace<pass::resource_storage_pass>();
@@ -52,7 +55,8 @@ namespace deren::engine::ray_tracing {
             auto const admit = [&](managed::resource_snapshot const& snapshot) {
                 auto generation = snapshot.find(id);
                 auto* buffer = generation && generation->objects.size() == 1 ? generation->objects[0].buffer.get() : nullptr;
-                return buffer && buffer->size() >= bytes && buffer_address_of(core, *buffer) ? rhi::error::ok : rhi::error::unsupported;
+                return buffer && buffer->size() >= bytes && buffer_address_of(core, *buffer) ? rhi::error::ok
+                                                                                             : rhi::error::unsupported;
             };
             return chain->prepare_resources(root, {}, admit) == rhi::error::ok ? chain : nullptr;
         }
@@ -163,7 +167,8 @@ namespace deren::engine::ray_tracing {
     // alignment, the three setup buffers and their mappings, the size queries, the storage and the scratch.
     // The backend creates and destroys all of it, so a caller cannot get the alignment wrong and a second backend can lay the
     // whole thing out differently.
-    static std::optional<structure_set::micromap_resource> make_micromap(rhi::shared_object<rhi::api_core> const& access, std::uint32_t const triangle_count) {
+    static std::optional<structure_set::micromap_resource> make_micromap(rhi::shared_object<rhi::api_core> const& access,
+                                                                         std::uint32_t const triangle_count) {
         if (triangle_count == 0 || triangle_count > std::numeric_limits<std::uint32_t>::max() / 4u) {
             return std::nullopt;
         }
@@ -171,9 +176,11 @@ namespace deren::engine::ray_tracing {
         // "unknown" pair (see the spec's Ray Opacity Micromap table), one micro-triangle per triangle.
         constexpr std::uint32_t data_stride = 4u;
         constexpr std::uint8_t unknown_state = 0x03u;
-        deren::utility::vessel::vector<std::byte> data(static_cast<std::size_t>(triangle_count) * data_stride, static_cast<std::byte>(unknown_state));
+        deren::utility::vessel::vector<std::byte> data(static_cast<std::size_t>(triangle_count) * data_stride,
+                                                       static_cast<std::byte>(unknown_state));
         deren::utility::vessel::vector<deren::promise::rhi::micromap_triangle> triangles = [triangle_count] {
-            deren::utility::vessel::vector<deren::promise::rhi::micromap_triangle> records(static_cast<std::size_t>(triangle_count));
+            deren::utility::vessel::vector<deren::promise::rhi::micromap_triangle> records(
+                static_cast<std::size_t>(triangle_count));
             for (std::uint32_t i = 0; i < triangle_count; ++i) {
                 records[i] = deren::promise::rhi::micromap_triangle{
                     .data_offset = i * data_stride,
@@ -183,7 +190,8 @@ namespace deren::engine::ray_tracing {
             }
             return records;
         }();
-        deren::utility::vessel::vector<std::uint32_t> indices(static_cast<std::size_t>(triangle_count), 0u); // identity is not needed: one micromap triangle each
+        deren::utility::vessel::vector<std::uint32_t> indices(static_cast<std::size_t>(triangle_count),
+                                                              0u); // identity is not needed: one micromap triangle each
 
         namespace managed = render_resource::instances;
         auto upload = std::make_shared<managed::micromap_upload>();
@@ -194,7 +202,8 @@ namespace deren::engine::ray_tracing {
         request.id = render_resource::resource_id::rt_opacity_micromap;
         request.type = managed::kind::micromap;
         request.life = managed::lifetime::scene;
-        request.micromap = {.triangle_count = triangle_count, .data_stride = data_stride, .format = rhi::micromap_format::four_state};
+        request.micromap = {
+            .triangle_count = triangle_count, .data_stride = data_stride, .format = rhi::micromap_format::four_state};
         request.micromap_data = upload;
         request.initialization_key = std::make_shared<std::int32_t const>(0);
         structure_set::micromap_resource out;
@@ -215,14 +224,11 @@ namespace deren::engine::ray_tracing {
         out.triangle_count = triangle_count;
         return out;
     }
-    acceleration_structure::geometry_source structure_set::caster_geometry(primitive const& caster,
-                                                                           std::uintptr_t const source_vertex_address,
-                                                                           std::uintptr_t const source_index_address,
-                                                                           std::uintptr_t const mask_address,
-                                                                           std::uint32_t const mask_stride,
-                                                                           std::uintptr_t const skin_address,
-                                                                           std::uint32_t const skin_stride,
-                                                                           micromap_resource const* const micromap) noexcept {
+    acceleration_structure::geometry_source
+    structure_set::caster_geometry(primitive const& caster, std::uintptr_t const source_vertex_address,
+                                   std::uintptr_t const source_index_address, std::uintptr_t const mask_address,
+                                   std::uint32_t const mask_stride, std::uintptr_t const skin_address,
+                                   std::uint32_t const skin_stride, micromap_resource const* const micromap) noexcept {
         // The three cases, in the order they take precedence: a MASK bake replaces the geometry entirely (an
         // expanded, NON-INDEXED triangle list), a skinned caster keeps the primitive's index buffer because its
         // vertex ORDER is unchanged, and everything else is the primitive's memory.
@@ -374,10 +380,12 @@ namespace deren::engine::ray_tracing {
             std::uint32_t micromap_index = caster_level::micromap_none;
             if (caster->draw_index_count >= 3u) {
                 std::uint32_t const material_index = caster->push.material_index.value;
-                material_record const* const material = material_index < inputs.materials.size() ? &inputs.materials[material_index] : nullptr;
+                material_record const* const material =
+                    material_index < inputs.materials.size() ? &inputs.materials[material_index] : nullptr;
                 if (material != nullptr && (material->flags & 16u) != 0u) {
                     if (auto resource = make_micromap(this->device_root, caster->draw_index_count / 3u); resource.has_value()) {
-                        dependencies.push_back(resource->resources->resources().snapshot().find(render_resource::resource_id::rt_opacity_micromap));
+                        dependencies.push_back(resource->resources->resources().snapshot().find(
+                            render_resource::resource_id::rt_opacity_micromap));
                         micromap_triangles += resource->triangle_count;
                         micromap_index = static_cast<std::uint32_t>(this->micromap_resources.size());
                         this->micromap_resources.push_back(std::move(*resource));
@@ -390,17 +398,20 @@ namespace deren::engine::ray_tracing {
             std::uintptr_t mask_address = 0;
             std::uint32_t mask_stride = 0;
             if (inputs.mask_bake && inputs.hooks.mask_ready != nullptr && inputs.hooks.mask_ready(inputs.hooks.parent)) {
-                // material_record::flags bit 4 is alphaMode MASK (see source/backends/vulkan/primitive.cppm; the bits are literals
-                // in register_material, so they are literals here too).
+                // material_record::flags bit 4 is alphaMode MASK (see source/backends/vulkan/primitive.cppm; the bits are
+                // literals in register_material, so they are literals here too).
                 std::uint32_t const material_index = caster->push.material_index.value;
-                material_record const* const material = material_index < inputs.materials.size() ? &inputs.materials[material_index] : nullptr;
+                material_record const* const material =
+                    material_index < inputs.materials.size() ? &inputs.materials[material_index] : nullptr;
                 if (material != nullptr && (material->flags & 16u) != 0u && caster->draw_index_count >= 3u) {
                     // Three vertices per triangle, 32 bytes each: position(3) + normal(3) + uv(2), which is what
                     // the hit shading reads (offsets 0, 3 and 6). GPU-only and never mapped - the bake fills it and
                     // the build reads it.
                     constexpr std::uint32_t mask_vertex_stride = 32u;
-                    std::uint64_t const expanded_bytes = static_cast<std::uint64_t>(caster->draw_index_count) * mask_vertex_stride;
-                    auto expanded = make_bake_storage(vk, this->device_root, render_resource::resource_id::rt_mask_vertices, expanded_bytes);
+                    std::uint64_t const expanded_bytes =
+                        static_cast<std::uint64_t>(caster->draw_index_count) * mask_vertex_stride;
+                    auto expanded = make_bake_storage(vk, this->device_root, render_resource::resource_id::rt_mask_vertices,
+                                                      expanded_bytes);
                     // The factory answering non-null IS the old "the allocator has a detail record" test:
                     // `create_buffer()` only returns an object after the allocation succeeded, and it is the
                     // contract's way of saying the descriptor was honoured.
@@ -444,13 +455,16 @@ namespace deren::engine::ray_tracing {
             std::uint32_t skin_source_stride = 0;
             std::uint32_t skin_vertex_count = 0;
             std::uint32_t skin_base = 0;
-            if (mask_address == 0 && inputs.skin_bake && inputs.hooks.skin_ready != nullptr && inputs.hooks.skin_ready(inputs.hooks.parent) &&
-                caster->push.skin_base != 0 && caster->vertex_count != 0 && caster->vertex_stride == skin_source_stride_expected) {
+            if (mask_address == 0 && inputs.skin_bake && inputs.hooks.skin_ready != nullptr &&
+                inputs.hooks.skin_ready(inputs.hooks.parent) && caster->push.skin_base != 0 && caster->vertex_count != 0 &&
+                caster->vertex_stride == skin_source_stride_expected) {
                 constexpr std::uint32_t skin_vertex_stride = 32u; // position, normal, uv - what hit shading reads
                 std::uint64_t const skinned_bytes = static_cast<std::uint64_t>(caster->vertex_count) * skin_vertex_stride;
-                auto skinned_vertices = make_bake_storage(vk, this->device_root, render_resource::resource_id::rt_skin_vertices, skinned_bytes);
+                auto skinned_vertices =
+                    make_bake_storage(vk, this->device_root, render_resource::resource_id::rt_skin_vertices, skinned_bytes);
                 if (skinned_vertices) {
-                    auto generation = skinned_vertices->resources().snapshot().find(render_resource::resource_id::rt_skin_vertices);
+                    auto generation =
+                        skinned_vertices->resources().snapshot().find(render_resource::resource_id::rt_skin_vertices);
                     skin_address = buffer_address_of(vk, *generation->objects[0].buffer);
                     dependencies.push_back(generation);
                     skin_stride = skin_vertex_stride;
@@ -464,15 +478,9 @@ namespace deren::engine::ray_tracing {
                 }
             }
 
-            acceleration_structure::geometry_source const source =
-                this->caster_geometry(*caster,
-                                      source_vertex_address,
-                                      source_index_address,
-                                      mask_address,
-                                      mask_stride,
-                                      skin_address,
-                                      skin_stride,
-                                      micromap_index != caster_level::micromap_none ? &this->micromap_resources[micromap_index] : nullptr);
+            acceleration_structure::geometry_source const source = this->caster_geometry(
+                *caster, source_vertex_address, source_index_address, mask_address, mask_stride, skin_address, skin_stride,
+                micromap_index != caster_level::micromap_none ? &this->micromap_resources[micromap_index] : nullptr);
             // A skinned structure is built ALLOW_UPDATE so the per-frame refit is legal; everything else is built
             // once and never touched again.
             auto const added = structures.add(source, skin_address != 0, dependencies);
@@ -517,7 +525,8 @@ namespace deren::engine::ray_tracing {
                 }
             }
             if (!inputs.hooks.record_skin(inputs.hooks.parent, commands, this->caster_list)) {
-                return std::unexpected(failure{.message = "Ray tracing: initial skin recording failed", .disable_skin_bake = true});
+                return std::unexpected(
+                    failure{.message = "Ray tracing: initial skin recording failed", .disable_skin_bake = true});
             }
         }
 
@@ -537,10 +546,11 @@ namespace deren::engine::ray_tracing {
                 .buffers = {},
                 .stage = deren::promise::rhi::stage_hint::none,
                 .has_memory = true,
-                .memory = deren::promise::rhi::memory_barrier{
-                    .from = deren::promise::rhi::buffer_use::shader_write,
-                    .to = deren::promise::rhi::buffer_use::acceleration_structure_read,
-                },
+                .memory =
+                    deren::promise::rhi::memory_barrier{
+                        .from = deren::promise::rhi::buffer_use::shader_write,
+                        .to = deren::promise::rhi::buffer_use::acceleration_structure_read,
+                    },
             };
             if (commands.barrier(bake_order) != deren::promise::rhi::error::ok) {
                 return std::unexpected(failure{.message = "Ray tracing: bake build-ordering barrier was refused"});
@@ -579,18 +589,18 @@ namespace deren::engine::ray_tracing {
                 .buffers = {},
                 .stage = deren::promise::rhi::stage_hint::none,
                 .has_memory = true,
-                .memory = deren::promise::rhi::memory_barrier{
-                    .from = deren::promise::rhi::buffer_use::micromap_write,
-                    .to = deren::promise::rhi::buffer_use::micromap_read,
-                },
+                .memory =
+                    deren::promise::rhi::memory_barrier{
+                        .from = deren::promise::rhi::buffer_use::micromap_write,
+                        .to = deren::promise::rhi::buffer_use::micromap_read,
+                    },
             };
             if (commands.barrier(micromaps_ready) != deren::promise::rhi::error::ok) {
                 return std::unexpected(failure{.message = "Ray tracing: micromap build-ordering barrier was refused"});
             }
-            deren::utility::log("ray-traced shadows: built {} opacity micromaps ({} triangles, subdivision level 0, 4-state, every micro-triangle UNKNOWN, {} casters skipped - so this step cannot change a pixel)",
-                                this->micromap_resources.size(),
-                                micromap_triangles,
-                                skipped_micromaps);
+            deren::utility::log("ray-traced shadows: built {} opacity micromaps ({} triangles, subdivision level 0, 4-state, "
+                                "every micro-triangle UNKNOWN, {} casters skipped - so this step cannot change a pixel)",
+                                this->micromap_resources.size(), micromap_triangles, skipped_micromaps);
         }
         if (auto const built = structures.record_build(commands); !built) {
             // Earlier commands may already reference structures. Keep all build resources until
@@ -599,15 +609,15 @@ namespace deren::engine::ray_tracing {
         }
 
         acceleration_structure::build_stats const& stats = structures.last_stats();
-        double const host_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(); // NOLINT
-        deren::utility::log("ray-traced shadows: built {} bottom level structures ({} triangles, {:.1f} MiB + {:.1f} MiB scratch) in {:.1f} ms",
-                            stats.geometry_count,
-                            stats.triangle_count,
-                            static_cast<double>(stats.structure_bytes) / (1024.0 * 1024.0),
-                            static_cast<double>(stats.scratch_bytes) / (1024.0 * 1024.0),
-                            host_ms);
+        double const host_ms =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(); // NOLINT
+        deren::utility::log(
+            "ray-traced shadows: built {} bottom level structures ({} triangles, {:.1f} MiB + {:.1f} MiB scratch) in {:.1f} ms",
+            stats.geometry_count, stats.triangle_count, static_cast<double>(stats.structure_bytes) / (1024.0 * 1024.0),
+            static_cast<double>(stats.scratch_bytes) / (1024.0 * 1024.0), host_ms);
         if (skipped_no_stride != 0) {
-            deren::utility::log("  {} casters skipped (no vertex stride recorded - a primitive not created by make_primitive)", skipped_no_stride);
+            deren::utility::log("  {} casters skipped (no vertex stride recorded - a primitive not created by make_primitive)",
+                                skipped_no_stride);
         }
         if (skipped_no_address != 0) {
             deren::utility::log("  {} casters skipped (no vertex/index buffer)", skipped_no_address);
@@ -616,18 +626,23 @@ namespace deren::engine::ray_tracing {
             // The measurement this feature is read with: how much geometry the mask actually removed is a property
             // of the asset (a two-quad MASK plane whose pattern is in the middle keeps every triangle; a vase of
             // flowers loses 40% of them).
-            deren::utility::log("ray-traced shadows: {} MASK casters baked into their structures ({} could not be - those are still cut per hit by the any-hit stage)", mask_baked, skipped_mask_buffers);
+            deren::utility::log("ray-traced shadows: {} MASK casters baked into their structures ({} could not be - those are "
+                                "still cut per hit by the any-hit stage)",
+                                mask_baked, skipped_mask_buffers);
         }
         if (skinned_baked != 0 || skipped_skin_buffers != 0) {
             // The skinned casters are re-skinned and REFITTED every frame (see update), so this count is also the
             // number of structures a frame's refit touches.
-            deren::utility::log("ray-traced shadows: {} skinned casters re-skinned and REFITTED from their deformed vertices every frame ({} could not be - those keep their bind pose)", skinned_baked, skipped_skin_buffers);
+            deren::utility::log("ray-traced shadows: {} skinned casters re-skinned and REFITTED from their deformed vertices "
+                                "every frame ({} could not be - those keep their bind pose)",
+                                skinned_baked, skipped_skin_buffers);
         }
         this->build_ready = true;
         return {};
     }
 
-    std::expected<void, failure> structure_set::update(rhi::command_buffer& commands, std::uint32_t const frame_slot, build_inputs const& inputs) {
+    std::expected<void, failure> structure_set::update(rhi::command_buffer& commands, std::uint32_t const frame_slot,
+                                                       build_inputs const& inputs) {
         if (!this->ready()) {
             return {}; // nothing was built (or the build failed): there is nothing to refit or to instance
         }
@@ -644,9 +659,11 @@ namespace deren::engine::ray_tracing {
         // (the addresses do not change, so the order does not matter to correctness - but the refit has to be
         // recorded before this frame writes the scene block's binding 16, the ordering the mask bake's-set
         // comment explains).
-        if (inputs.skin_bake && !this->skin_levels.empty() && inputs.hooks.skin_ready != nullptr && inputs.hooks.skin_ready(inputs.hooks.parent)) {
+        if (inputs.skin_bake && !this->skin_levels.empty() && inputs.hooks.skin_ready != nullptr &&
+            inputs.hooks.skin_ready(inputs.hooks.parent)) {
             if (!inputs.hooks.record_skin(inputs.hooks.parent, commands, this->caster_list)) {
-                return std::unexpected(failure{.message = "Ray tracing: skin update recording failed", .disable_skin_bake = true});
+                return std::unexpected(
+                    failure{.message = "Ray tracing: skin update recording failed", .disable_skin_bake = true});
             } else {
                 if (auto const updated = levels.record_update(commands, this->skin_levels); !updated) {
                     // Once, and off: a failure here would otherwise log every frame, and a refit is not something
@@ -664,8 +681,8 @@ namespace deren::engine::ray_tracing {
         for (auto const& built : this->caster_list) {
             primitive const* const caster = built.caster;
             // Bit0 is traced by rt_shadow.slang, bit1 by rt_reflection.slang. Both false = absent from the TLAS.
-            std::uint32_t const instance_mask = (caster->ray_tracing_shadow ? 0x1u : 0x0u) |
-                                                (caster->ray_tracing_reflection ? 0x2u : 0x0u);
+            std::uint32_t const instance_mask =
+                (caster->ray_tracing_shadow ? 0x1u : 0x0u) | (caster->ray_tracing_reflection ? 0x2u : 0x0u);
             if (instance_mask == 0u) {
                 continue;
             }
@@ -678,7 +695,8 @@ namespace deren::engine::ray_tracing {
             // A baked or skinned caster is read from the copy its structure was built from: the mask bake's
             // expanded, non-indexed one (zero index address = a flat vertex list), or the skinned one, which keeps
             // the primitive's index buffer because its vertex ORDER is unchanged.
-            std::uintptr_t vertex_address = built.mask_vertex_address != 0 ? built.mask_vertex_address : built.skin_destination_address;
+            std::uintptr_t vertex_address =
+                built.mask_vertex_address != 0 ? built.mask_vertex_address : built.skin_destination_address;
             std::uintptr_t index_address = 0;
             std::uint32_t vertex_stride = built.mask_vertex_address != 0 ? built.mask_stride : built.skin_destination_stride;
             if (vertex_address == 0) {
@@ -691,15 +709,16 @@ namespace deren::engine::ray_tracing {
             acceleration_structure::instance_source const instance = {
                 .transform = caster->push.model,
                 .blas_index = built.blas_index,
-                .record = {
-                    .vertex_address = vertex_address,
-                    .index_address = index_address,
-                    .model = caster->push.model,
-                    .vertex_stride = vertex_stride,
-                    .index_type = static_cast<std::uint32_t>(caster->index_type),
-                    .material_index = caster->push.material_index.value,
-                    .primitive_index = built.blas_index,
-                },
+                .record =
+                    {
+                        .vertex_address = vertex_address,
+                        .index_address = index_address,
+                        .model = caster->push.model,
+                        .vertex_stride = vertex_stride,
+                        .index_type = static_cast<std::uint32_t>(caster->index_type),
+                        .material_index = caster->push.material_index.value,
+                        .primitive_index = built.blas_index,
+                    },
                 .mask = instance_mask,
             };
             if (auto const added = top.add(levels, instance); !added) {
@@ -722,10 +741,11 @@ namespace deren::engine::ray_tracing {
             .buffers = {},
             .stage = deren::promise::rhi::stage_hint::none,
             .has_memory = true,
-            .memory = deren::promise::rhi::memory_barrier{
-                .from = deren::promise::rhi::buffer_use::acceleration_structure_write,
-                .to = deren::promise::rhi::buffer_use::acceleration_structure_read,
-            },
+            .memory =
+                deren::promise::rhi::memory_barrier{
+                    .from = deren::promise::rhi::buffer_use::acceleration_structure_write,
+                    .to = deren::promise::rhi::buffer_use::acceleration_structure_read,
+                },
         };
         if (commands.barrier(build_order) != deren::promise::rhi::error::ok) {
             deren::utility::log("ray tracing: the top-level build-ordering barrier was refused");
@@ -739,9 +759,9 @@ namespace deren::engine::ray_tracing {
             this->top_logged = true;
             // The class measured the host cost of the build itself (see build_stats); reporting that rather than a
             // second timer around it keeps one definition of "what the build costs".
-            deren::utility::log("ray-traced shadows: {} instances in the top level structure, one instance table entry each ({:.3f} ms host per frame)",
-                                top.instance_count(frame_slot),
-                                top.last_stats().build_ms);
+            deren::utility::log("ray-traced shadows: {} instances in the top level structure, one instance table entry each "
+                                "({:.3f} ms host per frame)",
+                                top.instance_count(frame_slot), top.last_stats().build_ms);
         }
         return {};
     }

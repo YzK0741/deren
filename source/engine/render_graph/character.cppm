@@ -26,7 +26,9 @@ export namespace deren::engine::render_graph {
         };
         [[nodiscard]] inline std::expected<outputs, graph_error> append(builder& graph, inputs const& in) noexcept {
             if (in.target == in.depth) {
-                return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "character forward", .resource_name = "character forward alias"});
+                return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                                   .pass_name = "character forward",
+                                                   .resource_name = "character forward alias"});
             }
             parameters params{
                 {in.target, {}, {resource_usage::color_attachment, pipeline_stage::color_output}},
@@ -64,7 +66,8 @@ export namespace deren::engine::render_graph {
         };
         [[nodiscard]] inline std::expected<outputs, graph_error> append(builder& graph, inputs const& in) noexcept {
             if (in.target == in.depth || in.target == in.albedo || in.depth == in.albedo) {
-                return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "toon screen rim", .resource_name = "rim alias"});
+                return std::unexpected(graph_error{
+                    .code = error_code::conflicting_import, .pass_name = "toon screen rim", .resource_name = "rim alias"});
             }
             parameters params{
                 {in.target, {}, {resource_usage::color_attachment, pipeline_stage::color_output}},
@@ -100,7 +103,8 @@ export namespace deren::engine::render_graph {
         };
         [[nodiscard]] inline std::expected<outputs, graph_error> append(builder& graph, inputs const& in) noexcept {
             if (in.target == in.depth || in.target == in.albedo || in.depth == in.albedo) {
-                return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "goo rim", .resource_name = "rim alias"});
+                return std::unexpected(
+                    graph_error{.code = error_code::conflicting_import, .pass_name = "goo rim", .resource_name = "rim alias"});
             }
             parameters params{
                 {in.target, {}, {resource_usage::color_attachment, pipeline_stage::color_output}},

@@ -61,8 +61,10 @@ namespace deren::engine::pass {
         if (this->composite.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const vertex_spirv = context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
-        std::span<std::uint8_t const> const fragment_spirv = context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const vertex_spirv =
+            context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const fragment_spirv =
+            context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
         if (vertex_spirv.empty() || fragment_spirv.empty()) {
             deren::utility::log("post chain disabled: the parent has no {} or {}", vertex_shader_name, fragment_shader_name);
             return;
@@ -104,7 +106,8 @@ namespace deren::engine::pass {
     pipeline_ref post_composite_pass::named_pipeline(std::string_view const name) const noexcept {
         // THE ONE NAME THIS PASS PUBLISHES TO ITS SIBLINGS: the bloom levels' `post_hdr` (see the class note and
         // frame_pass::named_pipeline). Its name is answered by `pipeline_handle()` above.
-        return name == bloom_pipeline_name ? pipeline_ref{.contract = this->hdr.has_value() ? this->hdr->contract : nullptr} : pipeline_ref{};
+        return name == bloom_pipeline_name ? pipeline_ref{.contract = this->hdr.has_value() ? this->hdr->contract : nullptr}
+                                           : pipeline_ref{};
     }
 
     deren::promise::rhi::pipeline* post_composite_pass::composite_pipeline() const noexcept {
@@ -184,16 +187,17 @@ namespace deren::engine::pass {
             .fxaa_subpixel = settings.fxaa_subpixel,
             .fxaa_edge_threshold = settings.fxaa_edge_threshold,
         };
-        static_assert(sizeof(push) == render_resource::post_push_bytes, "the composed push block must be the size the declaration promises");
+        static_assert(sizeof(push) == render_resource::post_push_bytes,
+                      "the composed push block must be the size the declaration promises");
         std::memcpy(out.push_storage.data(), &push, sizeof(push));
         out.push = std::span<std::byte const>(out.push_storage.data(), sizeof(push));
         return true;
     }
 
     rhi::error post_composite_pass::record_content(resolved_io const& io) noexcept {
-        if (!this->pipeline_ready() || io.targets.empty() || io.pipelines.empty() || !io.pipelines[0] ||
-            !io.cmd || !io.list || io.cmd != io.list || !io.targets[0].image_handle || !io.targets[0].view_handle ||
-            io.extent.width == 0 || io.extent.height == 0 || io.push.size() < sizeof(post_push_constants)) {
+        if (!this->pipeline_ready() || io.targets.empty() || io.pipelines.empty() || !io.pipelines[0] || !io.cmd || !io.list ||
+            io.cmd != io.list || !io.targets[0].image_handle || !io.targets[0].view_handle || io.extent.width == 0 ||
+            io.extent.height == 0 || io.push.size() < sizeof(post_push_constants)) {
             return rhi::error::invalid_argument;
         }
         // The push block the host filled, with the pass's stage lane written last: `mode = 2` is what makes
@@ -205,7 +209,8 @@ namespace deren::engine::pass {
         // THE RENDERING SCOPE RIDES THE CONTRACT NOW (abi 20): one colour attachment, CLEAR + STORE (the
         // helper the raw spelling used), zero clear colour, no depth - the composite's whole scope.
         deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {
-            rhi::color_attachment{.view = io.targets[0].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}},
+            rhi::color_attachment{
+                .view = io.targets[0].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}},
         };
         rhi::rendering_info const rendering_info{
             .struct_size = sizeof(rhi::rendering_info),
@@ -301,9 +306,9 @@ namespace deren::engine::pass {
     }
 
     rhi::error post_bloom_pass::record_content(resolved_io const& io) noexcept {
-        if (io.targets.empty() || io.pipelines.empty() || io.pipelines[0] == nullptr ||
-            io.extent.width == 0 || io.extent.height == 0 || io.list == nullptr || !io.cmd ||
-            io.cmd != io.list || io.targets[0].image_handle == nullptr || io.targets[0].view_handle == nullptr) {
+        if (io.targets.empty() || io.pipelines.empty() || io.pipelines[0] == nullptr || io.extent.width == 0 ||
+            io.extent.height == 0 || io.list == nullptr || !io.cmd || io.cmd != io.list ||
+            io.targets[0].image_handle == nullptr || io.targets[0].view_handle == nullptr) {
             return rhi::error::invalid_argument;
         }
         // The push block is composed HERE (S3): the frame's three settings (exposure, the bloom weight and the
@@ -319,7 +324,8 @@ namespace deren::engine::pass {
             .mode = this->bloom_level == 0u ? 0.0f : 1.0f,
         };
         deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {
-            rhi::color_attachment{.view = io.targets[0].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}},
+            rhi::color_attachment{
+                .view = io.targets[0].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}},
         };
         rhi::rendering_info const rendering_info{
             .struct_size = sizeof(rhi::rendering_info),

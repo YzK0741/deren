@@ -408,7 +408,8 @@ export namespace deren::promise::rhi {
         none = 0,
         one_time_submit = 1u << 0,      ///< recorded once and submitted once: the backend may optimise
         render_pass_continue = 1u << 1, ///< recorded INSIDE a rendering instance (mergeable segments only)
-        simultaneous_use = 1u << 2,     ///< the recorded buffer may have overlapping submissions/executions; recording stays caller-serialized
+        simultaneous_use = 1u
+            << 2, ///< the recorded buffer may have overlapping submissions/executions; recording stays caller-serialized
     };
 
     /// The flags of `command_buffer_usage`, spelled the way the buffer flag set is (`to_bits` + `has_flag`).
@@ -480,9 +481,8 @@ export namespace deren::promise::rhi {
     };
     static_assert(sizeof(dispatch_indirect_command) == 12u);
     [[nodiscard]] constexpr error validate_dispatch_indirect_range(std::uint64_t size, std::uint64_t offset) noexcept {
-        return offset % 4u != 0u || offset > size || size - offset < sizeof(dispatch_indirect_command)
-                   ? error::invalid_argument
-                   : error::ok;
+        return offset % 4u != 0u || offset > size || size - offset < sizeof(dispatch_indirect_command) ? error::invalid_argument
+                                                                                                       : error::ok;
     }
 
     /// One indirect-command range rule, parameterised by the family's record size. Callers must pass the
@@ -506,7 +506,8 @@ export namespace deren::promise::rhi {
         std::uint32_t vertex_count = 0, instance_count = 0, first_vertex = 0, first_instance = 0;
     };
     static_assert(sizeof(draw_indirect_command) == 16u);
-    [[nodiscard]] constexpr error validate_draw_indirect_range(std::uint64_t size, std::uint64_t offset, std::uint32_t count, std::uint32_t stride) noexcept {
+    [[nodiscard]] constexpr error validate_draw_indirect_range(std::uint64_t size, std::uint64_t offset, std::uint32_t count,
+                                                               std::uint32_t stride) noexcept {
         return validate_indirect_range(size, offset, count, stride, sizeof(draw_indirect_command));
     }
 
@@ -521,8 +522,8 @@ export namespace deren::promise::rhi {
     /// The mesh-task argument record is 12 B, not the 16 B draw-indirect record: a range check that reused the
     /// draw-indirect minimum rejected every mesh-task indirect dispatch (the visibility lane's item recorder
     /// called it and the lane refused recording). Same alignment/overflow contract, its minimum stride.
-    [[nodiscard]] constexpr error validate_mesh_task_indirect_range(std::uint64_t size, std::uint64_t offset, std::uint32_t count,
-                                                                    std::uint32_t stride) noexcept {
+    [[nodiscard]] constexpr error validate_mesh_task_indirect_range(std::uint64_t size, std::uint64_t offset,
+                                                                    std::uint32_t count, std::uint32_t stride) noexcept {
         return validate_indirect_range(size, offset, count, stride, mesh_task_command_size);
     }
 
@@ -591,7 +592,8 @@ export namespace deren::promise::rhi {
         ///
         /// The destination is a DEVICE buffer, not host memory: "record it into this frame" and "read it
         /// on the host" are two moments, and the second one is `buffer::mapped()` once the frame lands.
-        [[nodiscard]] virtual error copy_image_to_buffer(buffer& destination, image const& source, image_copy_region const& region) noexcept = 0;
+        [[nodiscard]] virtual error copy_image_to_buffer(buffer& destination, image const& source,
+                                                         image_copy_region const& region) noexcept = 0;
 
         // ---- the GPU timing recording verbs (abi 14) -------------------------------------------
         // One mark's duration is the interval it OPENS: stage i runs from mark i to mark i + 1 and is
@@ -616,8 +618,8 @@ export namespace deren::promise::rhi {
         // ---- the portable record series (abi 20) ------------------------------------------------
         // THE RECORDING SURFACE'S VOCABULARY: the verbs this renderer's passes actually record,
         // replacing 140 raw `vkCmd*` call sites in the engine's sources. Declared ONCE on
-        // `command_recorder`, which every recording handle wraps; each kind of handle keeps separate submit rules. Shader parameter pushes
-        // are recorded here too, independent of the backend's descriptor storage.
+        // `command_recorder`, which every recording handle wraps; each kind of handle keeps separate submit rules. Shader
+        // parameter pushes are recorded here too, independent of the backend's descriptor storage.
         //
         // THE ANSWERING RULE, and the one place it deliberately deviates from the obvious shape: a verb that
         // RECEIVES A CONTRACT HANDLE answers `error` - "a handle this backend did not hand out" is a
@@ -661,10 +663,13 @@ export namespace deren::promise::rhi {
         [[nodiscard]] virtual error bind_index_buffer(buffer const& handle, std::uint64_t offset, index_type type) = 0;
 
         // draw
-        virtual void draw(std::uint32_t vertex_count, std::uint32_t instance_count, std::uint32_t first_vertex, std::uint32_t first_instance) noexcept = 0;
-        virtual void draw_indexed(std::uint32_t index_count, std::uint32_t instance_count, std::uint32_t first_index, std::int32_t vertex_offset, std::uint32_t first_instance) noexcept = 0;
+        virtual void draw(std::uint32_t vertex_count, std::uint32_t instance_count, std::uint32_t first_vertex,
+                          std::uint32_t first_instance) noexcept = 0;
+        virtual void draw_indexed(std::uint32_t index_count, std::uint32_t instance_count, std::uint32_t first_index,
+                                  std::int32_t vertex_offset, std::uint32_t first_instance) noexcept = 0;
 
-        [[nodiscard]] virtual error draw_indirect(buffer const& arguments, std::uint64_t offset, std::uint32_t count, std::uint32_t stride) = 0;
+        [[nodiscard]] virtual error draw_indirect(buffer const& arguments, std::uint64_t offset, std::uint32_t count,
+                                                  std::uint32_t stride) = 0;
 
         // compute + geometry
         virtual void dispatch(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) noexcept = 0;
@@ -673,7 +678,8 @@ export namespace deren::promise::rhi {
             return error::unsupported;
         }
         virtual void draw_mesh_tasks(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) noexcept = 0;
-        [[nodiscard]] virtual error draw_mesh_tasks_indirect(buffer const& argument_buffer, std::uint64_t offset, std::uint32_t count, std::uint32_t stride) = 0;
+        [[nodiscard]] virtual error draw_mesh_tasks_indirect(buffer const& argument_buffer, std::uint64_t offset,
+                                                             std::uint32_t count, std::uint32_t stride) = 0;
         /// Record a ray-tracing LAUNCH over `width` x `height` pixels, `depth` rays deep, reading the shader
         /// binding table the CALLER built: one region per table - ray generation, miss, hit - plus the callable
         /// table a shader may invoke (an all-zero region when there are none).
@@ -690,8 +696,9 @@ export namespace deren::promise::rhi {
         /// `shader_binding_table_region`; the verb answers NOTHING (`void`), like `draw` and `draw_mesh_tasks`, and
         /// a backend whose device published no `vkCmdTraceRaysKHR` records nothing - a pass that launches rays is
         /// only built when its pipeline could be created, which needs that extension.
-        virtual void trace_rays(shader_binding_table_region const& raygen, shader_binding_table_region const& miss, shader_binding_table_region const& hit,
-                                shader_binding_table_region const& callable, std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept = 0;
+        virtual void trace_rays(shader_binding_table_region const& raygen, shader_binding_table_region const& miss,
+                                shader_binding_table_region const& hit, shader_binding_table_region const& callable,
+                                std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept = 0;
 
         /// APPENDED IN ABI 26: record the BUILD of @p target - its geometries (a bottom-level structure) or its
         /// instance list (a top-level one), whichever it was created with, over the memory the backend allocates.
@@ -730,8 +737,10 @@ export namespace deren::promise::rhi {
 
         // copy + clear
         [[nodiscard]] virtual error copy_image(image_copy const& copy) = 0;
-        [[nodiscard]] virtual error copy_buffer(buffer& destination, buffer const& source, std::uint64_t size, std::uint64_t source_offset, std::uint64_t destination_offset) = 0;
-        [[nodiscard]] virtual error clear_color_image(image const& target, deren::utility::vessel::array<float, 4> const& color, subresource_range const& range) = 0;
+        [[nodiscard]] virtual error copy_buffer(buffer& destination, buffer const& source, std::uint64_t size,
+                                                std::uint64_t source_offset, std::uint64_t destination_offset) = 0;
+        [[nodiscard]] virtual error clear_color_image(image const& target, deren::utility::vessel::array<float, 4> const& color,
+                                                      subresource_range const& range) = 0;
 
         /// ABI 31. Success leaves the group valid for recorded work; nullptr clears it.
         [[nodiscard]] virtual error load_texture_group(texture_group_ref const& /*group*/) {
@@ -762,8 +771,10 @@ export namespace deren::promise::rhi {
     struct command_context {
         command_context() noexcept = default;
         virtual ~command_context() noexcept = default;
-        command_context(command_context const&) = delete ("command_context is an interface reached by pointer; use the pointer the runtime supplies");
-        command_context& operator=(command_context const&) = delete ("command_context is an interface reached by pointer; use the pointer the runtime supplies");
+        command_context(command_context const&) =
+            delete ("command_context is an interface reached by pointer; use the pointer the runtime supplies");
+        command_context& operator=(command_context const&) =
+            delete ("command_context is an interface reached by pointer; use the pointer the runtime supplies");
         [[nodiscard]] virtual unique_object<command_buffer> create_command_buffer(command_buffer_desc const& desc) = 0;
         [[nodiscard]] virtual shared_object<command_buffer> make_command_buffer(command_buffer_desc const& desc) = 0;
         [[nodiscard]] virtual mergeable_command_buffer_ref make_mergeable_command_buffer(command_buffer_desc const& desc) = 0;

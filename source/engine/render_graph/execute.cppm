@@ -12,8 +12,7 @@ export namespace deren::engine::render_graph::execution {
     namespace sync = rhi::synchronization;
     using resource_binding = std::variant<resource_handle<rhi::image>, resource_handle<rhi::buffer>>;
     class record_context;
-    template <typename T>
-    resource_identity identify(resource_handle<T> const& value) noexcept {
+    template <typename T> resource_identity identify(resource_handle<T> const& value) noexcept {
         static_assert(std::is_same_v<T, rhi::image> || std::is_same_v<T, rhi::buffer>);
         if (!value || !value.device() || value.device()->api_version() != rhi::abi_version ||
             !rhi::has_ability(value.device()->abilities(), rhi::extension_kind::scoped_synchronization)) {
@@ -105,8 +104,8 @@ export namespace deren::engine::render_graph::execution {
 
     public:
         prepared_graph() noexcept = default;
-        static std::expected<prepared_graph, execution_error> prepare(
-            rhi::shared_object<rhi::api_core> core, compiled_graph graph, std::span<resource_binding const> bindings) {
+        static std::expected<prepared_graph, execution_error>
+        prepare(rhi::shared_object<rhi::api_core> core, compiled_graph graph, std::span<resource_binding const> bindings) {
             auto fail = [](rhi::error code, std::uint32_t pass = invalid_index, std::uint32_t resource = invalid_index) {
                 return std::unexpected(execution_error{code, pass, resource});
             };
@@ -189,7 +188,8 @@ export namespace deren::engine::render_graph::execution {
                         return fail(error, invalid_index, i);
                     }
                     auto shape = std::get_if<texture_shape>(&resource.shape);
-                    if (!shape || shape->mip_levels != info.mip_levels || shape->array_layers != info.array_layers || static_cast<std::uint32_t>(shape->aspects) != static_cast<std::uint32_t>(info.aspects)) {
+                    if (!shape || shape->mip_levels != info.mip_levels || shape->array_layers != info.array_layers ||
+                        static_cast<std::uint32_t>(shape->aspects) != static_cast<std::uint32_t>(info.aspects)) {
                         return fail(rhi::error::invalid_argument, invalid_index, i);
                     }
                     usages[i] = info.usage_mask;
@@ -210,7 +210,8 @@ export namespace deren::engine::render_graph::execution {
             for (auto pass : plan.execution_order) {
                 for (auto const& access : plan.passes[pass].accesses) {
                     auto usage = detail::usage_bit(access.scope.usage);
-                    if (!usage || !(usages[access.resource] & usage) || (static_cast<std::uint32_t>(access.scope.stages) & ~stages)) {
+                    if (!usage || !(usages[access.resource] & usage) ||
+                        (static_cast<std::uint32_t>(access.scope.stages) & ~stages)) {
                         return fail(rhi::error::unsupported, pass, access.resource);
                     }
                 }
@@ -220,7 +221,8 @@ export namespace deren::engine::render_graph::execution {
                 if (auto image = std::get_if<sync::image_transition>(&packet.transition)) {
                     batch.images.push_back({std::get<0>(state->bindings[packet.resource]).get(), *image});
                 } else {
-                    batch.buffers.push_back({std::get<1>(state->bindings[packet.resource]).get(), std::get<sync::buffer_transition>(packet.transition)});
+                    batch.buffers.push_back({std::get<1>(state->bindings[packet.resource]).get(),
+                                             std::get<sync::buffer_transition>(packet.transition)});
                 }
             }
             for (auto pass : plan.execution_order) {
@@ -236,12 +238,13 @@ export namespace deren::engine::render_graph::execution {
         }
 
     private:
-        static std::expected<prepared_graph, execution_error> prepare_bound(
-            rhi::shared_object<rhi::api_core> core, compiled_graph graph, std::span<resource_binding const> bindings,
-            deren::utility::vessel::vector<std::shared_ptr<detail::recorder const>> recorders,
-            deren::utility::vessel::vector<std::shared_ptr<void const>> attached) {
+        static std::expected<prepared_graph, execution_error>
+        prepare_bound(rhi::shared_object<rhi::api_core> core, compiled_graph graph, std::span<resource_binding const> bindings,
+                      deren::utility::vessel::vector<std::shared_ptr<detail::recorder const>> recorders,
+                      deren::utility::vessel::vector<std::shared_ptr<void const>> attached) {
             for (auto pass : graph.execution_order) {
-                if (pass >= graph.passes.size() || pass >= recorders.size() || !recorders[pass] || !recorders[pass]->matches(graph.passes[pass].parameters)) {
+                if (pass >= graph.passes.size() || pass >= recorders.size() || !recorders[pass] ||
+                    !recorders[pass]->matches(graph.passes[pass].parameters)) {
                     return std::unexpected(execution_error{rhi::error::invalid_argument, pass});
                 }
             }
@@ -278,10 +281,12 @@ export namespace deren::engine::render_graph::execution {
             if (state->graph.execution_order.empty()) {
                 return state->extension->record(commands, {}, {});
             }
-            for (std::size_t position = first_; position < state->graph.execution_order.size() && position < last_; ++position) {
+            for (std::size_t position = first_; position < state->graph.execution_order.size() && position < last_;
+                 ++position) {
                 auto pass = state->graph.execution_order[position];
                 for (auto const& access : state->graph.passes[pass].accesses) {
-                    auto identity = std::visit([](auto const& access) { return identify(access); }, state->bindings[access.resource]);
+                    auto identity =
+                        std::visit([](auto const& access) { return identify(access); }, state->bindings[access.resource]);
                     if (identity != state->graph.resources[access.resource].identity) {
                         return rhi::error::not_ready;
                     }
@@ -352,11 +357,12 @@ export namespace deren::engine::render_graph::execution {
     namespace detail {
         // Internal bridge: the public prepared_graph API does not expose erased actions.
         struct composition_access {
-            static std::expected<prepared_graph, execution_error> prepare(
-                rhi::shared_object<rhi::api_core> core, compiled_graph graph, std::span<resource_binding const> bindings,
-                deren::utility::vessel::vector<std::shared_ptr<recorder const>> recorders,
-                deren::utility::vessel::vector<std::shared_ptr<void const>> attached) {
-                return prepared_graph::prepare_bound(std::move(core), std::move(graph), bindings, std::move(recorders), std::move(attached));
+            static std::expected<prepared_graph, execution_error>
+            prepare(rhi::shared_object<rhi::api_core> core, compiled_graph graph, std::span<resource_binding const> bindings,
+                    deren::utility::vessel::vector<std::shared_ptr<recorder const>> recorders,
+                    deren::utility::vessel::vector<std::shared_ptr<void const>> attached) {
+                return prepared_graph::prepare_bound(std::move(core), std::move(graph), bindings, std::move(recorders),
+                                                     std::move(attached));
             }
         };
     } // namespace detail

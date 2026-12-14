@@ -109,17 +109,8 @@ export namespace deren::scripting {
         vector_3 target{};
         float sweep_yaw_deg_per_frame = 0.0F;
         float animation_seconds_per_frame = 0.0F;
-        /**
-         * Editor frontend selection, chosen before the window exists: 0 keeps the classic RmlUi
-         * shell, 1 installs the editor's own ui_overlay instead.
-         */
-        std::int32_t editor_ui = 0;
-        /**
-         * Scale of the editor UI, 1.0 being the authored size. Zero follows the window's display
-         * scale, which is what a project normally wants; a positive value pins it (150% -> 1.5F)
-         * and also converts pointer input from window coordinates into the UI's own space.
-         */
-        float ui_scale = 0.0F;
+        std::int32_t check_project = 0;
+        std::int32_t reserved = 0; // Keep the startup record layout stable.
     };
 
     static_assert(sizeof(startup_options) == 56);
@@ -492,6 +483,8 @@ export namespace deren::scripting {
         script_status (*window_is_maximized)(std::uint8_t* maximized) = nullptr;
         script_status (*window_close)() = nullptr;
         script_status (*window_begin_drag)() = nullptr;
+        script_status (*cross_fade_animation)(std::uint64_t tree, node_handle node, std::uint32_t index,
+                                               float seconds) = nullptr;
     };
     // ONE BOX OF THE COLLISION WORLD (ABI 45). The box is stored in WORLD space: centre, one unit axis
     // per local direction and the world half extents along them. The kernel works in world space on
@@ -702,16 +695,10 @@ export namespace deren::scripting {
         rml_ui = 4,
         node_bounds = 5,
         rml_ui_extended = 6,
-        asset_authoring = 7,
-        // ABI 43: module 7 plus the environment-map picker. Appended under its own id rather than grown
-        // in place so a Game.dll built against module 7 keeps working: it never asks for this table.
-        asset_authoring_extended = 8,
         // ABI 45: the capsule collision world. The kernel (deren.engine.collision) is stateless, so the
         // host owns the box set and the managed side rebuilds it whenever its collision inputs change.
         collision = 9,
-        // ABI 47: the editor's own immediate-mode frontend (editor_ui_api). Distinct from
-        // rml_ui because the classic shell never installs it.
-        editor_ui = 10
+        asset_catalog = 11,
     };
 
     // Keep layouts and calling conventions in sync with managed_bootstrap.cs.
@@ -789,18 +776,18 @@ export namespace deren::scripting {
         success = 0,
         abi_mismatch = 1,
         invalid_api = 2,
-        assembly_missing,
-        runtime_config_missing,
-        nethost_load_failed,
-        runtime_discovery_failed,
-        hostfxr_load_failed,
-        runtime_initialization_failed,
-        delegate_lookup_failed,
-        bridge_load_failed,
-        bridge_initialization_failed,
-        scene_module_unavailable,
-        scene_module_invalid,
-        game_assembly_missing
+        assembly_missing = 3,
+        runtime_config_missing = 4,
+        nethost_load_failed = 5,
+        runtime_discovery_failed = 6,
+        hostfxr_load_failed = 7,
+        runtime_initialization_failed = 8,
+        delegate_lookup_failed = 9,
+        bridge_load_failed = 10,
+        bridge_initialization_failed = 11,
+        scene_module_unavailable = 12,
+        scene_module_invalid = 13,
+        game_assembly_missing = 14
     };
 
     struct host_paths {

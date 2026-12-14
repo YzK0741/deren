@@ -48,8 +48,9 @@ namespace deren::engine::gaussian_splatting {
             glm::vec3 color;
             float opacity;
         };
-        std::expected<deren::utility::vessel::vector<glm::vec3>, foundation_error> reference_image(
-            std::span<raster_instance const> inputs, raster_frame const& frame, raster_camera const& camera, float depth) {
+        std::expected<deren::utility::vessel::vector<glm::vec3>, foundation_error>
+        reference_image(std::span<raster_instance const> inputs, raster_frame const& frame, raster_camera const& camera,
+                        float depth) {
             deren::utility::vessel::vector<packed_asset> packed;
             for (auto const& input : inputs) {
                 auto value = pack_asset(input.asset->source());
@@ -72,13 +73,15 @@ namespace deren::engine::gaussian_splatting {
                 auto const& p = input.asset->source().particles[ref.local_gaussian_index];
                 glm::vec3 const center{p.center[0], p.center[1], p.center[2]};
                 glm::vec3 const eye{*inverse * glm::vec4{camera.position, 1}};
-                auto color = evaluate_sh(packed[ref.instance_index].sh[ref.local_gaussian_index], input.asset->source().sh_degree, glm::normalize(center - eye));
+                auto color = evaluate_sh(packed[ref.instance_index].sh[ref.local_gaussian_index],
+                                         input.asset->source().sh_degree, glm::normalize(center - eye));
                 if (!color) {
                     return std::unexpected(color.error());
                 }
                 splats.push_back({*projected, *color, p.opacity});
             }
-            deren::utility::vessel::vector<glm::vec3> pixels(static_cast<std::size_t>(camera.extent.width) * camera.extent.height, glm::vec3{0});
+            deren::utility::vessel::vector<glm::vec3> pixels(
+                static_cast<std::size_t>(camera.extent.width) * camera.extent.height, glm::vec3{0});
             for (std::uint32_t y = 0; y < camera.extent.height; ++y) {
                 for (std::uint32_t x = 0; x < camera.extent.width; ++x) {
                     auto& color = pixels[static_cast<std::size_t>(y) * camera.extent.width + x];
@@ -86,7 +89,8 @@ namespace deren::engine::gaussian_splatting {
                         if (splat.projection.depth > depth) {
                             continue;
                         }
-                        glm::vec2 const offset = glm::vec2{static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f} - splat.projection.center_pixel;
+                        glm::vec2 const offset = glm::vec2{static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f} -
+                                                 splat.projection.center_pixel;
                         float const u = offset.x / splat.projection.basis_x.x;
                         glm::vec2 const coordinate{u, (offset.y - u * splat.projection.basis_x.y) / splat.projection.basis_y.y};
                         float const alpha = fragment_alpha(splat.opacity, coordinate);
@@ -100,9 +104,10 @@ namespace deren::engine::gaussian_splatting {
             std::span<std::uint8_t const> vertex, fragment;
             deren::utility::vessel::array<std::span<std::uint8_t const>, 3> compute;
         };
-        std::expected<deren::utility::vessel::vector<std::byte>, foundation_error> render_image(
-            rhi::api_core& core, rhi::descriptor_heap const& heap, pass::gaussian_splatting_pass& raster,
-            std::shared_ptr<raster_frame const> const& frame, raster_camera const& camera, float clear_depth, std::shared_ptr<gpu_frame const> const& gpu = {}) {
+        std::expected<deren::utility::vessel::vector<std::byte>, foundation_error>
+        render_image(rhi::api_core& core, rhi::descriptor_heap const& heap, pass::gaussian_splatting_pass& raster,
+                     std::shared_ptr<raster_frame const> const& frame, raster_camera const& camera, float clear_depth,
+                     std::shared_ptr<gpu_frame const> const& gpu = {}) {
             rhi::image_desc desc;
             desc.extent = camera.extent;
             desc.format = rhi::image_format::r16g16b16a16_sfloat;
@@ -120,28 +125,37 @@ namespace deren::engine::gaussian_splatting {
             if (!color_view || !depth_view || !commands) {
                 return failure("Gaussian probe recording resources failed", error_code::allocation_failure);
             }
-            if (commands->begin_recording({.usage = rhi::to_bits(rhi::command_buffer_usage::one_time_submit)}) != rhi::error::ok ||
+            if (commands->begin_recording({.usage = rhi::to_bits(rhi::command_buffer_usage::one_time_submit)}) !=
+                    rhi::error::ok ||
                 heap.bind({.commands = commands.get()}) != rhi::error::ok) {
                 return failure("Gaussian probe recording/binding refused");
             }
             deren::utility::vessel::array<rhi::image_barrier, 2> const initial = {
-                rhi::image_barrier{.resource = color.get(), .from = rhi::image_use::undefined, .to = rhi::image_use::color_attachment},
-                rhi::image_barrier{.resource = depth.get(), .from = rhi::image_use::undefined, .to = rhi::image_use::depth_attachment},
+                rhi::image_barrier{
+                    .resource = color.get(), .from = rhi::image_use::undefined, .to = rhi::image_use::color_attachment},
+                rhi::image_barrier{
+                    .resource = depth.get(), .from = rhi::image_use::undefined, .to = rhi::image_use::depth_attachment},
             };
             if (commands->barrier({.images = initial}) != rhi::error::ok) {
                 return failure("Gaussian probe target transition refused");
             }
-            deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {rhi::color_attachment{.view = color_view.get(), .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {0, 0, 0, 0}}};
+            deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {rhi::color_attachment{
+                .view = color_view.get(), .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {0, 0, 0, 0}}};
             rhi::rendering_info clear;
             clear.area = {.width = camera.extent.width, .height = camera.extent.height};
             clear.colors = colors;
             clear.has_depth = true;
-            clear.depth = {.view = depth_view.get(), .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear_depth = clear_depth};
+            clear.depth = {.view = depth_view.get(),
+                           .load = rhi::load_op::clear,
+                           .store = rhi::store_op::store,
+                           .clear_depth = clear_depth};
             if (commands->begin_rendering(clear) != rhi::error::ok) {
                 return failure("Gaussian probe clear refused");
             }
             commands->end_rendering();
-            if (commands->barrier(rhi::image_barrier{.resource = depth.get(), .from = rhi::image_use::depth_attachment, .to = rhi::image_use::shader_read}) != rhi::error::ok) {
+            if (commands->barrier(rhi::image_barrier{.resource = depth.get(),
+                                                     .from = rhi::image_use::depth_attachment,
+                                                     .to = rhi::image_use::shader_read}) != rhi::error::ok) {
                 return failure("Gaussian probe depth transition refused");
             }
             if (gpu) {
@@ -176,14 +190,19 @@ namespace deren::engine::gaussian_splatting {
             // All frame, asset and target objects remain in scope through completion.
             core.wait_idle();
             auto content = color->get_content();
-            if (!content || content->bytes_per_pixel != 8 || content->extent.width != camera.extent.width || content->extent.height != camera.extent.height ||
+            if (!content || content->bytes_per_pixel != 8 || content->extent.width != camera.extent.width ||
+                content->extent.height != camera.extent.height ||
                 content->bytes.size() != static_cast<std::size_t>(camera.extent.width) * camera.extent.height * 8) {
                 return failure("Gaussian probe HDR readback failed");
             }
             // RHI readback keeps its existing ABI container; the diagnostic stores a vessel copy.
             return deren::utility::vessel::vector<std::byte>(content->bytes.begin(), content->bytes.end());
         }
-        std::expected<void, foundation_error> verify_gpu_references(rhi::api_core& core, gpu_frame const& frame, std::span<raster_instance const> inputs, raster_camera const& camera, std::span<draw_reference const> cpu_references, raster_probe_report& report) {
+        std::expected<void, foundation_error> verify_gpu_references(rhi::api_core& core, gpu_frame const& frame,
+                                                                    std::span<raster_instance const> inputs,
+                                                                    raster_camera const& camera,
+                                                                    std::span<draw_reference const> cpu_references,
+                                                                    raster_probe_report& report) {
             auto const count = frame.candidate_count();
             if (!count) {
                 return {};
@@ -194,22 +213,27 @@ namespace deren::engine::gaussian_splatting {
             desc.usage = rhi::buffer_usage::readback_coherent;
             rhi::unique_object<rhi::buffer> readback{core.resources->create_buffer(desc)};
             auto list = core.commands->make_command_buffer({.kind = rhi::command_buffer_kind::primary});
-            if (!readback || !list || list->begin_recording({.usage = rhi::to_bits(rhi::command_buffer_usage::one_time_submit)}) != rhi::error::ok) {
+            if (!readback || !list ||
+                list->begin_recording({.usage = rhi::to_bits(rhi::command_buffer_usage::one_time_submit)}) != rhi::error::ok) {
                 return failure("GPU reference readback allocation failed");
             }
-            deren::utility::vessel::array<rhi::buffer*, 4> const sources = {frame.keys_buffer(), frame.values_buffer(), frame.references_buffer(), frame.draw_buffer()};
+            deren::utility::vessel::array<rhi::buffer*, 4> const sources = {frame.keys_buffer(), frame.values_buffer(),
+                                                                            frame.references_buffer(), frame.draw_buffer()};
             deren::utility::vessel::array<std::uint64_t, 4> const sizes = {lane_bytes, lane_bytes, lane_bytes * 2u, 16u};
             std::uint64_t offset = 0;
             for (std::size_t i = 0; i < sources.size(); ++i) {
-                rhi::buffer_barrier const barrier{.resource = sources[i], .from = rhi::buffer_use::shader_read_write, .to = rhi::buffer_use::transfer_source};
+                rhi::buffer_barrier const barrier{
+                    .resource = sources[i], .from = rhi::buffer_use::shader_read_write, .to = rhi::buffer_use::transfer_source};
                 if (list->barrier(rhi::barrier_group{.buffers = std::span{&barrier, 1}}) != rhi::error::ok ||
                     list->copy_buffer(*readback, *sources[i], sizes[i], 0u, offset) != rhi::error::ok) {
                     return failure("GPU reference copy refused");
                 }
                 offset += sizes[i];
             }
-            rhi::buffer_barrier const host{.resource = readback.get(), .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::host_read};
-            if (list->barrier(rhi::barrier_group{.buffers = std::span{&host, 1}}) != rhi::error::ok || list->end_recording() != rhi::error::ok || core.commands->submit(*list) != rhi::error::ok) {
+            rhi::buffer_barrier const host{
+                .resource = readback.get(), .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::host_read};
+            if (list->barrier(rhi::barrier_group{.buffers = std::span{&host, 1}}) != rhi::error::ok ||
+                list->end_recording() != rhi::error::ok || core.commands->submit(*list) != rhi::error::ok) {
                 return failure("GPU reference readback submission failed");
             }
             core.wait_idle(); // isolated diagnostic, never used by the viewer
@@ -261,7 +285,8 @@ namespace deren::engine::gaussian_splatting {
                 if ((keys[i] != std::numeric_limits<std::uint32_t>::max()) != (i < stats.visible)) {
                     return failure("GPU visible prefix is not contiguous");
                 }
-                if (i < stats.visible && (references[i].instance_index != candidates[values[i]].instance_index || references[i].local_gaussian_index != candidates[values[i]].local_gaussian_index)) {
+                if (i < stats.visible && (references[i].instance_index != candidates[values[i]].instance_index ||
+                                          references[i].local_gaussian_index != candidates[values[i]].local_gaussian_index)) {
                     return failure("GPU reference expansion disagrees with sorted indices");
                 }
                 if (i < stats.visible) {
@@ -278,7 +303,8 @@ namespace deren::engine::gaussian_splatting {
                     if (ulp > 4u) {
                         return failure("GPU forward depth exceeds four float32 ULP from CPU");
                     }
-                    if (i < cpu_references.size() && (ref.instance_index != cpu_references[i].instance_index || ref.local_gaussian_index != cpu_references[i].local_gaussian_index)) {
+                    if (i < cpu_references.size() && (ref.instance_index != cpu_references[i].instance_index ||
+                                                      ref.local_gaussian_index != cpu_references[i].local_gaussian_index)) {
                         ++report.depth_order_differences;
                     }
                 }
@@ -286,8 +312,10 @@ namespace deren::engine::gaussian_splatting {
             return {};
         }
     } // namespace
-    std::expected<raster_probe_report, foundation_error> run_raster_probe(rhi::api_core& core, std::span<std::uint8_t const> vertex, std::span<std::uint8_t const> fragment,
-                                                                          deren::utility::vessel::array<std::span<std::uint8_t const> /*unused*/, 3> compute, bool gpu, rhi::shared_object<rhi::api_core> device_root) {
+    std::expected<raster_probe_report, foundation_error>
+    run_raster_probe(rhi::api_core& core, std::span<std::uint8_t const> vertex, std::span<std::uint8_t const> fragment,
+                     deren::utility::vessel::array<std::span<std::uint8_t const> /*unused*/, 3> compute, bool gpu,
+                     rhi::shared_object<rhi::api_core> device_root) {
         if (vertex.empty() || fragment.empty() || vertex.size() % 4 != 0 || fragment.size() % 4 != 0) {
             return failure("Gaussian probe requires both SPIR-V stages");
         }
@@ -336,7 +364,8 @@ namespace deren::engine::gaussian_splatting {
         constexpr std::span<raster_instance const> empty_inputs{};
         raster_probe_report report;
         std::shared_ptr<gpu_frame> completed_probe_slot;
-        auto check = [&](std::span<raster_instance const> inputs, raster_camera const& camera, float depth, char const* name, bool known_center = false, bool known_edge = false) -> std::expected<void, foundation_error> {
+        auto check = [&](std::span<raster_instance const> inputs, raster_camera const& camera, float depth, char const* name,
+                         bool known_center = false, bool known_edge = false) -> std::expected<void, foundation_error> {
             auto frame = prepare_raster_frame(core, inputs, camera, default_limits, nullptr, device_root);
             if (!frame) {
                 return std::unexpected(frame.error());
@@ -361,29 +390,35 @@ namespace deren::engine::gaussian_splatting {
             }
             if (gpu_snapshot) {
                 auto const stats = gpu_snapshot->completed_stats(report.cases);
-                if (stats.errors || stats.visible != (*frame)->params().visible_count || stats.outside != (*frame)->outside_count() || stats.near_omitted != (*frame)->near_omitted_count()) {
-                    return failure(deren::utility::vessel::format("{}: GPU statistics visible{} outside{} near{} errors{} differ from CPU", name, stats.visible, stats.outside, stats.near_omitted, stats.errors));
+                if (stats.errors || stats.visible != (*frame)->params().visible_count ||
+                    stats.outside != (*frame)->outside_count() || stats.near_omitted != (*frame)->near_omitted_count()) {
+                    return failure(
+                        deren::utility::vessel::format("{}: GPU statistics visible{} outside{} near{} errors{} differ from CPU",
+                                                       name, stats.visible, stats.outside, stats.near_omitted, stats.errors));
                 }
                 // Re-record the same completed slot to detect stale reset counts and unstable duplicate keys.
                 auto repeat = render_image(core, *heap, raster, *frame, camera, depth, gpu_snapshot);
                 if (!repeat || *repeat != *actual) {
                     return failure(deren::utility::vessel::format("{}: GPU repeat is not deterministic", name));
                 }
-                if (auto output = verify_gpu_references(core, *gpu_snapshot, inputs, camera, (*frame)->references(), report); !output) {
+                if (auto output = verify_gpu_references(core, *gpu_snapshot, inputs, camera, (*frame)->references(), report);
+                    !output) {
                     return std::unexpected(output.error());
                 }
             }
             if (known_center) {
                 glm::vec3 const center = read_pixel(*actual, 16 * 33 + 16);
                 if (glm::any(glm::greaterThan(glm::abs(center - glm::vec3{0.5f, 0, 0.25f}), glm::vec3{tolerance}))) {
-                    return failure(deren::utility::vessel::format("{}: center RGB {},{},{} expected0.5,0,0.25", name, center.x, center.y, center.z));
+                    return failure(deren::utility::vessel::format("{}: center RGB {},{},{} expected0.5,0,0.25", name, center.x,
+                                                                  center.y, center.z));
                 }
             }
             if (known_edge) {
                 glm::vec3 const edge = read_pixel(*actual, 16 * 33 + 32);
                 glm::vec3 const wanted{0, 0.5f * std::exp(-0.5f / 0.3f), 0};
                 if (glm::any(glm::greaterThan(glm::abs(edge - wanted), glm::vec3{tolerance}))) {
-                    return failure(deren::utility::vessel::format("{}: edge RGB {},{},{} expected green{}", name, edge.x, edge.y, edge.z, wanted.y));
+                    return failure(deren::utility::vessel::format("{}: edge RGB {},{},{} expected green{}", name, edge.x,
+                                                                  edge.y, edge.z, wanted.y));
                 }
             }
             for (std::size_t i = 0; i < expected->size(); ++i) {
@@ -394,7 +429,9 @@ namespace deren::engine::gaussian_splatting {
                 glm::vec3 const delta = glm::abs(rgb - (*expected)[i]);
                 float const error = std::max({delta.x, delta.y, delta.z});
                 if (!std::isfinite(error) || error > tolerance) {
-                    return failure(deren::utility::vessel::format("{}: pixel{} RGB {},{},{} expected {},{},{} (error{})", name, i, rgb.x, rgb.y, rgb.z, (*expected)[i].x, (*expected)[i].y, (*expected)[i].z, error));
+                    return failure(deren::utility::vessel::format("{}: pixel{} RGB {},{},{} expected {},{},{} (error{})", name,
+                                                                  i, rgb.x, rgb.y, rgb.z, (*expected)[i].x, (*expected)[i].y,
+                                                                  (*expected)[i].z, error));
                 }
                 report.maximum_error = std::max(report.maximum_error, error);
             }
@@ -403,12 +440,14 @@ namespace deren::engine::gaussian_splatting {
             return {};
         };
         deren::gaussian::asset overlap;
-        overlap.particles = {particle({0, 0, -3}, {0, 0, 1}, {0.12f, 0.12f, 0.06f}), particle({0, 0, -2}, {1, 0, 0}, {0.12f, 0.05f, 0.03f})};
+        overlap.particles = {particle({0, 0, -3}, {0, 0, 1}, {0.12f, 0.12f, 0.06f}),
+                             particle({0, 0, -2}, {1, 0, 0}, {0.12f, 0.05f, 0.03f})};
         auto overlap_asset = make_raster_asset(core, std::move(overlap), default_limits, device_root);
         if (!overlap_asset) {
             return std::unexpected(overlap_asset.error());
         }
-        deren::utility::vessel::array<raster_instance, 1> const overlap_inputs = {raster_instance{*overlap_asset, glm::mat4{1}, 1}};
+        deren::utility::vessel::array<raster_instance, 1> const overlap_inputs = {
+            raster_instance{*overlap_asset, glm::mat4{1}, 1}};
         auto camera = simple_camera();
         if (auto result = check(overlap_inputs, camera, 1, "overlap", true); !result) {
             return std::unexpected(result.error());
@@ -444,7 +483,9 @@ namespace deren::engine::gaussian_splatting {
         auto model = glm::translate(glm::mat4{1}, glm::vec3{0.2f, -0.1f, 0.3f});
         model = glm::rotate(model, glm::radians(29.0f), glm::normalize(glm::vec3{1, 2, 3}));
         model = glm::scale(model, glm::vec3{1.3f});
-        deren::utility::vessel::array<raster_instance, 2> const transformed_inputs = {raster_instance{*transformed_asset, model, 10}, raster_instance{*transformed_asset, glm::translate(model, glm::vec3{0.18f, 0, -0.12f}), 20}};
+        deren::utility::vessel::array<raster_instance, 2> const transformed_inputs = {
+            raster_instance{*transformed_asset, model, 10},
+            raster_instance{*transformed_asset, glm::translate(model, glm::vec3{0.18f, 0, -0.12f}), 20}};
         camera.position = {2, 1, 3};
         camera.extent = {33, 25};
         auto projection = glm::perspectiveRH_ZO(glm::radians(67.0f), 1.4f, 0.1f, 50.0f);
@@ -474,19 +515,23 @@ namespace deren::engine::gaussian_splatting {
             if (!degree2_asset) {
                 return std::unexpected(degree2_asset.error());
             }
-            deren::utility::vessel::array<raster_instance, 1> const degree2_inputs = {raster_instance{*degree2_asset, glm::mat4{1}, 1}};
+            deren::utility::vessel::array<raster_instance, 1> const degree2_inputs = {
+                raster_instance{*degree2_asset, glm::mat4{1}, 1}};
             if (auto result = check(degree2_inputs, camera, 1, "SH degree two"); !result) {
                 return std::unexpected(result.error());
             }
-            deren::utility::vessel::array<raster_instance, 2> const ties = {raster_instance{*overlap_asset, glm::mat4{1}, 20}, raster_instance{*overlap_asset, glm::mat4{1}, 10}};
+            deren::utility::vessel::array<raster_instance, 2> const ties = {raster_instance{*overlap_asset, glm::mat4{1}, 20},
+                                                                            raster_instance{*overlap_asset, glm::mat4{1}, 10}};
             if (auto result = check(ties, camera, 1, "tied reordered instances"); !result) {
                 return std::unexpected(result.error());
             }
-            deren::utility::vessel::array<raster_instance, 1> const invisible = {raster_instance{*overlap_asset, glm::translate(glm::mat4{1}, glm::vec3{1000, 0, 0}), 1}};
+            deren::utility::vessel::array<raster_instance, 1> const invisible = {
+                raster_instance{*overlap_asset, glm::translate(glm::mat4{1}, glm::vec3{1000, 0, 0}), 1}};
             if (auto result = check(invisible, camera, 1, "all outside"); !result) {
                 return std::unexpected(result.error());
             }
-            deren::utility::vessel::array<raster_instance, 1> const far = {raster_instance{*overlap_asset, glm::translate(glm::mat4{1}, glm::vec3{0, 0, -200}), 1}};
+            deren::utility::vessel::array<raster_instance, 1> const far = {
+                raster_instance{*overlap_asset, glm::translate(glm::mat4{1}, glm::vec3{0, 0, -200}), 1}};
             if (auto result = check(far, camera, 1, "far plane"); !result) {
                 return std::unexpected(result.error());
             }
@@ -496,12 +541,14 @@ namespace deren::engine::gaussian_splatting {
             if (!near_asset) {
                 return std::unexpected(near_asset.error());
             }
-            deren::utility::vessel::array<raster_instance, 1> const near_inputs = {raster_instance{*near_asset, glm::mat4{1}, 1}};
+            deren::utility::vessel::array<raster_instance, 1> const near_inputs = {
+                raster_instance{*near_asset, glm::mat4{1}, 1}};
             if (auto result = check(near_inputs, camera, 1, "near support omitted"); !result) {
                 return std::unexpected(result.error());
             }
             // CPU projection rejects this overflow. GPU must count the error and skip the entire draw.
-            deren::utility::vessel::array<raster_instance, 1> const overflow = {raster_instance{*overlap_asset, glm::scale(glm::mat4{1}, glm::vec3{3e20f}), 1}};
+            deren::utility::vessel::array<raster_instance, 1> const overflow = {
+                raster_instance{*overlap_asset, glm::scale(glm::mat4{1}, glm::vec3{3e20f}), 1}};
             auto failed_frame = prepare_gpu_frame(core, overflow, camera, default_limits, nullptr, device_root);
             auto empty = prepare_raster_frame(core, empty_inputs, camera, default_limits, nullptr, device_root);
             if (!failed_frame || !empty) {

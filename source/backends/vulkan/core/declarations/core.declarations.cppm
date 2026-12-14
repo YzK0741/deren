@@ -125,7 +125,8 @@ namespace deren::vulkan {
     // single derivation instead of two numbers. The `inline` above still matters for the reason it always
     // did: each image keeps its copy of the VALUE and no data symbol crosses the boundary.
     export inline constexpr std::uint32_t scene_texture_capacity = deren::engine::render_layout::scene_texture_capacity;
-    static_assert(scene_texture_capacity == deren::engine::render_layout::heap_slots::materials - deren::engine::render_layout::heap_slots::textures,
+    static_assert(scene_texture_capacity ==
+                      deren::engine::render_layout::heap_slots::materials - deren::engine::render_layout::heap_slots::textures,
                   "the bindless texture array's capacity is the grid's texture run");
     // material_push_constants: 6 uints + aligned mat4 = 96 bytes, see source/engine/scene_tree/scene_tree.cppm
     // MOVED INTO `deren.engine.render_layout` by the import-cleanup batch, for the reason `hdr_format` moved
@@ -208,7 +209,8 @@ namespace deren::vulkan {
      *        8-bit would quantize it to ~1/255 of the screen - coarser than the jitter TAA exists to
      *        resolve)
      */
-    export inline constexpr VkFormat gbuffer_velocity_format = native_render_format(deren::engine::render_layout::gbuffer_velocity_format);
+    export inline constexpr VkFormat gbuffer_velocity_format =
+        native_render_format(deren::engine::render_layout::gbuffer_velocity_format);
 
     /// THE DRIFT GUARD for the moved formats (A1.0), the same shape ruling D used for the slot grid: the
     /// numbers this backend was built with are frozen HERE, so a change on either side has to be a
@@ -252,7 +254,7 @@ namespace deren::vulkan {
      */
     export struct gpu_timing_result {
         deren::utility::vessel::array<double, gpu_timing_mark_capacity> milliseconds = {}; // elapsed per consecutive mark pair
-        std::uint32_t mark_count = 0;                                                      // marks the frame wrote (0 = no measurement)
+        std::uint32_t mark_count = 0; // marks the frame wrote (0 = no measurement)
     };
 
     /**
@@ -265,7 +267,8 @@ namespace deren::vulkan {
      * APPENDING fields and every field carries a default, so a caller that compiled an older, shorter
      * shape is served the defaults it never declared instead of having this build read past its end.
      */
-    [[nodiscard]] constexpr bool covered_by(std::uint32_t const struct_size, std::size_t const offset, std::size_t const size) noexcept {
+    [[nodiscard]] constexpr bool covered_by(std::uint32_t const struct_size, std::size_t const offset,
+                                            std::size_t const size) noexcept {
         return static_cast<std::size_t>(struct_size) >= offset + size;
     }
 
@@ -397,7 +400,8 @@ namespace deren::vulkan {
                 return tag;
             }
             frame_commands() noexcept = default;
-            [[nodiscard]] deren::promise::rhi::error push_constants(std::uint32_t size, std::span<std::byte const> data) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error push_constants(std::uint32_t size,
+                                                                    std::span<std::byte const> data) noexcept override;
             core* parent = nullptr;
             /// the buffer this list records into: null = the frame's slot buffer, set = one the caller created
             VkCommandBuffer target = VK_NULL_HANDLE;
@@ -410,7 +414,8 @@ namespace deren::vulkan {
             core::pipeline const* emitted_pipeline = nullptr;
             deren::promise::rhi::recording::operation_stream operations;
             deren::promise::rhi::recording::operation_stream saved_state;
-            deren::utility::vessel::vector<deren::promise::rhi::recording::render_operation const*> selected_batch, restored_selection, saved_selection;
+            deren::utility::vessel::vector<deren::promise::rhi::recording::render_operation const*> selected_batch,
+                restored_selection, saved_selection;
             deren::utility::vessel::vector<std::pair<std::uint64_t, std::uint64_t>> pending_push_ranges;
             deren::promise::rhi::resource_group_ref current_resources;
             deren::promise::rhi::texture_group_ref current_textures;
@@ -435,10 +440,12 @@ namespace deren::vulkan {
             void reference_lazy(core::buffer const&);
             void reference_lazy(core::image const&);
             deren::utility::vessel::vector<deren::promise::rhi::resource_group_ref> resource_refs;
-            [[nodiscard]] deren::promise::rhi::error load_resource_group(deren::promise::rhi::resource_group_ref const& group) override;
+            [[nodiscard]] deren::promise::rhi::error
+            load_resource_group(deren::promise::rhi::resource_group_ref const& group) override;
             deren::utility::vessel::vector<deren::promise::rhi::texture_group_ref> group_refs;
             deren::utility::vessel::vector<std::shared_ptr<core::command_buffer>> secondary_refs;
-            [[nodiscard]] deren::promise::rhi::error load_texture_group(deren::promise::rhi::texture_group_ref const& group) override;
+            [[nodiscard]] deren::promise::rhi::error
+            load_texture_group(deren::promise::rhi::texture_group_ref const& group) override;
             /// `use()` ANSWERS with an `error` now (it does not drop a barrier silently); this flag is only
             /// about how often the backend spells out the REASON for a refusal, so a per-frame caller
             /// cannot turn one broken pair into a log flood
@@ -457,47 +464,65 @@ namespace deren::vulkan {
             /// because the FRAME LOOP performs those steps. The recording series below is the frame's.
             mutable bool view_lifecycle_logged = false;
             void release() noexcept override;
-            [[nodiscard]] deren::promise::rhi::error begin_recording(deren::promise::rhi::command_buffer_begin_info const& info) override;
+            [[nodiscard]] deren::promise::rhi::error
+            begin_recording(deren::promise::rhi::command_buffer_begin_info const& info) override;
             [[nodiscard]] deren::promise::rhi::error end_recording() noexcept override;
             /// abi 36: merge a batch of mergeable segments into this recording buffer.
-            [[nodiscard]] deren::promise::rhi::error execute(std::span<deren::promise::rhi::mergeable_command_buffer_ref const> batch) override;
+            [[nodiscard]] deren::promise::rhi::error
+            execute(std::span<deren::promise::rhi::mergeable_command_buffer_ref const> batch) override;
             /// abi 36: merge a batch of mergeable segments into this recording buffer.
 
-            [[nodiscard]] deren::promise::rhi::error use(deren::promise::rhi::image const& resource, deren::promise::rhi::image_use from, deren::promise::rhi::image_use to) noexcept override;
-            [[nodiscard]] deren::promise::rhi::error copy_image_to_buffer(deren::promise::rhi::buffer& destination,
-                                                                          deren::promise::rhi::image const& source,
-                                                                          deren::promise::rhi::image_copy_region const& region) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error use(deren::promise::rhi::image const& resource,
+                                                         deren::promise::rhi::image_use from,
+                                                         deren::promise::rhi::image_use to) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            copy_image_to_buffer(deren::promise::rhi::buffer& destination, deren::promise::rhi::image const& source,
+                                 deren::promise::rhi::image_copy_region const& region) noexcept override;
             // ---- the GPU timing recording verbs (abi 14): this list IS the frame's slot, so the
             // timing range and the marks ride the list rather than a raw slot index ----
             [[nodiscard]] deren::promise::rhi::error begin_gpu_timing() noexcept override;
-            [[nodiscard]] deren::promise::rhi::error mark_gpu_timing(std::uint32_t mark_index, std::string_view stage_name) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error mark_gpu_timing(std::uint32_t mark_index,
+                                                                     std::string_view stage_name) noexcept override;
             // ---- the portable record series (abi 20): the recording surface's vocabulary,
             // translated here (the only place that reads Vulkan structures) and recorded into
             // `native()` - the frame's slot buffer or the caller's buffer, per `target` ----
             [[nodiscard]] deren::promise::rhi::error begin_rendering(deren::promise::rhi::rendering_info const& info) override;
             void end_rendering() noexcept override;
             [[nodiscard]] deren::promise::rhi::error bind_pipeline(deren::promise::rhi::pipeline const& handle) override;
-            [[nodiscard]] deren::promise::rhi::error bind_vertex_buffer(deren::promise::rhi::buffer const& handle, std::uint64_t offset) override;
-            [[nodiscard]] deren::promise::rhi::error bind_index_buffer(deren::promise::rhi::buffer const& handle, std::uint64_t offset, deren::promise::rhi::index_type type) override;
-            void draw(std::uint32_t vertex_count, std::uint32_t instance_count, std::uint32_t first_vertex, std::uint32_t first_instance) noexcept override;
-            void draw_indexed(std::uint32_t index_count, std::uint32_t instance_count, std::uint32_t first_index, std::int32_t vertex_offset, std::uint32_t first_instance) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error bind_vertex_buffer(deren::promise::rhi::buffer const& handle,
+                                                                        std::uint64_t offset) override;
+            [[nodiscard]] deren::promise::rhi::error bind_index_buffer(deren::promise::rhi::buffer const& handle,
+                                                                       std::uint64_t offset,
+                                                                       deren::promise::rhi::index_type type) override;
+            void draw(std::uint32_t vertex_count, std::uint32_t instance_count, std::uint32_t first_vertex,
+                      std::uint32_t first_instance) noexcept override;
+            void draw_indexed(std::uint32_t index_count, std::uint32_t instance_count, std::uint32_t first_index,
+                              std::int32_t vertex_offset, std::uint32_t first_instance) noexcept override;
             void dispatch(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) noexcept override;
-            [[nodiscard]] deren::promise::rhi::error dispatch_indirect(deren::promise::rhi::buffer const& arguments, std::uint64_t offset) override;
+            [[nodiscard]] deren::promise::rhi::error dispatch_indirect(deren::promise::rhi::buffer const& arguments,
+                                                                       std::uint64_t offset) override;
             void draw_mesh_tasks(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) noexcept override;
-            [[nodiscard]] deren::promise::rhi::error draw_indirect(promise::rhi::buffer const& arguments, std::uint64_t offset, std::uint32_t count, std::uint32_t stride) override;
-            [[nodiscard]] deren::promise::rhi::error draw_mesh_tasks_indirect(deren::promise::rhi::buffer const& argument_buffer, std::uint64_t offset, std::uint32_t count, std::uint32_t stride) override;
+            [[nodiscard]] deren::promise::rhi::error draw_indirect(promise::rhi::buffer const& arguments, std::uint64_t offset,
+                                                                   std::uint32_t count, std::uint32_t stride) override;
+            [[nodiscard]] deren::promise::rhi::error
+            draw_mesh_tasks_indirect(deren::promise::rhi::buffer const& argument_buffer, std::uint64_t offset,
+                                     std::uint32_t count, std::uint32_t stride) override;
             /// abi 24: the ray-tracing LAUNCH, through the entry point resolved once at startup
             /// (`core::ray_trace_launch`). It records nothing when the device published no `vkCmdTraceRaysKHR`.
             /// TIER-1 RECORDING VERBS SINCE ABI 26 (the frame's buffer and a caller's one share them, exactly
             /// as `draw`/`trace_rays` are shared): `frame_commands` is the base of `core::command_buffer`, so one
             /// implementation serves both.
-            [[nodiscard]] deren::promise::rhi::error build_acceleration_structure(deren::promise::rhi::acceleration_structure& target) override;
-            [[nodiscard]] deren::promise::rhi::error refit_acceleration_structure(deren::promise::rhi::acceleration_structure& target) override;
+            [[nodiscard]] deren::promise::rhi::error
+            build_acceleration_structure(deren::promise::rhi::acceleration_structure& target) override;
+            [[nodiscard]] deren::promise::rhi::error
+            refit_acceleration_structure(deren::promise::rhi::acceleration_structure& target) override;
             [[nodiscard]] deren::promise::rhi::error build_micromap(deren::promise::rhi::micromap& target) override;
 
-            void trace_rays(deren::promise::rhi::shader_binding_table_region const& raygen, deren::promise::rhi::shader_binding_table_region const& miss,
-                            deren::promise::rhi::shader_binding_table_region const& hit, deren::promise::rhi::shader_binding_table_region const& callable,
-                            std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept override;
+            void trace_rays(deren::promise::rhi::shader_binding_table_region const& raygen,
+                            deren::promise::rhi::shader_binding_table_region const& miss,
+                            deren::promise::rhi::shader_binding_table_region const& hit,
+                            deren::promise::rhi::shader_binding_table_region const& callable, std::uint32_t width,
+                            std::uint32_t height, std::uint32_t depth) noexcept override;
             void set_viewport(deren::promise::rhi::viewport const& vp) noexcept override;
             void set_scissor(deren::promise::rhi::rect const& scissor) noexcept override;
             void set_cull_mode(deren::promise::rhi::cull_mode mode) noexcept override;
@@ -506,8 +531,13 @@ namespace deren::vulkan {
             [[nodiscard]] deren::promise::rhi::error barrier(deren::promise::rhi::barrier_group const& group) override;
             [[nodiscard]] deren::promise::rhi::error barrier(deren::promise::rhi::image_barrier const& one) override;
             [[nodiscard]] deren::promise::rhi::error copy_image(deren::promise::rhi::image_copy const& copy) override;
-            [[nodiscard]] deren::promise::rhi::error copy_buffer(deren::promise::rhi::buffer& destination, deren::promise::rhi::buffer const& source, std::uint64_t size, std::uint64_t source_offset, std::uint64_t destination_offset) override;
-            [[nodiscard]] deren::promise::rhi::error clear_color_image(deren::promise::rhi::image const& target, deren::utility::vessel::array<float, 4> const& color, deren::promise::rhi::subresource_range const& range) override;
+            [[nodiscard]] deren::promise::rhi::error copy_buffer(deren::promise::rhi::buffer& destination,
+                                                                 deren::promise::rhi::buffer const& source, std::uint64_t size,
+                                                                 std::uint64_t source_offset,
+                                                                 std::uint64_t destination_offset) override;
+            [[nodiscard]] deren::promise::rhi::error
+            clear_color_image(deren::promise::rhi::image const& target, deren::utility::vessel::array<float, 4> const& color,
+                              deren::promise::rhi::subresource_range const& range) override;
         };
 
         /// A command buffer `create_command_buffer()` returns, as the contract's `command_buffer` (abi 15).
@@ -543,11 +573,13 @@ namespace deren::vulkan {
             bool refused_chain_logged = false;
 
             void release() noexcept override;
-            [[nodiscard]] deren::promise::rhi::error begin_recording(deren::promise::rhi::command_buffer_begin_info const& info) override;
+            [[nodiscard]] deren::promise::rhi::error
+            begin_recording(deren::promise::rhi::command_buffer_begin_info const& info) override;
             [[nodiscard]] deren::promise::rhi::error end_recording() noexcept override;
             /// abi 36: a primary the factory made is a merge target too (only a primary); the base implementation records
             /// the batch, this override adds the kind guard the API requires.
-            [[nodiscard]] deren::promise::rhi::error execute(std::span<deren::promise::rhi::mergeable_command_buffer_ref const> batch) override;
+            [[nodiscard]] deren::promise::rhi::error
+            execute(std::span<deren::promise::rhi::mergeable_command_buffer_ref const> batch) override;
         };
 
         /// THE BATCH-ONLY COMMAND BUFFER (contract: `mergeable_command_buffer`). It reuses a secondary's
@@ -555,10 +587,10 @@ namespace deren::vulkan {
         /// created at the secondary level and pointed at through a `shared_ptr`, so a batch submission keeps it
         /// valid after the caller drops the mergeable. Every recording verb forwards to it.
         ///
-        /// THE BATCH (`command_facet::submit(std::span<...>)`) records these secondaries into a primary the backend allocates and
-        /// hands that primary to the EXISTING submission path a caller's primary uses: fences, pending
-        /// counters and the one-shot rules are therefore the same machinery a primary from `create_command_buffer()` already
-        /// uses, and nothing about the frame path moves.
+        /// THE BATCH (`command_facet::submit(std::span<...>)`) records these secondaries into a primary the backend allocates
+        /// and hands that primary to the EXISTING submission path a caller's primary uses: fences, pending counters and the
+        /// one-shot rules are therefore the same machinery a primary from `create_command_buffer()` already uses, and nothing
+        /// about the frame path moves.
         struct mergeable_command_buffer final : deren::vulkan::mergeable_command_buffer {
             static constexpr std::string_view tag = concrete::mergeable_command_buffer;
             [[nodiscard]] std::string_view get_tag() const noexcept override {
@@ -612,7 +644,8 @@ namespace deren::vulkan {
             [[nodiscard]] rhi_error use(rhi_image const& resource, rhi_image_use from, rhi_image_use to) noexcept override {
                 return inner->use(resource, from, to);
             }
-            [[nodiscard]] rhi_error copy_image_to_buffer(rhi_buffer& destination, rhi_image const& source, rhi_image_copy_region const& region) noexcept override {
+            [[nodiscard]] rhi_error copy_image_to_buffer(rhi_buffer& destination, rhi_image const& source,
+                                                         rhi_image_copy_region const& region) noexcept override {
                 return inner->copy_image_to_buffer(destination, source, region);
             }
             [[nodiscard]] rhi_error begin_gpu_timing() noexcept override {
@@ -633,16 +666,20 @@ namespace deren::vulkan {
             [[nodiscard]] rhi_error bind_vertex_buffer(rhi_buffer const& handle, std::uint64_t offset) override {
                 return inner->bind_vertex_buffer(handle, offset);
             }
-            [[nodiscard]] rhi_error bind_index_buffer(rhi_buffer const& handle, std::uint64_t offset, rhi_index_type type) override {
+            [[nodiscard]] rhi_error bind_index_buffer(rhi_buffer const& handle, std::uint64_t offset,
+                                                      rhi_index_type type) override {
                 return inner->bind_index_buffer(handle, offset, type);
             }
-            void draw(std::uint32_t vertex_count, std::uint32_t instance_count, std::uint32_t first_vertex, std::uint32_t first_instance) noexcept override {
+            void draw(std::uint32_t vertex_count, std::uint32_t instance_count, std::uint32_t first_vertex,
+                      std::uint32_t first_instance) noexcept override {
                 inner->draw(vertex_count, instance_count, first_vertex, first_instance);
             }
-            void draw_indexed(std::uint32_t index_count, std::uint32_t instance_count, std::uint32_t first_index, std::int32_t vertex_offset, std::uint32_t first_instance) noexcept override {
+            void draw_indexed(std::uint32_t index_count, std::uint32_t instance_count, std::uint32_t first_index,
+                              std::int32_t vertex_offset, std::uint32_t first_instance) noexcept override {
                 inner->draw_indexed(index_count, instance_count, first_index, vertex_offset, first_instance);
             }
-            [[nodiscard]] rhi_error draw_indirect(rhi_buffer const& arguments, std::uint64_t offset, std::uint32_t count, std::uint32_t stride) override {
+            [[nodiscard]] rhi_error draw_indirect(rhi_buffer const& arguments, std::uint64_t offset, std::uint32_t count,
+                                                  std::uint32_t stride) override {
                 return inner->draw_indirect(arguments, offset, count, stride);
             }
             [[nodiscard]] rhi_error dispatch_indirect(rhi_buffer const& arguments, std::uint64_t offset) override {
@@ -654,11 +691,13 @@ namespace deren::vulkan {
             void draw_mesh_tasks(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) noexcept override {
                 inner->draw_mesh_tasks(groups_x, groups_y, groups_z);
             }
-            [[nodiscard]] rhi_error draw_mesh_tasks_indirect(rhi_buffer const& argument_buffer, std::uint64_t offset, std::uint32_t count, std::uint32_t stride) override {
+            [[nodiscard]] rhi_error draw_mesh_tasks_indirect(rhi_buffer const& argument_buffer, std::uint64_t offset,
+                                                             std::uint32_t count, std::uint32_t stride) override {
                 return inner->draw_mesh_tasks_indirect(argument_buffer, offset, count, stride);
             }
             void trace_rays(rhi_sbt_region const& raygen, rhi_sbt_region const& miss, rhi_sbt_region const& hit,
-                            rhi_sbt_region const& callable, std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept override {
+                            rhi_sbt_region const& callable, std::uint32_t width, std::uint32_t height,
+                            std::uint32_t depth) noexcept override {
                 inner->trace_rays(raygen, miss, hit, callable, width, height, depth);
             }
             [[nodiscard]] rhi_error build_acceleration_structure(rhi_acceleration_structure& target) override {
@@ -694,10 +733,12 @@ namespace deren::vulkan {
             [[nodiscard]] rhi_error copy_image(rhi_image_copy const& copy) override {
                 return inner->copy_image(copy);
             }
-            [[nodiscard]] rhi_error copy_buffer(rhi_buffer& destination, rhi_buffer const& source, std::uint64_t size, std::uint64_t source_offset, std::uint64_t destination_offset) override {
+            [[nodiscard]] rhi_error copy_buffer(rhi_buffer& destination, rhi_buffer const& source, std::uint64_t size,
+                                                std::uint64_t source_offset, std::uint64_t destination_offset) override {
                 return inner->copy_buffer(destination, source, size, source_offset, destination_offset);
             }
-            [[nodiscard]] rhi_error clear_color_image(rhi_image const& target, rhi_array4f const& color, rhi_subresource_range const& range) override {
+            [[nodiscard]] rhi_error clear_color_image(rhi_image const& target, rhi_array4f const& color,
+                                                      rhi_subresource_range const& range) override {
                 return inner->clear_color_image(target, color, range);
             }
             [[nodiscard]] rhi_error push_constants(std::uint32_t offset, std::span<std::byte const> data) noexcept override {
@@ -733,15 +774,16 @@ namespace deren::vulkan {
             /// with a named log) when no image has been acquired yet, or when the range is not this
             /// single-layer/single-mip image, and the caller must release it before the swapchain is
             /// recreated.
-            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::image_view> make_view(deren::promise::rhi::image_view_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::image_view>
+            make_view(deren::promise::rhi::image_view_desc const& desc) override;
             /// Wrapping this view in `unique_object` is a precondition violation and PANICS (see above).
             void release() noexcept override;
             /// abi 25's read-back on a swapchain view: a swapchain image can only be host-copied when the
             /// surface listed `HOST_TRANSFER` in its `supportedUsageFlags`, which this one does not (measured
             /// and logged at swapchain creation) - so this answers the contract's named `unsupported` rather
             /// than faking content. A caller that wants pixels reads an image this backend CREATED.
-            [[nodiscard]] std::expected<deren::promise::rhi::image_content, deren::promise::rhi::error> get_content(
-                deren::promise::rhi::image_copy_region const& region) const override;
+            [[nodiscard]] std::expected<deren::promise::rhi::image_content, deren::promise::rhi::error>
+            get_content(deren::promise::rhi::image_copy_region const& region) const override;
             /// the raw handle the backend's recording needs (never carried across the boundary)
             [[nodiscard]] VkImage handle() const noexcept;
         };
@@ -772,11 +814,13 @@ namespace deren::vulkan {
             [[nodiscard]] deren::promise::rhi::image_format format() const noexcept override {
                 return captured_format;
             }
-            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::image_view> make_view(deren::promise::rhi::image_view_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::image_view>
+            make_view(deren::promise::rhi::image_view_desc const& desc) override;
             [[nodiscard]] deren::promise::rhi::shared_object<deren::promise::rhi::image> share() override {
                 return this->self.lock();
             }
-            [[nodiscard]] std::expected<deren::promise::rhi::image_content, deren::promise::rhi::error> get_content(deren::promise::rhi::image_copy_region const& copy_region) const override;
+            [[nodiscard]] std::expected<deren::promise::rhi::image_content, deren::promise::rhi::error>
+            get_content(deren::promise::rhi::image_copy_region const& copy_region) const override;
             void release() noexcept override;
         };
         struct frame_resources_view final : deren::promise::rhi::frame_resources {
@@ -1016,7 +1060,8 @@ namespace deren::vulkan {
 
             [[nodiscard]] std::uint64_t device_address() const noexcept override;
             [[nodiscard]] std::uint64_t size_bytes() const noexcept override;
-            [[nodiscard]] deren::promise::rhi::error write_instances(std::span<deren::promise::rhi::acceleration_structure_instance const> records) override;
+            [[nodiscard]] deren::promise::rhi::error
+            write_instances(std::span<deren::promise::rhi::acceleration_structure_instance const> records) override;
             /// give the allocation back: `delete this`, whose destructor destroys the structure and THEN
             /// releases the memory (see the note above)
             void release() noexcept override;
@@ -1075,15 +1120,16 @@ namespace deren::vulkan {
 
             [[nodiscard]] ::deren::promise::rhi::image_extent extent() const noexcept override;
             [[nodiscard]] deren::promise::rhi::image_format format() const noexcept override;
-            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::image_view> make_view(deren::promise::rhi::image_view_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::image_view>
+            make_view(deren::promise::rhi::image_view_desc const& desc) override;
             [[nodiscard]] deren::promise::rhi::shared_object<deren::promise::rhi::image> share() override;
             /// abi 25's read-back: the image's CONTENT in host memory, performed by the IMPLEMENTATION
             /// (`vkCopyImageToMemoryEXT`) - no staging buffer, no copy command, no submission. It refuses with
             /// the contract's named `unsupported` when the descriptor did not declare
             /// `image_flag::host_transfer` (the API requires the bit on the source) or the device's host-copy
             /// ability is absent, and with `invalid_argument` when this is not an image the factory made.
-            [[nodiscard]] std::expected<deren::promise::rhi::image_content, deren::promise::rhi::error> get_content(
-                deren::promise::rhi::image_copy_region const& region) const override;
+            [[nodiscard]] std::expected<deren::promise::rhi::image_content, deren::promise::rhi::error>
+            get_content(deren::promise::rhi::image_copy_region const& region) const override;
             /// Drop one count on `references`; the final release resets `allocation`.
             void release() noexcept override;
         };
@@ -1195,7 +1241,8 @@ namespace deren::vulkan {
             buffer_address_view() noexcept = default;
             core* parent = nullptr;
 
-            [[nodiscard]] std::uint64_t buffer_address(deren::promise::rhi::buffer const& resource, std::uint64_t offset) const noexcept override;
+            [[nodiscard]] std::uint64_t buffer_address(deren::promise::rhi::buffer const& resource,
+                                                       std::uint64_t offset) const noexcept override;
         };
 
         // `frame_escape` STOOD HERE AND IS DELETED in abi 43: the GUI overlay received the RHI command_buffer
@@ -1221,9 +1268,9 @@ namespace deren::vulkan {
             frame_host_copy() noexcept = default;
             core* parent = nullptr;
 
-            [[nodiscard]] deren::promise::rhi::error copy_image_to_memory(deren::promise::rhi::image const& source,
-                                                                          std::span<std::byte> destination,
-                                                                          deren::promise::rhi::image_copy_region const& region) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            copy_image_to_memory(deren::promise::rhi::image const& source, std::span<std::byte> destination,
+                                 deren::promise::rhi::image_copy_region const& region) noexcept override;
         };
 
         /// tier-2 `device_capabilities`: WHAT THIS DEVICE CAN DO, answered from the values the constructor
@@ -1263,7 +1310,8 @@ namespace deren::vulkan {
             frame_shader_group_access() noexcept = default;
             core* parent = nullptr;
             [[nodiscard]] deren::promise::rhi::error read(deren::promise::rhi::pipeline const& resource,
-                                                          std::uint32_t first_group, std::uint32_t group_count, std::span<std::uint8_t> out) const noexcept override;
+                                                          std::uint32_t first_group, std::uint32_t group_count,
+                                                          std::span<std::uint8_t> out) const noexcept override;
         };
 
         struct frame_heap final : deren::promise::rhi::descriptor_heap {
@@ -1276,10 +1324,14 @@ namespace deren::vulkan {
             [[nodiscard]] bool ready() const noexcept override;
             [[nodiscard]] deren::promise::rhi::descriptor_heap_properties properties() const noexcept override;
             [[nodiscard]] deren::promise::rhi::heap_bindings bindings() const noexcept override;
-            [[nodiscard]] deren::promise::rhi::error write_image(deren::promise::rhi::heap_image_write_info const& write_info) noexcept override;
-            [[nodiscard]] deren::promise::rhi::error write_image_native(deren::promise::rhi::heap_image_write_info const& write_info, bool tracked) const noexcept;
-            [[nodiscard]] deren::promise::rhi::error write_buffer(deren::promise::rhi::heap_buffer_write_info const& write_info) noexcept override;
-            [[nodiscard]] deren::promise::rhi::error bind(deren::promise::rhi::heap_bind_info const& bind_info) const noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            write_image(deren::promise::rhi::heap_image_write_info const& write_info) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            write_image_native(deren::promise::rhi::heap_image_write_info const& write_info, bool tracked) const noexcept;
+            [[nodiscard]] deren::promise::rhi::error
+            write_buffer(deren::promise::rhi::heap_buffer_write_info const& write_info) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            bind(deren::promise::rhi::heap_bind_info const& bind_info) const noexcept override;
         };
 
         /// THE SERVABLE FACE OF THE DESCRIPTOR SPACE (see `rhi::descriptor_space`): positions and portable
@@ -1296,13 +1348,18 @@ namespace deren::vulkan {
             core* parent = nullptr;
             [[nodiscard]] bool ready() const noexcept override;
             [[nodiscard]] deren::promise::rhi::descriptor_space_properties properties() const noexcept override;
-            [[nodiscard]] deren::promise::rhi::descriptor_position position(deren::promise::rhi::texture_group const& group) const noexcept override;
+            [[nodiscard]] deren::promise::rhi::descriptor_position
+            position(deren::promise::rhi::texture_group const& group) const noexcept override;
             [[nodiscard]] deren::promise::rhi::error write(deren::promise::rhi::descriptor_write const& info) noexcept override;
             [[nodiscard]] deren::promise::rhi::descriptor_slot_range fixed_slots() const noexcept override;
-            [[nodiscard]] deren::promise::rhi::error write_image(deren::promise::rhi::descriptor_image_write const& write_info) noexcept override;
-            [[nodiscard]] deren::promise::rhi::error write_buffer(deren::promise::rhi::descriptor_buffer_write const& write) noexcept override;
-            [[nodiscard]] deren::promise::rhi::error write_acceleration_structure(deren::promise::rhi::descriptor_acceleration_structure_write const& write) noexcept override;
-            [[nodiscard]] deren::promise::rhi::error bind(deren::promise::rhi::descriptor_bind_info const& bind_info) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            write_image(deren::promise::rhi::descriptor_image_write const& write_info) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            write_buffer(deren::promise::rhi::descriptor_buffer_write const& write) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error write_acceleration_structure(
+                deren::promise::rhi::descriptor_acceleration_structure_write const& write) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            bind(deren::promise::rhi::descriptor_bind_info const& bind_info) noexcept override;
         };
 
         // ---- THE STATE BEHIND THE RECORDING SURFACE --------------------------------------------------
@@ -1448,7 +1505,8 @@ namespace deren::vulkan {
             }
             ~resource_group() noexcept override;
         };
-        [[nodiscard]] deren::promise::rhi::error validate_resource_group_pipeline(deren::promise::rhi::pipeline_desc const&) const;
+        [[nodiscard]] deren::promise::rhi::error
+        validate_resource_group_pipeline(deren::promise::rhi::pipeline_desc const&) const;
         struct texture_group final : deren::promise::rhi::texture_group {
             static constexpr std::string_view tag = concrete::texture_group;
             [[nodiscard]] std::string_view get_tag() const noexcept override {
@@ -1471,7 +1529,8 @@ namespace deren::vulkan {
             }
         };
         [[nodiscard]] deren::promise::rhi::error initialize_texture_groups();
-        [[nodiscard]] deren::promise::rhi::error validate_texture_group_pipeline(deren::promise::rhi::pipeline_desc const& desc);
+        [[nodiscard]] deren::promise::rhi::error
+        validate_texture_group_pipeline(deren::promise::rhi::pipeline_desc const& desc);
         /// One image is a legal immutable-group source: this backend's, single-layer, colour, sampled.
         /// Requires `contract_images_mutex` locked (the caller has already established provenance).
         [[nodiscard]] deren::promise::rhi::error validate_texture_group_image(core::image const& image) const noexcept;
@@ -1487,10 +1546,13 @@ namespace deren::vulkan {
             }
             command_submission_view() noexcept = default;
             core* parent = nullptr;
-            [[nodiscard]] std::expected<deren::promise::rhi::submission_token, deren::promise::rhi::error> submit(deren::promise::rhi::command_buffer& buffer) override;
-            [[nodiscard]] std::expected<deren::promise::rhi::submission_token, deren::promise::rhi::error> submit(std::span<deren::promise::rhi::mergeable_command_buffer_ref const> mergeable_buffers) override;
+            [[nodiscard]] std::expected<deren::promise::rhi::submission_token, deren::promise::rhi::error>
+            submit(deren::promise::rhi::command_buffer& buffer) override;
+            [[nodiscard]] std::expected<deren::promise::rhi::submission_token, deren::promise::rhi::error>
+            submit(std::span<deren::promise::rhi::mergeable_command_buffer_ref const> mergeable_buffers) override;
             [[nodiscard]] deren::promise::rhi::error poll(deren::promise::rhi::submission_token submit_token) noexcept override;
-            [[nodiscard]] deren::promise::rhi::error wait(deren::promise::rhi::submission_token submit_token, std::uint64_t timeout_ns) noexcept override;
+            [[nodiscard]] deren::promise::rhi::error wait(deren::promise::rhi::submission_token submit_token,
+                                                          std::uint64_t timeout_ns) noexcept override;
         };
         struct frame_checkpoint_view final : deren::promise::rhi::frame_checkpoint {
             static constexpr std::string_view tag = "deren.vulkan.frame_checkpoint";
@@ -1508,11 +1570,16 @@ namespace deren::vulkan {
             }
             [[nodiscard]] deren::promise::rhi::error begin(deren::promise::rhi::command_buffer&) noexcept override;
             [[nodiscard]] deren::promise::rhi::error end(deren::promise::rhi::command_buffer&) noexcept override;
-            [[nodiscard]] std::expected<std::uint64_t, deren::promise::rhi::error> elapsed_ns(deren::promise::rhi::command_buffer&) noexcept override;
+            [[nodiscard]] std::expected<std::uint64_t, deren::promise::rhi::error>
+            elapsed_ns(deren::promise::rhi::command_buffer&) noexcept override;
         };
-        [[nodiscard]] deren::promise::rhi::error submit_commands(deren::promise::rhi::command_buffer&, deren::promise::rhi::submission_token*);
-        [[nodiscard]] deren::promise::rhi::error submit_batch(std::span<deren::promise::rhi::mergeable_command_buffer_ref const>, deren::promise::rhi::submission_token*);
-        [[nodiscard]] deren::promise::rhi::error check_completion(deren::promise::rhi::submission_token, bool wait, std::uint64_t timeout_ns) noexcept;
+        [[nodiscard]] deren::promise::rhi::error submit_commands(deren::promise::rhi::command_buffer&,
+                                                                 deren::promise::rhi::submission_token*);
+        [[nodiscard]] deren::promise::rhi::error
+        submit_batch(std::span<deren::promise::rhi::mergeable_command_buffer_ref const>,
+                     deren::promise::rhi::submission_token*);
+        [[nodiscard]] deren::promise::rhi::error check_completion(deren::promise::rhi::submission_token, bool wait,
+                                                                  std::uint64_t timeout_ns) noexcept;
         struct pending_submission {
             core* parent = nullptr;
             VkFence fence = VK_NULL_HANDLE;
@@ -1527,13 +1594,15 @@ namespace deren::vulkan {
             ~pending_submission() noexcept;
         };
         void poll_submissions(bool all = false) const noexcept;
-        [[nodiscard]] static std::shared_ptr<core::command_buffer> reference_command(core::command_buffer& command, bool recorded_secondary);
+        [[nodiscard]] static std::shared_ptr<core::command_buffer> reference_command(core::command_buffer& command,
+                                                                                     bool recorded_secondary);
         /// THE COMMAND BUFFERS `create_command_buffer()` HANDED OUT (abi 15), the same registry shape
         /// `contract_images` uses and for the same reason: the batch merge (`execute(span)` / `submit(span)`)
         /// and the one-shot submit must tell "a buffer this backend made" from "some pointer a caller has"
         /// WITHOUT casting the caller's pointer (the cast is only defined once provenance is known). Erased
         /// by `core::command_buffer::release()`.
-        [[nodiscard]] frame_commands* resolve_recorder(deren::promise::rhi::command_recorder* commands, deren::promise::rhi::error& result) noexcept;
+        [[nodiscard]] frame_commands* resolve_recorder(deren::promise::rhi::command_recorder* commands,
+                                                       deren::promise::rhi::error& result) noexcept;
 
         /// the tier-2 address object `query_extension(device_address)` answers with
         struct frame_gpu_sorting final : deren::promise::rhi::gpu_sorting {
@@ -1562,10 +1631,19 @@ namespace deren::vulkan {
             scoped_sync_view() noexcept = default;
             core* parent = nullptr;
             [[nodiscard]] deren::promise::rhi::synchronization::stage supported_stages() const noexcept override;
-            [[nodiscard]] deren::promise::rhi::error describe(deren::promise::rhi::image const& image, deren::promise::rhi::scoped_image_info& info) const noexcept override;
-            [[nodiscard]] deren::promise::rhi::error describe(deren::promise::rhi::buffer const& buffer, deren::promise::rhi::scoped_buffer_info& info) const noexcept override;
-            [[nodiscard]] deren::promise::rhi::error validate(std::span<deren::promise::rhi::scoped_image_barrier const> image_barriers, std::span<deren::promise::rhi::scoped_buffer_barrier const> buffer_barriers) const noexcept override;
-            [[nodiscard]] deren::promise::rhi::error record(deren::promise::rhi::command_recorder& recorder, std::span<deren::promise::rhi::scoped_image_barrier const> image_barriers, std::span<deren::promise::rhi::scoped_buffer_barrier const> buffer_barriers) const noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            describe(deren::promise::rhi::image const& image,
+                     deren::promise::rhi::scoped_image_info& info) const noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            describe(deren::promise::rhi::buffer const& buffer,
+                     deren::promise::rhi::scoped_buffer_info& info) const noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            validate(std::span<deren::promise::rhi::scoped_image_barrier const> image_barriers,
+                     std::span<deren::promise::rhi::scoped_buffer_barrier const> buffer_barriers) const noexcept override;
+            [[nodiscard]] deren::promise::rhi::error
+            record(deren::promise::rhi::command_recorder& recorder,
+                   std::span<deren::promise::rhi::scoped_image_barrier const> image_barriers,
+                   std::span<deren::promise::rhi::scoped_buffer_barrier const> buffer_barriers) const noexcept override;
         };
         /// true between the ACQUIRE of a frame and the SUBMIT that hands it to the queue: it is the window
         /// `begin_commands()`, `use()` and `copy_image_to_buffer()` answer in (nullptr, or
@@ -1603,7 +1681,8 @@ namespace deren::vulkan {
         // virtual, so it emits no symbol and the boundary's measured count stays at zero.
         [[nodiscard]] std::uint32_t api_version() const noexcept override;
         [[nodiscard]] deren::promise::rhi::ability_bits abilities() const noexcept override;
-        [[nodiscard]] deren::promise::rhi::extension* query_extension(deren::promise::rhi::extension_kind kind) noexcept override;
+        [[nodiscard]] deren::promise::rhi::extension*
+        query_extension(deren::promise::rhi::extension_kind kind) noexcept override;
 
         [[nodiscard]] deren::promise::rhi::error materialize(core::buffer&) noexcept;
         [[nodiscard]] deren::promise::rhi::error materialize(core::image&) noexcept;
@@ -1624,18 +1703,20 @@ namespace deren::vulkan {
          * and `core::pipeline::bind_point = COMPUTE` - the bind point `bind_pipeline` reads, which the graphics
          * path never has to set. See the definition for why the branch is not inline there.
          */
-        [[nodiscard]] deren::promise::rhi::pipeline* create_compute_pipeline(deren::promise::rhi::pipeline_desc const& desc, char const* what);
+        [[nodiscard]] deren::promise::rhi::pipeline* create_compute_pipeline(deren::promise::rhi::pipeline_desc const& desc,
+                                                                             char const* what);
         /**
          * THE RAY-TRACING SPELLING OF `create_pipeline` (abi 21): several named entry points, one module each,
          * a group table whose indices are positions in the stage list, and the entry point resolved through
          * `vkGetDeviceProcAddr` (the loader exports no extension command). See the definition for the
          * `bind_point` it sets - the ray-tracing one, which is what makes `bind_pipeline` work for it.
          */
-        [[nodiscard]] deren::promise::rhi::pipeline* create_ray_tracing_pipeline(deren::promise::rhi::pipeline_desc const& desc, char const* what);
+        [[nodiscard]] deren::promise::rhi::pipeline* create_ray_tracing_pipeline(deren::promise::rhi::pipeline_desc const& desc,
+                                                                                 char const* what);
         void wait_idle() override;
         /// abi 39: the OPAQUE main-thread context the GUI plugin casts to its Vulkan layout
-        /// (source/backends/vulkan/main_context/main_context.cppm). A pointer to the core's main-context view; nullptr only if this core has
-        /// nothing to hand out (this backend always does).
+        /// (source/backends/vulkan/main_context/main_context.cppm). A pointer to the core's main-context view; nullptr only if
+        /// this core has nothing to hand out (this backend always does).
         [[nodiscard]] deren::promise::rhi::main_context_view* main_context() noexcept override;
         /// THE COMMAND BUFFER ALLOCATION, without the contract kind: the contract factory only makes a
         /// PRIMARY now (abi 37 retired the secondary kind), and `make_mergeable_command_buffer` calls this
@@ -1661,7 +1742,8 @@ namespace deren::vulkan {
                     std::llround(static_cast<double>(axis) * static_cast<double>(this->render_scale)));
                 return value == 0u ? 1u : value; // a zero extent is not a small frame, it is an invalid one
             };
-            return ::deren::promise::rhi::image_extent{.width = scaled(this->frame.swap_chain_extent.width), .height = scaled(this->frame.swap_chain_extent.height)};
+            return ::deren::promise::rhi::image_extent{.width = scaled(this->frame.swap_chain_extent.width),
+                                                       .height = scaled(this->frame.swap_chain_extent.height)};
         }
         /// THE SAME SIZE, IN THE API'S STRUCT (plan X5 B3.2): `VkRect2D`'s extent and the swapchain create
         /// info still take a `VkExtent2D`, so this is the ONE place that conversion lives. The engine's
@@ -1753,18 +1835,23 @@ namespace deren::vulkan {
         // mirror test_render_resources.cpp runs between the host grid and the shaders' baked constants. They are
         // asserted by RELATION rather than by repeating the numbers - the numbers live in deren.engine.render_layout
         // only. Sampled and storage views have distinct per-image runs, with the tile-list frame lanes between them.
-        static_assert(deren::engine::render_layout::heap_slots::software_depth + deren::engine::render_layout::heap_image_capacity <=
+        static_assert(deren::engine::render_layout::heap_slots::software_depth +
+                              deren::engine::render_layout::heap_image_capacity <=
                           deren::engine::render_layout::heap_slots::software_id,
                       "the software depth family must end before the software id family");
         static_assert(deren::engine::render_layout::heap_slots::software_tiles ==
-                          deren::engine::render_layout::heap_slots::software_id + deren::engine::render_layout::heap_image_capacity,
+                          deren::engine::render_layout::heap_slots::software_id +
+                              deren::engine::render_layout::heap_image_capacity,
                       "the software tile-list lane must follow the software id family");
-        static_assert(deren::engine::render_layout::heap_slots::software_depth_storage == deren::engine::render_layout::heap_slots::software_tiles + 2u,
+        static_assert(deren::engine::render_layout::heap_slots::software_depth_storage ==
+                          deren::engine::render_layout::heap_slots::software_tiles + 2u,
                       "software storage descriptors must follow both tile-list frame lanes");
         static_assert(deren::engine::render_layout::heap_slots::software_id_storage ==
-                          deren::engine::render_layout::heap_slots::software_depth_storage + deren::engine::render_layout::heap_image_capacity,
+                          deren::engine::render_layout::heap_slots::software_depth_storage +
+                              deren::engine::render_layout::heap_image_capacity,
                       "the software id storage run must follow the software depth storage run");
-        static_assert(deren::engine::render_layout::heap_slots::software_route_arguments + deren::engine::render_layout::heap_image_capacity <=
+        static_assert(deren::engine::render_layout::heap_slots::software_route_arguments +
+                              deren::engine::render_layout::heap_image_capacity <=
                           deren::engine::render_layout::heap_slot_base + deren::engine::render_layout::heap_slot_count,
                       "the software storage image runs must stay inside the grid");
         static_assert(deren::engine::render_layout::heap_sampler_stride == 32u, "the sampler grid's stride moved");
@@ -1969,13 +2056,12 @@ namespace deren::vulkan {
          * @param depth_bias_clamp maximum depth bias magnitude (0 = no clamp)
          * @return vk_pipeline on success, error message on failure
          */
-        std::expected<vk_pipeline, std::string_view> make_depth_pipeline(
-            std::span<std::uint8_t const> vertex_shader_code,
-            std::span<std::uint8_t const> fragment_shader_code,
-            VkFormat depth_format,
-            float depth_bias_constant_factor = 0.0f,
-            float depth_bias_slope_factor = 0.0f,
-            float depth_bias_clamp = 0.0f) const;
+        std::expected<vk_pipeline, std::string_view> make_depth_pipeline(std::span<std::uint8_t const> vertex_shader_code,
+                                                                         std::span<std::uint8_t const> fragment_shader_code,
+                                                                         VkFormat depth_format,
+                                                                         float depth_bias_constant_factor = 0.0f,
+                                                                         float depth_bias_slope_factor = 0.0f,
+                                                                         float depth_bias_clamp = 0.0f) const;
 
         // The clustered-light-culling compute pipeline is NOT here any more: the CLUSTER PASS creates it
         // (deren.engine.pass.cluster builds it through vulkan.pipelines::build_cluster from the shared scene block
@@ -2058,10 +2144,10 @@ namespace deren::vulkan {
          *       shading), so this pipeline may NOT be recorded into an instance whose attachments are
          *       the HDR target: its attachments are the core::gbuffer_* targets and the pass that renders into them
          */
-        std::expected<vk_pipeline, std::string_view> make_gbuffer_pipeline(
-            std::span<std::uint8_t const> vertex_shader_code,
-            std::span<std::uint8_t const> fragment_shader_code,
-            VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_VERTEX_BIT) const;
+        std::expected<vk_pipeline, std::string_view>
+        make_gbuffer_pipeline(std::span<std::uint8_t const> vertex_shader_code,
+                              std::span<std::uint8_t const> fragment_shader_code,
+                              VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_VERTEX_BIT) const;
 
         /**
          * @brief the CHARACTER-FORWARD pipeline: the toon shading stage that OVERWRITES the deferred-lit
@@ -2090,10 +2176,10 @@ namespace deren::vulkan {
          * @param first_stage MESH for the mesh entry, MESH for the meshlet entry
          * @return vk_pipeline on success, error message on failure
          */
-        std::expected<vk_pipeline, std::string_view> make_character_forward_pipeline(
-            std::span<std::uint8_t const> vertex_shader_code,
-            std::span<std::uint8_t const> fragment_shader_code,
-            VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_MESH_BIT_EXT) const;
+        std::expected<vk_pipeline, std::string_view>
+        make_character_forward_pipeline(std::span<std::uint8_t const> vertex_shader_code,
+                                        std::span<std::uint8_t const> fragment_shader_code,
+                                        VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_MESH_BIT_EXT) const;
 
         /**
          * @ingroup vulkan_core
@@ -2114,9 +2200,9 @@ namespace deren::vulkan {
          *
          * WHAT IS NOT REPRODUCED IS THE ARTICLE'S STENCIL on the hair shadow (`Stencil { Ref 1 Comp Equal Pass
          * Keep }`), and it is unreachable rather than omitted: this renderer's dynamic rendering info declares
-         * `stencilAttachmentFormat = VK_FORMAT_UNDEFINED` (see source/backends/vulkan/constant_init), so no pass in the chain has
-         * a stencil plane to test against. The substitute is the geometry's coverage - the mask meshes are
-         * shaped to the features they darken - which is why the difference is recorded here rather than hidden.
+         * `stencilAttachmentFormat = VK_FORMAT_UNDEFINED` (see source/backends/vulkan/constant_init), so no pass in the chain
+         * has a stencil plane to test against. The substitute is the geometry's coverage - the mask meshes are shaped to the
+         * features they darken - which is why the difference is recorded here rather than hidden.
          *
          * @param vertex_shader_code the MESH stage that emits the geometry (docs/mesh_shaders.md step 4: the
          *        geometry path is mesh-only, so this is `pbr.mesh.spv`, exactly as the toon stage uses)
@@ -2124,10 +2210,10 @@ namespace deren::vulkan {
          * @param first_stage MESH for the mesh entry, MESH for the meshlet entry
          * @return vk_pipeline on success, error message on failure
          */
-        std::expected<vk_pipeline, std::string_view> make_overlay_pipeline(
-            std::span<std::uint8_t const> vertex_shader_code,
-            std::span<std::uint8_t const> fragment_shader_code,
-            VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_MESH_BIT_EXT) const;
+        std::expected<vk_pipeline, std::string_view>
+        make_overlay_pipeline(std::span<std::uint8_t const> vertex_shader_code,
+                              std::span<std::uint8_t const> fragment_shader_code,
+                              VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_MESH_BIT_EXT) const;
         /**
          * @brief the ARTICLE'S ① 描边 pipeline: the inverted hull, drawn over the toon result
          *
@@ -2141,10 +2227,10 @@ namespace deren::vulkan {
          * makes a hull an outline is `render_environment::forced_cull_front`, set by the character-forward pass
          * around the outline group only.
          */
-        std::expected<vk_pipeline, std::string_view> make_outline_pipeline(
-            std::span<std::uint8_t const> vertex_shader_code,
-            std::span<std::uint8_t const> fragment_shader_code,
-            VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_MESH_BIT_EXT) const;
+        std::expected<vk_pipeline, std::string_view>
+        make_outline_pipeline(std::span<std::uint8_t const> vertex_shader_code,
+                              std::span<std::uint8_t const> fragment_shader_code,
+                              VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_MESH_BIT_EXT) const;
 
         // ---- THE COMMAND FACE'S STATE -----------------------------------------------------------
         //
@@ -2156,11 +2242,15 @@ namespace deren::vulkan {
             explicit command_facet(core& parent) noexcept
                 : full_core(parent) {
             }
-            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::command_buffer> create_command_buffer(deren::promise::rhi::command_buffer_desc const& desc) override;
-            [[nodiscard]] deren::promise::rhi::shared_object<deren::promise::rhi::command_buffer> make_command_buffer(deren::promise::rhi::command_buffer_desc const& desc) override;
-            [[nodiscard]] deren::promise::rhi::mergeable_command_buffer_ref make_mergeable_command_buffer(deren::promise::rhi::command_buffer_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::command_buffer>
+            create_command_buffer(deren::promise::rhi::command_buffer_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::shared_object<deren::promise::rhi::command_buffer>
+            make_command_buffer(deren::promise::rhi::command_buffer_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::mergeable_command_buffer_ref
+            make_mergeable_command_buffer(deren::promise::rhi::command_buffer_desc const& desc) override;
             [[nodiscard]] deren::promise::rhi::error submit(deren::promise::rhi::command_buffer& commands) override;
-            [[nodiscard]] deren::promise::rhi::error submit(std::span<deren::promise::rhi::mergeable_command_buffer_ref const> batch) override;
+            [[nodiscard]] deren::promise::rhi::error
+            submit(std::span<deren::promise::rhi::mergeable_command_buffer_ref const> batch) override;
 
             // ---- SUBMISSION COMPLETION AND THE TIMELINE ----
             command_submission_view completion_view;
@@ -2195,17 +2285,31 @@ namespace deren::vulkan {
                 : full_core(parent) {
             }
             [[nodiscard]] deren::promise::rhi::resource_memory_statistics memory_statistics() const noexcept override;
-            [[nodiscard]] std::expected<deren::promise::rhi::unique_object<deren::promise::rhi::lazy_buffer>, deren::promise::rhi::error> create_lazy_buffer(deren::promise::rhi::lazy_buffer_desc const& desc) override;
-            [[nodiscard]] std::expected<deren::promise::rhi::unique_object<deren::promise::rhi::lazy_image>, deren::promise::rhi::error> create_lazy_image(deren::promise::rhi::lazy_image_desc const& desc) override;
-            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::buffer> create_buffer(deren::promise::rhi::buffer_desc const& desc) override;
-            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::image> create_image(deren::promise::rhi::image_desc const& desc) override;
-            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::acceleration_structure> create_acceleration_structure(deren::promise::rhi::acceleration_structure_desc const& desc) override;
-            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::micromap> create_micromap(deren::promise::rhi::micromap_desc const& desc) override;
-            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::sampler> create_sampler(deren::promise::rhi::sampler_desc const& desc) override;
-            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::shader> create_shader(deren::promise::rhi::shader_desc const& desc) override;
-            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::pipeline> create_pipeline(deren::promise::rhi::pipeline_desc const& desc) override;
-            [[nodiscard]] std::expected<deren::promise::rhi::resource_group_ref, deren::promise::rhi::error> create_resource_group(deren::promise::rhi::resource_group_desc const& desc) override;
-            [[nodiscard]] deren::promise::rhi::texture_group_ref assign_texture_group(deren::promise::rhi::texture_group_info const& info, deren::promise::rhi::error* result) override;
+            [[nodiscard]] std::expected<deren::promise::rhi::unique_object<deren::promise::rhi::lazy_buffer>,
+                                        deren::promise::rhi::error>
+            create_lazy_buffer(deren::promise::rhi::lazy_buffer_desc const& desc) override;
+            [[nodiscard]] std::expected<deren::promise::rhi::unique_object<deren::promise::rhi::lazy_image>,
+                                        deren::promise::rhi::error>
+            create_lazy_image(deren::promise::rhi::lazy_image_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::buffer>
+            create_buffer(deren::promise::rhi::buffer_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::image>
+            create_image(deren::promise::rhi::image_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::acceleration_structure>
+            create_acceleration_structure(deren::promise::rhi::acceleration_structure_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::micromap>
+            create_micromap(deren::promise::rhi::micromap_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::sampler>
+            create_sampler(deren::promise::rhi::sampler_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::shader>
+            create_shader(deren::promise::rhi::shader_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::unique_object<deren::promise::rhi::pipeline>
+            create_pipeline(deren::promise::rhi::pipeline_desc const& desc) override;
+            [[nodiscard]] std::expected<deren::promise::rhi::resource_group_ref, deren::promise::rhi::error>
+            create_resource_group(deren::promise::rhi::resource_group_desc const& desc) override;
+            [[nodiscard]] deren::promise::rhi::texture_group_ref
+            assign_texture_group(deren::promise::rhi::texture_group_info const& info,
+                                 deren::promise::rhi::error* result) override;
 
             // ---- DESCRIPTORS, SAMPLERS AND THE HEAP ----
             frame_heap heap_view;
@@ -2328,7 +2432,9 @@ namespace deren::vulkan {
             std::uint32_t timestamp_valid_bits = 0;
             bool gpu_timing_supported = false;
             deren::utility::vessel::array<std::uint32_t, frames_in_flight> gpu_timing_marks = {};
-            deren::utility::vessel::array<deren::utility::vessel::array<std::string_view, gpu_timing_mark_capacity>, frames_in_flight> gpu_timing_names = {};
+            deren::utility::vessel::array<deren::utility::vessel::array<std::string_view, gpu_timing_mark_capacity>,
+                                          frames_in_flight>
+                gpu_timing_names = {};
             deren::utility::vessel::array<std::uint64_t, frames_in_flight> gpu_timing_read_value = {};
 
             [[nodiscard]] deren::promise::rhi::command_buffer* begin_commands() override;

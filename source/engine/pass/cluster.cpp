@@ -76,7 +76,8 @@ namespace deren::engine::pass {
         if (this->pass_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const spirv = context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const spirv =
+            context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
         if (spirv.empty()) {
             deren::utility::log("clustered lights disabled: the parent has no {}", shader_name);
             return;
@@ -120,8 +121,10 @@ namespace deren::engine::pass {
     }
 
     rhi::error cluster_pass::record_content(resolved_io const& io) noexcept {
-        if (!this->pass_pipeline.has_value() || io.pipelines.empty() || io.pipelines[0] == nullptr || this->pass_frame.cluster_count == 0) {
-            return rhi::error::invalid_argument; // the record step resolves this or skips the pass (see runtime::resolve_cluster_pass)
+        if (!this->pass_pipeline.has_value() || io.pipelines.empty() || io.pipelines[0] == nullptr ||
+            this->pass_frame.cluster_count == 0) {
+            return rhi::error::invalid_argument; // the record step resolves this or skips the pass (see
+                                                 // runtime::resolve_cluster_pass)
         }
         if (io.list == nullptr) {
             return rhi::error::invalid_argument;

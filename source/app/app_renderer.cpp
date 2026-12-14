@@ -127,7 +127,8 @@ namespace deren::app {
             // rendering bug. NO FORMAT ARGUMENT, and that is not a style choice: `deren::utility::log` with one crashes
             // THIS translation unit's code generation (clang 22.1.8, `EmitBuiltinNewDeleteCall` - a toolchain bug
             // this branch has seen twice).
-            deren::utility::log("app_renderer: a pass this demo wires is missing from the chain - it is not fed a frame and will not record");
+            deren::utility::log(
+                "app_renderer: a pass this demo wires is missing from the chain - it is not fed a frame and will not record");
         }
         // ---- AND HAND IT OVER ----
         // `set_pass_chain` binds this chain into the runtime's frame structure (the stage sequence, the marks,
@@ -186,7 +187,9 @@ namespace deren::app {
                 if (services.gaussian_timing) {
                     self.gaussian->set_timing(services.gaussian_timing(services.parent));
                 }
-                auto gpu = services.make_gaussian_gpu_frame ? services.make_gaussian_gpu_frame(services.parent, self.gaussian->gpu_ready()) : nullptr;
+                auto gpu = services.make_gaussian_gpu_frame
+                               ? services.make_gaussian_gpu_frame(services.parent, self.gaussian->gpu_ready())
+                               : nullptr;
                 if (gpu) {
                     self.gaussian->set_gpu_frame(std::move(gpu));
                 } else {
@@ -270,14 +273,16 @@ namespace deren::app {
         if (name == "linear") {
             filter = pass::upscale_filter::linear;
         } else if (!name.empty() && name != "easu") {
-            deren::utility::log("app_renderer: [render] upscale = \"{}\" is not a filter this renderer has (linear, easu); using easu", name);
+            deren::utility::log(
+                "app_renderer: [render] upscale = \"{}\" is not a filter this renderer has (linear, easu); using easu", name);
         }
         if (this->upscale != nullptr) {
             this->upscale->set_filter(filter);
         }
     }
 
-    void app_renderer::set_ssao(bool const enabled, float const radius, float const intensity, std::uint32_t const samples) noexcept {
+    void app_renderer::set_ssao(bool const enabled, float const radius, float const intensity,
+                                std::uint32_t const samples) noexcept {
         // CPU-side only (the same rule as the other render-mode knobs): the values are pushed with the lighting stage
         // each frame, so they are safe to change mid-run. THE VALUES AND THEIR CLAMPS ARE THE PASS'S (see
         // deferred_pass::set_ssao); the diagnostic below is about the SESSION rather than about the pass, which is
@@ -286,7 +291,9 @@ namespace deren::app {
             this->deferred->set_ssao(enabled, radius, intensity, samples);
         }
         if (enabled && this->runtime_handle != nullptr && !this->runtime_handle->feature_active("deferred")) {
-            this->runtime_handle->warn_missing_feature("ssao", "screen-space AO has no effect: the G-buffer pass or its lighting stage was not created (see the startup log)");
+            this->runtime_handle->warn_missing_feature(
+                "ssao",
+                "screen-space AO has no effect: the G-buffer pass or its lighting stage was not created (see the startup log)");
         }
     }
 
@@ -300,13 +307,16 @@ namespace deren::app {
     bool app_renderer::feature_active(void* const parent, runtime::feature_facts const& facts, std::string_view const name) {
         app_renderer& self = *static_cast<app_renderer*>(parent);
         // the composed answers, each read by more than one branch below
-        bool const gbuffer_debug = facts.gbuffer_debug && facts.gbuffer_pipeline && self.gbuffer_debug_pass != nullptr && self.gbuffer_debug_pass->ready();
-        bool const shaded_scene = !gbuffer_debug && self.deferred != nullptr && self.deferred->ready() && facts.gbuffer_pipeline;
+        bool const gbuffer_debug = facts.gbuffer_debug && facts.gbuffer_pipeline && self.gbuffer_debug_pass != nullptr &&
+                                   self.gbuffer_debug_pass->ready();
+        bool const shaded_scene =
+            !gbuffer_debug && self.deferred != nullptr && self.deferred->ready() && facts.gbuffer_pipeline;
         // THE FLAT RENDER FLAG AND THE SSAO SWITCH LIVE IN THE LIGHTING PASS (they are its parameters), so the table
         // ASKS it - the same shape the other "ask the pass" answers below use. One copy of each
         // value, and the pass that pushes them is the one that creates them.
         bool const unlit = self.deferred != nullptr && self.deferred->unlit();
-        bool const character_shading = facts.character_forward_pending && self.character_forward != nullptr && self.character_forward->ready();
+        bool const character_shading =
+            facts.character_forward_pending && self.character_forward != nullptr && self.character_forward->ready();
 
         // THE TWO GATES THAT USED TO BE THE FIRST LINE OF A RESOLVER. Both passes were "always active" before S3,
         // with the renderer's resolver returning false to skip them; the skip is the same, but the question now has
@@ -324,7 +334,8 @@ namespace deren::app {
             // a cloud the stage would resolve its targets and record nothing, and the frozen capture scenarios
             // must not see even that. The asset half is the runtime's answer (`gaussian_active`), so the gate
             // cannot drift from what the frame's snapshot would contain.
-            return self.gaussian != nullptr && self.gaussian->ready() && self.runtime_handle != nullptr && self.runtime_handle->gaussian_active();
+            return self.gaussian != nullptr && self.gaussian->ready() && self.runtime_handle != nullptr &&
+                   self.runtime_handle->gaussian_active();
         }
         if (name == "character_forward") {
             // THE RUNTIME'S COMPOSED PREDICATE (the knob AND this frame's opaque leaf list, see
@@ -388,12 +399,14 @@ namespace deren::app {
         if (name == "rt_reflection") {
             // The reflection pass shares the shadow's structure gate: a reflection ray has nothing to hit until
             // this frame's acceleration structure for the slot exists, and the pass's pipeline must exist.
-            return facts.rt_reflection && self.rt_reflection != nullptr && self.rt_reflection->ready() && facts.structures_ready;
+            return facts.rt_reflection && self.rt_reflection != nullptr && self.rt_reflection->ready() &&
+                   facts.structures_ready;
         }
         if (name == "clustered") {
             // Same argument as the shadow's: flat shading reads no light list, and with no active punctual light
             // there is nothing to sort in the first place.
-            return facts.clustered && self.cluster != nullptr && self.cluster->ready() && facts.punctual_lights > 0.5f && !unlit;
+            return facts.clustered && self.cluster != nullptr && self.cluster->ready() && facts.punctual_lights > 0.5f &&
+                   !unlit;
         }
         if (name == "ssao") {
             return self.deferred != nullptr && self.deferred->ssao_enabled() && shaded_scene; // shader-side gate
@@ -436,7 +449,8 @@ namespace deren::app {
             // second half is the one that can be false - the pipeline needs the mesh stage, so a device without
             // VK_EXT_mesh_shader creates none - and an offered switch that would do nothing is exactly the bug
             // this function's header records.
-            return self.character_forward != nullptr && self.character_forward->ready() && self.runtime_handle != nullptr && self.runtime_handle->character_forward_ready();
+            return self.character_forward != nullptr && self.character_forward->ready() && self.runtime_handle != nullptr &&
+                   self.runtime_handle->character_forward_ready();
         }
         if (name == "shadow") {
             return self.shadow != nullptr && self.shadow->ready();

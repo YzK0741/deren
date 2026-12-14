@@ -27,14 +27,17 @@ namespace deren::engine::pass {
             return;
         }
         std::string_view const shader_name = reflection_denoise_shader_name(this->stage_);
-        std::span<std::uint8_t const> const spirv = context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const spirv =
+            context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
         if (spirv.empty()) {
             deren::utility::log("reflection denoise disabled: the parent has no {}", shader_name);
             return;
         }
-        auto built = pipelines::build_reflection_denoise(*context.face, spirv, reflection_denoise_pass_name(this->stage_).data());
+        auto built =
+            pipelines::build_reflection_denoise(*context.face, spirv, reflection_denoise_pass_name(this->stage_).data());
         if (!built) {
-            deren::utility::log("reflection denoise ({}) disabled: {}", reflection_denoise_pass_name(this->stage_), built.error());
+            deren::utility::log("reflection denoise ({}) disabled: {}", reflection_denoise_pass_name(this->stage_),
+                                built.error());
             this->build_pipeline.reset();
             return;
         }
@@ -58,7 +61,8 @@ namespace deren::engine::pass {
             return rhi::error::invalid_argument;
         }
         constexpr std::uint32_t group_size = 8u; // the shaders' [numthreads(8, 8, 1)]
-        io.list->dispatch((io.extent.width + group_size - 1u) / group_size, (io.extent.height + group_size - 1u) / group_size, 1u);
+        io.list->dispatch((io.extent.width + group_size - 1u) / group_size, (io.extent.height + group_size - 1u) / group_size,
+                          1u);
         return rhi::error::ok;
     }
 } // namespace deren::engine::pass

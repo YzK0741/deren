@@ -20,8 +20,7 @@ namespace deren::engine::scene_tree {
             node.owner_scene = nullptr;
         }
 
-        template <class Nodes>
-        bool erase_node_by_id(Nodes& nodes, deren::utility::ecs::entity id) {
+        template <class Nodes> bool erase_node_by_id(Nodes& nodes, deren::utility::ecs::entity id) {
             for (auto it = nodes.begin(); it != nodes.end(); ++it) {
                 if (it->node_id == id) {
                     destroy_node_components(*it);
@@ -38,8 +37,7 @@ namespace deren::engine::scene_tree {
         // Cut the node named by @p id out of @p nodes (searching the whole subtree) and hand it
         // back WITHOUT destroying its components: a node that only changes parent must keep the
         // process-wide handle every managed reference and every component is keyed by.
-        template <class Nodes>
-        bool detach_node_by_id(Nodes& nodes, deren::utility::ecs::entity const id, scene_node& out) {
+        template <class Nodes> bool detach_node_by_id(Nodes& nodes, deren::utility::ecs::entity const id, scene_node& out) {
             for (auto it = nodes.begin(); it != nodes.end(); ++it) {
                 if (it->node_id == id) {
                     out = std::move(*it);
@@ -54,8 +52,7 @@ namespace deren::engine::scene_tree {
         }
 
         // true when @p nodes holds the node named by @p id directly (not below it)
-        template <class Nodes>
-        bool holds_child(Nodes const& nodes, deren::utility::ecs::entity const id) {
+        template <class Nodes> bool holds_child(Nodes const& nodes, deren::utility::ecs::entity const id) {
             for (auto const& child : nodes) {
                 if (child.node_id == id) {
                     return true;
@@ -370,7 +367,8 @@ namespace deren::engine::scene_tree {
         this->roots.clear();
     }
 
-    bool find_world(scene const& parent, std::uint64_t const import_instance, std::size_t const source_index, glm::mat4& output) {
+    bool find_world(scene const& parent, std::uint64_t const import_instance, std::size_t const source_index,
+                    glm::mat4& output) {
         auto const visit = [&](auto&& self, scene_node const& node, glm::mat4 const& parent_world) -> bool {
             glm::mat4 const world = parent_world * node.local;
             if (node.import_instance == import_instance && node.source_index == source_index) {

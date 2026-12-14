@@ -60,8 +60,8 @@ namespace {
         char const* name;
         char const* reason;
     };
-    // `deren::utility::vessel::array<..., 0>`, not `exception_entry[]`: the list is empty BY DESIGN above, and a zero-length array is
-    // an MSVC error (C2466 + C2131) where clang accepts it as an extension. The range-for below reads it unchanged.
+    // `deren::utility::vessel::array<..., 0>`, not `exception_entry[]`: the list is empty BY DESIGN above, and a zero-length
+    // array is an MSVC error (C2466 + C2131) where clang accepts it as an extension. The range-for below reads it unchanged.
     constexpr deren::utility::vessel::array<exception_entry, 0> not_in_manual = {};
 
     /// `heap_slots_<name>` spellings the documents use that are NOT slot names, with the reason.
@@ -171,7 +171,8 @@ namespace {
     }
 
     /// the lines of Doxyfile's INPUT value, continuations joined: every token it lists
-    deren::utility::vessel::vector<deren::utility::vessel::string> doxygen_input_tokens(deren::utility::vessel::string const& doxyfile_text) {
+    deren::utility::vessel::vector<deren::utility::vessel::string>
+    doxygen_input_tokens(deren::utility::vessel::string const& doxyfile_text) {
         deren::utility::vessel::vector<deren::utility::vessel::string> tokens;
         deren::utility::vessel::istringstream stream(doxyfile_text);
         deren::utility::vessel::string line;
@@ -213,7 +214,8 @@ namespace {
     /// taking the first is the fix for a measured separate-goal: the workflow's FIRST `--target` is the clang-format
     /// job's (`cmake --build build --target clang-format-check`), whose value is alone line and ends the
     /// block - so a first-only parser read an empty list and reported every target as missing.
-    deren::utility::vessel::set<deren::utility::vessel::string> ci_built_targets(deren::utility::vessel::string const& workflow_text) {
+    deren::utility::vessel::set<deren::utility::vessel::string>
+    ci_built_targets(deren::utility::vessel::string const& workflow_text) {
         deren::utility::vessel::set<deren::utility::vessel::string> targets;
         deren::utility::vessel::vector<deren::utility::vessel::string> const lines = [&workflow_text] {
             deren::utility::vessel::vector<deren::utility::vessel::string> out;
@@ -264,7 +266,8 @@ namespace {
 
     /// the relative targets a document's `](...)` links and images point at, with fenced code blocks removed:
     /// a link inside a ``` sample is a sample, not a promise that the file exists.
-    deren::utility::vessel::vector<deren::utility::vessel::string> markdown_link_targets(deren::utility::vessel::string const& text) {
+    deren::utility::vessel::vector<deren::utility::vessel::string>
+    markdown_link_targets(deren::utility::vessel::string const& text) {
         deren::utility::vessel::vector<deren::utility::vessel::string> targets;
         deren::utility::vessel::istringstream stream(text);
         deren::utility::vessel::string line;
@@ -329,7 +332,8 @@ int32_t main() {
     std::filesystem::path const docs = root / "docs";
 
     // ---- 1. every document is in the manual, and everything in the manual exists ----
-    deren::utility::vessel::vector<deren::utility::vessel::string> const inputs = doxygen_input_tokens(read_text((root / "Doxyfile").string()));
+    deren::utility::vessel::vector<deren::utility::vessel::string> const inputs =
+        doxygen_input_tokens(read_text((root / "Doxyfile").string()));
     deren::utility::vessel::set<deren::utility::vessel::string> input_docs;
     for (deren::utility::vessel::string const& token : inputs) {
         deren::utility::vessel::string const prefix = "./docs/";
@@ -349,10 +353,14 @@ int32_t main() {
         if (is_exception(name)) {
             continue;
         }
-        CHECK_MSG(input_docs.contains(name), ("a document is not in Doxyfile's INPUT, so it is not in the manual (add it, or add it to this test's exception list with a reason): docs/" + name).c_str());
+        CHECK_MSG(input_docs.contains(name), ("a document is not in Doxyfile's INPUT, so it is not in the manual (add it, or "
+                                              "add it to this test's exception list with a reason): docs/" +
+                                              name)
+                                                 .c_str());
     }
     for (deren::utility::vessel::string const& name : input_docs) {
-        CHECK_MSG(std::filesystem::exists(docs / name), ("Doxyfile's INPUT names a document that does not exist: docs/" + name).c_str());
+        CHECK_MSG(std::filesystem::exists(docs / name),
+                  ("Doxyfile's INPUT names a document that does not exist: docs/" + name).c_str());
     }
 
     // ---- 2..5 are per document ----
@@ -376,7 +384,9 @@ int32_t main() {
                 }
                 auto const byte = static_cast<uint8_t>(text[i]);
                 if (byte >= 0x80u) {
-                    deren::utility::vessel::string const where = label + ":" + deren::utility::vessel::to_string(line) + " has a non-ASCII byte (the LaTeX manual runs these documents through pdflatex)";
+                    deren::utility::vessel::string const where =
+                        label + ":" + deren::utility::vessel::to_string(line) +
+                        " has a non-ASCII byte (the LaTeX manual runs these documents through pdflatex)";
                     CHECK_MSG(false, where.c_str());
                     break;
                 }
@@ -423,7 +433,9 @@ int32_t main() {
                 // anchors carry no '#'
                 deren::utility::vessel::string const anchor = text.substr(at + 3u, end - at - 3u);
                 ++checked_anchors;
-                CHECK_MSG(anchors.contains(anchor), ("a markdown anchor does not resolve to a heading in the same document: " + label + " -> " + anchor).c_str());
+                CHECK_MSG(anchors.contains(anchor),
+                          ("a markdown anchor does not resolve to a heading in the same document: " + label + " -> " + anchor)
+                              .c_str());
                 at = text.find("](#", end);
             }
         }
@@ -456,14 +468,16 @@ int32_t main() {
         // 5. the slot names the documents quote exist: the host grid and the shaders' constants are the
         //    two files that declare them (test_render_resources holds the comparison between those two)
         {
-            deren::utility::vessel::string const grid = read_text((root / "source" / "engine" / "render_layout" / "render_layout.cppm").string()) +
-                                                        read_text((root / "source" / "shaders" / "common/heap_slot_constants.slang").string());
+            deren::utility::vessel::string const grid =
+                read_text((root / "source" / "engine" / "render_layout" / "render_layout.cppm").string()) +
+                read_text((root / "source" / "shaders" / "common/heap_slot_constants.slang").string());
             deren::utility::vessel::set<deren::utility::vessel::string> const declared = slots_named_in(grid);
             for (deren::utility::vessel::string const& slot : slots_named_in(text)) {
                 if (is_not_a_slot(slot)) {
                     continue;
                 }
-                CHECK_MSG(declared.contains(slot), ("a document names a heap slot that no file declares: " + slot + " (in " + label + ")").c_str());
+                CHECK_MSG(declared.contains(slot),
+                          ("a document names a heap slot that no file declares: " + slot + " (in " + label + ")").c_str());
             }
         }
     }
@@ -473,14 +487,19 @@ int32_t main() {
     {
         target_manifest const manifest = read_target_manifest(VR_TARGET_MANIFEST);
         deren::utility::vessel::set<deren::utility::vessel::string> const& registered = manifest.test_targets;
-        deren::utility::vessel::set<deren::utility::vessel::string> const built = ci_built_targets(read_text((root / ".github" / "workflows" / "ci.yml").string()));
+        deren::utility::vessel::set<deren::utility::vessel::string> const built =
+            ci_built_targets(read_text((root / ".github" / "workflows" / "ci.yml").string()));
         CHECK_MSG(registered.size() >= 10u, "the generated target manifest lists the full test set");
         CHECK_MSG(!built.empty(), "the CI workflow's --target list parses");
         for (deren::utility::vessel::string const& target : registered) {
-            CHECK_MSG(built.contains(target), ("a test target the manifest registers is not built by the CI workflow, so ctest there reports it as Not Run: " + target).c_str());
+            CHECK_MSG(built.contains(target), ("a test target the manifest registers is not built by the CI workflow, so ctest "
+                                               "there reports it as Not Run: " +
+                                               target)
+                                                  .c_str());
         }
         for (deren::utility::vessel::string const& target : built) {
-            CHECK_MSG(registered.contains(target), ("the CI workflow builds a test target the manifest does not register: " + target).c_str());
+            CHECK_MSG(registered.contains(target),
+                      ("the CI workflow builds a test target the manifest does not register: " + target).c_str());
         }
     }
 
@@ -508,8 +527,11 @@ int32_t main() {
         // and it stays outside both lists on purpose. Named here so that is a recorded decision.
         registered.insert("test_backend_boundary_spike");
         for (deren::utility::vessel::string const& target : literal) {
-            CHECK_MSG(registered.contains(target),
-                      ("the generated target manifest lists a test executable that is in neither the headless nor the device set: " + target).c_str());
+            CHECK_MSG(
+                registered.contains(target),
+                ("the generated target manifest lists a test executable that is in neither the headless nor the device set: " +
+                 target)
+                    .c_str());
         }
     }
 
@@ -539,9 +561,12 @@ int32_t main() {
                     continue;
                 }
                 ++checked_links;
-                std::filesystem::path const resolved = (file.path().parent_path() / std::filesystem::path(path.c_str())).lexically_normal();
+                std::filesystem::path const resolved =
+                    (file.path().parent_path() / std::filesystem::path(path.c_str())).lexically_normal();
                 CHECK_MSG(std::filesystem::exists(resolved),
-                          ("a document links a file that is not in the repository: " + target + " (in docs/" + file.path().filename().string().c_str() + ")").c_str());
+                          ("a document links a file that is not in the repository: " + target + " (in docs/" +
+                           file.path().filename().string().c_str() + ")")
+                              .c_str());
             }
         }
         CHECK_MSG(checked_links >= 20u, "the documents' relative links were actually checked");
@@ -556,8 +581,11 @@ int32_t main() {
              "source/engine/pass/software_visibility.cpp",
          }) {
         auto text = read_text((root / file).string());
-        for (auto const* physical : {"heap_slot_offset", "heap_slot_stride", "rhi::descriptor_heap", "heap_buffer_write_info", "heap_image_write_info"}) {
-            CHECK_MSG(text.find(physical) == text.npos, (deren::utility::vessel::string(file) + " still exposes physical descriptor access: " + physical).c_str());
+        for (auto const* physical : {"heap_slot_offset", "heap_slot_stride", "rhi::descriptor_heap", "heap_buffer_write_info",
+                                     "heap_image_write_info"}) {
+            CHECK_MSG(
+                text.find(physical) == text.npos,
+                (deren::utility::vessel::string(file) + " still exposes physical descriptor access: " + physical).c_str());
         }
     }
     return deren::vk_test::finish("test_docs");

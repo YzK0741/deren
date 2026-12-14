@@ -10,27 +10,23 @@ namespace deren::ui {
 } // namespace deren::ui
 
 export namespace deren::ui {
-    enum class input_type { move,
-                            button,
-                            wheel,
-                            key,
-                            character,
-                            focus_lost,
-                            mouse_leave };
-    enum class key_code : unsigned { unknown = 0,
-                                     backspace = 8,
-                                     tab = 9,
-                                     enter = 13,
-                                     escape = 27,
-                                     left = 256,
-                                     right,
-                                     up,
-                                     down,
-                                     delete_key,
-                                     home,
-                                     end,
-                                     page_up,
-                                     page_down };
+    enum class input_type { move, button, wheel, key, character, focus_lost, mouse_leave };
+    enum class key_code : unsigned {
+        unknown = 0,
+        backspace = 8,
+        tab = 9,
+        enter = 13,
+        escape = 27,
+        left = 256,
+        right,
+        up,
+        down,
+        delete_key,
+        home,
+        end,
+        page_up,
+        page_down
+    };
     struct input_event {
         input_type type = input_type::focus_lost;
         int x = 0, y = 0, button = 0, modifiers = 0;
@@ -46,11 +42,7 @@ export namespace deren::ui {
     // started on, and no click is invented. Coordinates and every rect query are in
     // density-independent pixels, the unit documents author in.
     // Values are offset by 3 in the managed event table.
-    enum class pointer_type { down,
-                              move,
-                              up,
-                              wheel,
-                              cancel };
+    enum class pointer_type { down, move, up, wheel, cancel };
     struct pointer_event {
         pointer_type type = pointer_type::move;
         // The nearest ancestor with an id, so a hit on a splitter's child still names the splitter.
@@ -60,9 +52,7 @@ export namespace deren::ui {
         int button = 0;         // The forwarded input_event::button; 0 for moves.
         unsigned modifiers = 0; // The modifiers the window reported.
     };
-    enum class style_status { success,
-                              missing_element,
-                              rejected };
+    enum class style_status { success, missing_element, rejected };
     struct vertex {
         float x, y, u, v;
         std::uint8_t r, g, b, a; // Premultiplied RGBA.
@@ -145,7 +135,8 @@ export namespace deren::ui {
         friend struct rml_event_listener;
         deren::utility::vessel::vector<ui_event> events;
         deren::utility::vessel::vector<pointer_event> pointer_events;
-        void push_pointer(pointer_type type, int x, int y, int button, unsigned modifiers, std::string_view id, float wheel = 0.0F);
+        void push_pointer(pointer_type type, int x, int y, int button, unsigned modifiers, std::string_view id,
+                          float wheel = 0.0F);
         int pointer_x = 0, pointer_y = 0;
 
         struct compiled_geometry {

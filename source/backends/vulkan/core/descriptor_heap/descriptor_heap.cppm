@@ -2,12 +2,12 @@ module; // the macro-using Vulkan header must not be imported into a module purv
 
 #include <vulkan/vulkan.h>
 // LOAD-BEARING, for the reason app_pipelines.cpp documents at length: with -fno-exceptions and the vendored std
-// module, a TU that instantiates deren::utility::vessel::vector sees TWO 'operator new(size_t, align_val_t)' declarations - module
-// std's and the textual libc++ copy baked into utility:data_block.pcm - and resolves neither. This file
-// allocates (the zero-filled heap contents, and deren::utility::log's formatting), and it died with an access
-// violation inside the FIRST allocation it made until this include was added, with no log line, no validation
-// message and no allocation error: exactly the shape of the ambiguous-operator-new failure, one step further
-// along. Textually including glm merges the two copies. Do not remove this include to "clean up".
+// module, a TU that instantiates deren::utility::vessel::vector sees TWO 'operator new(size_t, align_val_t)' declarations -
+// module std's and the textual libc++ copy baked into utility:data_block.pcm - and resolves neither. This file allocates (the
+// zero-filled heap contents, and deren::utility::log's formatting), and it died with an access violation inside the FIRST
+// allocation it made until this include was added, with no log line, no validation message and no allocation error: exactly the
+// shape of the ambiguous-operator-new failure, one step further along. Textually including glm merges the two copies. Do not
+// remove this include to "clean up".
 #include <glm/glm.hpp>
 /**
  * @file source/backends/vulkan/core/descriptor_heap/descriptor_heap.cppm
@@ -87,10 +87,14 @@ namespace deren::vulkan {
     export class descriptor_heap {
     public:
         descriptor_heap() = default;
-        descriptor_heap(descriptor_heap const&) = delete ("descriptor_heap is non-copyable: construct it in place and keep its identity");
-        descriptor_heap& operator=(descriptor_heap const&) = delete ("descriptor_heap is non-copyable: construct it in place and configure it there");
-        descriptor_heap(descriptor_heap&&) = delete ("descriptor_heap is non-movable: its resources are tied to the current address");
-        descriptor_heap& operator=(descriptor_heap&&) = delete ("descriptor_heap is non-movable: its resources are tied to the current address");
+        descriptor_heap(descriptor_heap const&) =
+            delete ("descriptor_heap is non-copyable: construct it in place and keep its identity");
+        descriptor_heap& operator=(descriptor_heap const&) =
+            delete ("descriptor_heap is non-copyable: construct it in place and configure it there");
+        descriptor_heap(descriptor_heap&&) =
+            delete ("descriptor_heap is non-movable: its resources are tied to the current address");
+        descriptor_heap&
+        operator=(descriptor_heap&&) = delete ("descriptor_heap is non-movable: its resources are tied to the current address");
         ~descriptor_heap();
 
         /**
@@ -109,7 +113,8 @@ namespace deren::vulkan {
         void destroy() noexcept;
 
         [[nodiscard]] bool ready() const noexcept {
-            return this->write_resource_descriptors != nullptr && this->bind_resource_heap != nullptr && this->bind_sampler_heap != nullptr && this->resource_heap_address != 0;
+            return this->write_resource_descriptors != nullptr && this->bind_resource_heap != nullptr &&
+                   this->bind_sampler_heap != nullptr && this->resource_heap_address != 0;
         }
         /// Usable parameter capacity for the active native mechanism; absent entry point means unsupported.
         [[nodiscard]] uint32_t push_capacity() const noexcept {
@@ -144,7 +149,8 @@ namespace deren::vulkan {
          *       accepts the descriptor and dereferences it, and validation says nothing about it because the
          *       address is just a void* to it.)
          */
-        [[nodiscard]] bool write_descriptors(VkDeviceSize descriptors_offset, std::span<VkResourceDescriptorInfoEXT const> infos) noexcept;
+        [[nodiscard]] bool write_descriptors(VkDeviceSize descriptors_offset,
+                                             std::span<VkResourceDescriptorInfoEXT const> infos) noexcept;
 
         /**
          * @brief write SAMPLER descriptors into the sampler heap
@@ -156,7 +162,8 @@ namespace deren::vulkan {
          *       record_bind). The create info is what a heap descriptor carries - exactly as a heap IMAGE
          *       descriptor carries a view create info - because the driver creates the object inside the heap.
          */
-        [[nodiscard]] bool write_samplers(VkDeviceSize descriptors_offset, std::span<VkSamplerCreateInfo const> samplers) noexcept;
+        [[nodiscard]] bool write_samplers(VkDeviceSize descriptors_offset,
+                                          std::span<VkSamplerCreateInfo const> samplers) noexcept;
 
         /**
          * @brief bind both heaps for the command buffer being recorded
@@ -192,7 +199,8 @@ namespace deren::vulkan {
          *       unnecessary to construct a pipeline layout to do that". The two commands invalidate each other, so
          *       a converted frame uses this one and nothing else.
          */
-        [[nodiscard]] bool push_data(VkCommandBuffer command_buffer, uint32_t offset, std::span<std::byte const> data) const noexcept;
+        [[nodiscard]] bool push_data(VkCommandBuffer command_buffer, uint32_t offset,
+                                     std::span<std::byte const> data) const noexcept;
 
         /// @brief the heap offset of the descriptor KIND @p type occupies, or 0 when the heap does not accept it
         [[nodiscard]] uint32_t descriptor_stride(VkDescriptorType type) const noexcept;
@@ -212,9 +220,11 @@ namespace deren::vulkan {
          *        the SAMPLER HEAP - the shaders combine the two at the point of use (`sampler2D(tex, samp)` in
          *        source/shaders/heap_slots.glsl), which is what removed the mapping step this comment used to describe.
          */
-        [[nodiscard]] bool write_image(VkDeviceSize offset_bytes, VkImageViewCreateInfo const& view, VkImageLayout layout, VkDescriptorType type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE) noexcept;
+        [[nodiscard]] bool write_image(VkDeviceSize offset_bytes, VkImageViewCreateInfo const& view, VkImageLayout layout,
+                                       VkDescriptorType type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE) noexcept;
         /// @brief write ONE buffer descriptor (its device address range) into the resource heap
-        [[nodiscard]] bool write_buffer(VkDeviceSize offset_bytes, std::uintptr_t address, VkDeviceSize size, VkDescriptorType type) noexcept;
+        [[nodiscard]] bool write_buffer(VkDeviceSize offset_bytes, std::uintptr_t address, VkDeviceSize size,
+                                        VkDescriptorType type) noexcept;
 
         /**
          * @brief reserve @p count descriptors of @p type in the resource heap and return their byte offset
@@ -237,7 +247,8 @@ namespace deren::vulkan {
         [[nodiscard]] VkDeviceSize reserve_bytes(VkDeviceSize bytes, VkDeviceSize alignment) noexcept;
 
         /// @brief the byte offset of descriptor @p index of the block that starts at @p block_offset
-        [[nodiscard]] VkDeviceSize descriptor_offset(VkDeviceSize block_offset, uint32_t index, VkDescriptorType type) const noexcept {
+        [[nodiscard]] VkDeviceSize descriptor_offset(VkDeviceSize block_offset, uint32_t index,
+                                                     VkDescriptorType type) const noexcept {
             return block_offset + static_cast<VkDeviceSize>(index) * this->descriptor_stride(type);
         }
 
@@ -252,7 +263,8 @@ namespace deren::vulkan {
          *       for that reason, and they must stay the same number.
          */
         [[nodiscard]] VkDeviceSize usable_offset() const noexcept {
-            VkDeviceSize const alignment = this->configured_limits.resource_alignment != 0 ? this->configured_limits.resource_alignment : 1u;
+            VkDeviceSize const alignment =
+                this->configured_limits.resource_alignment != 0 ? this->configured_limits.resource_alignment : 1u;
             return ((this->configured_limits.resource_reserved + alignment - 1u) / alignment) * alignment;
         }
 
@@ -266,13 +278,17 @@ namespace deren::vulkan {
         void* resource_mapped = nullptr;
         /// the same for the sampler heap, whose descriptors are written by vkWriteSamplerDescriptorsEXT
         void* sampler_mapped = nullptr;
-        // called resource_heap_address, not resource_address: the resource_address() accessor of this class would collide with a member of that name
+        // called resource_heap_address, not resource_address: the resource_address() accessor of this class would collide with
+        // a member of that name
         std::uintptr_t resource_heap_address = 0;
-        // called sampler_heap_address, not sampler_address: the sampler_address() accessor of this class would collide with a member of that name
+        // called sampler_heap_address, not sampler_address: the sampler_address() accessor of this class would collide with a
+        // member of that name
         std::uintptr_t sampler_heap_address = 0;
-        // called resource_heap_size, not resource_size: the resource_size() accessor of this class would collide with a member of that name
+        // called resource_heap_size, not resource_size: the resource_size() accessor of this class would collide with a member
+        // of that name
         VkDeviceSize resource_heap_size = 0;
-        // called sampler_heap_size, not sampler_size: the sampler_size() accessor of this class would collide with a member of that name
+        // called sampler_heap_size, not sampler_size: the sampler_size() accessor of this class would collide with a member of
+        // that name
         VkDeviceSize sampler_heap_size = 0;
         /// the bump pointer for reserve(), which starts past the implementation's reserved window
         VkDeviceSize next_free = 0;
@@ -280,9 +296,11 @@ namespace deren::vulkan {
         // called configured_limits, not limits: the limits parameter of init() would hide a member of that name and
         // MSVC /W4 reports C4458, an error under /WX; the limits() accessor would collide with it as well
         heap_limits configured_limits = {};
-        // called write_resource_descriptors, not write_descriptors: the write_descriptors() method of this class would collide with a member of that name
+        // called write_resource_descriptors, not write_descriptors: the write_descriptors() method of this class would collide
+        // with a member of that name
         PFN_vkWriteResourceDescriptorsEXT write_resource_descriptors = nullptr;
-        // called write_sampler_descriptors, not write_samplers: the write_samplers() method of this class would collide with a member of that name
+        // called write_sampler_descriptors, not write_samplers: the write_samplers() method of this class would collide with a
+        // member of that name
         PFN_vkWriteSamplerDescriptorsEXT write_sampler_descriptors = nullptr;
         /// the push-data entry point (see push_data): the push-constant path of a layout-less heap pipeline
         // called cmd_push_data, not push_data: the push_data() method of this class would collide with a member of that name
@@ -301,8 +319,11 @@ namespace deren::vulkan {
         /// sampler heap is capped at 128 KiB by the API, so its grid base is 64 KiB instead, which has to leave
         /// room for the samplers themselves - 64 KiB was entirely the reserved window the embedded-sampler path
         /// requires, i.e. no usable sampler space at all.
-        constexpr VkDeviceSize resource_working_size = static_cast<VkDeviceSize>(4096u) * 1024u; // scene grid, disjoint texture-group block, and reusable dynamic resource-group descriptors
-        constexpr VkDeviceSize sampler_working_size = static_cast<VkDeviceSize>(128u) * 1024u;   // the API's maximum (64 reserved + 64 usable)
+        constexpr VkDeviceSize resource_working_size =
+            static_cast<VkDeviceSize>(4096u) *
+            1024u; // scene grid, disjoint texture-group block, and reusable dynamic resource-group descriptors
+        constexpr VkDeviceSize sampler_working_size =
+            static_cast<VkDeviceSize>(128u) * 1024u; // the API's maximum (64 reserved + 64 usable)
 
         /// the VkBuffer behind a vk_buffer (the wrapper stores a VMA handle, not the Vulkan one)
         VkBuffer buffer_of(vma_allocator& allocator, vk_buffer const& buffer) noexcept {
@@ -315,7 +336,8 @@ namespace deren::vulkan {
             if (handle == VK_NULL_HANDLE) {
                 return 0;
             }
-            VkBufferDeviceAddressInfo const info = {.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, .pNext = nullptr, .buffer = handle};
+            VkBufferDeviceAddressInfo const info = {
+                .sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, .pNext = nullptr, .buffer = handle};
             return vkGetBufferDeviceAddress(device, &info);
         }
     } // namespace
@@ -330,17 +352,23 @@ namespace deren::vulkan {
         if (device == VK_NULL_HANDLE || limits.max_resource_size == 0 || limits.max_sampler_size == 0) {
             return false; // no device, or a device that published no heap limits: nothing to lay out
         }
-        this->write_resource_descriptors = reinterpret_cast<PFN_vkWriteResourceDescriptorsEXT>(vkGetDeviceProcAddr(device, "vkWriteResourceDescriptorsEXT"));
-        this->write_sampler_descriptors = reinterpret_cast<PFN_vkWriteSamplerDescriptorsEXT>(vkGetDeviceProcAddr(device, "vkWriteSamplerDescriptorsEXT"));
+        this->write_resource_descriptors =
+            reinterpret_cast<PFN_vkWriteResourceDescriptorsEXT>(vkGetDeviceProcAddr(device, "vkWriteResourceDescriptorsEXT"));
+        this->write_sampler_descriptors =
+            reinterpret_cast<PFN_vkWriteSamplerDescriptorsEXT>(vkGetDeviceProcAddr(device, "vkWriteSamplerDescriptorsEXT"));
         // Resolved but NOT required for init: a heap that cannot push data is still a usable heap for descriptors
         // read from a fixed offset, so this does not decide whether the heap exists - push_data() refuses instead.
         this->cmd_push_data = reinterpret_cast<PFN_vkCmdPushDataEXT>(vkGetDeviceProcAddr(device, "vkCmdPushDataEXT"));
-        this->bind_resource_heap = reinterpret_cast<PFN_vkCmdBindResourceHeapEXT>(vkGetDeviceProcAddr(device, "vkCmdBindResourceHeapEXT"));
-        this->bind_sampler_heap = reinterpret_cast<PFN_vkCmdBindSamplerHeapEXT>(vkGetDeviceProcAddr(device, "vkCmdBindSamplerHeapEXT"));
-        if (this->write_resource_descriptors == nullptr || this->write_sampler_descriptors == nullptr || this->bind_resource_heap == nullptr || this->bind_sampler_heap == nullptr) {
+        this->bind_resource_heap =
+            reinterpret_cast<PFN_vkCmdBindResourceHeapEXT>(vkGetDeviceProcAddr(device, "vkCmdBindResourceHeapEXT"));
+        this->bind_sampler_heap =
+            reinterpret_cast<PFN_vkCmdBindSamplerHeapEXT>(vkGetDeviceProcAddr(device, "vkCmdBindSamplerHeapEXT"));
+        if (this->write_resource_descriptors == nullptr || this->write_sampler_descriptors == nullptr ||
+            this->bind_resource_heap == nullptr || this->bind_sampler_heap == nullptr) {
             // The extension entry points come from the device rather than from the link line, the same rule the
             // acceleration-structure module follows: vulkan-1's import library exports no extension command.
-            deren::utility::log("descriptor heap: the device did not publish the heap entry points; the heap is the only binding model this renderer has, so it cannot render without it");
+            deren::utility::log("descriptor heap: the device did not publish the heap entry points; the heap is the only "
+                                "binding model this renderer has, so it cannot render without it");
             return false;
         }
         this->configured_limits = limits;
@@ -350,9 +378,12 @@ namespace deren::vulkan {
         // the application (vkWriteResourceDescriptorsEXT writes through a host range) and read by the device.
         // DESCRIPTOR_HEAP_BIT_EXT is what makes the buffer a legal heap at all, and the device address is what a
         // mapping's heapOffset is relative to.
-        VkBufferUsageFlags const heap_usage = VK_BUFFER_USAGE_DESCRIPTOR_HEAP_BIT_EXT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
-        this->resource_heap_size = limits.max_resource_size < resource_working_size ? limits.max_resource_size : resource_working_size;
-        this->sampler_heap_size = limits.max_sampler_size < sampler_working_size ? limits.max_sampler_size : sampler_working_size;
+        VkBufferUsageFlags const heap_usage =
+            VK_BUFFER_USAGE_DESCRIPTOR_HEAP_BIT_EXT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+        this->resource_heap_size =
+            limits.max_resource_size < resource_working_size ? limits.max_resource_size : resource_working_size;
+        this->sampler_heap_size =
+            limits.max_sampler_size < sampler_working_size ? limits.max_sampler_size : sampler_working_size;
         // ZERO-FILLED CONTENTS, for the ordinary reason that a heap has no descriptors until one is written.
         // (The crash that led to this line was NOT the data pointer: it was ORDERING. A heap is two buffers from
         // the allocator, and core creates it after vma.init() for that reason - create_buffer before the
@@ -360,10 +391,13 @@ namespace deren::vulkan {
         // error, which is why this took so long to find. See source/backends/vulkan/core/core.cpp.)
         deren::utility::vessel::vector<uint8_t> const zeroed_resource(static_cast<std::size_t>(this->resource_heap_size), 0u);
         deren::utility::vessel::vector<uint8_t> const zeroed_sampler(static_cast<std::size_t>(this->sampler_heap_size), 0u);
-        this->resource_heap = allocator.create_buffer(zeroed_resource.data(), zeroed_resource.size(), buffer_type::storage_coherent, heap_usage);
-        this->sampler_heap = allocator.create_buffer(zeroed_sampler.data(), zeroed_sampler.size(), buffer_type::storage_coherent, heap_usage);
+        this->resource_heap =
+            allocator.create_buffer(zeroed_resource.data(), zeroed_resource.size(), buffer_type::storage_coherent, heap_usage);
+        this->sampler_heap =
+            allocator.create_buffer(zeroed_sampler.data(), zeroed_sampler.size(), buffer_type::storage_coherent, heap_usage);
         if (!this->resource_heap.valid() || !this->sampler_heap.valid()) {
-            deren::utility::log("descriptor heap: the heap allocations failed; the heap is the only binding model this renderer has, so it cannot render without it");
+            deren::utility::log("descriptor heap: the heap allocations failed; the heap is the only binding model this "
+                                "renderer has, so it cannot render without it");
             this->destroy();
             return false;
         }
@@ -371,21 +405,25 @@ namespace deren::vulkan {
         // THE MAPPED POINTER, which is NOT the address above: a descriptor is written through a HOST address
         // (VkHostAddressRangeEXT), so this is what write_descriptors needs. A heap that is not mapped cannot be
         // written by the host at all, so a missing mapping disables the heap instead of crashing on first write.
-        auto const* const resource_detail = this->resource_heap.valid() ? allocator.get_buffer_detail(this->resource_heap.handle()) : nullptr;
+        auto const* const resource_detail =
+            this->resource_heap.valid() ? allocator.get_buffer_detail(this->resource_heap.handle()) : nullptr;
         this->resource_mapped = resource_detail != nullptr ? resource_detail->allocation_info.pMappedData : nullptr;
         // ... and the sampler heap's, for the same reason: vkWriteSamplerDescriptorsEXT also takes a HOST range.
         // A null here is not fatal at this point - write_samplers() refuses - which keeps this a one-line mirror
         // of the resource side rather than a second failure path.
-        auto const* const sampler_detail = this->sampler_heap.valid() ? allocator.get_buffer_detail(this->sampler_heap.handle()) : nullptr;
+        auto const* const sampler_detail =
+            this->sampler_heap.valid() ? allocator.get_buffer_detail(this->sampler_heap.handle()) : nullptr;
         this->sampler_mapped = sampler_detail != nullptr ? sampler_detail->allocation_info.pMappedData : nullptr;
         if (this->resource_mapped == nullptr) {
-            deren::utility::log("descriptor heap: the resource heap is not mapped; the heap is the only binding model this renderer has, so it cannot render without it");
+            deren::utility::log("descriptor heap: the resource heap is not mapped; the heap is the only binding model this "
+                                "renderer has, so it cannot render without it");
             this->destroy();
             return false;
         }
         this->sampler_heap_address = address_of(allocator, logical_device, this->sampler_heap);
         if (this->resource_heap_address == 0 || this->sampler_heap_address == 0) {
-            deren::utility::log("descriptor heap: the heap buffers have no device address; the heap is the only binding model this renderer has, so it cannot render without it");
+            deren::utility::log("descriptor heap: the heap buffers have no device address; the heap is the only binding model "
+                                "this renderer has, so it cannot render without it");
             this->destroy();
             return false;
         }
@@ -394,23 +432,22 @@ namespace deren::vulkan {
         // device-side allocations are normally 256-byte aligned, which satisfies both numbers here (64 and 32),
         // so this is a check rather than a fixup - and a failed check disables the heap instead of binding it.
         if (limits.resource_alignment != 0 && (this->resource_heap_address % limits.resource_alignment) != 0) {
-            deren::utility::log("descriptor heap: the resource heap address {} is not a multiple of the required alignment {}", this->resource_heap_address, limits.resource_alignment);
+            deren::utility::log("descriptor heap: the resource heap address {} is not a multiple of the required alignment {}",
+                                this->resource_heap_address, limits.resource_alignment);
             this->destroy();
             return false;
         }
         if (limits.sampler_alignment != 0 && (this->sampler_heap_address % limits.sampler_alignment) != 0) {
-            deren::utility::log("descriptor heap: the sampler heap address {} is not a multiple of the required alignment {}", this->sampler_heap_address, limits.sampler_alignment);
+            deren::utility::log("descriptor heap: the sampler heap address {} is not a multiple of the required alignment {}",
+                                this->sampler_heap_address, limits.sampler_alignment);
             this->destroy();
             return false;
         }
 
-        deren::utility::log("SUCCESS: descriptor heap created (resource {} KiB at 0x{:x}, sampler {} KiB at 0x{:x}; strides buffer {} B, image {} B, sampler {} B)",
-                            this->resource_heap_size / 1024,
-                            this->resource_heap_address,
-                            this->sampler_heap_size / 1024,
-                            this->sampler_heap_address,
-                            limits.buffer_descriptor_size,
-                            limits.image_descriptor_size,
+        deren::utility::log("SUCCESS: descriptor heap created (resource {} KiB at 0x{:x}, sampler {} KiB at 0x{:x}; strides "
+                            "buffer {} B, image {} B, sampler {} B)",
+                            this->resource_heap_size / 1024, this->resource_heap_address, this->sampler_heap_size / 1024,
+                            this->sampler_heap_address, limits.buffer_descriptor_size, limits.image_descriptor_size,
                             limits.sampler_descriptor_size);
         return true;
     }
@@ -425,7 +462,8 @@ namespace deren::vulkan {
         this->next_free = 0;
     }
 
-    bool descriptor_heap::write_descriptors(VkDeviceSize const descriptors_offset, std::span<VkResourceDescriptorInfoEXT const> const infos) noexcept {
+    bool descriptor_heap::write_descriptors(VkDeviceSize const descriptors_offset,
+                                            std::span<VkResourceDescriptorInfoEXT const> const infos) noexcept {
         if (!this->ready() || infos.empty() || descriptors_offset >= this->resource_heap_size) {
             return false;
         }
@@ -437,7 +475,9 @@ namespace deren::vulkan {
             needed += this->descriptor_stride(info.type);
         }
         if (descriptors_offset + needed > this->resource_heap_size) {
-            deren::utility::log("descriptor heap: a write of {} descriptors ({} B) at offset {} does not fit the {} B resource heap", infos.size(), needed, descriptors_offset, this->resource_heap_size);
+            deren::utility::log(
+                "descriptor heap: a write of {} descriptors ({} B) at offset {} does not fit the {} B resource heap",
+                infos.size(), needed, descriptors_offset, this->resource_heap_size);
             return false;
         }
         // THE HOST RANGE IS A HOST POINTER, i.e. the heap's MAPPED memory at the offset the descriptors go to - not
@@ -446,14 +486,17 @@ namespace deren::vulkan {
         VkHostAddressRangeEXT host_range = {};
         host_range.address = static_cast<uint8_t*>(this->resource_mapped) + descriptors_offset;
         host_range.size = static_cast<std::size_t>(needed);
-        return this->write_resource_descriptors(this->logical_device, static_cast<uint32_t>(infos.size()), infos.data(), &host_range) == VK_SUCCESS;
+        return this->write_resource_descriptors(this->logical_device, static_cast<uint32_t>(infos.size()), infos.data(),
+                                                &host_range) == VK_SUCCESS;
     }
 
     void descriptor_heap::bind_infos(VkBindHeapInfoEXT& resource, VkBindHeapInfoEXT& sampler) const noexcept {
-        resource = make_bind_heap_info(this->resource_heap_address, this->resource_heap_size, 0, this->configured_limits.resource_reserved);
+        resource = make_bind_heap_info(this->resource_heap_address, this->resource_heap_size, 0,
+                                       this->configured_limits.resource_reserved);
         // The reserved window is the reason a combined image sampler can live in the resource heap with its
         // sampler taken from here: minSamplerHeapReservedRangeWithEmbedded is the floor for exactly that.
-        sampler = make_bind_heap_info(this->sampler_heap_address, this->sampler_heap_size, 0, this->configured_limits.sampler_reserved_with_embedded);
+        sampler = make_bind_heap_info(this->sampler_heap_address, this->sampler_heap_size, 0,
+                                      this->configured_limits.sampler_reserved_with_embedded);
     }
 
     void descriptor_heap::record_bind(VkCommandBuffer const command_buffer) const noexcept {
@@ -485,7 +528,8 @@ namespace deren::vulkan {
         }
     }
 
-    bool descriptor_heap::write_image(VkDeviceSize const offset_bytes, VkImageViewCreateInfo const& view, VkImageLayout const layout, VkDescriptorType const type) noexcept {
+    bool descriptor_heap::write_image(VkDeviceSize const offset_bytes, VkImageViewCreateInfo const& view,
+                                      VkImageLayout const layout, VkDescriptorType const type) noexcept {
         VkImageDescriptorInfoEXT image_info = {};
         image_info.sType = VK_STRUCTURE_TYPE_IMAGE_DESCRIPTOR_INFO_EXT;
         image_info.pNext = nullptr;
@@ -500,7 +544,8 @@ namespace deren::vulkan {
         return this->write_descriptors(offset_bytes, std::span<VkResourceDescriptorInfoEXT const>(&info, 1));
     }
 
-    bool descriptor_heap::write_buffer(VkDeviceSize const offset_bytes, std::uintptr_t const address, VkDeviceSize const size, VkDescriptorType const type) noexcept {
+    bool descriptor_heap::write_buffer(VkDeviceSize const offset_bytes, std::uintptr_t const address, VkDeviceSize const size,
+                                       VkDescriptorType const type) noexcept {
         VkDeviceAddressRangeEXT const range = {.address = address, .size = size};
         VkResourceDescriptorInfoEXT const info = {
             .sType = VK_STRUCTURE_TYPE_RESOURCE_DESCRIPTOR_INFO_EXT,
@@ -511,14 +556,19 @@ namespace deren::vulkan {
         return this->write_descriptors(offset_bytes, std::span<VkResourceDescriptorInfoEXT const>(&info, 1));
     }
 
-    bool descriptor_heap::write_samplers(VkDeviceSize const descriptors_offset, std::span<VkSamplerCreateInfo const> const samplers) noexcept {
-        if (!this->ready() || this->write_sampler_descriptors == nullptr || this->sampler_mapped == nullptr || samplers.empty()) {
+    bool descriptor_heap::write_samplers(VkDeviceSize const descriptors_offset,
+                                         std::span<VkSamplerCreateInfo const> const samplers) noexcept {
+        if (!this->ready() || this->write_sampler_descriptors == nullptr || this->sampler_mapped == nullptr ||
+            samplers.empty()) {
             return false;
         }
-        VkDeviceSize const stride = this->configured_limits.sampler_descriptor_size != 0 ? this->configured_limits.sampler_descriptor_size : 1u;
+        VkDeviceSize const stride =
+            this->configured_limits.sampler_descriptor_size != 0 ? this->configured_limits.sampler_descriptor_size : 1u;
         VkDeviceSize const bytes = stride * samplers.size();
         if (descriptors_offset + bytes > this->sampler_heap_size) {
-            deren::utility::log("descriptor heap: a write of {} sampler descriptors ({} B at {}) does not fit the {} B sampler heap", samplers.size(), bytes, descriptors_offset, this->sampler_heap_size);
+            deren::utility::log(
+                "descriptor heap: a write of {} sampler descriptors ({} B at {}) does not fit the {} B sampler heap",
+                samplers.size(), bytes, descriptors_offset, this->sampler_heap_size);
             return false;
         }
         // A HOST ADDRESS, not the heap's device address: vkWriteSamplerDescriptorsEXT takes the same
@@ -528,15 +578,20 @@ namespace deren::vulkan {
             .address = static_cast<uint8_t*>(this->sampler_mapped) + descriptors_offset,
             .size = bytes,
         };
-        return this->write_sampler_descriptors(this->logical_device, static_cast<uint32_t>(samplers.size()), samplers.data(), &range) == VK_SUCCESS;
+        return this->write_sampler_descriptors(this->logical_device, static_cast<uint32_t>(samplers.size()), samplers.data(),
+                                               &range) == VK_SUCCESS;
     }
 
-    bool descriptor_heap::push_data(VkCommandBuffer const command_buffer, uint32_t const offset, std::span<std::byte const> const data) const noexcept {
+    bool descriptor_heap::push_data(VkCommandBuffer const command_buffer, uint32_t const offset,
+                                    std::span<std::byte const> const data) const noexcept {
         if (!this->ready() || this->cmd_push_data == nullptr || command_buffer == VK_NULL_HANDLE || data.empty()) {
             return false;
         }
-        if (promise::rhi::validate_push_constants_range(offset, data.size(), this->configured_limits.max_push_data) != promise::rhi::error::ok) {
-            deren::utility::log("descriptor heap: a push of {} B at offset {} violates the 4-byte granularity or {} B push-data window", data.size(), offset, this->configured_limits.max_push_data);
+        if (promise::rhi::validate_push_constants_range(offset, data.size(), this->configured_limits.max_push_data) !=
+            promise::rhi::error::ok) {
+            deren::utility::log(
+                "descriptor heap: a push of {} B at offset {} violates the 4-byte granularity or {} B push-data window",
+                data.size(), offset, this->configured_limits.max_push_data);
             return false;
         }
         VkPushDataInfoEXT const info = {
@@ -559,7 +614,8 @@ namespace deren::vulkan {
         VkDeviceSize const offset = this->next_free != 0 ? this->next_free : this->usable_offset();
         VkDeviceSize const end = offset + stride * count;
         if (end > this->resource_heap_size) {
-            deren::utility::log("descriptor heap: a reservation of {} descriptors ({} B) does not fit the {} B resource heap", count, stride * count, this->resource_heap_size);
+            deren::utility::log("descriptor heap: a reservation of {} descriptors ({} B) does not fit the {} B resource heap",
+                                count, stride * count, this->resource_heap_size);
             return VK_WHOLE_SIZE;
         }
         this->next_free = end;
@@ -575,7 +631,8 @@ namespace deren::vulkan {
         VkDeviceSize const cursor = this->next_free != 0 ? this->next_free : this->usable_offset();
         VkDeviceSize const offset = ((cursor + step - 1u) / step) * step;
         if (offset + bytes > this->resource_heap_size) {
-            deren::utility::log("descriptor heap: a reservation of {} B does not fit the {} B resource heap", bytes, this->resource_heap_size);
+            deren::utility::log("descriptor heap: a reservation of {} B does not fit the {} B resource heap", bytes,
+                                this->resource_heap_size);
             return VK_WHOLE_SIZE;
         }
         this->next_free = offset + bytes;

@@ -91,7 +91,15 @@ int main() {
     dds.pop_back();
     CHECK(!cache::valid_dds(dds, 1, 1, 1, true));
     CHECK(!cache::valid_dds({}, 1, 1, 1, true));
-    std::array<p::mip_candidate, 1> compressed_budget{{{.width = 8, .height = 8, .levels = 4, .floor = 3, .target = 0, .resident = 3, .last_used = 1, .wanted = true, .format = rhi::image_format::bc7_srgb}}};
+    std::array<p::mip_candidate, 1> compressed_budget{{{.width = 8,
+                                                        .height = 8,
+                                                        .levels = 4,
+                                                        .floor = 3,
+                                                        .target = 0,
+                                                        .resident = 3,
+                                                        .last_used = 1,
+                                                        .wanted = true,
+                                                        .format = rhi::image_format::bc7_srgb}}};
     CHECK(p::select_mips(compressed_budget, 1, 112, 0)[0] == 0);
     auto suffix = p::mip_range(9, 8, 4, 1);
     CHECK(suffix && suffix->width == 4 && suffix->height == 4 && suffix->levels == 3);

@@ -33,11 +33,14 @@ namespace deren {
         }
 
         public unsafe bool is_alive(out script_status status) {
-            if (owner is null || !is_valid) {
+            if (owner is null || owner.self_handle.value == 0 || !is_valid) {
                 status = script_status.invalid_node;
                 return false;
             }
             owner.ensure_bound();
+            if (owner.nodes is { } current) {
+                return current.tree.try_get_child_count(this, out _, out status);
+            }
             transform_value ignored;
             status = scene_api.query_transform(handle, &ignored);
             return status == script_status.success;
@@ -53,11 +56,14 @@ namespace deren {
 
         public unsafe bool try_get_transform(out transform_value value, out script_status status) {
             value = default;
-            if (owner is null || !is_valid) {
+            if (owner is null || owner.self_handle.value == 0 || !is_valid) {
                 status = script_status.invalid_node;
                 return false;
             }
             owner.ensure_bound();
+            if (owner.nodes is { } current) {
+                return current.tree.try_get_transform(this, out value, out status);
+            }
             transform_value result;
             status = scene_api.query_transform(handle, &result);
             if (status != script_status.success) {
@@ -68,7 +74,8 @@ namespace deren {
         }
 
         /// <summary>
-        /// Writes this node's local transform. Returns false when the node is unavailable or
+        /// Writes a placement transform. Imported mesh and skeleton children are read-only.
+        /// Returns false when the node is unavailable or
         /// the native side rejects the pose; it does not throw.
         /// </summary>
         public bool try_set_transform(in transform_value value) {
@@ -76,11 +83,14 @@ namespace deren {
         }
 
         public unsafe bool try_set_transform(in transform_value value, out script_status status) {
-            if (owner is null || !is_valid) {
+            if (owner is null || owner.self_handle.value == 0 || !is_valid) {
                 status = script_status.invalid_node;
                 return false;
             }
             owner.ensure_bound();
+            if (owner.nodes is { } current) {
+                return current.tree.try_set_transform(this, value, out status);
+            }
             var copy = value;
             status = scene_api.assign_transform(handle, &copy);
             return status == script_status.success;

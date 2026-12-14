@@ -11,7 +11,6 @@ import deren.gaussian_loader;
 import deren.gltf_loader;
 import deren.scripting.managed_host;
 import deren.scripting.rml_ui_api;
-import deren.scripting.editor_ui_api;
 import deren.utility;
 
 export namespace deren::app {
@@ -78,8 +77,7 @@ export namespace deren::app {
      */
     struct managed_ui_host {
         void* context = nullptr;
-        bool (*begin_panel)(void* context, std::string_view title, float default_width, float default_height) =
-            nullptr;
+        bool (*begin_panel)(void* context, std::string_view title, float default_width, float default_height) = nullptr;
         bool (*end_panel)(void* context) = nullptr;
         bool (*text)(void* context, std::string_view text) = nullptr;
         bool (*checkbox)(void* context, std::string_view label, std::uint8_t* value) = nullptr;
@@ -98,12 +96,7 @@ export namespace deren::app {
      * names its index, the play flag and the speed are floats, and a scrub is a time. Keeping one
      * entry instead of seven keeps the host binding and the managed mirror in one place.
      */
-    enum class animation_command_kind : std::uint32_t {
-        select = 0,
-        playing = 1,
-        speed = 2,
-        time = 3
-    };
+    enum class animation_command_kind : std::uint32_t { select = 0, playing = 1, speed = 2, time = 3, cross_fade = 4 };
 
     /**
      * @brief Host callback that makes a managed tree the rendered scene.
@@ -148,8 +141,8 @@ export namespace deren::app {
          */
         bool (*set_exposure)(void* context, float exposure) = nullptr;
         bool (*set_tone_mapping)(void* context, std::int32_t mode) = nullptr;
-        bool (*set_environment)(void* context, float rotation_degrees, float strength, std::int32_t background,
-                                float color_r, float color_g, float color_b, float blur) = nullptr;
+        bool (*set_environment)(void* context, float rotation_degrees, float strength, std::int32_t background, float color_r,
+                                float color_g, float color_b, float blur) = nullptr;
         bool (*set_sun_intensity)(void* context, float scale) = nullptr;
         bool (*set_bloom)(void* context, float intensity, float threshold) = nullptr;
         bool (*set_fxaa)(void* context, bool enabled, float subpixel, float edge_threshold) = nullptr;
@@ -161,8 +154,8 @@ export namespace deren::app {
          * clustered-light switch. Global like the post-processing knobs; false rejects the call.
          */
         bool (*set_sun_direction)(void* context, float x, float y, float z) = nullptr;
-        bool (*set_area_light)(void* context, float centre_x, float centre_y, float centre_z, float half,
-                               bool irradiance, float axis_x, float axis_y, float axis_z, float penumbra) = nullptr;
+        bool (*set_area_light)(void* context, float centre_x, float centre_y, float centre_z, float half, bool irradiance,
+                               float axis_x, float axis_y, float axis_z, float penumbra) = nullptr;
         bool (*set_clustered_lights)(void* context, bool enabled) = nullptr;
         /**
          * @brief Replaces the whole punctual light set with @p count records from @p lights.
@@ -258,8 +251,8 @@ export namespace deren::app {
         bool (*animation_state)(void* context, scripting::node_handle node, scripting::animation_state& out) = nullptr;
         bool (*animation_playable_name)(void* context, scripting::node_handle node, std::uint32_t index,
                                         std::string_view& name) = nullptr;
-        bool (*animation_command)(void* context, scripting::node_handle node, animation_command_kind kind,
-                                  std::uint32_t index, float value) = nullptr;
+        bool (*animation_command)(void* context, scripting::node_handle node, animation_command_kind kind, std::uint32_t index,
+                                  float value) = nullptr;
         /**
          * @brief ABI 37: a managed fault the process cannot continue from.
          *
@@ -328,7 +321,6 @@ export namespace deren::app {
     class script_scene {
         bool owns_audio_session = false;
         scripting::rml_ui_api const* document_ui = nullptr;
-        scripting::editor_ui_api const* editor_ui = nullptr;
         /**
          * ABI 45: the collision boxes of the ACTIVE scene, in world space.
          *
@@ -344,14 +336,16 @@ export namespace deren::app {
         script_scene(script_scene const&) = delete;
         script_scene& operator=(script_scene const&) = delete;
 
-        [[nodiscard]] std::expected<scripting::startup_options, std::string> preinit(
-            std::filesystem::path const& assembly, std::int32_t argc, char** argv);
-        [[nodiscard]] std::expected<void, std::string> start(
-            std::filesystem::path const& assembly, managed_scene_host host,
-            std::filesystem::path const& asset_library_root = {}, managed_asset_binder binder = {});
+        [[nodiscard]] static std::expected<scripting::startup_options, std::string>
+        preinit(std::filesystem::path const& assembly, std::int32_t argc, char** argv);
+        [[nodiscard]] std::expected<void, std::string> start(std::filesystem::path const& assembly,
+                                                             managed_scene_host const& host,
+                                                             std::filesystem::path const& asset_library_root = {},
+                                                             managed_asset_binder const& binder = {},
+                                                             bool check_project = false);
         // Stop once while the runtime and UI callbacks are still alive. Safe before start or after stop.
         void stop();
-        [[nodiscard]] bool update(float dt, std::span<std::uint8_t const> input_frame);
+        [[nodiscard]] bool update(float dt, std::span<std::uint8_t const> input_frame) const;
         /**
          * Emits the before-frame callback and waits for managed code to report the batch done.
          *
@@ -363,10 +357,8 @@ export namespace deren::app {
         /** Emits the after-frame callback and waits for managed code to report the batch done. */
         [[nodiscard]] bool signal_after_frame();
         /** Installs the debug panel host (ABI 31); empty when the project draws no panel. */
-        void install_ui(managed_ui_host host);
+        void install_ui(managed_ui_host const& host);
         void install_document_ui(scripting::rml_ui_api const* table) noexcept;
-        /// ABI 47: the editor's own frontend table, empty when the classic shell is active.
-        void install_editor_ui(scripting::editor_ui_api const* table) noexcept;
         /// ABI 31: hands one window event to the managed game's registered handler, if it has one.
         ///
         /// THE HOST OWNS DELIVERY, THE GAME OWNS MEANING: the app forwards what the window produced
@@ -395,15 +387,15 @@ export namespace deren::app {
         static scripting::script_status collision_world_reset();
         static scripting::script_status collision_add_box(scripting::collision_box_desc const* descriptor);
         static scripting::script_status collision_remove_box(std::uint32_t id);
-        static scripting::script_status collision_sweep_capsule(
-            scripting::collision_capsule_desc const* capsule, float const* displacement,
-            scripting::collision_hit_desc* out_hit);
-        static scripting::script_status collision_move_capsule(
-            scripting::collision_capsule_desc const* capsule, float const* displacement, float walkable_normal_y,
-            scripting::collision_move_desc* out_move);
-        static scripting::script_status collision_find_floor(
-            scripting::collision_capsule_desc const* capsule, float max_distance, float walkable_normal_y,
-            scripting::collision_floor_desc* out_floor);
+        static scripting::script_status collision_sweep_capsule(scripting::collision_capsule_desc const* capsule,
+                                                                float const* displacement,
+                                                                scripting::collision_hit_desc* out_hit);
+        static scripting::script_status collision_move_capsule(scripting::collision_capsule_desc const* capsule,
+                                                               float const* displacement, float walkable_normal_y,
+                                                               scripting::collision_move_desc* out_move);
+        static scripting::script_status collision_find_floor(scripting::collision_capsule_desc const* capsule,
+                                                             float max_distance, float walkable_normal_y,
+                                                             scripting::collision_floor_desc* out_floor);
         /// The native_api entry that ends a frame-boundary wait; see managed_scene_host::notify_rendering.
         static scripting::script_status notify_rendering();
         /// ABI 35: the native_api entry that sets the frame-boundary wait. 0 waits indefinitely.
@@ -419,19 +411,16 @@ export namespace deren::app {
         static scripting::script_status deactivate_scene(std::uint64_t tree);
         static scripting::script_status destroy_scene_tree(std::uint64_t tree);
         static scripting::script_status create_node(std::uint64_t tree, scripting::node_handle parent,
-                                                    scripting::utf8_view name,
-                                                    scripting::transform_value const* local,
+                                                    scripting::utf8_view name, scripting::transform_value const* local,
                                                     scripting::node_handle* node);
         static scripting::script_status destroy_node(std::uint64_t tree, scripting::node_handle node);
         static scripting::script_status get_node_transform(std::uint64_t tree, scripting::node_handle node,
                                                            scripting::transform_value* value);
         static scripting::script_status set_node_transform(std::uint64_t tree, scripting::node_handle node,
                                                            scripting::transform_value const* value);
-        static scripting::script_status set_node_visible(std::uint64_t tree, scripting::node_handle node,
-                                                         std::uint8_t visible);
+        static scripting::script_status set_node_visible(std::uint64_t tree, scripting::node_handle node, std::uint8_t visible);
         /// ABI 38: tree queries. `parent` in reparent_node is a null handle for "become a root".
-        static scripting::script_status node_child_count(std::uint64_t tree, scripting::node_handle node,
-                                                         std::uint32_t* count);
+        static scripting::script_status node_child_count(std::uint64_t tree, scripting::node_handle node, std::uint32_t* count);
         static scripting::script_status node_child(std::uint64_t tree, scripting::node_handle node, std::uint32_t index,
                                                    scripting::node_handle* child);
         static scripting::script_status node_name(std::uint64_t tree, scripting::node_handle node, scripting::utf8_view* name);
@@ -446,10 +435,9 @@ export namespace deren::app {
         static scripting::script_status window_is_maximized(std::uint8_t* maximized);
         static scripting::script_status window_close();
         static scripting::script_status window_begin_drag();
-        static scripting::script_status get_node_flags(std::uint64_t tree, scripting::node_handle node,
-                                                       std::uint32_t* flags);
-        static scripting::script_status set_node_flags(std::uint64_t tree, scripting::node_handle node,
-                                                       std::uint32_t flags, std::uint32_t mask);
+        static scripting::script_status get_node_flags(std::uint64_t tree, scripting::node_handle node, std::uint32_t* flags);
+        static scripting::script_status set_node_flags(std::uint64_t tree, scripting::node_handle node, std::uint32_t flags,
+                                                       std::uint32_t mask);
         static scripting::script_status reparent_node(std::uint64_t tree, scripting::node_handle node,
                                                       scripting::node_handle parent, std::uint8_t keep_transform);
         /// ABI 38: view/screen mapping and the runtime counters; all five forward to managed_scene_host.
@@ -465,8 +453,7 @@ export namespace deren::app {
         static scripting::script_status load_asset(scripting::utf8_view id, scripting::asset_handle* asset);
         static scripting::script_status release_asset(scripting::asset_handle asset);
         static scripting::script_status bind_asset(std::uint64_t tree, scripting::node_handle parent,
-                                                   scripting::asset_handle asset,
-                                                   scripting::transform_value const* offset,
+                                                   scripting::asset_handle asset, scripting::transform_value const* offset,
                                                    scripting::node_handle* root);
         static scripting::script_status get_camera(scripting::camera_state* value);
         static scripting::script_status set_camera(scripting::camera_state const* value);
@@ -481,26 +468,23 @@ export namespace deren::app {
         static scripting::script_status asset_pipeline_count(scripting::asset_handle asset, std::uint32_t* count);
         static scripting::script_status asset_pipeline(scripting::asset_handle asset, std::uint32_t index,
                                                        scripting::utf8_view* name);
-        static scripting::script_status asset_default_pipeline(scripting::asset_handle asset,
-                                                               scripting::utf8_view* name);
+        static scripting::script_status asset_default_pipeline(scripting::asset_handle asset, scripting::utf8_view* name);
         static scripting::script_status set_pipeline(std::uint64_t tree, scripting::node_handle node,
                                                      scripting::utf8_view pipeline);
         static scripting::script_status set_exposure(float exposure);
         static scripting::script_status set_tone_mapping(std::int32_t mode);
-        static scripting::script_status set_environment(float rotation_degrees, float strength,
-                                                        std::int32_t background, float color_r, float color_g,
-                                                        float color_b, float blur);
+        static scripting::script_status set_environment(float rotation_degrees, float strength, std::int32_t background,
+                                                        float color_r, float color_g, float color_b, float blur);
         static scripting::script_status set_sun_intensity(float scale);
         static scripting::script_status set_bloom(float intensity, float threshold);
         static scripting::script_status set_fxaa(std::uint8_t enabled, float subpixel, float edge_threshold);
         static scripting::script_status set_taa(std::uint8_t enabled, float blend_static, float blend_min);
-        static scripting::script_status set_ssao(std::uint8_t enabled, float radius, float intensity,
-                                                 std::uint32_t samples);
+        static scripting::script_status set_ssao(std::uint8_t enabled, float radius, float intensity, std::uint32_t samples);
         static scripting::script_status set_gbuffer_debug(std::uint8_t enabled);
         static scripting::script_status set_sun_direction(float x, float y, float z);
         static scripting::script_status set_area_light(float centre_x, float centre_y, float centre_z, float half,
-                                                       std::uint8_t irradiance, float axis_x, float axis_y,
-                                                       float axis_z, float penumbra);
+                                                       std::uint8_t irradiance, float axis_x, float axis_y, float axis_z,
+                                                       float penumbra);
         static scripting::script_status set_clustered_lights(std::uint8_t enabled);
         /** Replaces the whole punctual light set; see managed_scene_host::set_point_lights. */
         static scripting::script_status set_point_lights(scripting::point_light_desc const* lights, std::uint32_t count);
@@ -518,18 +502,18 @@ export namespace deren::app {
         /** ABI 29: one character's head frame; see managed_scene_host::set_head_basis. */
         static scripting::script_status set_head_basis(std::uint32_t index, scripting::head_basis_desc const* value);
         /** ABI 30: installs or clears the cube-capture camera; see managed_scene_host::set_capture_camera. */
-        static scripting::script_status set_capture_camera(std::uint8_t enabled, float const position[3],
-                                                           std::uint32_t face, float near_plane, float far_plane);
+        static scripting::script_status set_capture_camera(std::uint8_t enabled, float const position[3], std::uint32_t face,
+                                                           float near_plane, float far_plane);
         /** ABI 30: arms one frame's radiance readback; see managed_scene_host::request_radiance_capture. */
         static scripting::script_status request_radiance_capture();
         /** ABI 30: copies the armed image out; see managed_scene_host::acquire_radiance_image. */
-        static scripting::script_status acquire_radiance_image(std::uint32_t* width, std::uint32_t* height,
-                                                               float* rgba, std::uint32_t float_count);
+        static scripting::script_status acquire_radiance_image(std::uint32_t* width, std::uint32_t* height, float* rgba,
+                                                               std::uint32_t float_count);
         /** ABI 30: writes an assembled cube; see managed_scene_host::write_radiance_cube. */
         /** ABI 30: drops the accumulated temporal history; see managed_scene_host::reset_temporal_history. */
         static scripting::script_status reset_temporal_history();
-        static scripting::script_status write_radiance_cube(scripting::utf8_view path, std::uint32_t size,
-                                                            float const* pixels, std::uint32_t float_count);
+        static scripting::script_status write_radiance_cube(scripting::utf8_view path, std::uint32_t size, float const* pixels,
+                                                            std::uint32_t float_count);
         /** ABI 35/46: the placement node's animation player; see managed_scene_host::animation_state. */
         static scripting::script_status get_animation_state(std::uint64_t tree, scripting::node_handle node,
                                                             scripting::animation_state* value);
@@ -540,14 +524,13 @@ export namespace deren::app {
         static scripting::script_status animation_playable_name(std::uint64_t tree, scripting::node_handle node,
                                                                 std::uint32_t index, scripting::utf8_view* name);
         /** ABI 35/46: the four player commands; see managed_scene_host::animation_command. */
-        static scripting::script_status animation_select(std::uint64_t tree, scripting::node_handle node,
-                                                         std::uint32_t index);
+        static scripting::script_status animation_select(std::uint64_t tree, scripting::node_handle node, std::uint32_t index);
+        static scripting::script_status animation_cross_fade(std::uint64_t tree, scripting::node_handle node,
+                                                             std::uint32_t index, float seconds);
         static scripting::script_status animation_set_playing(std::uint64_t tree, scripting::node_handle node,
                                                               std::uint8_t playing);
-        static scripting::script_status animation_set_speed(std::uint64_t tree, scripting::node_handle node,
-                                                            float speed);
-        static scripting::script_status animation_set_time(std::uint64_t tree, scripting::node_handle node,
-                                                           float seconds);
+        static scripting::script_status animation_set_speed(std::uint64_t tree, scripting::node_handle node, float speed);
+        static scripting::script_status animation_set_time(std::uint64_t tree, scripting::node_handle node, float seconds);
         /**
          * ABI 37: reports a managed fault; see managed_scene_host::panic.
          *
@@ -564,13 +547,11 @@ export namespace deren::app {
 
         // ABI 31: the debug panel. Each call is one widget in the frame the managed game is drawing; the
         // managed side pairs begin_panel with end_panel and owns the storage the controls write into.
-        static scripting::script_status ui_begin_panel(scripting::utf8_view title, float default_width,
-                                                       float default_height);
+        static scripting::script_status ui_begin_panel(scripting::utf8_view title, float default_width, float default_height);
         static scripting::script_status ui_end_panel();
         static scripting::script_status ui_text(scripting::utf8_view text);
         static scripting::script_status ui_checkbox(scripting::utf8_view label, std::uint8_t* value);
-        static scripting::script_status ui_slider(scripting::utf8_view label, float* value, float minimum,
-                                                  float maximum);
+        static scripting::script_status ui_slider(scripting::utf8_view label, float* value, float minimum, float maximum);
         static scripting::script_status ui_vec3(scripting::utf8_view label, float* value, float speed);
         static scripting::script_status ui_combo(scripting::utf8_view label, scripting::utf8_view const* items,
                                                  std::uint32_t count, std::int32_t* selected);

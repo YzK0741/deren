@@ -13,8 +13,7 @@ import deren.vstd;
 namespace deren::vulkan::detail {
     // Shared by buffers, images and deferred texture groups. The work publishes physical state
     // before ready's release; failed work is terminal. Readers must acquire ready before handles.
-    export template <class State, class Error>
-    struct lazy_loading {
+    export template <class State, class Error> struct lazy_loading {
         explicit lazy_loading(State initial = State::ready) noexcept
             : value(initial) {
         }
@@ -25,8 +24,7 @@ namespace deren::vulkan::detail {
         [[nodiscard]] State state() const noexcept {
             return value.load(std::memory_order_acquire);
         }
-        template <class Release>
-        [[nodiscard]] Error unload(Release&& release) noexcept {
+        template <class Release> [[nodiscard]] Error unload(Release&& release) noexcept {
             std::unique_lock lock(mutex, std::try_to_lock);
             if (!lock.owns_lock()) {
                 return Error::not_ready;
@@ -44,8 +42,7 @@ namespace deren::vulkan::detail {
             value.store(State::unloaded, std::memory_order_release);
             return Error::ok;
         }
-        template <class Work>
-        [[nodiscard]] Error run(Work&& work) noexcept {
+        template <class Work> [[nodiscard]] Error run(Work&& work) noexcept {
             std::lock_guard lock(mutex);
             if (state() == State::ready) {
                 return Error::ok;

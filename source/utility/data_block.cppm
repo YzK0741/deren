@@ -9,12 +9,11 @@ namespace deren::utility {
      * @ingroup utility
      * @brief struct template creates a sized data type provides auto generated operator==/!= (use std::ranges::equal),
      *     operator<=>(use std::lexicographical_compare_three_way) and hex formatter (.to_hex_string()).
-     *     Complete key support: operator< for deren::utility::vessel::map/deren::utility::vessel::set keys, hash64() + the nested
-     *     hasher functor for deren::utility::vessel::unordered_map/deren::utility::vessel::unordered_set keys.
+     *     Complete key support: operator< for deren::utility::vessel::map/deren::utility::vessel::set keys, hash64() + the
+     * nested hasher functor for deren::utility::vessel::unordered_map/deren::utility::vessel::unordered_set keys.
      * @tparam S byte size of the struct
      */
-    export template <std::size_t S>
-    struct data_block {
+    export template <std::size_t S> struct data_block {
         constexpr static std::uint32_t size_byte = S;
         deren::utility::vessel::array<std::uint8_t, S> data = {}; // NSDMI: default construction zero-initializes
 
@@ -42,13 +41,11 @@ namespace deren::utility {
         }
 
         constexpr auto operator<=>(data_block<S> const& other) const noexcept {
-            return std::lexicographical_compare_three_way(
-                data.begin(), data.end(),
-                other.data.begin(), other.data.end());
+            return std::lexicographical_compare_three_way(data.begin(), data.end(), other.data.begin(), other.data.end());
         }
 
-        // Ordering for ordered containers: deren::utility::vessel::map / deren::utility::vessel::set keys compare with operator<,
-        // which is not synthesized from <=> (C++20 gives us <=> only).
+        // Ordering for ordered containers: deren::utility::vessel::map / deren::utility::vessel::set keys compare with
+        // operator<, which is not synthesized from <=> (C++20 gives us <=> only).
         constexpr bool operator<(data_block<S> const& other) const noexcept {
             return (*this <=> other) < 0;
         }
@@ -79,7 +76,8 @@ namespace deren::utility {
         [[nodiscard]] deren::utility::vessel::string to_hex_string() const {
             deren::utility::vessel::string result;
             result.reserve(S * 2);
-            std::ranges::for_each(this->data, [&result](auto const& byte) { result += deren::utility::vessel::format("{:02x}", byte); });
+            std::ranges::for_each(this->data,
+                                  [&result](auto const& byte) { result += deren::utility::vessel::format("{:02x}", byte); });
             return result;
         }
     };

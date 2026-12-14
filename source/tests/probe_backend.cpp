@@ -272,9 +272,9 @@ namespace {
     /// that makes the positional rule testable without a GPU.)
     ///
     /// THE TWO OBJECTS ARE THE SAME TYPE AND DIFFERENT INSTANCES: `commands` is the frame's
-    /// (`frame_scoped == true`), `command_buffer` is the one `create_command_buffer()` created (`frame_scoped == false`), which is
-    /// how the frame-scoped verbs tell "the frame's" from "the caller's" exactly as the real backend's
-    /// `target != VK_NULL_HANDLE` test does.
+    /// (`frame_scoped == true`), `command_buffer` is the one `create_command_buffer()` created (`frame_scoped == false`), which
+    /// is how the frame-scoped verbs tell "the frame's" from "the caller's" exactly as the real backend's `target !=
+    /// VK_NULL_HANDLE` test does.
     struct push_capture {
         std::mutex mutex;
         deren::utility::vessel::map<std::size_t, deren::utility::vessel::vector<std::byte>> values;
@@ -336,7 +336,8 @@ namespace {
 
         /// No device, no destination buffer to copy into: the honest answer is `unsupported`, never a
         /// fake copy (the same rule `probe_buffer::mapped()` follows with its empty span).
-        [[nodiscard]] rhi::error copy_image_to_buffer(rhi::buffer&, rhi::image const&, rhi::image_copy_region const&) noexcept override {
+        [[nodiscard]] rhi::error copy_image_to_buffer(rhi::buffer&, rhi::image const&,
+                                                      rhi::image_copy_region const&) noexcept override {
             return this->frame_scoped ? rhi::error::unsupported : rhi::error::not_ready;
         }
 
@@ -363,7 +364,8 @@ namespace {
             return rhi::error::unsupported;
         }
 
-        [[nodiscard]] rhi::error mark_gpu_timing(std::uint32_t const mark_index, std::string_view const stage_name) noexcept override {
+        [[nodiscard]] rhi::error mark_gpu_timing(std::uint32_t const mark_index,
+                                                 std::string_view const stage_name) noexcept override {
             if (!this->frame_scoped) {
                 return rhi::error::not_ready;
             }
@@ -437,12 +439,14 @@ namespace {
             return rhi::error::ok;
         }
 
-        [[nodiscard]] rhi::error bind_index_buffer(rhi::buffer const& handle, std::uint64_t const offset, rhi::index_type const type) noexcept override {
+        [[nodiscard]] rhi::error bind_index_buffer(rhi::buffer const& handle, std::uint64_t const offset,
+                                                   rhi::index_type const type) noexcept override {
             if (recording_error != rhi::error::ok) {
                 return recording_error;
             }
             if (recording && !replaying) {
-                operations.append<rhi::recording::operation_kind::index>({reinterpret_cast<std::uintptr_t>(&handle), offset, static_cast<std::uint64_t>(type)});
+                operations.append<rhi::recording::operation_kind::index>(
+                    {reinterpret_cast<std::uintptr_t>(&handle), offset, static_cast<std::uint64_t>(type)});
                 return rhi::error::ok;
             }
             this->last_bound_index = &handle;
@@ -451,7 +455,8 @@ namespace {
             return rhi::error::ok;
         }
 
-        void draw(std::uint32_t const vertex_count, std::uint32_t const instance_count, std::uint32_t const first_vertex, std::uint32_t const first_instance) noexcept override {
+        void draw(std::uint32_t const vertex_count, std::uint32_t const instance_count, std::uint32_t const first_vertex,
+                  std::uint32_t const first_instance) noexcept override {
             if (!recording || recording_error != rhi::error::ok) {
                 return;
             }
@@ -460,13 +465,15 @@ namespace {
                 return;
             }
             if (recording && !replaying) {
-                operations.append<rhi::recording::operation_kind::draw>({vertex_count, instance_count, first_vertex, first_instance});
+                operations.append<rhi::recording::operation_kind::draw>(
+                    {vertex_count, instance_count, first_vertex, first_instance});
                 return;
             }
             this->last_draw = {vertex_count, instance_count, first_vertex, first_instance};
         }
 
-        void draw_indexed(std::uint32_t const index_count, std::uint32_t const instance_count, std::uint32_t const first_index, std::int32_t const vertex_offset, std::uint32_t const first_instance) noexcept override {
+        void draw_indexed(std::uint32_t const index_count, std::uint32_t const instance_count, std::uint32_t const first_index,
+                          std::int32_t const vertex_offset, std::uint32_t const first_instance) noexcept override {
             if (!recording || recording_error != rhi::error::ok) {
                 return;
             }
@@ -475,13 +482,15 @@ namespace {
                 return;
             }
             if (recording && !replaying) {
-                operations.append<rhi::recording::operation_kind::draw_indexed>({index_count, instance_count, first_index, static_cast<std::uint32_t>(vertex_offset), first_instance});
+                operations.append<rhi::recording::operation_kind::draw_indexed>(
+                    {index_count, instance_count, first_index, static_cast<std::uint32_t>(vertex_offset), first_instance});
                 return;
             }
             this->last_indexed_draw = {index_count, instance_count, first_index, vertex_offset, first_instance};
         }
 
-        void dispatch(std::uint32_t const groups_x, std::uint32_t const groups_y, std::uint32_t const groups_z) noexcept override {
+        void dispatch(std::uint32_t const groups_x, std::uint32_t const groups_y,
+                      std::uint32_t const groups_z) noexcept override {
             if (!recording || recording_error != rhi::error::ok) {
                 return;
             }
@@ -496,7 +505,8 @@ namespace {
             this->last_dispatch = {groups_x, groups_y, groups_z};
         }
 
-        void draw_mesh_tasks(std::uint32_t const groups_x, std::uint32_t const groups_y, std::uint32_t const groups_z) noexcept override {
+        void draw_mesh_tasks(std::uint32_t const groups_x, std::uint32_t const groups_y,
+                             std::uint32_t const groups_z) noexcept override {
             if (!recording || recording_error != rhi::error::ok) {
                 return;
             }
@@ -514,12 +524,15 @@ namespace {
         [[nodiscard]] rhi::error draw_indirect(rhi::buffer const&, std::uint64_t, std::uint32_t, std::uint32_t) override {
             return rhi::error::unsupported;
         }
-        [[nodiscard]] rhi::error draw_mesh_tasks_indirect(rhi::buffer const& handle, std::uint64_t const offset, std::uint32_t const count, std::uint32_t const stride) noexcept override {
+        [[nodiscard]] rhi::error draw_mesh_tasks_indirect(rhi::buffer const& handle, std::uint64_t const offset,
+                                                          std::uint32_t const count,
+                                                          std::uint32_t const stride) noexcept override {
             if (recording_error != rhi::error::ok) {
                 return recording_error;
             }
             if (recording && !replaying) {
-                operations.append<rhi::recording::operation_kind::mesh_indirect>({reinterpret_cast<std::uintptr_t>(&handle), offset, count, stride});
+                operations.append<rhi::recording::operation_kind::mesh_indirect>(
+                    {reinterpret_cast<std::uintptr_t>(&handle), offset, count, stride});
                 return rhi::error::ok;
             }
             this->last_indirect_mesh = {&handle, offset, count, stride};
@@ -528,8 +541,9 @@ namespace {
 
         // abi 24: the recording face's ray-tracing LAUNCH. A fake backend records nothing; the real one calls the
         // entry point it resolved at startup.
-        void trace_rays(rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&,
-                        std::uint32_t, std::uint32_t, std::uint32_t) noexcept override {
+        void trace_rays(rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&,
+                        rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&, std::uint32_t,
+                        std::uint32_t, std::uint32_t) noexcept override {
         }
 
         void set_viewport(rhi::viewport const& vp) noexcept override {
@@ -566,7 +580,8 @@ namespace {
 
         void set_depth_bias(float const constant_factor, float const slope_factor, float const clamp) noexcept override {
             if (recording && !replaying) {
-                operations.append<rhi::recording::operation_kind::depth_bias>(rhi::recording::pack(deren::utility::vessel::array<float, 3>{constant_factor, slope_factor, clamp}));
+                operations.append<rhi::recording::operation_kind::depth_bias>(
+                    rhi::recording::pack(deren::utility::vessel::array<float, 3>{constant_factor, slope_factor, clamp}));
                 return;
             }
             this->last_depth_bias = {constant_factor, slope_factor, clamp};
@@ -608,7 +623,9 @@ namespace {
             return rhi::error::ok;
         }
 
-        [[nodiscard]] rhi::error copy_buffer(rhi::buffer& destination, rhi::buffer const& source, std::uint64_t const size, std::uint64_t const source_offset, std::uint64_t const destination_offset) noexcept override {
+        [[nodiscard]] rhi::error copy_buffer(rhi::buffer& destination, rhi::buffer const& source, std::uint64_t const size,
+                                             std::uint64_t const source_offset,
+                                             std::uint64_t const destination_offset) noexcept override {
             if (recording && !replaying) {
                 auto result = apply_operations();
                 if (result != rhi::error::ok) {
@@ -619,7 +636,9 @@ namespace {
             return rhi::error::ok;
         }
 
-        [[nodiscard]] rhi::error clear_color_image(rhi::image const& target, deren::utility::vessel::array<float, 4> const& color, rhi::subresource_range const& range) noexcept override {
+        [[nodiscard]] rhi::error clear_color_image(rhi::image const& target,
+                                                   deren::utility::vessel::array<float, 4> const& color,
+                                                   rhi::subresource_range const& range) noexcept override {
             if (recording && !replaying) {
                 auto result = apply_operations();
                 if (result != rhi::error::ok) {
@@ -733,7 +752,8 @@ namespace {
         [[nodiscard]] rhi::error use(rhi::image const& resource, rhi::image_use from, rhi::image_use to) noexcept override {
             return inner.use(resource, from, to);
         }
-        [[nodiscard]] rhi::error copy_image_to_buffer(rhi::buffer& destination, rhi::image const& source, rhi::image_copy_region const& region) noexcept override {
+        [[nodiscard]] rhi::error copy_image_to_buffer(rhi::buffer& destination, rhi::image const& source,
+                                                      rhi::image_copy_region const& region) noexcept override {
             return inner.copy_image_to_buffer(destination, source, region);
         }
         [[nodiscard]] rhi::error begin_gpu_timing() noexcept override {
@@ -754,16 +774,20 @@ namespace {
         [[nodiscard]] rhi::error bind_vertex_buffer(rhi::buffer const& handle, std::uint64_t offset) override {
             return inner.bind_vertex_buffer(handle, offset);
         }
-        [[nodiscard]] rhi::error bind_index_buffer(rhi::buffer const& handle, std::uint64_t offset, rhi::index_type type) override {
+        [[nodiscard]] rhi::error bind_index_buffer(rhi::buffer const& handle, std::uint64_t offset,
+                                                   rhi::index_type type) override {
             return inner.bind_index_buffer(handle, offset, type);
         }
-        void draw(std::uint32_t vertex_count, std::uint32_t instance_count, std::uint32_t first_vertex, std::uint32_t first_instance) noexcept override {
+        void draw(std::uint32_t vertex_count, std::uint32_t instance_count, std::uint32_t first_vertex,
+                  std::uint32_t first_instance) noexcept override {
             inner.draw(vertex_count, instance_count, first_vertex, first_instance);
         }
-        void draw_indexed(std::uint32_t index_count, std::uint32_t instance_count, std::uint32_t first_index, std::int32_t vertex_offset, std::uint32_t first_instance) noexcept override {
+        void draw_indexed(std::uint32_t index_count, std::uint32_t instance_count, std::uint32_t first_index,
+                          std::int32_t vertex_offset, std::uint32_t first_instance) noexcept override {
             inner.draw_indexed(index_count, instance_count, first_index, vertex_offset, first_instance);
         }
-        [[nodiscard]] rhi::error draw_indirect(rhi::buffer const& arguments, std::uint64_t offset, std::uint32_t count, std::uint32_t stride) override {
+        [[nodiscard]] rhi::error draw_indirect(rhi::buffer const& arguments, std::uint64_t offset, std::uint32_t count,
+                                               std::uint32_t stride) override {
             return inner.draw_indirect(arguments, offset, count, stride);
         }
         void dispatch(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) noexcept override {
@@ -772,7 +796,8 @@ namespace {
         void draw_mesh_tasks(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) noexcept override {
             inner.draw_mesh_tasks(groups_x, groups_y, groups_z);
         }
-        [[nodiscard]] rhi::error draw_mesh_tasks_indirect(rhi::buffer const& argument_buffer, std::uint64_t offset, std::uint32_t count, std::uint32_t stride) override {
+        [[nodiscard]] rhi::error draw_mesh_tasks_indirect(rhi::buffer const& argument_buffer, std::uint64_t offset,
+                                                          std::uint32_t count, std::uint32_t stride) override {
             return inner.draw_mesh_tasks_indirect(argument_buffer, offset, count, stride);
         }
         void trace_rays(rhi::shader_binding_table_region const& raygen, rhi::shader_binding_table_region const& miss,
@@ -813,10 +838,13 @@ namespace {
         [[nodiscard]] rhi::error copy_image(rhi::image_copy const& copy) override {
             return inner.copy_image(copy);
         }
-        [[nodiscard]] rhi::error copy_buffer(rhi::buffer& destination, rhi::buffer const& source, std::uint64_t size, std::uint64_t source_offset, std::uint64_t destination_offset) override {
+        [[nodiscard]] rhi::error copy_buffer(rhi::buffer& destination, rhi::buffer const& source, std::uint64_t size,
+                                             std::uint64_t source_offset, std::uint64_t destination_offset) override {
             return inner.copy_buffer(destination, source, size, source_offset, destination_offset);
         }
-        [[nodiscard]] rhi::error clear_color_image(rhi::image const& target, deren::utility::vessel::array<float, 4> const& color, rhi::subresource_range const& range) override {
+        [[nodiscard]] rhi::error clear_color_image(rhi::image const& target,
+                                                   deren::utility::vessel::array<float, 4> const& color,
+                                                   rhi::subresource_range const& range) override {
             return inner.clear_color_image(target, color, range);
         }
         [[nodiscard]] rhi::error load_texture_group(rhi::texture_group_ref const& group) override {
@@ -919,10 +947,9 @@ namespace {
             if (rhi::has_flag(desc.flags, rhi::buffer_flag::transfer_destination)) {
                 usage_mask |= usage_bit(rhi_sync::usage::transfer_destination);
             }
-            bool const host = desc.usage == rhi::buffer_usage::uniform_coherent ||
-                              desc.usage == rhi::buffer_usage::uniform_cached ||
-                              desc.usage == rhi::buffer_usage::storage_coherent ||
-                              desc.usage == rhi::buffer_usage::readback_coherent;
+            bool const host =
+                desc.usage == rhi::buffer_usage::uniform_coherent || desc.usage == rhi::buffer_usage::uniform_cached ||
+                desc.usage == rhi::buffer_usage::storage_coherent || desc.usage == rhi::buffer_usage::readback_coherent;
             if (host) {
                 content.resize(static_cast<std::size_t>(desc.size));
                 std::copy(desc.initial_bytes.begin(), desc.initial_bytes.end(), content.begin());
@@ -970,8 +997,8 @@ namespace {
         std::uint64_t serial;
         rhi::image_extent shape;
         rhi::image_format pixel_format;
-        cpu_frame_snapshot(std::shared_ptr<cpu_resource_registry> resources,
-                           std::uint64_t epoch, rhi::image_extent extent, rhi::image_format format)
+        cpu_frame_snapshot(std::shared_ptr<cpu_resource_registry> resources, std::uint64_t epoch, rhi::image_extent extent,
+                           rhi::image_format format)
             : registry(std::move(resources))
             , serial(epoch)
             , shape(extent)
@@ -1043,7 +1070,8 @@ namespace {
                 usage_mask |= usage_bit(rhi_sync::usage::color_attachment);
             }
             if (rhi::has_flag(desc.flags, rhi::image_flag::depth_attachment)) {
-                usage_mask |= usage_bit(rhi_sync::usage::depth_stencil_attachment) | usage_bit(rhi_sync::usage::depth_stencil_read);
+                usage_mask |=
+                    usage_bit(rhi_sync::usage::depth_stencil_attachment) | usage_bit(rhi_sync::usage::depth_stencil_read);
             }
             if (rhi::has_flag(desc.flags, rhi::image_flag::sampled) && pixel_format == rhi::image_format::depth) {
                 usage_mask |= usage_bit(rhi_sync::usage::depth_stencil_read);
@@ -1208,24 +1236,31 @@ namespace {
             return space == 0 && slot >= range.base && slot - range.base < range.count;
         }
         rhi::error write_image(rhi::descriptor_image_write const& info) noexcept override {
-            auto status = rhi::validate_structure(info.header, rhi::structure_type::descriptor_image_write, sizeof(info), false);
+            auto status =
+                rhi::validate_structure(info.header, rhi::structure_type::descriptor_image_write, sizeof(info), false);
             if (status != rhi::error::ok) {
                 return status;
             }
             if (!valid_slot(info.space, info.slot)) {
                 return rhi::error::invalid_argument;
             }
-            return fixed_heap->write_image({.offset = std::uint64_t(info.slot) * 64, .resource = info.resource, .view = info.view, .type = info.type});
+            return fixed_heap->write_image(
+                {.offset = std::uint64_t(info.slot) * 64, .resource = info.resource, .view = info.view, .type = info.type});
         }
         rhi::error write_buffer(rhi::descriptor_buffer_write const& info) noexcept override {
-            auto status = rhi::validate_structure(info.header, rhi::structure_type::descriptor_buffer_write, sizeof(info), false);
+            auto status =
+                rhi::validate_structure(info.header, rhi::structure_type::descriptor_buffer_write, sizeof(info), false);
             if (status != rhi::error::ok) {
                 return status;
             }
-            if (!valid_slot(info.space, info.slot) || !info.resource || !info.size || info.offset >= info.resource->size() || info.size > info.resource->size() - info.offset) {
+            if (!valid_slot(info.space, info.slot) || !info.resource || !info.size || info.offset >= info.resource->size() ||
+                info.size > info.resource->size() - info.offset) {
                 return rhi::error::invalid_argument;
             }
-            return fixed_heap->write_buffer({.offset = std::uint64_t(info.slot) * 64, .address = reinterpret_cast<std::uintptr_t>(info.resource) + info.offset, .size = info.size, .type = info.type});
+            return fixed_heap->write_buffer({.offset = std::uint64_t(info.slot) * 64,
+                                             .address = reinterpret_cast<std::uintptr_t>(info.resource) + info.offset,
+                                             .size = info.size,
+                                             .type = info.type});
         }
         rhi::error bind(rhi::descriptor_bind_info const& info) noexcept override {
             auto status = rhi::validate_structure(info.header, rhi::structure_type::descriptor_bind, sizeof(info), false);
@@ -1259,7 +1294,8 @@ namespace {
             return {};
         }
         [[nodiscard]] rhi::error write(rhi::descriptor_write const& info) noexcept override {
-            if (rhi::validate_structure(info.header, rhi::structure_type::descriptor_write, sizeof(info), false) != rhi::error::ok) {
+            if (rhi::validate_structure(info.header, rhi::structure_type::descriptor_write, sizeof(info), false) !=
+                rhi::error::ok) {
                 return rhi::error::invalid_argument;
             }
             if (info.where.space != 0u || info.where.count != rhi::texture_group_capacity || info.where.base == 0u ||
@@ -1299,7 +1335,8 @@ namespace {
             std::lock_guard lock(mutex);
             live.push_back({
                 .group = &group,
-                .position = {.space = 0u, .base = ++next_token, .count = rhi::texture_group_capacity, .generation = ++next_generation},
+                .position =
+                    {.space = 0u, .base = ++next_token, .count = rhi::texture_group_capacity, .generation = ++next_generation},
             });
         }
         void forget_group(rhi::texture_group const& group) noexcept {
@@ -1355,7 +1392,8 @@ namespace {
         }
         rhi::error describe(rhi::image const& resource, rhi::scoped_image_info& info) const noexcept override {
             std::lock_guard lock(registry->mutex);
-            if (std::find(registry->frame_images.begin(), registry->frame_images.end(), &resource) != registry->frame_images.end()) {
+            if (std::find(registry->frame_images.begin(), registry->frame_images.end(), &resource) !=
+                registry->frame_images.end()) {
                 auto const& image = static_cast<cpu_frame_snapshot const&>(resource);
                 if (!image.current()) {
                     return rhi::error::invalid_argument;
@@ -1374,7 +1412,10 @@ namespace {
                 return rhi::error::invalid_argument;
             }
             auto const& image = static_cast<cpu_image const&>(resource);
-            info = {image.mips, image.layers, image.pixel_format == rhi::image_format::depth ? rhi_sync::aspect::depth : rhi_sync::aspect::color, image.usage_mask, image.canonical_object != 0 ? image.canonical_object : reinterpret_cast<std::uintptr_t>(&resource)};
+            info = {image.mips, image.layers,
+                    image.pixel_format == rhi::image_format::depth ? rhi_sync::aspect::depth : rhi_sync::aspect::color,
+                    image.usage_mask,
+                    image.canonical_object != 0 ? image.canonical_object : reinterpret_cast<std::uintptr_t>(&resource)};
             return rhi::error::ok;
         }
         rhi::error describe(rhi::buffer const& resource, rhi::scoped_buffer_info& info) const noexcept override {
@@ -1397,7 +1438,8 @@ namespace {
             std::uint32_t required = 0;
             switch (state.layout) {
             case rhi_sync::image_layout::undefined:
-                return !destination && state.scope.stages == rhi_sync::stage::none && state.scope.accesses == rhi_sync::access::none;
+                return !destination && state.scope.stages == rhi_sync::stage::none &&
+                       state.scope.accesses == rhi_sync::access::none;
             case rhi_sync::image_layout::general:
                 break;
             case rhi_sync::image_layout::shader_read_only:
@@ -1419,7 +1461,8 @@ namespace {
                 required = usage_bit(rhi_sync::usage::depth_stencil_attachment);
                 break;
             case rhi_sync::image_layout::depth_stencil_read_only:
-                if (info.aspects == rhi_sync::aspect::color || (destination && (static_cast<std::uint32_t>(state.scope.accesses) & 2u) != 0)) {
+                if (info.aspects == rhi_sync::aspect::color ||
+                    (destination && (static_cast<std::uint32_t>(state.scope.accesses) & 2u) != 0)) {
                     return false;
                 }
                 required = usage_bit(rhi_sync::usage::depth_stencil_read);
@@ -1441,7 +1484,8 @@ namespace {
             }
             return required == 0 || (info.usage_mask & required) == required;
         }
-        rhi::error validate(std::span<rhi::scoped_image_barrier const> images, std::span<rhi::scoped_buffer_barrier const> buffers) const noexcept override {
+        rhi::error validate(std::span<rhi::scoped_image_barrier const> images,
+                            std::span<rhi::scoped_buffer_barrier const> buffers) const noexcept override {
             if (!enabled) {
                 return rhi::error::unsupported;
             }
@@ -1459,7 +1503,12 @@ namespace {
                 }
                 auto const& range = barrier.transition.range;
                 auto aspects = static_cast<std::uint32_t>(range.aspects);
-                if (range.mip_count == 0 || range.layer_count == 0 || range.base_mip >= info.mip_levels || range.mip_count > info.mip_levels - range.base_mip || range.base_layer >= info.array_layers || range.layer_count > info.array_layers - range.base_layer || aspects == 0 || (aspects & ~static_cast<std::uint32_t>(info.aspects)) != 0 || !valid_state(barrier.transition.before, info, false) || !valid_state(barrier.transition.after, info, true)) {
+                if (range.mip_count == 0 || range.layer_count == 0 || range.base_mip >= info.mip_levels ||
+                    range.mip_count > info.mip_levels - range.base_mip || range.base_layer >= info.array_layers ||
+                    range.layer_count > info.array_layers - range.base_layer || aspects == 0 ||
+                    (aspects & ~static_cast<std::uint32_t>(info.aspects)) != 0 ||
+                    !valid_state(barrier.transition.before, info, false) ||
+                    !valid_state(barrier.transition.after, info, true)) {
                     return rhi::error::invalid_argument;
                 }
             }
@@ -1469,13 +1518,16 @@ namespace {
                     return rhi::error::invalid_argument;
                 }
                 auto const& transition = barrier.transition;
-                if (transition.size == 0 || transition.offset >= info.byte_size || transition.size > info.byte_size - transition.offset || !valid_scope(transition.before) || !valid_scope(transition.after)) {
+                if (transition.size == 0 || transition.offset >= info.byte_size ||
+                    transition.size > info.byte_size - transition.offset || !valid_scope(transition.before) ||
+                    !valid_scope(transition.after)) {
                     return rhi::error::invalid_argument;
                 }
             }
             return rhi::error::ok;
         }
-        rhi::error record(rhi::command_recorder&, std::span<rhi::scoped_image_barrier const>, std::span<rhi::scoped_buffer_barrier const>) const noexcept override;
+        rhi::error record(rhi::command_recorder&, std::span<rhi::scoped_image_barrier const>,
+                          std::span<rhi::scoped_buffer_barrier const>) const noexcept override;
     };
     struct impl final : rhi::api_core, rhi::resource_factory, rhi::command_context, rhi::frame_context {
         static constexpr std::string_view tag = "deren_api_core_probe";
@@ -1508,13 +1560,17 @@ namespace {
 
         [[nodiscard]] rhi::ability_bits abilities() const noexcept override {
             if (portable_mode) {
-                return rhi::to_bits(rhi::extension_kind::frame_resources) | (async_present.completion.valid() ? rhi::to_bits(rhi::extension_kind::async_presentation) : 0u) | (scoped_sync.enabled ? rhi::to_bits(rhi::extension_kind::scoped_synchronization) : 0u) | rhi::to_bits(rhi::extension_kind::device_address) | rhi::to_bits(rhi::extension_kind::device_capabilities) | rhi::to_bits(rhi::extension_kind::descriptor_heap) | rhi::to_bits(rhi::extension_kind::descriptor_space);
+                return rhi::to_bits(rhi::extension_kind::frame_resources) |
+                       (async_present.completion.valid() ? rhi::to_bits(rhi::extension_kind::async_presentation) : 0u) |
+                       (scoped_sync.enabled ? rhi::to_bits(rhi::extension_kind::scoped_synchronization) : 0u) |
+                       rhi::to_bits(rhi::extension_kind::device_address) |
+                       rhi::to_bits(rhi::extension_kind::device_capabilities) |
+                       rhi::to_bits(rhi::extension_kind::descriptor_heap) | rhi::to_bits(rhi::extension_kind::descriptor_space);
             }
             // `device_address` alone (abi 43 removed the escape): the engine's injected-root path asks for
             // buffer addresses, and every announced bit answers with an object whose kind matches - the
             // contract's two-way invariant, walked in test_dynamic_link.
-            return rhi::to_bits(rhi::extension_kind::device_address) |
-                   rhi::to_bits(rhi::extension_kind::descriptor_space);
+            return rhi::to_bits(rhi::extension_kind::device_address) | rhi::to_bits(rhi::extension_kind::descriptor_space);
         }
 
         [[nodiscard]] rhi::extension* query_extension(rhi::extension_kind kind) noexcept override {
@@ -1563,14 +1619,18 @@ namespace {
             if (!accept_resource_creation()) {
                 return nullptr;
             }
-            return rhi::unique_object<rhi::image>{portable_mode && desc.extent.width != 0 && desc.extent.height != 0 && desc.array_layers != 0 && desc.format != rhi::image_format::unknown ? new cpu_image(desc, resource_registry) : nullptr};
+            return rhi::unique_object<rhi::image>{portable_mode && desc.extent.width != 0 && desc.extent.height != 0 &&
+                                                          desc.array_layers != 0 && desc.format != rhi::image_format::unknown
+                                                      ? new cpu_image(desc, resource_registry)
+                                                      : nullptr};
         }
 
         /// TIER-1 SINCE ABI 26 AND NULL HERE, which is this fake's whole stance: it has no device, so an
         /// acceleration structure is exactly what it cannot hand out - the same answer `create_image` gives
         /// (and the answer the retired `ray_tracing` ability got from it: "an engine that asks for ray_tracing
         /// gets a null, not a stub").
-        [[nodiscard]] rhi::unique_object<rhi::acceleration_structure> create_acceleration_structure(rhi::acceleration_structure_desc const&) override {
+        [[nodiscard]] rhi::unique_object<rhi::acceleration_structure>
+        create_acceleration_structure(rhi::acceleration_structure_desc const&) override {
             return nullptr;
         }
 
@@ -1611,7 +1671,8 @@ namespace {
         /// abi 33 (descriptor space): the probe's texture groups. A group that carries at least one
         /// texture is REGISTERED in the CPU space and gets a position; an empty group is a valid object
         /// with no position (the real backend answers the same: nothing to reference).
-        [[nodiscard]] rhi::texture_group_ref assign_texture_group(rhi::texture_group_info const& info, rhi::error* result) override {
+        [[nodiscard]] rhi::texture_group_ref assign_texture_group(rhi::texture_group_info const& info,
+                                                                  rhi::error* result) override {
             if (result != nullptr) {
                 *result = rhi::error::invalid_argument;
             }
@@ -1640,7 +1701,8 @@ namespace {
 
         /// abi 35: the batch-only recording handle. The probe has no device, so the stand-in records nothing;
         /// what it DOES record is the contract's batch rules (see `submit(span)` below).
-        [[nodiscard]] rhi::mergeable_command_buffer_ref make_mergeable_command_buffer(rhi::command_buffer_desc const&) override {
+        [[nodiscard]] rhi::mergeable_command_buffer_ref
+        make_mergeable_command_buffer(rhi::command_buffer_desc const&) override {
             auto* const answer = new (std::nothrow) probe_mergeable_command_buffer();
             if (answer == nullptr) {
                 return {};
@@ -1666,7 +1728,8 @@ namespace {
                     return rhi::error::invalid_argument;
                 }
                 auto const& concrete = static_cast<probe_mergeable_command_buffer const&>(*handle);
-                if (std::find(this->mergeable_buffers.begin(), this->mergeable_buffers.end(), &concrete) == this->mergeable_buffers.end()) {
+                if (std::find(this->mergeable_buffers.begin(), this->mergeable_buffers.end(), &concrete) ==
+                    this->mergeable_buffers.end()) {
                     return rhi::error::invalid_argument; // a handle this probe did not hand out
                 }
                 if (concrete.submitted) {
@@ -1770,13 +1833,13 @@ namespace {
             return rhi::error::ok;
         }
 
-        /// abi 15: the recording handle `create_command_buffer()` creates. The probe has no device, so it answers with its static
-        /// stand-in and ECHOES the descriptor into it; a kind outside the two roles the contract names
-        /// is the factory's one refusal (`nullptr`, the contract's named-refusal rule).
-        /// abi 21: the SAME stand-in, handed over as a shared_ptr. The probe buffer is a STATIC
-        /// member (a probe has no device to allocate from), so the control block deleter is a no-op -
-        /// release() is what the test observes, and the object itself outlives every reference.
-        [[nodiscard]] rhi::shared_object<rhi::command_buffer> make_command_buffer(rhi::command_buffer_desc const& desc) override {
+        /// abi 15: the recording handle `create_command_buffer()` creates. The probe has no device, so it answers with its
+        /// static stand-in and ECHOES the descriptor into it; a kind outside the two roles the contract names is the factory's
+        /// one refusal (`nullptr`, the contract's named-refusal rule). abi 21: the SAME stand-in, handed over as a shared_ptr.
+        /// The probe buffer is a STATIC member (a probe has no device to allocate from), so the control block deleter is a
+        /// no-op - release() is what the test observes, and the object itself outlives every reference.
+        [[nodiscard]] rhi::shared_object<rhi::command_buffer>
+        make_command_buffer(rhi::command_buffer_desc const& desc) override {
             rhi::command_buffer* const raw = this->commands->create_command_buffer(desc).release();
             if (raw == nullptr) {
                 return {};
@@ -1784,7 +1847,8 @@ namespace {
             return rhi::shared_object<rhi::command_buffer>{raw};
         }
 
-        [[nodiscard]] rhi::unique_object<rhi::command_buffer> create_command_buffer(rhi::command_buffer_desc const& desc) override {
+        [[nodiscard]] rhi::unique_object<rhi::command_buffer>
+        create_command_buffer(rhi::command_buffer_desc const& desc) override {
             if (desc.kind != rhi::command_buffer_kind::primary) {
                 return nullptr; // abi 37: the secondary kind is retired
             }
@@ -1889,8 +1953,9 @@ namespace {
         if (!core_reference) {
             return {};
         }
-        rhi::shared_object<cpu_frame_snapshot> image{new cpu_frame_snapshot(
-            parent->resource_registry, parent->frame_serial, parent->frame_image_view.extent(), parent->frame_image_view.format())};
+        rhi::shared_object<cpu_frame_snapshot> image{new cpu_frame_snapshot(parent->resource_registry, parent->frame_serial,
+                                                                            parent->frame_image_view.extent(),
+                                                                            parent->frame_image_view.format())};
         image->parent = parent;
         image->root_reference = core_reference;
         image->self = image;
@@ -1899,7 +1964,9 @@ namespace {
     }
 
     // The frame walker's bodies, where `impl` is complete (they answer through its cursor).
-    rhi::error cpu_scoped_synchronization::record(rhi::command_recorder& commands, std::span<rhi::scoped_image_barrier const> images, std::span<rhi::scoped_buffer_barrier const> buffers) const noexcept {
+    rhi::error cpu_scoped_synchronization::record(rhi::command_recorder& commands,
+                                                  std::span<rhi::scoped_image_barrier const> images,
+                                                  std::span<rhi::scoped_buffer_barrier const> buffers) const noexcept {
         probe_command_buffer const* concrete = nullptr;
         if (&commands == static_cast<rhi::command_buffer*>(&parent->frame_commands)) {
             concrete = &parent->frame_commands;
@@ -1908,13 +1975,15 @@ namespace {
         } else {
             return rhi::error::invalid_argument;
         }
-        if (concrete->released || concrete->rendering_active || (concrete->frame_scoped ? !parent->frame_open : !concrete->recording)) {
+        if (concrete->released || concrete->rendering_active ||
+            (concrete->frame_scoped ? !parent->frame_open : !concrete->recording)) {
             return rhi::error::not_ready;
         }
         if (!concrete->frame_scoped) {
             std::lock_guard lock(registry->mutex);
             for (auto const& barrier : images) {
-                if (std::find(registry->frame_images.begin(), registry->frame_images.end(), barrier.resource) != registry->frame_images.end()) {
+                if (std::find(registry->frame_images.begin(), registry->frame_images.end(), barrier.resource) !=
+                    registry->frame_images.end()) {
                     return rhi::error::invalid_argument;
                 }
             }
@@ -1948,7 +2017,9 @@ namespace {
         this->parent->frame_open = true;
         this->parent->frame_commands.rendering_active = false;
         this->parent->frame_acquired = true;
-        return {.frame = {.frame_index = this->parent->current_slot, .image_index = this->parent->portable_mode ? 0u : this->parent->creation_window_width}, .result = {}};
+        return {.frame = {.frame_index = this->parent->current_slot,
+                          .image_index = this->parent->portable_mode ? 0u : this->parent->creation_window_width},
+                .result = {}};
     }
 
     void probe_frame_walker::walk_to_next() noexcept {
@@ -1965,7 +2036,8 @@ namespace {
         // A ZERO-SIZED DESCRIPTOR IS THE DEFERRED STATE, not a failure: the probe has no window, so
         // the "current size" it re-derives is the creation descriptor, and a 0 x 0 one answers
         // `not_ready` - the contract's rule for a window that has not been sized yet.
-        return this->parent->creation_window_width != 0u && this->parent->creation_window_height != 0u ? rhi::error::ok : rhi::error::not_ready;
+        return this->parent->creation_window_width != 0u && this->parent->creation_window_height != 0u ? rhi::error::ok
+                                                                                                       : rhi::error::not_ready;
     }
 
     rhi::image_extent probe_swapchain::extent() const noexcept {
@@ -2017,7 +2089,8 @@ namespace {
         desired_pipeline = last_bound_pipeline = nullptr;
         final_application = executable = false;
         this->recording = true;
-        rendering_inherited = kind_echo == rhi::command_buffer_kind::secondary && rhi::has_flag(info.usage, rhi::command_buffer_usage::render_pass_continue);
+        rendering_inherited = kind_echo == rhi::command_buffer_kind::secondary &&
+                              rhi::has_flag(info.usage, rhi::command_buffer_usage::render_pass_continue);
         rendering_active = rendering_inherited;
         return rhi::error::ok;
     }
@@ -2052,7 +2125,8 @@ namespace {
                 static_cast<void>(bind_vertex_buffer(*reinterpret_cast<rhi::buffer const*>(d[0]), d[1]));
                 break;
             case kind::index:
-                static_cast<void>(bind_index_buffer(*reinterpret_cast<rhi::buffer const*>(d[0]), d[1], static_cast<rhi::index_type>(d[2])));
+                static_cast<void>(
+                    bind_index_buffer(*reinterpret_cast<rhi::buffer const*>(d[0]), d[1], static_cast<rhi::index_type>(d[2])));
                 break;
             case kind::draw:
                 draw(d[0], d[1], d[2], d[3]);
@@ -2131,7 +2205,8 @@ namespace {
                 return rhi::error::invalid_argument;
             }
             auto const* const mergeable = static_cast<probe_mergeable_command_buffer const*>(one.get());
-            if (std::find(this->parent->mergeable_buffers.begin(), this->parent->mergeable_buffers.end(), mergeable) == this->parent->mergeable_buffers.end()) {
+            if (std::find(this->parent->mergeable_buffers.begin(), this->parent->mergeable_buffers.end(), mergeable) ==
+                this->parent->mergeable_buffers.end()) {
                 return rhi::error::invalid_argument;
             }
             if (mergeable->inner.recording || mergeable->inner.released || !mergeable->inner.executable) {
@@ -2228,7 +2303,8 @@ namespace deren::vk_test {
     void probe_scoped_validation_failure(deren::promise::rhi::api_core& core, std::int32_t successful_validations) noexcept {
         static_cast<impl&>(core).scoped_sync.validations_until_failure = successful_validations;
     }
-    void probe_scoped_alias_image(deren::promise::rhi::api_core& core, deren::promise::rhi::image const& alias, deren::promise::rhi::image const& canonical) noexcept {
+    void probe_scoped_alias_image(deren::promise::rhi::api_core& core, deren::promise::rhi::image const& alias,
+                                  deren::promise::rhi::image const& canonical) noexcept {
         auto const& registry = static_cast<impl&>(core).resource_registry;
         std::lock_guard lock(registry->mutex);
         // A foreign object must never be cast to the CPU probe's concrete image type.
@@ -2238,7 +2314,8 @@ namespace deren::vk_test {
         }
         auto const& source = static_cast<cpu_image const&>(canonical);
         auto& target = const_cast<cpu_image&>(static_cast<cpu_image const&>(alias));
-        target.canonical_object = source.canonical_object != 0 ? source.canonical_object : reinterpret_cast<std::uintptr_t>(&canonical);
+        target.canonical_object =
+            source.canonical_object != 0 ? source.canonical_object : reinterpret_cast<std::uintptr_t>(&canonical);
     }
     std::uint64_t probe_live_image_count() noexcept {
         return live_cpu_images.load();
@@ -2258,7 +2335,8 @@ namespace deren::vk_test {
     void probe_buffer_allocation_fill(deren::promise::rhi::api_core& core, std::uint8_t value) {
         static_cast<impl&>(core).buffer_allocation_fill = value;
     }
-    std::span<std::byte const> probe_buffer_initial_bytes(deren::promise::rhi::api_core& core, deren::promise::rhi::buffer const& buffer) {
+    std::span<std::byte const> probe_buffer_initial_bytes(deren::promise::rhi::api_core& core,
+                                                          deren::promise::rhi::buffer const& buffer) {
         auto& registry = *static_cast<impl&>(core).resource_registry;
         std::lock_guard lock(registry.mutex);
         for (auto const* candidate : registry.buffers) {
@@ -2293,7 +2371,8 @@ namespace deren::vk_test {
         heap.image_writes_until_failure = successful_writes;
         heap.persistent_image_failure = persistent;
     }
-    void probe_present_completion(deren::promise::rhi::api_core& core, std::shared_future<deren::promise::rhi::error> completion) {
+    void probe_present_completion(deren::promise::rhi::api_core& core,
+                                  std::shared_future<deren::promise::rhi::error> completion) {
         static_cast<impl&>(core).async_present.completion = std::move(completion);
     }
     std::span<std::byte> probe_heap_buffer(deren::promise::rhi::api_core& core, std::uint64_t offset) {
@@ -2305,8 +2384,9 @@ namespace deren::vk_test {
         }
         return {};
     }
-    deren::promise::rhi::shared_object<deren::promise::rhi::api_core> probe_make_core(deren::promise::rhi::create_info const& desc,
-                                                                                      std::uint32_t const reported_api_version, bool const portable_mode) {
+    deren::promise::rhi::shared_object<deren::promise::rhi::api_core>
+    probe_make_core(deren::promise::rhi::create_info const& desc, std::uint32_t const reported_api_version,
+                    bool const portable_mode) {
         auto* const created = new impl();
         deren::promise::rhi::shared_object<deren::promise::rhi::api_core> root{created};
         created->attach_self(root);

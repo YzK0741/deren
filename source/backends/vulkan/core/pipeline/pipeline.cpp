@@ -32,54 +32,34 @@ namespace {
 } // namespace
 
 namespace deren::vulkan {
-    std::expected<vk_pipeline, std::string_view> make_pipeline(
-        VkDevice const device,
-        VkFormat const color_format,
-        VkFormat const depth_format,
-        std::span<std::uint8_t const> const vertex_shader_code,
-        std::span<std::uint8_t const> const fragment_shader_code,
-        VkSampleCountFlagBits const msaa_level,
-        bool const depth_test_enabled,
-        bool const has_color_attachment,
-        float const depth_bias_constant_factor,
-        float const depth_bias_slope_factor,
-        float const depth_bias_clamp,
-        VkShaderStageFlagBits const first_stage) {
+    std::expected<vk_pipeline, std::string_view>
+    make_pipeline(VkDevice const device, VkFormat const color_format, VkFormat const depth_format,
+                  std::span<std::uint8_t const> const vertex_shader_code,
+                  std::span<std::uint8_t const> const fragment_shader_code, VkSampleCountFlagBits const msaa_level,
+                  bool const depth_test_enabled, bool const has_color_attachment, float const depth_bias_constant_factor,
+                  float const depth_bias_slope_factor, float const depth_bias_clamp, VkShaderStageFlagBits const first_stage) {
         // Single-target convenience form: forward the (0 or 1)-element format list to the
         // multi-target implementation below, with the engine's standard src-alpha blending (the
         // forward pipelines' convention: alpha is coverage, and an opaque draw's alpha 1 reduces the
         // blend math to the source color).
         utility::vessel::array const single_format = {color_format};
         constexpr utility::vessel::array single_blend = {make_color_blend_attachment()};
-        std::span<VkFormat const> const color_formats = has_color_attachment ? std::span<VkFormat const>(single_format) : std::span<VkFormat const>{};
-        std::span<VkPipelineColorBlendAttachmentState const> const blend_attachments = has_color_attachment ? std::span<VkPipelineColorBlendAttachmentState const>(single_blend) : std::span<VkPipelineColorBlendAttachmentState const>{};
-        return make_pipeline(device,
-                             color_formats,
-                             depth_format,
-                             vertex_shader_code,
-                             fragment_shader_code,
-                             msaa_level,
-                             depth_test_enabled,
-                             depth_bias_constant_factor,
-                             depth_bias_slope_factor,
-                             depth_bias_clamp,
-                             blend_attachments,
-                             first_stage);
+        std::span<VkFormat const> const color_formats =
+            has_color_attachment ? std::span<VkFormat const>(single_format) : std::span<VkFormat const>{};
+        std::span<VkPipelineColorBlendAttachmentState const> const blend_attachments =
+            has_color_attachment ? std::span<VkPipelineColorBlendAttachmentState const>(single_blend)
+                                 : std::span<VkPipelineColorBlendAttachmentState const>{};
+        return make_pipeline(device, color_formats, depth_format, vertex_shader_code, fragment_shader_code, msaa_level,
+                             depth_test_enabled, depth_bias_constant_factor, depth_bias_slope_factor, depth_bias_clamp,
+                             blend_attachments, first_stage);
     }
 
     std::expected<vk_pipeline, std::string_view> make_pipeline( // NOLINT(*-function-cognitive-complexity)
-        VkDevice device,
-        std::span<VkFormat const> const color_formats,
-        VkFormat const depth_format,
-        std::span<std::uint8_t const> const vertex_shader_code,
-        std::span<std::uint8_t const> const fragment_shader_code,
-        VkSampleCountFlagBits const msaa_level,
-        bool const depth_test_enabled,
-        float const depth_bias_constant_factor,
-        float const depth_bias_slope_factor,
-        float const depth_bias_clamp,
-        std::span<VkPipelineColorBlendAttachmentState const> const blend_attachments,
-        VkShaderStageFlagBits const first_stage,
+        VkDevice device, std::span<VkFormat const> const color_formats, VkFormat const depth_format,
+        std::span<std::uint8_t const> const vertex_shader_code, std::span<std::uint8_t const> const fragment_shader_code,
+        VkSampleCountFlagBits const msaa_level, bool const depth_test_enabled, float const depth_bias_constant_factor,
+        float const depth_bias_slope_factor, float const depth_bias_clamp,
+        std::span<VkPipelineColorBlendAttachmentState const> const blend_attachments, VkShaderStageFlagBits const first_stage,
         VkCompareOp const depth_compare_op) {
         using fail = std::unexpected<std::string_view>;
         if (!blend_attachments.empty() && blend_attachments.size() != color_formats.size()) {
@@ -94,7 +74,8 @@ namespace deren::vulkan {
         deren::utility::vessel::vector<VkVertexInputAttributeDescription> attribute_descriptions;
         std::uint32_t stride = 0;
         if (first_stage == VK_SHADER_STAGE_VERTEX_BIT) {
-            auto vertex_interface_expected = pipeline::parse_shader_stage_interface(vertex_shader_code, VK_SHADER_STAGE_VERTEX_BIT);
+            auto vertex_interface_expected =
+                pipeline::parse_shader_stage_interface(vertex_shader_code, VK_SHADER_STAGE_VERTEX_BIT);
             if (!vertex_interface_expected) {
                 return fail(vertex_interface_expected.error());
             }
@@ -123,9 +104,12 @@ namespace deren::vulkan {
         VkPipelineVertexInputStateCreateInfo vertex_input_state_create_info = {};
         vertex_input_state_create_info.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
         vertex_input_state_create_info.vertexBindingDescriptionCount = attribute_descriptions.empty() ? 0u : 1u;
-        vertex_input_state_create_info.pVertexBindingDescriptions = attribute_descriptions.empty() ? nullptr : &vertex_input_binding;
-        vertex_input_state_create_info.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(attribute_descriptions.size());
-        vertex_input_state_create_info.pVertexAttributeDescriptions = attribute_descriptions.empty() ? nullptr : attribute_descriptions.data();
+        vertex_input_state_create_info.pVertexBindingDescriptions =
+            attribute_descriptions.empty() ? nullptr : &vertex_input_binding;
+        vertex_input_state_create_info.vertexAttributeDescriptionCount =
+            static_cast<std::uint32_t>(attribute_descriptions.size());
+        vertex_input_state_create_info.pVertexAttributeDescriptions =
+            attribute_descriptions.empty() ? nullptr : attribute_descriptions.data();
 
         // ---- 2. Create shader modules (errors only on failure) ----
         auto vertex_shader_module = make_shader_module(vertex_shader_code, device);
@@ -133,7 +117,8 @@ namespace deren::vulkan {
             return fail("failed to create vertex shader module");
         }
 
-        auto fragment_shader_module = fragment_shader_code.empty() ? std::optional<vk_shader_module>{} : make_shader_module(fragment_shader_code, device);
+        auto fragment_shader_module =
+            fragment_shader_code.empty() ? std::optional<vk_shader_module>{} : make_shader_module(fragment_shader_code, device);
         if (!fragment_shader_code.empty() && !fragment_shader_module) {
             return fail("failed to create fragment shader module");
         }
@@ -160,24 +145,31 @@ namespace deren::vulkan {
         // depth-bias pipelines (the shadow pass) take the three bias factors as dynamic state,
         // so the values can be tuned live (e.g. from the debug gui) without recreating the
         // pipeline; depthBiasEnable itself stays static below
-        bool const depth_bias_enabled = depth_bias_constant_factor != 0.0f || depth_bias_slope_factor != 0.0f || depth_bias_clamp != 0.0f;
+        bool const depth_bias_enabled =
+            depth_bias_constant_factor != 0.0f || depth_bias_slope_factor != 0.0f || depth_bias_clamp != 0.0f;
         if (depth_bias_enabled) {
             dynamic_states[dynamic_state_count++] = VK_DYNAMIC_STATE_DEPTH_BIAS;
         }
 
         constexpr VkPipelineInputAssemblyStateCreateInfo input_assembly_state_create_info = make_input_assembly_state();
         constexpr VkPipelineViewportStateCreateInfo viewport_state_create_info = make_viewport_state();
-        VkPipelineDynamicStateCreateInfo const dynamic_state_create_info = make_dynamic_state(dynamic_states.data(), dynamic_state_count);
-        VkPipelineRasterizationStateCreateInfo const rasterization_state_create_info = make_rasterization_state(depth_bias_enabled, depth_bias_constant_factor, depth_bias_slope_factor, depth_bias_clamp);
-        VkPipelineDepthStencilStateCreateInfo const depth_stencil_state_create_info = make_depth_stencil_state(depth_test_enabled, depth_compare_op);
+        VkPipelineDynamicStateCreateInfo const dynamic_state_create_info =
+            make_dynamic_state(dynamic_states.data(), dynamic_state_count);
+        VkPipelineRasterizationStateCreateInfo const rasterization_state_create_info =
+            make_rasterization_state(depth_bias_enabled, depth_bias_constant_factor, depth_bias_slope_factor, depth_bias_clamp);
+        VkPipelineDepthStencilStateCreateInfo const depth_stencil_state_create_info =
+            make_depth_stencil_state(depth_test_enabled, depth_compare_op);
         // one blend attachment per color target, either the caller's list (a pass that mixes states
         // per target: the G-buffer overwrites its three surface targets and accumulates into the HDR
         // target) or the opaque overwrite state (a G-buffer must not blend: there alpha is
         // metallic/roughness/flags data - see make_color_blend_attachment_opaque)
         constexpr VkPipelineColorBlendAttachmentState default_blend = make_color_blend_attachment_opaque();
         utility::vessel::vector const opaque_blend_attachments(color_formats.size(), default_blend);
-        std::span<VkPipelineColorBlendAttachmentState const> const blends = blend_attachments.empty() ? std::span<VkPipelineColorBlendAttachmentState const>(opaque_blend_attachments) : blend_attachments;
-        VkPipelineColorBlendStateCreateInfo const color_blend_state_create_info = make_color_blend_state(blends.data(), static_cast<std::uint32_t>(blends.size()));
+        std::span<VkPipelineColorBlendAttachmentState const> const blends =
+            blend_attachments.empty() ? std::span<VkPipelineColorBlendAttachmentState const>(opaque_blend_attachments)
+                                      : blend_attachments;
+        VkPipelineColorBlendStateCreateInfo const color_blend_state_create_info =
+            make_color_blend_state(blends.data(), static_cast<std::uint32_t>(blends.size()));
         VkPipelineMultisampleStateCreateInfo const multisample_state_create_info = make_multisample_state(msaa_level);
 
         // ---- 4. Pipeline layout: the shared scene layout (passed in) already carries the
@@ -191,7 +183,8 @@ namespace deren::vulkan {
         // declared through VkPipelineRenderingCreateInfo in the pNext chain instead of a render
         // pass + subpass. Depth-only pipelines (has_color_attachment == false, e.g. the shadow
         // pass) declare no color attachment format.
-        VkPipelineRenderingCreateInfo const rendering_create_info = make_rendering_create_info(color_formats.data(), static_cast<std::uint32_t>(color_formats.size()), depth_format);
+        VkPipelineRenderingCreateInfo const rendering_create_info =
+            make_rendering_create_info(color_formats.data(), static_cast<std::uint32_t>(color_formats.size()), depth_format);
         // THE HEAP FLAG AND THE NULL LAYOUT (see docs/descriptor_heap_migration.md): every stage is heap-native now,
         // and validation's rule is explicit - a shader that declares heap resources cannot also be given a pipeline
         // layout ("either set the layout to NULL or remove the heaps from the shader"). The flag is a flags2 bit, so

@@ -284,7 +284,8 @@ export namespace deren::engine::pass {
         /// composite's (`post_composite_pass::bloom_pipeline_name`) because the composite resolves it by asking ITS
         /// passes (`frame_pass::named_pipeline`) - and one shared object is the point: a copy per level would be
         /// five identical pipelines.
-        static constexpr deren::utility::vessel::array<std::string_view, 1> pipeline_names = {post_composite_pass::bloom_pipeline_name};
+        static constexpr deren::utility::vessel::array<std::string_view, 1> pipeline_names = {
+            post_composite_pass::bloom_pipeline_name};
 
         // called bloom_level, not level: level() and the constructor's level parameter in post.cpp would
         // hide it, and MSVC /W4 reports C4458 (an error under /WX).

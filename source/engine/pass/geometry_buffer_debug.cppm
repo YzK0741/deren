@@ -6,10 +6,10 @@
  * @defgroup engine_pass_gbuffer_debug G-buffer Debug View Pass
  *
  * WHY IT IS A PASS AND WHAT IT BUILDS: the view is a fullscreen triangle over the HDR target, so it builds its
- * pipeline and records the steps that follow - the four images it moves to a sampled layout, the CLEAR instance, the 16-byte push
- * and the draw. IT IS ALSO THE PASS THAT WRITES THE HEAP SLOTS the view reads, and the deferred lighting stage
- * reads its through the same heap: a shader names the slot and the frame binds the heap once (see
- * source/shaders/heap_slots.glsl), so there is no set layout to build and no family to write.
+ * pipeline and records the steps that follow - the four images it moves to a sampled layout, the CLEAR instance, the 16-byte
+ * push and the draw. IT IS ALSO THE PASS THAT WRITES THE HEAP SLOTS the view reads, and the deferred lighting stage reads its
+ * through the same heap: a shader names the slot and the frame binds the heap once (see source/shaders/heap_slots.glsl), so
+ * there is no set layout to build and no family to write.
  *
  * WHAT IT DOES NOT CREATE, and each is a shared thing rather than an omission: the stored surface itself, which is a
  * per-image heap slot `publish_frame_resources` writes every frame; the two samplers, which a declaration picks by

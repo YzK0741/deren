@@ -9,9 +9,11 @@ export namespace deren::engine::progressive_texture {
         std::uint32_t width = 0, height = 0;
         std::vector<std::uint8_t> bytes;
     };
-    inline std::optional<fallback_image> resample(std::span<std::uint8_t const> source,
-                                                  std::uint32_t width, std::uint32_t height, std::uint32_t target_width, std::uint32_t target_height, bool srgb) {
-        if (!width || !height || !target_width || !target_height || target_width > width || target_height > height || static_cast<std::uint64_t>(width) * height > source.size() / 4) {
+    inline std::optional<fallback_image> resample(std::span<std::uint8_t const> source, std::uint32_t width,
+                                                  std::uint32_t height, std::uint32_t target_width, std::uint32_t target_height,
+                                                  bool srgb) {
+        if (!width || !height || !target_width || !target_height || target_width > width || target_height > height ||
+            static_cast<std::uint64_t>(width) * height > source.size() / 4) {
             return {};
         }
         fallback_image result{target_width, target_height, {}};
@@ -48,35 +50,40 @@ export namespace deren::engine::progressive_texture {
                     if (srgb && c < 3) {
                         value = value <= 0.0031308 ? value * 12.92 : 1.055 * std::pow(value, 1.0 / 2.4) - 0.055;
                     }
-                    result.bytes[(static_cast<std::size_t>(y) * result.width + x) * 4 + c] = static_cast<std::uint8_t>(std::clamp(std::lround(value * 255), 0l, 255l));
+                    result.bytes[(static_cast<std::size_t>(y) * result.width + x) * 4 + c] =
+                        static_cast<std::uint8_t>(std::clamp(std::lround(value * 255), 0l, 255l));
                 }
             }
         }
         return result;
     }
-    inline std::optional<fallback_image> fallback(std::span<std::uint8_t const> source,
-                                                  std::uint32_t width, std::uint32_t height, bool srgb, std::uint32_t limit = 128) {
+    inline std::optional<fallback_image> fallback(std::span<std::uint8_t const> source, std::uint32_t width,
+                                                  std::uint32_t height, bool srgb, std::uint32_t limit = 128) {
         if (!width || !height || !limit) {
             return {};
         }
         auto longest = std::max(width, height);
-        return resample(source, width, height,
-                        std::max(1u, static_cast<std::uint32_t>(static_cast<std::uint64_t>(width) * std::min(limit, longest) / longest)),
-                        std::max(1u, static_cast<std::uint32_t>(static_cast<std::uint64_t>(height) * std::min(limit, longest) / longest)), srgb);
+        return resample(
+            source, width, height,
+            std::max(1u, static_cast<std::uint32_t>(static_cast<std::uint64_t>(width) * std::min(limit, longest) / longest)),
+            std::max(1u, static_cast<std::uint32_t>(static_cast<std::uint64_t>(height) * std::min(limit, longest) / longest)),
+            srgb);
     }
     struct mip_slice {
         std::uint32_t width = 0, height = 0, levels = 0;
         std::uint64_t offset = 0, bytes = 0;
     };
-    inline std::optional<mip_slice> mip_range(std::uint32_t width, std::uint32_t height,
-                                              std::uint32_t levels, std::uint32_t first,
-                                              deren::promise::rhi::image_format format = deren::promise::rhi::image_format::rgba8_unorm) {
-        if (!width || !height || !levels || levels > static_cast<std::uint32_t>(std::bit_width(std::max(width, height))) || first >= levels) {
+    inline std::optional<mip_slice>
+    mip_range(std::uint32_t width, std::uint32_t height, std::uint32_t levels, std::uint32_t first,
+              deren::promise::rhi::image_format format = deren::promise::rhi::image_format::rgba8_unorm) {
+        if (!width || !height || !levels || levels > static_cast<std::uint32_t>(std::bit_width(std::max(width, height))) ||
+            first >= levels) {
             return {};
         }
         mip_slice result{std::max(1u, width >> first), std::max(1u, height >> first), levels - first, 0, 0};
         for (std::uint32_t mip = 0; mip < levels; ++mip) {
-            auto const bytes = deren::promise::rhi::image_mip_bytes(format, std::max(1u, width >> mip), std::max(1u, height >> mip));
+            auto const bytes =
+                deren::promise::rhi::image_mip_bytes(format, std::max(1u, width >> mip), std::max(1u, height >> mip));
             if (!bytes || bytes > std::numeric_limits<std::uint64_t>::max() - result.offset - result.bytes) {
                 return {};
             }
@@ -134,7 +141,8 @@ export namespace deren::engine::progressive_texture {
             auto const& e = entries[i];
             result.push_back(e.floor);
             targets.push_back(e.wanted ? std::min(e.target, e.resident) : e.resident);
-            if (e.width && e.height && e.floor <= 31 && (e.wanted || (e.resident < e.floor && now >= e.last_used && now - e.last_used <= resident_window))) {
+            if (e.width && e.height && e.floor <= 31 &&
+                (e.wanted || (e.resident < e.floor && now >= e.last_used && now - e.last_used <= resident_window))) {
                 order.push_back(i);
             }
         }
@@ -170,7 +178,8 @@ export namespace deren::engine::progressive_texture {
         }
         return result;
     }
-    inline std::vector<std::size_t> promotion_order(std::span<mip_candidate const> entries, std::span<std::uint32_t const> selected) {
+    inline std::vector<std::size_t> promotion_order(std::span<mip_candidate const> entries,
+                                                    std::span<std::uint32_t const> selected) {
         std::vector<std::size_t> order;
         if (entries.size() != selected.size()) {
             return order;
@@ -198,12 +207,13 @@ export namespace deren::engine::progressive_texture {
         std::uint64_t bytes = 0, last_used = 0;
         bool resident = false, wanted = false;
     };
-    inline std::vector<std::uint8_t> select(std::span<candidate const> entries, std::uint64_t now,
-                                            std::uint64_t budget, std::uint64_t resident_window) {
+    inline std::vector<std::uint8_t> select(std::span<candidate const> entries, std::uint64_t now, std::uint64_t budget,
+                                            std::uint64_t resident_window) {
         std::vector<std::size_t> order;
         std::vector<std::uint8_t> result(entries.size());
         for (std::size_t i = 0; i < entries.size(); ++i) {
-            if (entries[i].wanted || (entries[i].resident && now >= entries[i].last_used && now - entries[i].last_used <= resident_window)) {
+            if (entries[i].wanted ||
+                (entries[i].resident && now >= entries[i].last_used && now - entries[i].last_used <= resident_window)) {
                 order.push_back(i);
             }
         }
@@ -226,8 +236,8 @@ export namespace deren::engine::progressive_texture {
         }
         return result;
     }
-    inline bool can_start(std::uint64_t bytes, std::uint64_t pending, std::size_t jobs,
-                          std::uint64_t upload_budget, std::size_t max_jobs) {
+    inline bool can_start(std::uint64_t bytes, std::uint64_t pending, std::size_t jobs, std::uint64_t upload_budget,
+                          std::size_t max_jobs) {
         return jobs < max_jobs && pending <= upload_budget && bytes <= upload_budget - pending;
     }
 } // namespace deren::engine::progressive_texture

@@ -79,7 +79,6 @@ allocated blocks cycle `4, 440, 876` instead of climbing.
 
 ### 1.6 Selftest and evidence
 
-`--editor-selftest-animation-mode` covers: empty preview on entry, asset selection through the
 content browser plus the Timeline `Open Asset` button, strip Play and Restart, seek to half the
 duration, the save guard, the untouched project file, mode restore with the same document and
 selection, a plain (non-asset) selection still opening an empty preview, six round trips, and every
@@ -876,6 +875,47 @@ which is what the scrolling window and the scrollbar clamp read.
 
 
 
+
+### 1.32 The classic shell is gone
+
+`source/editor/ui/editor.rml`, the eight `source/editor/panels/*.cs` files and the classic editor selftest
+(`source/editor/editor_host.selftest.cs`, sixteen suites) are deleted. The editor now has one frontend: the own
+UI library. The game HUD keeps RmlUi, so `source/ui/rml_document.*` and the `managed_host_rml_*` tests stay.
+
+The parts of the deleted panels that were still load-bearing moved out instead of vanishing. `environment_values`
+holds the lane sentinels (`@sky`, `@choose`, `@scene`, `@lane`, `detail_environment`), `environment_entry` the
+catalogue entry, `detail_field` plus `detail_labels` the inspector field names `apply_detail_change` takes,
+`play_log_reader` the play report tail, `asset_thumbnail_cache` moved to `editing/` because the browser still
+builds thumbnails, and `output_log_store` replaced the output log panel with the same bounded queue (200 lines,
+each remembering its node). `editor_host.helpers.cs` keeps `selftest_failure` and `count_nodes` for the two
+remaining UI selftests and the document save.
+
+Classic state that the new frontend already owned was deleted rather than left dead: the RmlUi document, the
+outliner, details, status line, browser and script inspector objects, the workspace layout record, the splitter
+drag fields, the menu and caption press state, the asset drag and dialogs, the viewport gizmo and box overlay.
+What replaced them is the own UI tree: `scene_picked_asset` for the selected asset, `scene_browser_folder` for the
+current folder, `scene_bottom_tab` for the dock tab, and `next_ui.last_tree.find("ruler_track")` for the Dope
+Sheet scrub geometry. `--editor-ui` lost its `classic` value; `--editor` opens the scene screen,
+`--editor-ui=animation` the Dope Sheet, and anything else logs the three accepted values.
+
+Two things were found this way and fixed rather than deleted. The F key and the Focus cell only raised
+`focus_selection_requested`, and nothing read it - the scene frame now calls `focus_selection()` before it installs
+its input, so the button works. `viewport_gizmo` and `viewport_box_outline` were RmlUi overlay writers; their
+transform math (`local_matrix`, `euler`) was all the rest of the editor used, so it moved to
+`source/editor/viewport_math.cs` and the overlay classes, `viewport_camera.handle_pointer` and the gizmo drag state
+are gone. The viewport has no gizmo handles in this frontend yet, which is a gap rather than a regression: the
+classic gizmo only ever drew into RmlUi.
+
+`source/tests/test_rml_document.cpp` used `editor.rml` as its menu and select fixture, so the fixture moved to
+`source/ui/demo/widgets.rml` (a stacked menu, a select with two options and a hidden prompt). The checks were kept:
+a select's change event, the silence of a repaint after `set_markup`, the option count of a rewritten select and
+the popup geometry are engine behaviour and had nothing to do with the editor.
+
+Verified: build exit 0 with only the three pre-existing warnings, the nineteen scene phases at 100% and 150%, the
+Dope Sheet selftest, `ctest` 119/119, `clang-format-check` clean, and every touched file ASCII.
+
+## 2. Decisions taken
+
 1. The animation editor must not share the scene editor's layout. Scene-only entry points (import,
    collision, trigger, audio, pipeline, arbitrary asset import) must not exist while animating
    (user, 2026-11-24). The chosen shape is a separate `animation_editor.rml` shell.
@@ -885,9 +925,8 @@ which is what the scrolling window and the scrollbar clamp read.
 3. The editor UI must be its own immediate-mode UI layer in C#, rendered by the engine, with RmlUi
    reserved for the runtime game HUD (user, 2026-11-24). Rationale recorded below.
 
-None of these three is implemented yet. The current animation mode is still a dock tab inside
-`editor.rml`, toggled by `display` styles and guarded by `animation_mode` checks in C#. That is the
-pattern the user rejected and is scheduled for removal.
+None of the three is open: the shell is gone (1.32), the Dope Sheet runs as its own area types and
+creates motion through the same commands the scene editor uses, and the editor UI is the own library.
 
 ### Why the editor owns its UI
 
@@ -966,7 +1005,8 @@ the author after the first draft). In short:
 - M1: the text pipeline (HarfBuzz + FreeType, atlas, grapheme/cluster editing, IME prototyped
   alongside) and the reusable control set. The theme is typed in M0; the stylesheet subset comes
   later.
-- M2: scene editor parity, then removal of the editor's RmlUi path.
+- M2: scene editor parity, then removal of the editor's RmlUi path. **Status: done**, the shell and
+  its selftest suites are deleted (section 1.32); the game HUD keeps RmlUi.
 
 `docs/editor_ui_plan.md` keeps the repository-level rationale, the reuse notes, the ABI sketch and
 the risk list; its P0-P4 phase list is background only, superseded by the M0/M1/M2 order above.
@@ -975,9 +1015,9 @@ the risk list; its P0-P4 phase list is background only, superseded by the M0/M1/
 
 - `source/scripting/rml_ui_api.cppm` carries an uncommitted `reopen` tail entry that was added for
   the abandoned "second RmlUi document" plan. The managed mirror now accepts any whole-entry prefix
-  of the table (mandatory entries first), so the tail can stay without breaking the classic path;
-  removing it later is a plain ABI change, not a fix.
-- The animation editor still needs: its own screen on the new layer, creating a motion clip from
+  of the table (mandatory entries first), so the tail stays harmless now that the editor no
+  longer opens a second document; removing it later is a plain ABI change, not a fix.
+- The animation editor still needs creating a motion clip from
   the asset skeleton (clone the asset's existing `motion.gltf` nodes and `extras.deren_motion`,
   empty `animations`; assets without a motion asset need the skeleton hash computed from the glb,
   deferred), keyframe insert/move/value editing with a per-motion undo stack, and glTF write-back
@@ -993,7 +1033,7 @@ the risk list; its P0-P4 phase list is background only, superseded by the M0/M1/
 cmake --build build
 ctest --test-dir build -j 4
 cd D:\deren\build\editor-animation-demo
-D:\deren\build\deren.exe run . --editor-selftest-animation-mode
+D:\deren\build\deren.exe run . --editor-ui-scene-selftest
 D:\deren\build\deren.exe run . --editor-ui-selftest
 D:\deren\build\deren.exe run . --editor-ui-selftest --editor-ui-scale 150
 D:\deren\build\deren.exe run . --editor-animation-toggle 10
@@ -1013,11 +1053,9 @@ Remove-Item Env:\DEREN_IMEPROBE
 Select-String -Path deren-debug.log -Pattern 'ime: ' | Select-Object -Last 10
 ```
 
-The editor selftest matrix (all expected to exit 0): `--editor-selftest`, `--editor-selftest-collision`,
-`--editor-selftest-audio-source`, `--editor-selftest-triggers`, `--editor-selftest-input-actions`,
-`--editor-selftest-project`, `--editor-selftest-authoring`, `--editor-selftest-instances`,
-`--editor-selftest-lights`, `--editor-selftest-browser`, `--editor-selftest-animation`,
-`--editor-selftest-validation`, `--editor-selftest-animation-mode`.
+The UI selftest matrix (all expected to exit 0): `--editor-ui-scene-selftest` covers scene editing and the fixed panel shell,
+`--editor-ui-scene-selftest --editor-ui-scale 150`, and `--editor-ui-selftest` for the Dope Sheet.
+The non-UI checks moved to `ctest` (`check_project` runs the project validator) and `--check-project`.
 
 ### 6.1 Real IME acceptance (manual, user-run)
 

@@ -26,7 +26,8 @@ export namespace deren::engine::render_graph::transparent {
     };
     [[nodiscard]] std::expected<outputs, graph_error> append(builder& graph, inputs const& in) noexcept {
         if (in.target == in.depth) {
-            return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "transparent", .resource_name = "transparent alias"});
+            return std::unexpected(graph_error{
+                .code = error_code::conflicting_import, .pass_name = "transparent", .resource_name = "transparent alias"});
         }
         parameters params{
             {in.target, {}, {resource_usage::color_attachment, pipeline_stage::color_output}},

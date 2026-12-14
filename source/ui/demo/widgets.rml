@@ -1,0 +1,25 @@
+<rml>
+<head><title>deren RmlUi widgets</title><style>
+body { width: 100%; height: 100%; margin: 0; font-family: LatoLatin; font-size: 13dp; color: #e9eef4; }
+#menu_file_items { position: absolute; left: 40dp; top: 40dp; width: 220dp; height: 170dp; background-color: #252525; padding: 2dp; }
+#menu_file_items div { display: block; width: 100%; height: 26dp; padding: 4dp 6dp; }
+#project_settings_prompt { position: absolute; left: 400dp; top: 120dp; width: 320dp; display: none; background-color: #1b1f26; padding: 8dp; }
+#look_background { width: 200dp; height: 26dp; background-color: #252525; color: #e9eef4; border: 1dp #6d8299; }
+#look_background option { height: 26dp; padding: 4dp 6dp; background-color: #252525; }
+#details { position: absolute; left: 400dp; top: 300dp; width: 200dp; }
+</style></head>
+<body>
+<div id="menu_file_items">
+<div id="menu_file_new">New Scene</div>
+<div id="menu_file_open">Open Scene...</div>
+<div id="menu_file_open_path">Open Path...</div>
+<div id="menu_file_save">Save</div>
+<div id="menu_file_save_as">Save As...</div>
+<div id="menu_file_project_settings">Project Settings...</div>
+</div>
+<div id="project_settings_prompt">
+<select id="look_background"><option value="0">Sky</option><option value="1">Image</option></select>
+</div>
+<div id="details">Details</div>
+</body>
+</rml>

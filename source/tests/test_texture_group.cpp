@@ -136,7 +136,11 @@ void test_heap_sampling(rhi::api_core& core, deren::vulkan::main_context_view co
     red.reset();
     blue.reset();
     green.reset();
-    rhi::unique_object<rhi::buffer> output{core.resources->create_buffer({.size = 60, .usage = rhi::buffer_usage::storage_coherent, .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source) | rhi::to_bits(rhi::buffer_flag::transfer_destination)})};
+    rhi::unique_object<rhi::buffer> output{core.resources->create_buffer(
+        {.size = 60,
+         .usage = rhi::buffer_usage::storage_coherent,
+         .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source) |
+                  rhi::to_bits(rhi::buffer_flag::transfer_destination)})};
     auto commands = core.commands->make_command_buffer({});
     auto* heap = rhi::query_extension<rhi::descriptor_heap>(core);
     auto* addresses = rhi::query_extension<rhi::device_address>(core);
@@ -210,13 +214,17 @@ void test_heap_sampling(rhi::api_core& core, deren::vulkan::main_context_view co
                 return rhi::error::unsupported;
             }
         } foreign_as;
-        CHECK(space->write_acceleration_structure({.slot = fixed.base, .resource = &foreign_as}) == rhi::error::invalid_argument);
+        CHECK(space->write_acceleration_structure({.slot = fixed.base, .resource = &foreign_as}) ==
+              rhi::error::invalid_argument);
         CHECK(space->bind({}) == rhi::error::invalid_argument);
         rhi::image_view_desc view{};
         CHECK(space->write_image({.slot = fixed.base + 1, .resource = red_image, .view = &view}) == rhi::error::ok);
         CHECK(space->write_image({.slot = fixed.base + 1, .resource = red_image}) == rhi::error::invalid_argument);
         view.role = rhi::view_role::storage;
-        CHECK(space->write_image({.slot = fixed.base + 1, .resource = red_image, .view = &view, .type = rhi::descriptor_type::storage_image}) == rhi::error::unsupported);
+        CHECK(
+            space->write_image(
+                {.slot = fixed.base + 1, .resource = red_image, .view = &view, .type = rhi::descriptor_type::storage_image}) ==
+            rhi::error::unsupported);
         rhi::image_desc storage_desc{};
         storage_desc.extent = {1, 1, 1};
         storage_desc.format = rhi::image_format::rgba8_unorm;
@@ -224,7 +232,10 @@ void test_heap_sampling(rhi::api_core& core, deren::vulkan::main_context_view co
         auto storage = core.resources->create_image(storage_desc);
         CHECK(storage);
         if (storage) {
-            CHECK(space->write_image({.slot = fixed.base + 2, .resource = storage.get(), .view = &view, .type = rhi::descriptor_type::storage_image}) == rhi::error::ok);
+            CHECK(space->write_image({.slot = fixed.base + 2,
+                                      .resource = storage.get(),
+                                      .view = &view,
+                                      .type = rhi::descriptor_type::storage_image}) == rhi::error::ok);
         }
         write.type = rhi::descriptor_type::storage_buffer;
         write.slot = fixed.base + fixed.count;
@@ -330,7 +341,8 @@ void test_heap_sampling(rhi::api_core& core, deren::vulkan::main_context_view co
     barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
     barrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
-    vkCmdPipelineBarrier(native, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &barrier, 0, nullptr, 0, nullptr);
+    vkCmdPipelineBarrier(native, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &barrier, 0, nullptr,
+                         0, nullptr);
     CHECK(commands->end_recording() == rhi::error::ok);
     auto submitted = commands;
     auto extra_image = make_image(0xff00ffffu);
@@ -360,21 +372,7 @@ void test_heap_sampling(rhi::api_core& core, deren::vulkan::main_context_view co
     deren::utility::vessel::array<std::uint32_t, 15> actual{};
     std::memcpy(actual.data(), output->mapped().data(), 60);
     deren::utility::vessel::array<std::uint32_t, 15> const expected{
-        0x8001,
-        0xff,
-        0xff0000,
-        0x8001,
-        0xff00,
-        0xff00,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0x8001,
-        0xff,
-        0xff0000,
+        0x8001, 0xff, 0xff0000, 0x8001, 0xff00, 0xff00, 0, 0, 0, 0, 0, 0, 0x8001, 0xff, 0xff0000,
     };
     CHECK(actual == expected);
     if (actual != expected) {
@@ -391,7 +389,8 @@ void test_heap_sampling(rhi::api_core& core, deren::vulkan::main_context_view co
         core.resources->create_buffer({
             .size = 8u,
             .usage = rhi::buffer_usage::storage_coherent,
-            .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source) | rhi::to_bits(rhi::buffer_flag::transfer_destination),
+            .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source) |
+                     rhi::to_bits(rhi::buffer_flag::transfer_destination),
         }),
     };
     std::uint32_t const first_value = 0x11111111u, second_value = 0x22222222u;
@@ -399,7 +398,8 @@ void test_heap_sampling(rhi::api_core& core, deren::vulkan::main_context_view co
         core.resources->create_buffer({
             .size = 4u,
             .usage = rhi::buffer_usage::storage_coherent,
-            .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source) | rhi::to_bits(rhi::buffer_flag::transfer_destination),
+            .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source) |
+                     rhi::to_bits(rhi::buffer_flag::transfer_destination),
             .initial_bytes = std::as_bytes(std::span(&first_value, 1)),
         }),
     };
@@ -407,7 +407,8 @@ void test_heap_sampling(rhi::api_core& core, deren::vulkan::main_context_view co
         core.resources->create_buffer({
             .size = 4u,
             .usage = rhi::buffer_usage::storage_coherent,
-            .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source) | rhi::to_bits(rhi::buffer_flag::transfer_destination),
+            .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source) |
+                     rhi::to_bits(rhi::buffer_flag::transfer_destination),
             .initial_bytes = std::as_bytes(std::span(&second_value, 1)),
         }),
     };
@@ -437,7 +438,8 @@ void test_heap_sampling(rhi::api_core& core, deren::vulkan::main_context_view co
             core.resources->create_buffer({
                 .size = 8u,
                 .usage = rhi::buffer_usage::storage_coherent,
-                .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source) | rhi::to_bits(rhi::buffer_flag::transfer_destination),
+                .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source) |
+                         rhi::to_bits(rhi::buffer_flag::transfer_destination),
             }),
         };
         CHECK(merged_output);
@@ -492,7 +494,8 @@ int main(int argc, char** argv) {
     VkDevice const device = main_context->device;
     VkQueue const queue = main_context->graphics_queue;
     test_heap_sampling(*core, *main_context);
-    rhi::unique_object<rhi::buffer> output{core->resources->create_buffer({.size = 4, .usage = rhi::buffer_usage::readback_coherent})};
+    rhi::unique_object<rhi::buffer> output{
+        core->resources->create_buffer({.size = 4, .usage = rhi::buffer_usage::readback_coherent})};
     auto primary = core->commands->make_command_buffer({});
     CHECK(output && primary);
     if (!output || !primary) {

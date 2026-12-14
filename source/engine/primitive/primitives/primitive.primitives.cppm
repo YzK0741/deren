@@ -169,10 +169,14 @@ namespace deren::engine {
         float metallic_factor = 1.0f;
         float roughness_factor = 1.0f;
         float normal_scale = 1.0f;
-        std::uint32_t flags = 0; // bit0: normal map, bit1: occlusion map, bit2: emissive map, bit3: double-sided, bit4: alphaMode MASK, bit5: alphaMode BLEND, bit6: the EYE-DARK overlay, bit7: the HAIR-SHADOW overlay, bit8: the author's toon TRANSPARENT variant (see toon_inputs::alpha_blend), bit9: unlit shading for this material, bits10..11: the IBL environment slot (0 = scene-wide, 1..3 = per-object custom; the deferred stage reads them back through the G-buffer's material id)
-                                 // (bits 6 and 7 are the article's two overlay channels - see `overlay_kind` in
-                                 // gltf_loader and the note in register_material: the overlay fragment stage branches
-                                 // on them because the two masks compute different multipliers from the same inputs)
+        std::uint32_t flags =
+            0; // bit0: normal map, bit1: occlusion map, bit2: emissive map, bit3: double-sided, bit4: alphaMode MASK, bit5:
+               // alphaMode BLEND, bit6: the EYE-DARK overlay, bit7: the HAIR-SHADOW overlay, bit8: the author's toon
+               // TRANSPARENT variant (see toon_inputs::alpha_blend), bit9: unlit shading for this material, bits10..11: the IBL
+               // environment slot (0 = scene-wide, 1..3 = per-object custom; the deferred stage reads them back through the
+               // G-buffer's material id) (bits 6 and 7 are the article's two overlay channels - see `overlay_kind` in
+               // gltf_loader and the note in register_material: the overlay fragment stage branches
+               // on them because the two masks compute different multipliers from the same inputs)
         /**
          * THE TOON TEXTURE SLOTS, which are the ones glTF's five cannot reach.
          *
@@ -324,7 +328,8 @@ namespace deren::engine {
      * run to the BLOCK's end rather than to the lanes' end.
      */
     export constexpr std::uint32_t mesh_geometry_lanes_offset = 112;
-    export constexpr std::uint32_t mesh_geometry_push_offset_scene = deren::engine::render_layout::scene_push_constant_size + 3u * sizeof(std::uint32_t);
+    export constexpr std::uint32_t mesh_geometry_push_offset_scene =
+        deren::engine::render_layout::scene_push_constant_size + 3u * sizeof(std::uint32_t);
     /// ... and the shadow pass's end: the same offset plus the cascade lane its block declares
     export constexpr std::uint32_t mesh_geometry_push_offset_shadow = mesh_geometry_push_offset_scene + sizeof(std::uint32_t);
     /**
@@ -586,14 +591,16 @@ namespace deren::engine {
          * blended position. The joint matrices are object-local (the animation controller folds
          * the inverse of the joint's BIND product into them, which equals the mesh's inverse world
          * for an asset whose `joint_rest_world * inverse_bind` reproduces its mesh world), hence
-         * `push.model * joint` before taking the bounds. `matrices` is the runtime's current CPU copy of the uploaded skin block and must
-         * cover `push.skin_base + skin_joint_count`.
+         * `push.model * joint` before taking the bounds. `matrices` is the runtime's current CPU copy of the uploaded skin
+         * block and must cover `push.skin_base + skin_joint_count`.
          */
-        [[nodiscard]] std::pair<glm::vec3, glm::vec3> skinned_world_aabb(std::span<glm::mat4 const> const matrices) const noexcept {
+        [[nodiscard]] std::pair<glm::vec3, glm::vec3>
+        skinned_world_aabb(std::span<glm::mat4 const> const matrices) const noexcept {
             glm::vec3 wmin = glm::vec3(std::numeric_limits<float>::infinity());
             glm::vec3 wmax = glm::vec3(-std::numeric_limits<float>::infinity());
             for (std::uint32_t joint = 0; joint < this->skin_joint_count; ++joint) {
-                glm::mat4 const skin_world = this->push.model * matrices[static_cast<std::size_t>(this->push.skin_base) + joint];
+                glm::mat4 const skin_world =
+                    this->push.model * matrices[static_cast<std::size_t>(this->push.skin_base) + joint];
                 for (std::int32_t i = 0; i < 8; ++i) {
                     glm::vec3 const corner{
                         (i & 1) ? this->local_aabb_max.x : this->local_aabb_min.x,
@@ -636,7 +643,9 @@ namespace deren::engine {
         /// the lane push itself: @p host_culled and @p backface_legal are the flags the lanes carry (both false for
         /// a session that does not cull, which is why this is the body `push_meshlet_lanes` calls rather than a
         /// wrapper the vertex path used to share)
-        void push_geometry_lanes_impl(render_environment const& env, primitive const& geometry, std::uint32_t first_index, std::uint32_t index_count, std::int32_t base_vertex, bool host_culled, bool backface_legal) const;
+        void push_geometry_lanes_impl(render_environment const& env, primitive const& geometry, std::uint32_t first_index,
+                                      std::uint32_t index_count, std::int32_t base_vertex, bool host_culled,
+                                      bool backface_legal) const;
         /**
          * @brief CULL a meshlet session's run against the camera and push the geometry lanes for it
          *
@@ -653,7 +662,8 @@ namespace deren::engine {
          * @note the flag travels in the lanes' `base_vertex`, which a meshlet session never uses for anything else:
          *       it is what tells the entry point to read this frame's CULLED table instead of the shared one.
          */
-        std::uint32_t push_meshlet_lanes(render_environment const& env, primitive const& geometry, std::uint32_t first_index, std::uint32_t index_count, std::int32_t base_vertex, bool material_two_sided) const;
+        std::uint32_t push_meshlet_lanes(render_environment const& env, primitive const& geometry, std::uint32_t first_index,
+                                         std::uint32_t index_count, std::int32_t base_vertex, bool material_two_sided) const;
         /// the `push_meshlet_lanes` answer that means "not culled" (a real run cannot be this long: the table's
         /// capacity is far below it, so no dispatch can collide with the sentinel)
         static constexpr std::uint32_t not_culled = 0xFFFFFFFFu;
@@ -670,7 +680,8 @@ namespace deren::engine {
          *       would be a command with no effect - the stage reaches them through the pushed lanes instead,
          *       which is the whole difference between this and bind_geometry_and_push.
          */
-        static void mesh_dispatch(render_environment const& env, primitive const& geometry, std::uint32_t index_count, std::uint32_t instance_count, std::uint32_t survivors = not_culled);
+        static void mesh_dispatch(render_environment const& env, primitive const& geometry, std::uint32_t index_count,
+                                  std::uint32_t instance_count, std::uint32_t survivors = not_culled);
     };
 
     /**
@@ -682,7 +693,8 @@ namespace deren::engine {
         /// Creation-time binding only: caller must obey the existing idle-runtime
         /// rule. Both buffer views point into the entire immutable CPU/GPU generation.
         bool bind_subtilis_geometry(std::shared_ptr<subtilis::uploaded_geometry const> generation) noexcept {
-            if (!generation || this->vertex_buffer || this->index_buffer || this->geometry_resources || this->subtilis_geometry || this->draw_index_count || this->meshlet_count || !this->meshlets.empty()) {
+            if (!generation || this->vertex_buffer || this->index_buffer || this->geometry_resources ||
+                this->subtilis_geometry || this->draw_index_count || this->meshlet_count || !this->meshlets.empty()) {
                 return false;
             }
             auto const& source = generation->source();
@@ -817,19 +829,13 @@ namespace deren::engine {
      * @return camera UBO with view/proj/camera_pos filled in
      * @note proj uses perspectiveRH_ZO with a Y flip to match Vulkan's y-down framebuffer
      */
-    export camera_ubo make_orbit_camera_ubo(
-        float yaw,
-        float pitch,
-        float distance,
-        glm::vec3 const& target,
-        float scene_radius,
-        float aspect,
-        float vertical_fov_degrees = 45.0f);
+    export camera_ubo make_orbit_camera_ubo(float yaw, float pitch, float distance, glm::vec3 const& target, float scene_radius,
+                                            float aspect, float vertical_fov_degrees = 45.0f);
 
     /// Six RH 90-degree views (+X,-X,+Y,-Y,+Z,-Z), keeping the Vulkan Y flip and normal winding.
     /// Readback X must be mirrored for canonical cubemap pixels. Requires face<6, 0<near<far.
-    export camera_ubo make_cube_capture_camera(glm::vec3 const& position, std::uint32_t face,
-                                               float near_plane, float far_plane);
+    export camera_ubo make_cube_capture_camera(glm::vec3 const& position, std::uint32_t face, float near_plane,
+                                               float far_plane);
 
     /**
      * @ingroup engine_primitive
@@ -875,5 +881,6 @@ namespace deren::engine {
      * @return light UBO with an orthographic view-proj framing the scene bounds
      * @note ortho box sized to cover a sphere of the given radius around scene_center, along @p sun_direction
      */
-    export light_ubo make_directional_light_ubo(glm::vec3 const& sun_direction, glm::vec3 const& scene_center, float scene_radius, float shadow_map_size);
+    export light_ubo make_directional_light_ubo(glm::vec3 const& sun_direction, glm::vec3 const& scene_center,
+                                                float scene_radius, float shadow_map_size);
 } // namespace deren::engine

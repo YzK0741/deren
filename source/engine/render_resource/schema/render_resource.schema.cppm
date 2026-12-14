@@ -223,126 +223,539 @@ export namespace deren::engine::render_resource {
      * `core.cpp` would be a second copy of a fact - the thing this file's header warns about.
      * @ingroup engine_render_resource
      */
-    inline constexpr deren::utility::vessel::array<resource_info, static_cast<std::size_t>(resource_id::count) - 1> resource_schema = {
-        {
-            {.id = resource_id::swapchain_image, .name = "swapchain_image", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::imported},
-            {.id = resource_id::hdr, .name = "hdr", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            // FOUR LEVELS, not one: `core::bloom_images` is `deren::utility::vessel::array<deren::utility::vessel::vector<VkImage>, bloom_level_count>`
-            // with `bloom_level_count == 4`, and the post chain's passes each use ONE of them. The count was 1 (the
-            // default) until the bloom chain was extracted, which made `element = level` illegal for every pass but
-            // the first - and the validator's `element >= info->count` check is what says so, so this field IS the
-            // contract a declaration is written against.
-            {.id = resource_id::bloom, .name = "bloom", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame, .count = 4},
-            {.id = resource_id::ldr, .name = "ldr", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gbuffer_targets, .name = "gbuffer_targets", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame, .count = 3},
-            {.id = resource_id::gbuffer_depth, .name = "gbuffer_depth", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::velocity, .name = "velocity", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::scene_color, .name = "scene_color", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::taa_history, .name = "taa_history", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::persistent},
-            // the ONE channel is the whole payload: an unsigned id, not a colour (see deren.engine.visibility)
-            {.id = resource_id::visibility_buffer, .name = "visibility_buffer", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::visibility_depth, .name = "visibility_depth", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            // FOUR LAYERS, not one: the runtime creates the shadow map as ONE layered image (`max_shadow_cascades` layers, one per cascade, plus the spare layers a shrank count leaves behind - see create_shadow_resources), and the shadow pass renders into them one at a time. The count was 1 (the default) until that pass was declared, which made `element = cascade` illegal for every cascade but the first - the same correction the bloom family needed, and the validator`s element check is what says so.
-            {.id = resource_id::shadow_map, .name = "shadow_map", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame, .count = 4},
-            {.id = resource_id::rt_shadow_visibility, .name = "rt_shadow_visibility", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection, .name = "rt_reflection", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            // The reflection denoiser's working set (AMD Reproject -> Prefilter -> ResolveTemporal + the history copy).
-            // Every one is per-frame-slot and per-frame: the history images carry the previous recorded frame's
-            // resolved radiance/surface, and the current images carry this frame's before the copy overwrites history.
-            {.id = resource_id::rt_reflection_denoised, .name = "rt_reflection_denoised", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_denoised_history, .name = "rt_reflection_denoised_history", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_reprojected, .name = "rt_reflection_reprojected", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_prefiltered, .name = "rt_reflection_prefiltered", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_average, .name = "rt_reflection_average", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_average_history, .name = "rt_reflection_average_history", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_moments, .name = "rt_reflection_moments", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_moments_prefiltered, .name = "rt_reflection_moments_prefiltered", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_moments_history, .name = "rt_reflection_moments_history", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_surface_history, .name = "rt_reflection_surface_history", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_surface_current, .name = "rt_reflection_surface_current", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_depth_history, .name = "rt_reflection_depth_history", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::rt_reflection_depth_current, .name = "rt_reflection_depth_current", .kind = resource_kind::image2d, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::camera_ubo, .name = "camera_ubo", .kind = resource_kind::buffer, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::light_ubo, .name = "light_ubo", .kind = resource_kind::buffer, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::head_ubo, .name = "head_ubo", .kind = resource_kind::buffer, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gbuffer_albedo, .name = "gbuffer_albedo", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gbuffer_normal, .name = "gbuffer_normal", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gbuffer_material, .name = "gbuffer_material", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::scene_input, .name = "scene_input", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::bloom_level0, .name = "bloom_level0", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::bloom_level1, .name = "bloom_level1", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::bloom_level2, .name = "bloom_level2", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::bloom_level3, .name = "bloom_level3", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::material_table, .name = "material_table", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::instance_table, .name = "instance_table", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::motion_vectors, .name = "motion_vectors", .kind = resource_kind::buffer, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::skin_matrices, .name = "skin_matrices", .kind = resource_kind::buffer, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::skin_matrices_previous, .name = "skin_matrices_previous", .kind = resource_kind::buffer, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::morph_targets, .name = "morph_targets", .kind = resource_kind::buffer, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::cluster_counts, .name = "cluster_counts", .kind = resource_kind::buffer, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::cluster_indices, .name = "cluster_indices", .kind = resource_kind::buffer, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::furnace_cube, .name = "furnace_cube", .kind = resource_kind::image_cube, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::scene_textures, .name = "scene_textures", .kind = resource_kind::image2d, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::white_texture, .name = "white_texture", .kind = resource_kind::image2d, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::local_probe, .name = "local_probe", .kind = resource_kind::image_cube, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::ibl_env, .name = "ibl_env", .kind = resource_kind::image_cube, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::ibl_irradiance, .name = "ibl_irradiance", .kind = resource_kind::image_cube, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::brdf_lut, .name = "brdf_lut", .kind = resource_kind::image2d, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::top_level_structure, .name = "top_level_structure", .kind = resource_kind::accel_struct, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::toon_colour_table, .name = "toon_colour_table", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::toon_lane_table, .name = "toon_lane_table", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::toon_rig_table, .name = "toon_rig_table", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::meshlet_table, .name = "meshlet_table", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::mesh_indirect_commands, .name = "mesh_indirect_commands", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::meshlet_statistics, .name = "meshlet_statistics", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::meshlet_culled_table, .name = "meshlet_culled_table", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::visibility_items, .name = "visibility_items", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gaussian_instances, .name = "gaussian_instances", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gaussian_ranges, .name = "gaussian_ranges", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gaussian_keys, .name = "gaussian_keys", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gaussian_values, .name = "gaussian_values", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gaussian_references, .name = "gaussian_references", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gaussian_sort_scratch, .name = "gaussian_sort_scratch", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gaussian_status, .name = "gaussian_status", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gaussian_draw, .name = "gaussian_draw", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gaussian_parameters, .name = "gaussian_parameters", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gaussian_projected, .name = "gaussian_projected", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::gaussian_geometry, .name = "gaussian_geometry", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::gaussian_sh, .name = "gaussian_sh", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::rt_instance_table, .name = "rt_instance_table", .kind = resource_kind::buffer, .scope = resource_scope::per_frame_slot, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::bottom_level_structure, .name = "bottom_level_structure", .kind = resource_kind::accel_struct, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::rt_mask_vertices, .name = "rt_mask_vertices", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::rt_skin_vertices, .name = "rt_skin_vertices", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::rt_opacity_micromap, .name = "rt_opacity_micromap", .kind = resource_kind::micromap, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::scene_geometry_vertices, .name = "scene_geometry_vertices", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::scene_geometry_indices, .name = "scene_geometry_indices", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::texture_sampler, .name = "texture_sampler", .kind = resource_kind::sampler, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::gbuffer_sampler, .name = "gbuffer_sampler", .kind = resource_kind::sampler, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::taa_sampler, .name = "taa_sampler", .kind = resource_kind::sampler, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::post_sampler, .name = "post_sampler", .kind = resource_kind::sampler, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::post_nearest_sampler, .name = "post_nearest_sampler", .kind = resource_kind::sampler, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::shadow_sampler, .name = "shadow_sampler", .kind = resource_kind::sampler, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::environment_sampler, .name = "environment_sampler", .kind = resource_kind::sampler, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::post_lut, .name = "post_lut", .kind = resource_kind::image2d, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::goo_fgd_lut, .name = "goo_fgd_lut", .kind = resource_kind::image2d, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::pass_upload_buffer, .name = "pass_upload_buffer", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            // M4 Task 2's software raster surface (see the ids above): the two results are per-swapchain-image images
-            // rewritten every frame; the tile list is one host-written CSR buffer per frame slot.
-            {.id = resource_id::software_depth, .name = "software_depth", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::software_id, .name = "software_id", .kind = resource_kind::image2d, .scope = resource_scope::per_swapchain_image, .lifetime = resource_lifetime::per_frame},
-            {.id = resource_id::software_tiles, .name = "software_tiles", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            // Immutable per-geometry cut input, created by subtilis's upload pass chain (not the frame graph):
-            // persistent for the generation's lifetime and addressable so a later compute cut needs no new binding.
-            {.id = resource_id::scene_cut_groups, .name = "scene_cut_groups", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::scene_cut_clusters, .name = "scene_cut_clusters", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::scene_cut_references, .name = "scene_cut_references", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::subtilis_cut_items, .name = "subtilis_cut_items", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::per_frame},
-            // Immutable page image, page table and request lane for one subtilis generation. M5c-1 keeps
-            // every page resident; M5c-2 writes the request lane and rewrites arena/table updates.
-            {.id = resource_id::scene_page_arena, .name = "scene_page_arena", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::scene_page_table, .name = "scene_page_table", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-            {.id = resource_id::scene_page_requests, .name = "scene_page_requests", .kind = resource_kind::buffer, .scope = resource_scope::device_wide, .lifetime = resource_lifetime::persistent},
-        },
+    inline constexpr deren::utility::vessel::array<resource_info, static_cast<std::size_t>(resource_id::count) - 1>
+        resource_schema = {
+            {
+                {.id = resource_id::swapchain_image,
+                 .name = "swapchain_image",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::imported},
+                {.id = resource_id::hdr,
+                 .name = "hdr",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                // FOUR LEVELS, not one: `core::bloom_images` is
+                // `deren::utility::vessel::array<deren::utility::vessel::vector<VkImage>, bloom_level_count>` with
+                // `bloom_level_count == 4`, and the post chain's passes each use ONE of them. The count was 1 (the default)
+                // until the bloom chain was extracted, which made `element = level` illegal for every pass but the first - and
+                // the validator's `element >= info->count` check is what says so, so this field IS the contract a declaration
+                // is written against.
+                {.id = resource_id::bloom,
+                 .name = "bloom",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame,
+                 .count = 4},
+                {.id = resource_id::ldr,
+                 .name = "ldr",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gbuffer_targets,
+                 .name = "gbuffer_targets",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame,
+                 .count = 3},
+                {.id = resource_id::gbuffer_depth,
+                 .name = "gbuffer_depth",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::velocity,
+                 .name = "velocity",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::scene_color,
+                 .name = "scene_color",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::taa_history,
+                 .name = "taa_history",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::persistent},
+                // the ONE channel is the whole payload: an unsigned id, not a colour (see deren.engine.visibility)
+                {.id = resource_id::visibility_buffer,
+                 .name = "visibility_buffer",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::visibility_depth,
+                 .name = "visibility_depth",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                // FOUR LAYERS, not one: the runtime creates the shadow map as ONE layered image (`max_shadow_cascades` layers,
+                // one per cascade, plus the spare layers a shrank count leaves behind - see create_shadow_resources), and the
+                // shadow pass renders into them one at a time. The count was 1 (the default) until that pass was declared,
+                // which made `element = cascade` illegal for every cascade but the first - the same correction the bloom family
+                // needed, and the validator`s element check is what says so.
+                {.id = resource_id::shadow_map,
+                 .name = "shadow_map",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame,
+                 .count = 4},
+                {.id = resource_id::rt_shadow_visibility,
+                 .name = "rt_shadow_visibility",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection,
+                 .name = "rt_reflection",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                // The reflection denoiser's working set (AMD Reproject -> Prefilter -> ResolveTemporal + the history copy).
+                // Every one is per-frame-slot and per-frame: the history images carry the previous recorded frame's
+                // resolved radiance/surface, and the current images carry this frame's before the copy overwrites history.
+                {.id = resource_id::rt_reflection_denoised,
+                 .name = "rt_reflection_denoised",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_denoised_history,
+                 .name = "rt_reflection_denoised_history",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_reprojected,
+                 .name = "rt_reflection_reprojected",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_prefiltered,
+                 .name = "rt_reflection_prefiltered",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_average,
+                 .name = "rt_reflection_average",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_average_history,
+                 .name = "rt_reflection_average_history",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_moments,
+                 .name = "rt_reflection_moments",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_moments_prefiltered,
+                 .name = "rt_reflection_moments_prefiltered",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_moments_history,
+                 .name = "rt_reflection_moments_history",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_surface_history,
+                 .name = "rt_reflection_surface_history",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_surface_current,
+                 .name = "rt_reflection_surface_current",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_depth_history,
+                 .name = "rt_reflection_depth_history",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::rt_reflection_depth_current,
+                 .name = "rt_reflection_depth_current",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::camera_ubo,
+                 .name = "camera_ubo",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::light_ubo,
+                 .name = "light_ubo",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::head_ubo,
+                 .name = "head_ubo",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gbuffer_albedo,
+                 .name = "gbuffer_albedo",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gbuffer_normal,
+                 .name = "gbuffer_normal",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gbuffer_material,
+                 .name = "gbuffer_material",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::scene_input,
+                 .name = "scene_input",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::bloom_level0,
+                 .name = "bloom_level0",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::bloom_level1,
+                 .name = "bloom_level1",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::bloom_level2,
+                 .name = "bloom_level2",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::bloom_level3,
+                 .name = "bloom_level3",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::material_table,
+                 .name = "material_table",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::instance_table,
+                 .name = "instance_table",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::motion_vectors,
+                 .name = "motion_vectors",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::skin_matrices,
+                 .name = "skin_matrices",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::skin_matrices_previous,
+                 .name = "skin_matrices_previous",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::morph_targets,
+                 .name = "morph_targets",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::cluster_counts,
+                 .name = "cluster_counts",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::cluster_indices,
+                 .name = "cluster_indices",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::furnace_cube,
+                 .name = "furnace_cube",
+                 .kind = resource_kind::image_cube,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::scene_textures,
+                 .name = "scene_textures",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::white_texture,
+                 .name = "white_texture",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::local_probe,
+                 .name = "local_probe",
+                 .kind = resource_kind::image_cube,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::ibl_env,
+                 .name = "ibl_env",
+                 .kind = resource_kind::image_cube,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::ibl_irradiance,
+                 .name = "ibl_irradiance",
+                 .kind = resource_kind::image_cube,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::brdf_lut,
+                 .name = "brdf_lut",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::top_level_structure,
+                 .name = "top_level_structure",
+                 .kind = resource_kind::accel_struct,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::toon_colour_table,
+                 .name = "toon_colour_table",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::toon_lane_table,
+                 .name = "toon_lane_table",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::toon_rig_table,
+                 .name = "toon_rig_table",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::meshlet_table,
+                 .name = "meshlet_table",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::mesh_indirect_commands,
+                 .name = "mesh_indirect_commands",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::meshlet_statistics,
+                 .name = "meshlet_statistics",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::meshlet_culled_table,
+                 .name = "meshlet_culled_table",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::visibility_items,
+                 .name = "visibility_items",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gaussian_instances,
+                 .name = "gaussian_instances",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gaussian_ranges,
+                 .name = "gaussian_ranges",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gaussian_keys,
+                 .name = "gaussian_keys",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gaussian_values,
+                 .name = "gaussian_values",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gaussian_references,
+                 .name = "gaussian_references",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gaussian_sort_scratch,
+                 .name = "gaussian_sort_scratch",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gaussian_status,
+                 .name = "gaussian_status",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gaussian_draw,
+                 .name = "gaussian_draw",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gaussian_parameters,
+                 .name = "gaussian_parameters",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gaussian_projected,
+                 .name = "gaussian_projected",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::gaussian_geometry,
+                 .name = "gaussian_geometry",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::gaussian_sh,
+                 .name = "gaussian_sh",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::rt_instance_table,
+                 .name = "rt_instance_table",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::per_frame_slot,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::bottom_level_structure,
+                 .name = "bottom_level_structure",
+                 .kind = resource_kind::accel_struct,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::rt_mask_vertices,
+                 .name = "rt_mask_vertices",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::rt_skin_vertices,
+                 .name = "rt_skin_vertices",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::rt_opacity_micromap,
+                 .name = "rt_opacity_micromap",
+                 .kind = resource_kind::micromap,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::scene_geometry_vertices,
+                 .name = "scene_geometry_vertices",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::scene_geometry_indices,
+                 .name = "scene_geometry_indices",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::texture_sampler,
+                 .name = "texture_sampler",
+                 .kind = resource_kind::sampler,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::gbuffer_sampler,
+                 .name = "gbuffer_sampler",
+                 .kind = resource_kind::sampler,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::taa_sampler,
+                 .name = "taa_sampler",
+                 .kind = resource_kind::sampler,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::post_sampler,
+                 .name = "post_sampler",
+                 .kind = resource_kind::sampler,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::post_nearest_sampler,
+                 .name = "post_nearest_sampler",
+                 .kind = resource_kind::sampler,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::shadow_sampler,
+                 .name = "shadow_sampler",
+                 .kind = resource_kind::sampler,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::environment_sampler,
+                 .name = "environment_sampler",
+                 .kind = resource_kind::sampler,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::post_lut,
+                 .name = "post_lut",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::goo_fgd_lut,
+                 .name = "goo_fgd_lut",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::pass_upload_buffer,
+                 .name = "pass_upload_buffer",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                // M4 Task 2's software raster surface (see the ids above): the two results are per-swapchain-image images
+                // rewritten every frame; the tile list is one host-written CSR buffer per frame slot.
+                {.id = resource_id::software_depth,
+                 .name = "software_depth",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::software_id,
+                 .name = "software_id",
+                 .kind = resource_kind::image2d,
+                 .scope = resource_scope::per_swapchain_image,
+                 .lifetime = resource_lifetime::per_frame},
+                {.id = resource_id::software_tiles,
+                 .name = "software_tiles",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                // Immutable per-geometry cut input, created by subtilis's upload pass chain (not the frame graph):
+                // persistent for the generation's lifetime and addressable so a later compute cut needs no new binding.
+                {.id = resource_id::scene_cut_groups,
+                 .name = "scene_cut_groups",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::scene_cut_clusters,
+                 .name = "scene_cut_clusters",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::scene_cut_references,
+                 .name = "scene_cut_references",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::subtilis_cut_items,
+                 .name = "subtilis_cut_items",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::per_frame},
+                // Immutable page image, page table and request lane for one subtilis generation. M5c-1 keeps
+                // every page resident; M5c-2 writes the request lane and rewrites arena/table updates.
+                {.id = resource_id::scene_page_arena,
+                 .name = "scene_page_arena",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::scene_page_table,
+                 .name = "scene_page_table",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+                {.id = resource_id::scene_page_requests,
+                 .name = "scene_page_requests",
+                 .kind = resource_kind::buffer,
+                 .scope = resource_scope::device_wide,
+                 .lifetime = resource_lifetime::persistent},
+            },
     };
 
     // =============================================================================================
@@ -353,7 +766,8 @@ export namespace deren::engine::render_resource {
     // this and gets the size the CPU builder was written against. The buffer is per FRAME LANE, so callers multiply
     // by their frame count; `software_entry_budget` is the one adjustable constant and is included in the answer.
     // =============================================================================================
-    [[nodiscard]] constexpr std::uint64_t software_tiles_buffer_bytes(std::uint32_t const width, std::uint32_t const height) noexcept {
+    [[nodiscard]] constexpr std::uint64_t software_tiles_buffer_bytes(std::uint32_t const width,
+                                                                      std::uint32_t const height) noexcept {
         return visibility::software::software_tiles_bytes(width, height, visibility::software::software_entry_budget);
     }
 
@@ -640,7 +1054,8 @@ export namespace deren::engine::render_resource {
         case binding_kind::sampled_image:
         case binding_kind::storage_image:
         case binding_kind::input_attachment:
-            return resource == resource_kind::image2d || resource == resource_kind::image3d || resource == resource_kind::image_cube;
+            return resource == resource_kind::image2d || resource == resource_kind::image3d ||
+                   resource == resource_kind::image_cube;
         case binding_kind::sampler:
             return true; // A separate standalone sampler names no resource
         case binding_kind::uniform_buffer:
@@ -697,7 +1112,8 @@ export namespace deren::engine::render_resource {
                 }
             }
             if (seen != 1) {
-                return std::unexpected("the schema has " + deren::utility::vessel::to_string(seen) + " entries for resource id " + deren::utility::vessel::to_string(raw));
+                return std::unexpected("the schema has " + deren::utility::vessel::to_string(seen) +
+                                       " entries for resource id " + deren::utility::vessel::to_string(raw));
             }
         }
         return {};
@@ -733,21 +1149,27 @@ export namespace deren::engine::render_resource {
             if (info == nullptr) {
                 return std::unexpected(where + " names a resource the schema does not declare");
             }
-            if (info->kind != resource_kind::image2d && info->kind != resource_kind::image3d && info->kind != resource_kind::image_cube) {
-                return std::unexpected(where + " names " + deren::utility::vessel::string(info->name) + ", which is not an image a pass can render into");
+            if (info->kind != resource_kind::image2d && info->kind != resource_kind::image3d &&
+                info->kind != resource_kind::image_cube) {
+                return std::unexpected(where + " names " + deren::utility::vessel::string(info->name) +
+                                       ", which is not an image a pass can render into");
             }
             if (t.element >= info->count) {
-                return std::unexpected(where + " names element " + deren::utility::vessel::to_string(t.element) + " of " + deren::utility::vessel::string(info->name) + ", which has " +
+                return std::unexpected(where + " names element " + deren::utility::vessel::to_string(t.element) + " of " +
+                                       deren::utility::vessel::string(info->name) + ", which has " +
                                        deren::utility::vessel::to_string(info->count));
             }
             if (t.count == 0u) {
-                return std::unexpected(where + " claims no element of " + deren::utility::vessel::string(info->name) + ", so it renders nothing");
+                return std::unexpected(where + " claims no element of " + deren::utility::vessel::string(info->name) +
+                                       ", so it renders nothing");
             }
             if (static_cast<std::uint32_t>(t.element) + t.count > info->count) {
                 // A RUN that reaches past the family: `count` is a claim about the SCHEMA, and the frame can only
                 // ever answer with a SHORTER run (see render_target::count).
-                return std::unexpected(where + " claims elements " + deren::utility::vessel::to_string(t.element) + ".." + deren::utility::vessel::to_string(static_cast<std::uint32_t>(t.element) + t.count - 1u) + " of " +
-                                       deren::utility::vessel::string(info->name) + ", which has " + deren::utility::vessel::to_string(info->count));
+                return std::unexpected(where + " claims elements " + deren::utility::vessel::to_string(t.element) + ".." +
+                                       deren::utility::vessel::to_string(static_cast<std::uint32_t>(t.element) + t.count - 1u) +
+                                       " of " + deren::utility::vessel::string(info->name) + ", which has " +
+                                       deren::utility::vessel::to_string(info->count));
             }
             if (t.kind == target_kind::depth && ++depth_targets > 1u) {
                 // a rendering instance has exactly one depth attachment, so a second one cannot be recorded - and a
@@ -757,24 +1179,33 @@ export namespace deren::engine::render_resource {
             for (render_target const& other : io.targets) {
                 // Two entries whose element RUNS INTERSECT would have the pass render into one image twice - the
                 // same defect the exact-match check below reports, one resource class over.
-                if (&other != &t && other.resource == t.resource && t.element < static_cast<std::uint32_t>(other.element) + other.count && other.element < static_cast<std::uint32_t>(t.element) + t.count) {
-                    return std::unexpected(where + " overlaps the entries " + deren::utility::vessel::to_string(other.element) + ".." + deren::utility::vessel::to_string(static_cast<std::uint32_t>(other.element) + other.count - 1u) + " of the same resource");
+                if (&other != &t && other.resource == t.resource &&
+                    t.element < static_cast<std::uint32_t>(other.element) + other.count &&
+                    other.element < static_cast<std::uint32_t>(t.element) + t.count) {
+                    return std::unexpected(
+                        where + " overlaps the entries " + deren::utility::vessel::to_string(other.element) + ".." +
+                        deren::utility::vessel::to_string(static_cast<std::uint32_t>(other.element) + other.count - 1u) +
+                        " of the same resource");
                 }
             }
         }
         // THE BARRIER IMAGES, checked like a target: an image the pass will move between layouts has to exist
         // in the schema and has to BE an image (a transition names no descriptor, but it does name a resource).
         for (barrier_image const& t : io.barrier_images) {
-            deren::utility::vessel::string const where = who + ": barrier image " + deren::utility::vessel::to_string(t.element);
+            deren::utility::vessel::string const where =
+                who + ": barrier image " + deren::utility::vessel::to_string(t.element);
             resource_info const* const info = find(t.resource);
             if (info == nullptr) {
                 return std::unexpected(where + " names a resource the schema does not declare");
             }
-            if (info->kind != resource_kind::image2d && info->kind != resource_kind::image3d && info->kind != resource_kind::image_cube) {
-                return std::unexpected(where + " names " + deren::utility::vessel::string(info->name) + ", which is not an image");
+            if (info->kind != resource_kind::image2d && info->kind != resource_kind::image3d &&
+                info->kind != resource_kind::image_cube) {
+                return std::unexpected(where + " names " + deren::utility::vessel::string(info->name) +
+                                       ", which is not an image");
             }
             if (t.element >= info->count) {
-                return std::unexpected(where + " names element " + deren::utility::vessel::to_string(t.element) + " of " + deren::utility::vessel::string(info->name) + ", which has " +
+                return std::unexpected(where + " names element " + deren::utility::vessel::to_string(t.element) + " of " +
+                                       deren::utility::vessel::string(info->name) + ", which has " +
                                        deren::utility::vessel::to_string(info->count));
             }
             for (barrier_image const& other : io.barrier_images) {
@@ -786,16 +1217,19 @@ export namespace deren::engine::render_resource {
         // ... and THE BARRIER BUFFERS, the same three checks one resource class over: it has to exist in the
         // schema, it has to BE a buffer, and a pass indexes these by position so a duplicate is a defect.
         for (barrier_buffer const& t : io.barrier_buffers) {
-            deren::utility::vessel::string const where = who + ": barrier buffer " + deren::utility::vessel::to_string(t.element);
+            deren::utility::vessel::string const where =
+                who + ": barrier buffer " + deren::utility::vessel::to_string(t.element);
             resource_info const* const info = find(t.resource);
             if (info == nullptr) {
                 return std::unexpected(where + " names a resource the schema does not declare");
             }
             if (info->kind != resource_kind::buffer) {
-                return std::unexpected(where + " names " + deren::utility::vessel::string(info->name) + ", which is not a buffer");
+                return std::unexpected(where + " names " + deren::utility::vessel::string(info->name) +
+                                       ", which is not a buffer");
             }
             if (t.element >= info->count) {
-                return std::unexpected(where + " names element " + deren::utility::vessel::to_string(t.element) + " of " + deren::utility::vessel::string(info->name) + ", which has " +
+                return std::unexpected(where + " names element " + deren::utility::vessel::to_string(t.element) + " of " +
+                                       deren::utility::vessel::string(info->name) + ", which has " +
                                        deren::utility::vessel::to_string(info->count));
             }
             for (barrier_buffer const& other : io.barrier_buffers) {
@@ -811,15 +1245,18 @@ export namespace deren::engine::render_resource {
                 return std::unexpected(where + " names a resource the schema does not declare");
             }
             if (!compatible(b.kind, info->kind)) {
-                return std::unexpected(where + " is declared " + deren::utility::vessel::string(name_of(b.kind)) + " but " + deren::utility::vessel::string(info->name) + " is " +
+                return std::unexpected(where + " is declared " + deren::utility::vessel::string(name_of(b.kind)) + " but " +
+                                       deren::utility::vessel::string(info->name) + " is " +
                                        deren::utility::vessel::string(name_of(info->kind)));
             }
             if (!compatible(b.kind, b.access)) {
-                return std::unexpected(where + " is a " + deren::utility::vessel::string(name_of(b.kind)) + " used for " + deren::utility::vessel::string(name_of(b.access)));
+                return std::unexpected(where + " is a " + deren::utility::vessel::string(name_of(b.kind)) + " used for " +
+                                       deren::utility::vessel::string(name_of(b.access)));
             }
             if (b.element >= info->count) {
-                return std::unexpected(where + " names element " + deren::utility::vessel::to_string(b.element) + " of " + deren::utility::vessel::string(info->name) +
-                                       ", which has " + deren::utility::vessel::to_string(info->count));
+                return std::unexpected(where + " names element " + deren::utility::vessel::to_string(b.element) + " of " +
+                                       deren::utility::vessel::string(info->name) + ", which has " +
+                                       deren::utility::vessel::to_string(info->count));
             }
             if (b.descriptor_count == 0) {
                 return std::unexpected(where + " declares no descriptors");
@@ -834,8 +1271,10 @@ export namespace deren::engine::render_resource {
             }
             if (b.parent == binding_scope::local) {
                 if (b.binding != local_count) {
-                    return std::unexpected(who + ": the pass's local bindings are not numbered contiguously from zero (expected " +
-                                           deren::utility::vessel::to_string(local_count) + ", found " + deren::utility::vessel::to_string(b.binding) + ")");
+                    return std::unexpected(who +
+                                           ": the pass's local bindings are not numbered contiguously from zero (expected " +
+                                           deren::utility::vessel::to_string(local_count) + ", found " +
+                                           deren::utility::vessel::to_string(b.binding) + ")");
                 }
                 ++local_count;
             }

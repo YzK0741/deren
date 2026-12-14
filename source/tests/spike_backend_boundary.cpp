@@ -114,8 +114,7 @@ namespace {
     using make_core_fn = deren_make_api_core_fn;
 
     /** @brief a resolved C symbol: `void const*` to function pointer, constness dropped on purpose */
-    template <typename function>
-    function as_function(void const* address) {
+    template <typename function> function as_function(void const* address) {
         return reinterpret_cast<function>(const_cast<void*>(address));
     }
 
@@ -153,7 +152,8 @@ namespace {
         [[nodiscard]] rhi::error use(rhi::image const&, rhi::image_use, rhi::image_use) noexcept override {
             return rhi::error::invalid_argument;
         }
-        [[nodiscard]] rhi::error copy_image_to_buffer(rhi::buffer&, rhi::image const&, rhi::image_copy_region const&) noexcept override {
+        [[nodiscard]] rhi::error copy_image_to_buffer(rhi::buffer&, rhi::image const&,
+                                                      rhi::image_copy_region const&) noexcept override {
             return rhi::error::invalid_argument;
         }
         /// abi 26's tier-1 acceleration-structure recording verbs, refused for the same reason as the copy
@@ -201,13 +201,15 @@ namespace {
         [[nodiscard]] rhi::error draw_indirect(rhi::buffer const&, std::uint64_t, std::uint32_t, std::uint32_t) override {
             return rhi::error::unsupported;
         }
-        [[nodiscard]] rhi::error draw_mesh_tasks_indirect(rhi::buffer const&, std::uint64_t, std::uint32_t, std::uint32_t) override {
+        [[nodiscard]] rhi::error draw_mesh_tasks_indirect(rhi::buffer const&, std::uint64_t, std::uint32_t,
+                                                          std::uint32_t) override {
             return rhi::error::invalid_argument;
         }
         // abi 24: the recording face's ray-tracing LAUNCH. A fake backend records nothing; the real one calls the
         // entry point it resolved at startup.
-        void trace_rays(rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&,
-                        std::uint32_t, std::uint32_t, std::uint32_t) noexcept override {
+        void trace_rays(rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&,
+                        rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&, std::uint32_t,
+                        std::uint32_t, std::uint32_t) noexcept override {
         }
         void set_viewport(rhi::viewport const&) noexcept override {
         }
@@ -228,10 +230,12 @@ namespace {
         [[nodiscard]] rhi::error copy_image(rhi::image_copy const&) override {
             return rhi::error::invalid_argument;
         }
-        [[nodiscard]] rhi::error copy_buffer(rhi::buffer&, rhi::buffer const&, std::uint64_t, std::uint64_t, std::uint64_t) override {
+        [[nodiscard]] rhi::error copy_buffer(rhi::buffer&, rhi::buffer const&, std::uint64_t, std::uint64_t,
+                                             std::uint64_t) override {
             return rhi::error::invalid_argument;
         }
-        [[nodiscard]] rhi::error clear_color_image(rhi::image const&, deren::utility::vessel::array<float, 4> const&, rhi::subresource_range const&) override {
+        [[nodiscard]] rhi::error clear_color_image(rhi::image const&, deren::utility::vessel::array<float, 4> const&,
+                                                   rhi::subresource_range const&) override {
             return rhi::error::invalid_argument;
         }
     };
@@ -524,7 +528,8 @@ namespace {
             CHECK(profiler->stage_count() == 0u); // nothing has latched: no frame has run in this test
             std::string_view stage_name{};
             std::uint64_t duration_ns = 0;
-            CHECK_MSG(profiler->get_stage_info(profiler->stage_count(), &stage_name, &duration_ns) == rhi::error::invalid_argument,
+            CHECK_MSG(profiler->get_stage_info(profiler->stage_count(), &stage_name, &duration_ns) ==
+                          rhi::error::invalid_argument,
                       "an index at the count is refused by name");
             CHECK_MSG(profiler->get_stage_info(0, &stage_name, &duration_ns) == rhi::error::invalid_argument,
                       "no frame has latched, so even index 0 is out of range on a timing device");
@@ -553,8 +558,10 @@ namespace {
             CHECK(surface->format() != rhi::image_format::unknown);
             CHECK(surface->format() == rhi::image_format::bgra8_srgb || surface->format() == rhi::image_format::bgra8_unorm ||
                   surface->format() == rhi::image_format::rgba8_srgb || surface->format() == rhi::image_format::rgba8_unorm ||
-                  surface->format() == rhi::image_format::r16g16_sfloat || surface->format() == rhi::image_format::r16g16b16a16_sfloat ||
-                  surface->format() == rhi::image_format::r32g32b32_sfloat || surface->format() == rhi::image_format::r16_sfloat);
+                  surface->format() == rhi::image_format::r16g16_sfloat ||
+                  surface->format() == rhi::image_format::r16g16b16a16_sfloat ||
+                  surface->format() == rhi::image_format::r32g32b32_sfloat ||
+                  surface->format() == rhi::image_format::r16_sfloat);
 
             // THE TIMING VERBS LIVE ON THE LIST, AND WITH NO FRAME IN FLIGHT THERE IS NO LIST: that
             // is the structural fact this context can witness about them - the handle the verbs
@@ -578,7 +585,8 @@ namespace {
             CHECK(heap && heap->ready());
             CHECK(sync);
             std::uint32_t const push_word = 0;
-            for (auto tag : {"foreign_command_buffer", "deren_command_buffer_vulkan", "deren_mergeable_command_buffer_vulkan", "deren_frame_commands_vulkan"}) {
+            for (auto tag : {"foreign_command_buffer", "deren_command_buffer_vulkan", "deren_mergeable_command_buffer_vulkan",
+                             "deren_frame_commands_vulkan"}) {
                 foreign_command_buffer impostor(tag);
                 rhi::command_recorder& recorder = impostor;
                 if (heap && heap->ready()) {
@@ -605,14 +613,17 @@ namespace {
             // primary executes the secondary and submits without a frame. Presentation is covered
             // by the engine's frame path and the render gate.
             mark("create_command_buffer: an buffer primary, recorded and merged with a mergeable batch");
-            rhi::unique_object<rhi::command_buffer> primary{core->commands->create_command_buffer(rhi::command_buffer_desc{.kind = rhi::command_buffer_kind::primary})};
+            rhi::unique_object<rhi::command_buffer> primary{
+                core->commands->create_command_buffer(rhi::command_buffer_desc{.kind = rhi::command_buffer_kind::primary})};
             auto secondary = core->commands->make_mergeable_command_buffer({});
             CHECK(static_cast<bool>(primary));
             CHECK(secondary != nullptr);
             // abi 37: the secondary KIND is retired - the factory refuses it by name, and any kind outside
             // the one remaining contract role is the factory's refusal too.
-            CHECK(!core->commands->create_command_buffer(rhi::command_buffer_desc{.kind = rhi::command_buffer_kind::secondary}));
-            CHECK(!core->commands->create_command_buffer(rhi::command_buffer_desc{.kind = static_cast<rhi::command_buffer_kind>(99u)}));
+            CHECK(
+                !core->commands->create_command_buffer(rhi::command_buffer_desc{.kind = rhi::command_buffer_kind::secondary}));
+            CHECK(!core->commands->create_command_buffer(
+                rhi::command_buffer_desc{.kind = static_cast<rhi::command_buffer_kind>(99u)}));
             if (primary && secondary != nullptr) {
                 CHECK(primary->get_tag() == "deren_command_buffer_vulkan");
                 // THE REFERENCED RECORDING VIEW IS GONE WITH `command_list` (its `recording()` and the
@@ -627,8 +638,7 @@ namespace {
                 CHECK_MSG(timing_open == rhi::error::not_ready,
                           "the frame-scoped timing verbs refuse a list that is not the frame's");
                 rhi::error const timing_mark = primary->mark_gpu_timing(0, "not the frame's");
-                CHECK_MSG(timing_mark == rhi::error::not_ready,
-                          "the frame-scoped mark verb refuses the same way");
+                CHECK_MSG(timing_mark == rhi::error::not_ready, "the frame-scoped mark verb refuses the same way");
                 // THE NATIVE HANDLE: the backend main context resolves a buffer the CALLER created, outside
                 // any frame - which is the read-back's case (its read runs after the frame has landed).
                 CHECK_MSG(deren::vulkan::is_command_buffer(*primary), "an buffer command buffer's concrete tag is shared");
@@ -654,11 +664,12 @@ namespace {
                         namespace sync_types = rhi::synchronization;
                         rhi::scoped_buffer_barrier const transition{
                             .resource = buffer.get(),
-                            .transition = {
-                                .before = {sync_types::stage::compute_shader, sync_types::access::write},
-                                .after = {sync_types::stage::compute_shader, sync_types::access::read},
-                                .size = buffer->size(),
-                            },
+                            .transition =
+                                {
+                                    .before = {sync_types::stage::compute_shader, sync_types::access::write},
+                                    .after = {sync_types::stage::compute_shader, sync_types::access::read},
+                                    .size = buffer->size(),
+                                },
                         };
                         CHECK(sync->record(recorder, {}, std::span(&transition, 1)) == rhi::error::ok);
                     }
@@ -711,8 +722,10 @@ namespace {
 
                 // THE PRIMARY: begun, merges the ended segment batch, ended. An EMPTY batch is the
                 // recording-time merge's argument refusal (the provenance check is covered by the probe).
-                CHECK(primary->begin_recording({.usage = rhi::to_bits(rhi::command_buffer_usage::one_time_submit)}) == rhi::error::ok);
-                CHECK_MSG(primary->execute(std::span<rhi::mergeable_command_buffer_ref const>{}) == rhi::error::invalid_argument,
+                CHECK(primary->begin_recording({.usage = rhi::to_bits(rhi::command_buffer_usage::one_time_submit)}) ==
+                      rhi::error::ok);
+                CHECK_MSG(primary->execute(std::span<rhi::mergeable_command_buffer_ref const>{}) ==
+                              rhi::error::invalid_argument,
                           "an empty batch is refused by name");
                 rhi::mergeable_command_buffer_ref const batch[] = {secondary};
                 CHECK_MSG(primary->execute(std::span<rhi::mergeable_command_buffer_ref const>(batch)) == rhi::error::ok,

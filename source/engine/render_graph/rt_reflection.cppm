@@ -32,7 +32,9 @@ export namespace deren::engine::render_graph::rt_reflection {
         for (std::size_t i = 0; i < refs.size(); ++i) {
             for (std::size_t j = 0; j < i; ++j) {
                 if (refs[i] == refs[j]) {
-                    return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "ray-traced reflections", .resource_name = "rt reflection alias"});
+                    return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                                       .pass_name = "ray-traced reflections",
+                                                       .resource_name = "rt reflection alias"});
                 }
             }
         }

@@ -20,12 +20,13 @@ export namespace deren::engine::subtilis {
         std::span<std::uint32_t const> roots;
         std::uint32_t lod0_index_count = 0, total_index_count = 0;
     };
-    enum class asset_error { invalid_cluster,
-                             invalid_cluster_range,
-                             invalid_hierarchy,
-                             invalid_error,
-                             invalid_lod0_coverage,
-                             capacity,
+    enum class asset_error {
+        invalid_cluster,
+        invalid_cluster_range,
+        invalid_hierarchy,
+        invalid_error,
+        invalid_lod0_coverage,
+        capacity,
     };
     struct bounding_sphere {
         std::array<double, 3> center{};
@@ -75,7 +76,8 @@ export namespace deren::engine::subtilis {
             return maximum_cut_;
         }
         [[nodiscard]] static std::expected<asset, asset_error> make(asset_description const& input) {
-            if (input.clusters.size() > std::numeric_limits<std::uint32_t>::max() || input.groups.size() > std::numeric_limits<std::uint32_t>::max()) {
+            if (input.clusters.size() > std::numeric_limits<std::uint32_t>::max() ||
+                input.groups.size() > std::numeric_limits<std::uint32_t>::max()) {
                 return std::unexpected(asset_error::capacity);
             }
             if (input.groups.empty()) {
@@ -89,10 +91,11 @@ export namespace deren::engine::subtilis {
             }
             for (auto const& c : input.clusters) {
                 if (!c.index_count || c.index_count % 3 || c.index_count > meshlet_max_indices ||
-                    c.first_index > input.total_index_count || c.index_count > input.total_index_count - c.first_index || c.base_vertex != 0 ||
-                    !std::isfinite(c.center_x) || !std::isfinite(c.center_y) || !std::isfinite(c.center_z) ||
-                    !std::isfinite(c.radius) || c.radius < 0 || !std::isfinite(c.axis_x) || !std::isfinite(c.axis_y) ||
-                    !std::isfinite(c.axis_z) || !std::isfinite(c.cone_cos) || c.cone_cos < -1 || c.cone_cos > 1) {
+                    c.first_index > input.total_index_count || c.index_count > input.total_index_count - c.first_index ||
+                    c.base_vertex != 0 || !std::isfinite(c.center_x) || !std::isfinite(c.center_y) ||
+                    !std::isfinite(c.center_z) || !std::isfinite(c.radius) || c.radius < 0 || !std::isfinite(c.axis_x) ||
+                    !std::isfinite(c.axis_y) || !std::isfinite(c.axis_z) || !std::isfinite(c.cone_cos) || c.cone_cos < -1 ||
+                    c.cone_cos > 1) {
                     return std::unexpected(asset_error::invalid_cluster);
                 }
             }
@@ -105,7 +108,8 @@ export namespace deren::engine::subtilis {
             deren::utility::vessel::vector<cluster_range> finest;
             for (std::size_t i = 0; i < input.groups.size(); ++i) {
                 auto const& g = input.groups[i];
-                if (!g.coarse.count || g.coarse.first > input.clusters.size() || g.coarse.count > input.clusters.size() - g.coarse.first) {
+                if (!g.coarse.count || g.coarse.first > input.clusters.size() ||
+                    g.coarse.count > input.clusters.size() - g.coarse.first) {
                     return std::unexpected(asset_error::invalid_cluster_range);
                 }
                 if (g.children.first > i || g.children.count > i - g.children.first) {
@@ -159,7 +163,8 @@ export namespace deren::engine::subtilis {
                     node.bounds.center[axis] = lo[axis] / 2 + hi[axis] / 2;
                 }
                 auto enclose = [&](bounding_sphere const& b) {
-                    double distance = std::hypot(b.center[0] - node.bounds.center[0], b.center[1] - node.bounds.center[1], b.center[2] - node.bounds.center[2]);
+                    double distance = std::hypot(b.center[0] - node.bounds.center[0], b.center[1] - node.bounds.center[1],
+                                                 b.center[2] - node.bounds.center[2]);
                     node.bounds.radius = std::max(node.bounds.radius, distance + b.radius);
                 };
                 for (std::uint32_t j = 0; j < g.coarse.count; ++j) {

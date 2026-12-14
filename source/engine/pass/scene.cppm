@@ -143,7 +143,8 @@ export namespace deren::engine::pass {
         /// begin one secondary with the instance's attachment inheritance, or report that it could not
         [[nodiscard]] bool begin_segment(deren::promise::rhi::mergeable_command_buffer_ref const& segment) const;
         /// one segment's content: every leaf of that segment through its draw path (the heaps are already bound)
-        void record_segment(deren::promise::rhi::mergeable_command_buffer_ref const& segment, std::span<primitive const* const> leaves) const;
+        void record_segment(deren::promise::rhi::mergeable_command_buffer_ref const& segment,
+                            std::span<primitive const* const> leaves) const;
 
         // called pass_frame, not frame: set_frame()'s frame parameter in scene.cpp would hide a member of that name
         // and MSVC /W4 reports C4458 (an error under /WX).

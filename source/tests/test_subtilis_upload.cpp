@@ -23,8 +23,7 @@ namespace {
     template <class T>
     concept forgeable_generation = requires { T({}, {}, {}, {}, {}); };
     static_assert(!forgeable_generation<sub::uploaded_geometry>);
-    template <class T>
-    auto bytes(std::span<T> data) {
+    template <class T> auto bytes(std::span<T> data) {
         return std::span<std::uint8_t const>{reinterpret_cast<std::uint8_t const*>(data.data()), data.size_bytes()};
     }
     std::shared_ptr<sub::built_geometry const> source(float offset = 0) {
@@ -44,7 +43,8 @@ namespace {
                 }
             }
         }
-        auto built = sub::build({{bytes(std::span(vertices)), 32, static_cast<unsigned>(vertices.size()), bytes(std::span(indices)), 4, 0, static_cast<unsigned>(indices.size()), 0}});
+        auto built = sub::build({{bytes(std::span(vertices)), 32, static_cast<unsigned>(vertices.size()),
+                                  bytes(std::span(indices)), 4, 0, static_cast<unsigned>(indices.size()), 0}});
         if (!built) {
             return {};
         }
@@ -60,13 +60,16 @@ int main() {
         auto edge = sub::maximum_triangle_edge(record, bytes(std::span<std::array<float, 3>>(positions)), indices, 12u);
         CHECK(edge >= 5.0 && edge < 5.00001);
         record.index_count = 4;
-        CHECK(!std::isfinite(sub::maximum_triangle_edge(record, bytes(std::span<std::array<float, 3>>(positions)), indices, 12u)));
+        CHECK(!std::isfinite(
+            sub::maximum_triangle_edge(record, bytes(std::span<std::array<float, 3>>(positions)), indices, 12u)));
         record.index_count = 3;
         indices[2] = 99u;
-        CHECK(!std::isfinite(sub::maximum_triangle_edge(record, bytes(std::span<std::array<float, 3>>(positions)), indices, 12u)));
+        CHECK(!std::isfinite(
+            sub::maximum_triangle_edge(record, bytes(std::span<std::array<float, 3>>(positions)), indices, 12u)));
         indices[2] = 2u;
         positions[1][0] = std::numeric_limits<float>::quiet_NaN();
-        CHECK(!std::isfinite(sub::maximum_triangle_edge(record, bytes(std::span<std::array<float, 3>>(positions)), indices, 12u)));
+        CHECK(!std::isfinite(
+            sub::maximum_triangle_edge(record, bytes(std::span<std::array<float, 3>>(positions)), indices, 12u)));
     }
     auto device = deren::vk_test::probe_make_core({}, rhi::abi_version, true);
     auto original = source();
@@ -116,21 +119,25 @@ int main() {
     CHECK(generation.indices()->size() == original->indices().size_bytes());
     auto vertex_bytes = deren::vk_test::probe_buffer_initial_bytes(*device, *generation.vertices());
     auto index_bytes = deren::vk_test::probe_buffer_initial_bytes(*device, *generation.indices());
-    CHECK(vertex_bytes.size() == original->vertices().size() && std::memcmp(vertex_bytes.data(), original->vertices().data(), vertex_bytes.size()) == 0);
-    CHECK(index_bytes.size() == original->indices().size_bytes() && std::memcmp(index_bytes.data(), original->indices().data(), index_bytes.size()) == 0);
+    CHECK(vertex_bytes.size() == original->vertices().size() &&
+          std::memcmp(vertex_bytes.data(), original->vertices().data(), vertex_bytes.size()) == 0);
+    CHECK(index_bytes.size() == original->indices().size_bytes() &&
+          std::memcmp(index_bytes.data(), original->indices().data(), index_bytes.size()) == 0);
     CHECK(index_bytes.size() > original->lod0_index_count() * 4);
     if (auto const* dag = original->hierarchy_dag(); dag && !dag->groups().empty()) {
         CHECK(dag->groups().size() == generation.cut_group_count());
         CHECK(dag->clusters().size() == generation.cut_cluster_count());
         CHECK(dag->references().size() == generation.cut_reference_count());
-        CHECK(generation.cut_groups() != nullptr && generation.cut_references() != nullptr && generation.cut_clusters() != nullptr);
+        CHECK(generation.cut_groups() != nullptr && generation.cut_references() != nullptr &&
+              generation.cut_clusters() != nullptr);
         auto group_bytes = deren::vk_test::probe_buffer_initial_bytes(*device, *generation.cut_groups());
         auto reference_bytes = deren::vk_test::probe_buffer_initial_bytes(*device, *generation.cut_references());
         auto cluster_bytes = deren::vk_test::probe_buffer_initial_bytes(*device, *generation.cut_clusters());
         CHECK(group_bytes.size() == dag->groups().size() * sizeof(sub::cut_group_record));
         CHECK(reference_bytes.size() == dag->references().size() * sizeof(std::uint32_t));
         CHECK(cluster_bytes.size() == dag->clusters().size() * sizeof(sub::cut_cluster_record));
-        CHECK(reference_bytes.size() == dag->references().size_bytes() && std::memcmp(reference_bytes.data(), dag->references().data(), reference_bytes.size()) == 0);
+        CHECK(reference_bytes.size() == dag->references().size_bytes() &&
+              std::memcmp(reference_bytes.data(), dag->references().data(), reference_bytes.size()) == 0);
         for (std::size_t i = 0; i < dag->groups().size(); ++i) {
             sub::cut_group_record record{};
             std::memcpy(&record, group_bytes.data() + i * sizeof(record), sizeof(record));
@@ -148,8 +155,10 @@ int main() {
             CHECK(record.producer == expected.producer && record.consumer == expected.consumer);
         }
     } else {
-        CHECK(generation.cut_groups() == nullptr && generation.cut_references() == nullptr && generation.cut_clusters() == nullptr);
-        CHECK(generation.cut_group_count() == 0 && generation.cut_reference_count() == 0 && generation.cut_cluster_count() == 0);
+        CHECK(generation.cut_groups() == nullptr && generation.cut_references() == nullptr &&
+              generation.cut_clusters() == nullptr);
+        CHECK(generation.cut_group_count() == 0 && generation.cut_reference_count() == 0 &&
+              generation.cut_cluster_count() == 0);
     }
     auto second_source = source(100);
     auto second = sub::upload_geometry(device, second_source);
@@ -213,8 +222,10 @@ int main() {
             CHECK(created && created->subtilis_geometry);
             if (created) {
                 CHECK(created->draw_index_count == second_source->lod0_index_count());
-                CHECK(created->vertex_count == second_source->vertex_count() && created->vertex_stride == second_source->vertex_stride());
-                CHECK(created->index_type == rhi::index_type::uint32 && created->index_buffer->size() == second_source->indices().size_bytes());
+                CHECK(created->vertex_count == second_source->vertex_count() &&
+                      created->vertex_stride == second_source->vertex_stride());
+                CHECK(created->index_type == rhi::index_type::uint32 &&
+                      created->index_buffer->size() == second_source->indices().size_bytes());
                 CHECK(created->has_bounds && created->local_aabb_min.x == 100);
                 CHECK(created->meshlet_count == second_source->hierarchy().lod0_count());
                 auto access = created->index_buffer.access();
@@ -231,7 +242,8 @@ int main() {
                 raw_info.index_data = {reinterpret_cast<std::uint8_t const*>(raw_indices.data()), sizeof(raw_indices)};
                 raw_info.index_count = 3;
                 auto* raw = runtime.make_primitive("upload_probe", raw_info);
-                CHECK(raw && !raw->subtilis_geometry && raw->index_type == rhi::index_type::uint16 && raw->draw_index_count == 3);
+                CHECK(raw && !raw->subtilis_geometry && raw->index_type == rhi::index_type::uint16 &&
+                      raw->draw_index_count == 3);
                 CHECK(raw && raw->index_buffer->size() == sizeof(raw_indices));
             }
         }

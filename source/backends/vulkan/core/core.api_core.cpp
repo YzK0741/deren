@@ -116,34 +116,46 @@ namespace deren::vulkan {
             pair_of(rhi::image_use::undefined, rhi::image_use::color_attachment, deren::vulkan::color_attachment_transition),
             pair_of(rhi::image_use::undefined, rhi::image_use::depth_attachment, deren::vulkan::depth_attachment_transition),
             pair_of(rhi::image_use::undefined, rhi::image_use::shader_read, deren::vulkan::undefined_to_sampling_transition),
-            pair_of(rhi::image_use::undefined, rhi::image_use::depth_read, deren::vulkan::undefined_to_depth_sampling_transition),
+            pair_of(rhi::image_use::undefined, rhi::image_use::depth_read,
+                    deren::vulkan::undefined_to_depth_sampling_transition),
             pair_of(rhi::image_use::undefined, rhi::image_use::shader_write, deren::vulkan::undefined_to_general_transition),
-            pair_of(rhi::image_use::undefined, rhi::image_use::transfer_destination, deren::vulkan::undefined_to_transfer_dst_transition),
+            pair_of(rhi::image_use::undefined, rhi::image_use::transfer_destination,
+                    deren::vulkan::undefined_to_transfer_dst_transition),
             pair_of(rhi::image_use::undefined, rhi::image_use::present, deren::vulkan::undefined_to_present_transition),
             // ---- hand a written target to its next consumer ----
             pair_of(rhi::image_use::color_attachment, rhi::image_use::shader_read, deren::vulkan::hdr_sampling_transition),
-            pair_of(rhi::image_use::color_attachment, rhi::image_use::transfer_source, deren::vulkan::color_attachment_to_transfer_transition),
+            pair_of(rhi::image_use::color_attachment, rhi::image_use::transfer_source,
+                    deren::vulkan::color_attachment_to_transfer_transition),
             pair_of(rhi::image_use::color_attachment, rhi::image_use::present, deren::vulkan::present_transition),
             // PLAN X4: the host-access role the census said the contract had none of. The probe reads its
             // render back through `image::get_content()`, and this is the pair that says so.
-            pair_of(rhi::image_use::color_attachment, rhi::image_use::host_read, deren::vulkan::color_attachment_to_host_transition),
+            pair_of(rhi::image_use::color_attachment, rhi::image_use::host_read,
+                    deren::vulkan::color_attachment_to_host_transition),
             // THE DEPENDENCY (no layout change, store -> load inside one frame): see the note above
-            pair_of(rhi::image_use::color_attachment, rhi::image_use::color_attachment, deren::vulkan::color_attachment_dependency),
+            pair_of(rhi::image_use::color_attachment, rhi::image_use::color_attachment,
+                    deren::vulkan::color_attachment_dependency),
             // ---- the shader-written family ----
             pair_of(rhi::image_use::shader_write, rhi::image_use::shader_read, deren::vulkan::general_to_sampling_transition),
-            pair_of(rhi::image_use::shader_write, rhi::image_use::transfer_source, deren::vulkan::general_to_transfer_src_transition),
+            pair_of(rhi::image_use::shader_write, rhi::image_use::transfer_source,
+                    deren::vulkan::general_to_transfer_src_transition),
             // a read-modify-write self barrier: the destination needs BOTH access bits, which is why the
             // pair carries its role (`shader_read_write`) instead of one of its halves
             pair_of(rhi::image_use::shader_write, rhi::image_use::shader_read_write, deren::vulkan::compute_storage_transition),
             // ---- the sampled family ----
             pair_of(rhi::image_use::shader_read, rhi::image_use::shader_write, deren::vulkan::sampling_to_general_transition),
-            pair_of(rhi::image_use::shader_read, rhi::image_use::transfer_destination, deren::vulkan::sampling_to_transfer_dst_transition),
-            pair_of(rhi::image_use::shader_read, rhi::image_use::depth_attachment, deren::vulkan::sampling_to_depth_attachment_transition),
-            pair_of(rhi::image_use::depth_attachment, rhi::image_use::shader_read, deren::vulkan::shadow_map_sampling_transition),
+            pair_of(rhi::image_use::shader_read, rhi::image_use::transfer_destination,
+                    deren::vulkan::sampling_to_transfer_dst_transition),
+            pair_of(rhi::image_use::shader_read, rhi::image_use::depth_attachment,
+                    deren::vulkan::sampling_to_depth_attachment_transition),
+            pair_of(rhi::image_use::depth_attachment, rhi::image_use::shader_read,
+                    deren::vulkan::shadow_map_sampling_transition),
             // ---- the transfer family ----
-            pair_of(rhi::image_use::transfer_source, rhi::image_use::color_attachment, deren::vulkan::transfer_to_color_attachment_transition),
-            pair_of(rhi::image_use::transfer_source, rhi::image_use::shader_read, deren::vulkan::transfer_src_to_sampling_transition),
-            pair_of(rhi::image_use::transfer_destination, rhi::image_use::shader_read, deren::vulkan::transfer_dst_to_sampling_transition),
+            pair_of(rhi::image_use::transfer_source, rhi::image_use::color_attachment,
+                    deren::vulkan::transfer_to_color_attachment_transition),
+            pair_of(rhi::image_use::transfer_source, rhi::image_use::shader_read,
+                    deren::vulkan::transfer_src_to_sampling_transition),
+            pair_of(rhi::image_use::transfer_destination, rhi::image_use::shader_read,
+                    deren::vulkan::transfer_dst_to_sampling_transition),
         };
         // ============================================================================================
         // A COUNT ASSERTION MUST COME FROM THE CENSUS, NEVER FROM AN ENUMERATION. This assert said
@@ -185,9 +197,9 @@ namespace deren::vulkan {
             // no layout. The rows that differ (UNDEFINED as `from`, PRESENT_SRC as `to`) override it.
             // The whole image, one mip, one layer: what the screenshot read-back copies, and what
             // the hand-written recipes carry.
-            VkImageMemoryBarrier2 barrier = make_image_memory_barrier_2(
-                0, 0, 0, 0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_NULL_HANDLE,
-                {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1});
+            VkImageMemoryBarrier2 barrier =
+                make_image_memory_barrier_2(0, 0, 0, 0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_NULL_HANDLE,
+                                            {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1});
             for (image_use_pair const& row : image_use_pairs) {
                 if (row.from == from && row.to == to) {
                     barrier.oldLayout = row.old_layout;
@@ -204,10 +216,11 @@ namespace deren::vulkan {
 
         /// Every field of a VkImageMemoryBarrier2, for the shadow gate's equality proofs and its dump
         [[nodiscard]] constexpr bool same_barrier(VkImageMemoryBarrier2 const& a, VkImageMemoryBarrier2 const& b) noexcept {
-            return a.sType == b.sType && a.pNext == b.pNext && a.srcStageMask == b.srcStageMask && a.srcAccessMask == b.srcAccessMask &&
-                   a.dstStageMask == b.dstStageMask && a.dstAccessMask == b.dstAccessMask && a.oldLayout == b.oldLayout && a.newLayout == b.newLayout &&
-                   a.srcQueueFamilyIndex == b.srcQueueFamilyIndex && a.dstQueueFamilyIndex == b.dstQueueFamilyIndex && a.image == b.image &&
-                   a.subresourceRange.aspectMask == b.subresourceRange.aspectMask &&
+            return a.sType == b.sType && a.pNext == b.pNext && a.srcStageMask == b.srcStageMask &&
+                   a.srcAccessMask == b.srcAccessMask && a.dstStageMask == b.dstStageMask &&
+                   a.dstAccessMask == b.dstAccessMask && a.oldLayout == b.oldLayout && a.newLayout == b.newLayout &&
+                   a.srcQueueFamilyIndex == b.srcQueueFamilyIndex && a.dstQueueFamilyIndex == b.dstQueueFamilyIndex &&
+                   a.image == b.image && a.subresourceRange.aspectMask == b.subresourceRange.aspectMask &&
                    a.subresourceRange.baseMipLevel == b.subresourceRange.baseMipLevel &&
                    a.subresourceRange.levelCount == b.subresourceRange.levelCount &&
                    a.subresourceRange.baseArrayLayer == b.subresourceRange.baseArrayLayer &&
@@ -356,7 +369,8 @@ namespace deren::vulkan {
 
         /// Set equality, both directions: the sizes agree (declared below) and no measured pair is absent.
         [[nodiscard]] consteval bool every_expected_pair_is_in_the_table() noexcept {
-            return std::ranges::all_of(expected_pairs_from_census, [](auto row) { return image_use_pair_is_in_table(row.from, row.to); });
+            return std::ranges::all_of(expected_pairs_from_census,
+                                       [](auto row) { return image_use_pair_is_in_table(row.from, row.to); });
         }
         static_assert(every_expected_pair_is_in_the_table(),
                       "every pair the census measured must be a table row - a missing row is a gap, and this "
@@ -365,12 +379,10 @@ namespace deren::vulkan {
         static_assert(image_use_pairs.size() == expected_pairs_from_census.size(),
                       "the table and the census must have the same number of pairs (21)");
 
-        template <std::uint32_t EncodedPair>
-        struct image_use_pair_must_be_in_the_table_or_under_a_rule;
+        template <std::uint32_t EncodedPair> struct image_use_pair_must_be_in_the_table_or_under_a_rule;
         /// The complete case: every combination is accounted for. Empty ON PURPOSE - a member nothing reads
         /// is a `-Wunused-const-variable` error in this build.
-        template <>
-        struct image_use_pair_must_be_in_the_table_or_under_a_rule<100> {};
+        template <> struct image_use_pair_must_be_in_the_table_or_under_a_rule<100> {};
         // THE GATE, and it can FAIL: the alias instantiates a DELIBERATELY INCOMPLETE template carrying the
         // encoded offending pair, so a mutation produces a diagnostic naming it (proven by mutation).
 
@@ -379,16 +391,22 @@ namespace deren::vulkan {
         // same" here means all sixteen fields: stage/access masks, both layouts, queue family indices,
         // the image handle slot and the four subresource fields. A mismatch is a BUILD failure, not a
         // validation message at run time.
-        constexpr VkImageMemoryBarrier2 derived_attachment_to_transfer = barrier_for(rhi::image_use::color_attachment, rhi::image_use::transfer_source);
-        constexpr VkImageMemoryBarrier2 derived_transfer_to_attachment = barrier_for(rhi::image_use::transfer_source, rhi::image_use::color_attachment);
-        static_assert(same_barrier(derived_attachment_to_transfer, deren::vulkan::color_attachment_to_transfer_transition),
-                      "A5: use(color_attachment, transfer_source) must land field-for-field on color_attachment_to_transfer_transition");
-        static_assert(same_barrier(derived_transfer_to_attachment, deren::vulkan::transfer_to_color_attachment_transition),
-                      "A5: use(transfer_source, color_attachment) must land field-for-field on transfer_to_color_attachment_transition");
+        constexpr VkImageMemoryBarrier2 derived_attachment_to_transfer =
+            barrier_for(rhi::image_use::color_attachment, rhi::image_use::transfer_source);
+        constexpr VkImageMemoryBarrier2 derived_transfer_to_attachment =
+            barrier_for(rhi::image_use::transfer_source, rhi::image_use::color_attachment);
+        static_assert(
+            same_barrier(derived_attachment_to_transfer, deren::vulkan::color_attachment_to_transfer_transition),
+            "A5: use(color_attachment, transfer_source) must land field-for-field on color_attachment_to_transfer_transition");
+        static_assert(
+            same_barrier(derived_transfer_to_attachment, deren::vulkan::transfer_to_color_attachment_transition),
+            "A5: use(transfer_source, color_attachment) must land field-for-field on transfer_to_color_attachment_transition");
         // abi 20's two new pairs, proved against the same shipped recipes (the post chain's barriers,
         // the pilot's transitions)
-        constexpr VkImageMemoryBarrier2 derived_undefined_to_attachment = barrier_for(rhi::image_use::undefined, rhi::image_use::color_attachment);
-        constexpr VkImageMemoryBarrier2 derived_attachment_to_sampling = barrier_for(rhi::image_use::color_attachment, rhi::image_use::shader_read);
+        constexpr VkImageMemoryBarrier2 derived_undefined_to_attachment =
+            barrier_for(rhi::image_use::undefined, rhi::image_use::color_attachment);
+        constexpr VkImageMemoryBarrier2 derived_attachment_to_sampling =
+            barrier_for(rhi::image_use::color_attachment, rhi::image_use::shader_read);
         static_assert(same_barrier(derived_undefined_to_attachment, deren::vulkan::color_attachment_transition),
                       "A5: use(undefined, color_attachment) must land field-for-field on color_attachment_transition");
         static_assert(same_barrier(derived_attachment_to_sampling, deren::vulkan::hdr_sampling_transition),
@@ -397,24 +415,19 @@ namespace deren::vulkan {
         /// every field of one barrier on one line, for the shadow gate's run-time dump (A5 asks for
         /// BOTH sides in the log, not just for "equal or not")
         [[nodiscard]] deren::utility::vessel::string barrier_text(VkImageMemoryBarrier2 const& barrier) {
-            return deren::utility::vessel::format("sType={:#x} pNext={:#x} srcStage={:#x} srcAccess={:#x} dstStage={:#x} dstAccess={:#x} oldLayout={:#x} newLayout={:#x} "
-                                                  "srcQFI={:#x} dstQFI={:#x} image={:#x} aspect={:#x} mip={}+{} layer={}+{}",
-                                                  static_cast<std::uint32_t>(barrier.sType),
-                                                  reinterpret_cast<std::uintptr_t>(barrier.pNext),
-                                                  static_cast<std::uint64_t>(barrier.srcStageMask),
-                                                  static_cast<std::uint64_t>(barrier.srcAccessMask),
-                                                  static_cast<std::uint64_t>(barrier.dstStageMask),
-                                                  static_cast<std::uint64_t>(barrier.dstAccessMask),
-                                                  static_cast<std::uint32_t>(barrier.oldLayout),
-                                                  static_cast<std::uint32_t>(barrier.newLayout),
-                                                  static_cast<std::uint32_t>(barrier.srcQueueFamilyIndex),
-                                                  static_cast<std::uint32_t>(barrier.dstQueueFamilyIndex),
-                                                  reinterpret_cast<std::uintptr_t>(barrier.image),
-                                                  static_cast<std::uint32_t>(barrier.subresourceRange.aspectMask),
-                                                  barrier.subresourceRange.baseMipLevel,
-                                                  barrier.subresourceRange.levelCount,
-                                                  barrier.subresourceRange.baseArrayLayer,
-                                                  barrier.subresourceRange.layerCount);
+            return deren::utility::vessel::format(
+                "sType={:#x} pNext={:#x} srcStage={:#x} srcAccess={:#x} dstStage={:#x} dstAccess={:#x} oldLayout={:#x} "
+                "newLayout={:#x} "
+                "srcQFI={:#x} dstQFI={:#x} image={:#x} aspect={:#x} mip={}+{} layer={}+{}",
+                static_cast<std::uint32_t>(barrier.sType), reinterpret_cast<std::uintptr_t>(barrier.pNext),
+                static_cast<std::uint64_t>(barrier.srcStageMask), static_cast<std::uint64_t>(barrier.srcAccessMask),
+                static_cast<std::uint64_t>(barrier.dstStageMask), static_cast<std::uint64_t>(barrier.dstAccessMask),
+                static_cast<std::uint32_t>(barrier.oldLayout), static_cast<std::uint32_t>(barrier.newLayout),
+                static_cast<std::uint32_t>(barrier.srcQueueFamilyIndex),
+                static_cast<std::uint32_t>(barrier.dstQueueFamilyIndex), reinterpret_cast<std::uintptr_t>(barrier.image),
+                static_cast<std::uint32_t>(barrier.subresourceRange.aspectMask), barrier.subresourceRange.baseMipLevel,
+                barrier.subresourceRange.levelCount, barrier.subresourceRange.baseArrayLayer,
+                barrier.subresourceRange.layerCount);
         }
 
     } // namespace
@@ -428,7 +441,8 @@ namespace deren::vulkan {
         /// the contract's format name in this backend's spelling; UNDEFINED means "refuse" (unknown),
         /// and the `depth` ROLE resolves to the device's depth attachment format - which concrete
         /// depth format a device serves is the backend's capability question, not the caller's (§17).
-        [[nodiscard]] VkFormat native_image_format(deren::promise::rhi::image_format const format, VkFormat const depth_format) noexcept {
+        [[nodiscard]] VkFormat native_image_format(deren::promise::rhi::image_format const format,
+                                                   VkFormat const depth_format) noexcept {
             using rhi_image_format = deren::promise::rhi::image_format;
             switch (format) {
             case rhi_image_format::bc5_unorm:
@@ -469,13 +483,15 @@ namespace deren::vulkan {
         }
 
         /// the same ABI guard for `image_view_desc`.
-        [[nodiscard]] deren::promise::rhi::image_view_desc sanitize_image_view_desc(deren::promise::rhi::image_view_desc const& desc) {
+        [[nodiscard]] deren::promise::rhi::image_view_desc
+        sanitize_image_view_desc(deren::promise::rhi::image_view_desc const& desc) {
             using rhi_view_desc = deren::promise::rhi::image_view_desc;
 
             std::uint32_t const declared = desc.struct_size;
             constexpr std::uint32_t known = static_cast<std::uint32_t>(sizeof(rhi_view_desc));
             if (declared != known) {
-                deren::utility::log("core: the RHI image_view_desc is {} B here and {} B in the caller -> only the caller's declared prefix is read",
+                deren::utility::log("core: the RHI image_view_desc is {} B here and {} B in the caller -> only the caller's "
+                                    "declared prefix is read",
                                     known, declared);
             }
 
@@ -550,7 +566,11 @@ namespace deren::vulkan {
         // construction). Until this batch nobody served the ability and the bit was therefore not set -
         // and the engine's heap probes called the device entry point off `core` instead; that is the
         // consumer this bit was waiting for.
-        return rhi::to_bits(rhi::extension_kind::frame_checkpoint) | rhi::to_bits(rhi::extension_kind::command_submission) | rhi::to_bits(rhi::extension_kind::frame_resources) | rhi::to_bits(rhi::extension_kind::scoped_synchronization) | (this->create_options.native_window != nullptr ? rhi::to_bits(rhi::extension_kind::async_presentation) : 0u) | (this->resource.gpu_sorting_available ? rhi::to_bits(rhi::extension_kind::gpu_sorting) : 0u) | rhi::to_bits(rhi::extension_kind::device_address) |
+        return rhi::to_bits(rhi::extension_kind::frame_checkpoint) | rhi::to_bits(rhi::extension_kind::command_submission) |
+               rhi::to_bits(rhi::extension_kind::frame_resources) | rhi::to_bits(rhi::extension_kind::scoped_synchronization) |
+               (this->create_options.native_window != nullptr ? rhi::to_bits(rhi::extension_kind::async_presentation) : 0u) |
+               (this->resource.gpu_sorting_available ? rhi::to_bits(rhi::extension_kind::gpu_sorting) : 0u) |
+               rhi::to_bits(rhi::extension_kind::device_address) |
                (this->resource.heap_view.ready() ? rhi::to_bits(rhi::extension_kind::descriptor_heap) : 0u) |
                // THE DESCRIPTOR SPACE IS SERVABLE EXACTLY WHEN THE HEAP IS: it is the same backend state
                // (the heap's slot pool + the texture-group table), just addressed by positions instead of
@@ -666,7 +686,8 @@ namespace deren::vulkan {
     }
 
     rhi::error core::frame_heap::write_image_native(rhi::heap_image_write_info const& info, bool tracked) const noexcept {
-        rhi::error const checked = rhi::validate_structure(info.header, rhi::structure_type::heap_image_write, sizeof(info), false);
+        rhi::error const checked =
+            rhi::validate_structure(info.header, rhi::structure_type::heap_image_write, sizeof(info), false);
         if (checked != rhi::error::ok) {
             return checked;
         }
@@ -718,13 +739,15 @@ namespace deren::vulkan {
         if (cube) {
             view_type = VK_IMAGE_VIEW_TYPE_CUBE;
         }
-        VkImageViewCreateInfo view = make_image_view_info(image.native_handle, image.resolved_format,
-                                                          view_type,
-                                                          image.declared_format == rhi::image_format::depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT,
-                                                          mips, layers);
+        VkImageViewCreateInfo view = make_image_view_info(
+            image.native_handle, image.resolved_format, view_type,
+            image.declared_format == rhi::image_format::depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, mips,
+            layers);
         view.subresourceRange.baseMipLevel = range.base_mip;
         view.subresourceRange.baseArrayLayer = range.base_layer;
-        return this->parent->resource.descriptor_heaps.write_image(info.offset, view, VK_IMAGE_LAYOUT_GENERAL, type) ? rhi::error::ok : rhi::error::operation_failed;
+        return this->parent->resource.descriptor_heaps.write_image(info.offset, view, VK_IMAGE_LAYOUT_GENERAL, type)
+                   ? rhi::error::ok
+                   : rhi::error::operation_failed;
     }
 
     rhi::error core::frame_heap::write_buffer(rhi::heap_buffer_write_info const& info) noexcept {
@@ -746,7 +769,9 @@ namespace deren::vulkan {
             info.offset > capacity || stride > capacity - info.offset) {
             return rhi::error::invalid_argument;
         }
-        return this->parent->resource.descriptor_heaps.write_buffer(info.offset, info.address, info.size, type) ? rhi::error::ok : rhi::error::operation_failed;
+        return this->parent->resource.descriptor_heaps.write_buffer(info.offset, info.address, info.size, type)
+                   ? rhi::error::ok
+                   : rhi::error::operation_failed;
     }
 
     rhi::error core::frame_heap::bind(rhi::heap_bind_info const& info) const noexcept {
@@ -802,7 +827,8 @@ namespace deren::vulkan {
                 return rhi::error::invalid_argument;
             }
             for (auto const& binding : bound_pipeline->resource_layout) {
-                if (offset < binding.push_byte_offset + 4u && data.size() > binding.push_byte_offset - std::min(offset, binding.push_byte_offset)) {
+                if (offset < binding.push_byte_offset + 4u &&
+                    data.size() > binding.push_byte_offset - std::min(offset, binding.push_byte_offset)) {
                     return rhi::error::invalid_argument;
                 }
             }
@@ -825,8 +851,10 @@ namespace deren::vulkan {
         VkBindHeapInfoEXT resource{}, sampler{};
         this->parent->resource.descriptor_heaps.bind_infos(resource, sampler);
         return {
-            .resource = {resource.heapRange.address, resource.heapRange.size, resource.reservedRangeOffset, resource.reservedRangeSize},
-            .sampler = {sampler.heapRange.address, sampler.heapRange.size, sampler.reservedRangeOffset, sampler.reservedRangeSize},
+            .resource = {resource.heapRange.address, resource.heapRange.size, resource.reservedRangeOffset,
+                         resource.reservedRangeSize},
+            .sampler = {sampler.heapRange.address, sampler.heapRange.size, sampler.reservedRangeOffset,
+                        sampler.reservedRangeSize},
         };
     }
 
@@ -941,20 +969,21 @@ namespace deren::vulkan {
         std::uint32_t const layers = desc.layer_count == 0 ? this->array_layers - desc.base_layer : desc.layer_count;
         std::uint32_t const mips = desc.mip_count == 0 ? this->mip_levels - desc.base_mip : desc.mip_count;
         if (desc.base_layer >= this->array_layers || layers == 0 || desc.base_layer + layers > this->array_layers) {
-            deren::utility::log("rhi: make_view refused: layer range [{} + {}) outside the image's {}", desc.base_layer, layers, this->array_layers);
+            deren::utility::log("rhi: make_view refused: layer range [{} + {}) outside the image's {}", desc.base_layer, layers,
+                                this->array_layers);
             return nullptr;
         }
         if (desc.base_mip >= this->mip_levels || mips == 0 || desc.base_mip + mips > this->mip_levels) {
-            deren::utility::log("rhi: make_view refused: mip range [{} + {}) outside the image's {}", desc.base_mip, mips, this->mip_levels);
+            deren::utility::log("rhi: make_view refused: mip range [{} + {}) outside the image's {}", desc.base_mip, mips,
+                                this->mip_levels);
             return nullptr;
         }
 
         // The role picks the aspect (the format is the image's). The view TYPE follows the image's
         // shape: a cube-compatible six-layer image viewed whole IS the cube view; any other
         // multi-layer image is a 2D array; everything else a plain 2D.
-        VkImageAspectFlags const aspect = this->declared_format == rhi::image_format::depth
-                                              ? VK_IMAGE_ASPECT_DEPTH_BIT
-                                              : VK_IMAGE_ASPECT_COLOR_BIT;
+        VkImageAspectFlags const aspect =
+            this->declared_format == rhi::image_format::depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
         bool const whole_cube = this->cube_compatible && this->array_layers == 6 && desc.base_layer == 0 && layers == 6u;
         // THE RANGE DECIDES THE TYPE, because the shader's sampler must agree with it: a single-layer
         // range is a plain 2D view even on a layered image (the per-cascade shadow layer view samples
@@ -968,8 +997,7 @@ namespace deren::vulkan {
             view_type = VK_IMAGE_VIEW_TYPE_CUBE;
         }
         VkImageViewCreateInfo const base_info = make_image_view_info(this->source ? VK_NULL_HANDLE : this->native_handle,
-                                                                     this->resolved_format,
-                                                                     view_type, aspect, mips, layers);
+                                                                     this->resolved_format, view_type, aspect, mips, layers);
         // make_image_view_info always bases at 0; the contract's desc carries the base explicitly.
         VkImageViewCreateInfo view_info = base_info;
         view_info.subresourceRange.baseMipLevel = desc.base_mip;
@@ -989,7 +1017,8 @@ namespace deren::vulkan {
             return rhi::unique_object<rhi::image_view>{answer.release()};
         }
         VkImageView handle = VK_NULL_HANDLE;
-        if (vkCreateImageView(this->parent->device.logical_device, &view_info, nullptr, &handle) != VK_SUCCESS || handle == VK_NULL_HANDLE) {
+        if (vkCreateImageView(this->parent->device.logical_device, &view_info, nullptr, &handle) != VK_SUCCESS ||
+            handle == VK_NULL_HANDLE) {
             deren::utility::log("rhi: make_view refused: vkCreateImageView failed");
             return nullptr;
         }
@@ -1084,7 +1113,8 @@ namespace deren::vulkan {
             return nullptr;
         }
         std::optional<vk_shader_module> module = ::deren::vulkan::make_shader_module(
-            std::span<std::uint8_t const>(reinterpret_cast<std::uint8_t const*>(desc.compute_code.data()), desc.compute_code.size()),
+            std::span<std::uint8_t const>(reinterpret_cast<std::uint8_t const*>(desc.compute_code.data()),
+                                          desc.compute_code.size()),
             this->device.logical_device);
         if (!module.has_value()) {
             deren::utility::log("rhi: create_pipeline {} refused: vkCreateShaderModule failed", what);
@@ -1156,15 +1186,19 @@ namespace deren::vulkan {
     /// what makes `bind_pipeline` work for it like any other pipeline.
     rhi::pipeline* core::create_ray_tracing_pipeline(rhi::pipeline_desc const& desc, char const* const what) {
         if (desc.ray_tracing_groups.empty()) {
-            deren::utility::log("rhi: create_pipeline {} refused: a ray-tracing pipeline names the groups its shader binding table is built from", what);
+            deren::utility::log("rhi: create_pipeline {} refused: a ray-tracing pipeline names the groups its shader binding "
+                                "table is built from",
+                                what);
             return nullptr;
         }
         // THE ENTRY POINT IS RESOLVED, never linked: the import library exports no extension command, so a
         // direct call would be an undefined symbol rather than a missing feature. A device that announces no
         // ray-tracing pipeline answers null here, which is this path's refusal by name.
-        auto const create_ray_tracing = reinterpret_cast<PFN_vkCreateRayTracingPipelinesKHR>(vkGetDeviceProcAddr(this->device.logical_device, "vkCreateRayTracingPipelinesKHR"));
+        auto const create_ray_tracing = reinterpret_cast<PFN_vkCreateRayTracingPipelinesKHR>(
+            vkGetDeviceProcAddr(this->device.logical_device, "vkCreateRayTracingPipelinesKHR"));
         if (create_ray_tracing == nullptr) {
-            deren::utility::log("rhi: create_pipeline {} refused: the device did not publish vkCreateRayTracingPipelinesKHR", what);
+            deren::utility::log("rhi: create_pipeline {} refused: the device did not publish vkCreateRayTracingPipelinesKHR",
+                                what);
             return nullptr;
         }
         auto const native_stage_kind = [](rhi::shader_stage const stage) -> std::optional<VkShaderStageFlagBits> {
@@ -1188,16 +1222,21 @@ namespace deren::vulkan {
         // Ordinary AS bindings still read the same heap. This avoids ResourceHeapEXT-based AS
         // loads, which lose the device on the NVIDIA driver tested by the native traversal probe.
         // All stage mapping arrays must stay valid until pipeline creation has consumed them.
-        deren::utility::vessel::vector<deren::utility::vessel::vector<VkDescriptorSetAndBindingMappingEXT>> mappings(desc.ray_tracing_stages.size());
-        deren::utility::vessel::vector<VkShaderDescriptorSetAndBindingMappingInfoEXT> mapping_infos(desc.ray_tracing_stages.size());
+        deren::utility::vessel::vector<deren::utility::vessel::vector<VkDescriptorSetAndBindingMappingEXT>> mappings(
+            desc.ray_tracing_stages.size());
+        deren::utility::vessel::vector<VkShaderDescriptorSetAndBindingMappingInfoEXT> mapping_infos(
+            desc.ray_tracing_stages.size());
         for (auto const& binding : desc.acceleration_structure_bindings) {
             auto const capacity = this->resource.descriptor_heaps.resource_size();
-            auto const descriptor_size = this->resource.descriptor_heaps.descriptor_stride(VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR);
-            std::uint64_t const last_offset = binding.array_count == 0 ? 0 : static_cast<std::uint64_t>(binding.array_count - 1) * binding.array_stride;
-            if (!this->resource.descriptor_heaps.ready() || descriptor_size == 0 || binding.array_count == 0 || binding.array_stride < descriptor_size ||
-                binding.byte_offset > capacity || descriptor_size > capacity - binding.byte_offset ||
-                last_offset > capacity - binding.byte_offset - descriptor_size ||
-                binding.byte_offset % descriptor_size != 0 || binding.array_stride % descriptor_size != 0) {
+            auto const descriptor_size =
+                this->resource.descriptor_heaps.descriptor_stride(VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR);
+            std::uint64_t const last_offset =
+                binding.array_count == 0 ? 0 : static_cast<std::uint64_t>(binding.array_count - 1) * binding.array_stride;
+            if (!this->resource.descriptor_heaps.ready() || descriptor_size == 0 || binding.array_count == 0 ||
+                binding.array_stride < descriptor_size || binding.byte_offset > capacity ||
+                descriptor_size > capacity - binding.byte_offset ||
+                last_offset > capacity - binding.byte_offset - descriptor_size || binding.byte_offset % descriptor_size != 0 ||
+                binding.array_stride % descriptor_size != 0) {
                 deren::utility::log("rhi: create_pipeline {} refused: invalid acceleration-structure heap range", what);
                 return nullptr;
             }
@@ -1209,17 +1248,18 @@ namespace deren::vulkan {
                 found_stage = true;
                 for (auto const& prior : mappings[index]) {
                     if (prior.descriptorSet == binding.descriptor_set && prior.firstBinding == binding.binding) {
-                        deren::utility::log("rhi: create_pipeline {} refused: duplicate acceleration-structure shader binding", what);
+                        deren::utility::log("rhi: create_pipeline {} refused: duplicate acceleration-structure shader binding",
+                                            what);
                         return nullptr;
                     }
                 }
                 mappings[index].push_back(make_descriptor_set_and_binding_mapping(
                     binding.descriptor_set, binding.binding, 1, VK_SPIRV_RESOURCE_TYPE_ACCELERATION_STRUCTURE_BIT_EXT,
-                    VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT,
-                    binding.byte_offset, binding.array_stride));
+                    VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT, binding.byte_offset, binding.array_stride));
             }
             if (!found_stage) {
-                deren::utility::log("rhi: create_pipeline {} refused: acceleration-structure binding has no matching stage", what);
+                deren::utility::log("rhi: create_pipeline {} refused: acceleration-structure binding has no matching stage",
+                                    what);
                 return nullptr;
             }
         }
@@ -1235,7 +1275,8 @@ namespace deren::vulkan {
             rhi::ray_tracing_stage const& declared = desc.ray_tracing_stages[index];
             std::optional<VkShaderStageFlagBits> const kind = native_stage_kind(declared.stage);
             if (!kind.has_value()) {
-                deren::utility::log("rhi: create_pipeline {} refused: ray-tracing stage {} is not a ray-tracing entry point", what, index);
+                deren::utility::log("rhi: create_pipeline {} refused: ray-tracing stage {} is not a ray-tracing entry point",
+                                    what, index);
                 return nullptr;
             }
             if (declared.code.empty()) {
@@ -1243,9 +1284,12 @@ namespace deren::vulkan {
                 return nullptr;
             }
             modules[index] = ::deren::vulkan::make_shader_module(
-                std::span<std::uint8_t const>(reinterpret_cast<std::uint8_t const*>(declared.code.data()), declared.code.size()), this->device.logical_device);
+                std::span<std::uint8_t const>(reinterpret_cast<std::uint8_t const*>(declared.code.data()),
+                                              declared.code.size()),
+                this->device.logical_device);
             if (!modules[index].has_value()) {
-                deren::utility::log("rhi: create_pipeline {} refused: vkCreateShaderModule failed for ray-tracing stage {}", what, index);
+                deren::utility::log("rhi: create_pipeline {} refused: vkCreateShaderModule failed for ray-tracing stage {}",
+                                    what, index);
                 return nullptr;
             }
             stages.push_back(VkPipelineShaderStageCreateInfo{
@@ -1264,7 +1308,8 @@ namespace deren::vulkan {
         deren::utility::vessel::vector<VkRayTracingShaderGroupCreateInfoKHR> groups;
         groups.reserve(desc.ray_tracing_groups.size());
         for (rhi::ray_tracing_group const& group : desc.ray_tracing_groups) {
-            bool const hit_group = group.closest_hit != rhi::shader_group_none || group.any_hit != rhi::shader_group_none || group.intersection != rhi::shader_group_none;
+            bool const hit_group = group.closest_hit != rhi::shader_group_none || group.any_hit != rhi::shader_group_none ||
+                                   group.intersection != rhi::shader_group_none;
             VkRayTracingShaderGroupTypeKHR group_type = VK_RAY_TRACING_SHADER_GROUP_TYPE_GENERAL_KHR;
             if (hit_group) {
                 group_type = group.triangles ? VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR
@@ -1305,7 +1350,8 @@ namespace deren::vulkan {
             .basePipelineIndex = -1,
         };
         VkPipeline pipeline = VK_NULL_HANDLE;
-        if (create_ray_tracing(this->device.logical_device, VK_NULL_HANDLE, VK_NULL_HANDLE, 1, &info, nullptr, &pipeline) != VK_SUCCESS) {
+        if (create_ray_tracing(this->device.logical_device, VK_NULL_HANDLE, VK_NULL_HANDLE, 1, &info, nullptr, &pipeline) !=
+            VK_SUCCESS) {
             deren::utility::log("rhi: create_pipeline {} refused: vkCreateRayTracingPipelinesKHR failed", what);
             return nullptr;
         }
@@ -1330,7 +1376,8 @@ namespace deren::vulkan {
         answer->parent = this;
         // ONE POOL PER BUFFER, created and destroyed by the wrapper (handles/handles.cppm): the handle is a
         // self-contained device resource and the recording thread that uses it never shares a pool.
-        answer->buffer = ::deren::vulkan::make_command_buffer(this->device.logical_device, this->device.graphics_queue_family_index, level);
+        answer->buffer =
+            ::deren::vulkan::make_command_buffer(this->device.logical_device, this->device.graphics_queue_family_index, level);
         if (*answer->buffer == VK_NULL_HANDLE) {
             delete answer;
             deren::utility::log("rhi: command buffer allocation failed (level {})", static_cast<int>(level));
@@ -1454,10 +1501,12 @@ namespace deren::vulkan {
         std::uint32_t const declared = declared_info.struct_size;
         rhi::command_buffer_flags usage = rhi::no_command_buffer_flags;
         rhi::structure_header const* next = nullptr;
-        if (covered_by(declared, offsetof(rhi::command_buffer_begin_info, usage), sizeof(rhi::command_buffer_begin_info::usage))) {
+        if (covered_by(declared, offsetof(rhi::command_buffer_begin_info, usage),
+                       sizeof(rhi::command_buffer_begin_info::usage))) {
             usage = declared_info.usage;
         }
-        if (covered_by(declared, offsetof(rhi::command_buffer_begin_info, next), sizeof(rhi::command_buffer_begin_info::next))) {
+        if (covered_by(declared, offsetof(rhi::command_buffer_begin_info, next),
+                       sizeof(rhi::command_buffer_begin_info::next))) {
             next = declared_info.next;
         }
 
@@ -1468,7 +1517,8 @@ namespace deren::vulkan {
         // The contract's colour formats, converted once into the API's spelling (see the note below):
         // eight is this backend's ceiling for inherited attachments, and a larger declaration is refused.
         deren::utility::vessel::array<VkFormat, 8> native_color_formats = {};
-        VkCommandBufferInheritanceRenderingInfo rendering = make_inheritance_rendering_info(false, nullptr, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
+        VkCommandBufferInheritanceRenderingInfo rendering =
+            make_inheritance_rendering_info(false, nullptr, VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT);
         VkCommandBufferInheritanceDescriptorHeapInfoEXT heap_inheritance;
         VkBindHeapInfoEXT resource_bind = {};
         VkBindHeapInfoEXT sampler_bind = {};
@@ -1484,9 +1534,10 @@ namespace deren::vulkan {
                 if (attachment.color_format_count > native_color_formats.size()) {
                     return rhi::error::unsupported;
                 }
-                if ((attachment.color_format_count != 0 && attachment.color_formats == nullptr) ||
-                    attachment.samples == 0 || attachment.samples > 64 || (attachment.samples & (attachment.samples - 1)) != 0 ||
-                    (attachment.depth_format != rhi::image_format::unknown && attachment.depth_format != rhi::image_format::depth)) {
+                if ((attachment.color_format_count != 0 && attachment.color_formats == nullptr) || attachment.samples == 0 ||
+                    attachment.samples > 64 || (attachment.samples & (attachment.samples - 1)) != 0 ||
+                    (attachment.depth_format != rhi::image_format::unknown &&
+                     attachment.depth_format != rhi::image_format::depth)) {
                     return rhi::error::invalid_argument;
                 }
                 for (std::uint32_t index = 0; index < attachment.color_format_count; ++index) {
@@ -1497,13 +1548,15 @@ namespace deren::vulkan {
                     }
                 }
                 rendering.colorAttachmentCount = attachment.color_format_count;
-                rendering.depthAttachmentFormat = native_image_format(attachment.depth_format, this->parent->frame.depth_attachment_format);
+                rendering.depthAttachmentFormat =
+                    native_image_format(attachment.depth_format, this->parent->frame.depth_attachment_format);
                 rendering.rasterizationSamples = static_cast<VkSampleCountFlagBits>(attachment.samples);
                 rendering.viewMask = attachment.view_mask;
             } else {
                 if (!this->refused_chain_logged) {
                     this->refused_chain_logged = true;
-                    deren::utility::log("rhi: begin_recording refused a parameter chain of type {:#x}", static_cast<std::uint32_t>(next->s_type));
+                    deren::utility::log("rhi: begin_recording refused a parameter chain of type {:#x}",
+                                        static_cast<std::uint32_t>(next->s_type));
                 }
                 return rhi::error::unsupported;
             }
@@ -1652,7 +1705,8 @@ namespace deren::vulkan {
             return rhi::error::not_ready; // no frame in flight: the same window `begin_commands()` answers in
         }
         rhi::command_buffer_flags usage = rhi::no_command_buffer_flags;
-        if (covered_by(declared_info.struct_size, offsetof(rhi::command_buffer_begin_info, usage), sizeof(rhi::command_buffer_begin_info::usage))) {
+        if (covered_by(declared_info.struct_size, offsetof(rhi::command_buffer_begin_info, usage),
+                       sizeof(rhi::command_buffer_begin_info::usage))) {
             usage = declared_info.usage;
         }
         VkCommandBufferUsageFlags flags = 0;
@@ -1715,8 +1769,9 @@ namespace deren::vulkan {
         /// THE ONE RECORDING-TIME MERGE (abi 36): validate the whole batch, then record the segments into
         /// `target`'s native buffer in span order. The segments are kept through the target's
         /// `secondary_refs`, which is what leaves their recordings valid for the submission that follows.
-        [[nodiscard]] rhi::error execute_mergeable_batch(core& parent, core::frame_commands& target,
-                                                         std::span<deren::promise::rhi::mergeable_command_buffer_ref const> batch) {
+        [[nodiscard]] rhi::error
+        execute_mergeable_batch(core& parent, core::frame_commands& target,
+                                std::span<deren::promise::rhi::mergeable_command_buffer_ref const> batch) {
             if (auto applied = target.apply_operations(); applied != rhi::error::ok) {
                 return applied;
             }
@@ -1741,10 +1796,12 @@ namespace deren::vulkan {
             deren::utility::vessel::vector<core::mergeable_command_buffer const*> resolved;
             resolved.reserve(batch.size());
             for (auto const& one : batch) {
-                auto const& mergeable = *rhi::do_concrete<core::mergeable_command_buffer>(*one, concrete::mergeable_command_buffer);
+                auto const& mergeable =
+                    *rhi::do_concrete<core::mergeable_command_buffer>(*one, concrete::mergeable_command_buffer);
                 if (mergeable.inner == nullptr || mergeable.inner->kind != rhi::command_buffer_kind::secondary ||
                     !mergeable.inner->executable || mergeable.inner->recording ||
-                    mergeable.inner->pending.load(std::memory_order_acquire) != 0 || *mergeable.inner->buffer == VK_NULL_HANDLE) {
+                    mergeable.inner->pending.load(std::memory_order_acquire) != 0 ||
+                    *mergeable.inner->buffer == VK_NULL_HANDLE) {
                     return rhi::error::not_ready;
                 }
                 for (auto const* const seen : resolved) {
@@ -1830,14 +1887,11 @@ namespace deren::vulkan {
                                 desc.base_layer, layers, desc.base_mip, mips);
             return nullptr;
         }
-        VkImageViewCreateInfo const view_info = make_image_view_info(image,
-                                                                     this->parent->frame.swap_chain_image_format,
-                                                                     VK_IMAGE_VIEW_TYPE_2D,
-                                                                     VK_IMAGE_ASPECT_COLOR_BIT,
-                                                                     mips,
-                                                                     layers);
+        VkImageViewCreateInfo const view_info = make_image_view_info(
+            image, this->parent->frame.swap_chain_image_format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, mips, layers);
         VkImageView handle = VK_NULL_HANDLE;
-        if (vkCreateImageView(this->parent->device.logical_device, &view_info, nullptr, &handle) != VK_SUCCESS || handle == VK_NULL_HANDLE) {
+        if (vkCreateImageView(this->parent->device.logical_device, &view_info, nullptr, &handle) != VK_SUCCESS ||
+            handle == VK_NULL_HANDLE) {
             deren::utility::log("rhi: make_view on the frame image refused: vkCreateImageView failed");
             return nullptr;
         }
@@ -1890,7 +1944,8 @@ namespace deren::vulkan {
         return this->parent->frame.readback_slot_handle;
     }
 
-    rhi::error core::frame_commands::use(rhi::image const& resource, rhi::image_use const from, rhi::image_use const to) noexcept {
+    rhi::error core::frame_commands::use(rhi::image const& resource, rhi::image_use const from,
+                                         rhi::image_use const to) noexcept {
         if (parent) {
             ++parent->operation_requests[2]; // use
         }
@@ -1922,12 +1977,12 @@ namespace deren::vulkan {
             return rhi::error::invalid_argument;
         }
         VkImageMemoryBarrier2 barrier = barrier_for(from, to);
-        if (barrier.srcStageMask == 0 && barrier.srcAccessMask == 0 && barrier.dstStageMask == 0 && barrier.dstAccessMask == 0) {
+        if (barrier.srcStageMask == 0 && barrier.srcAccessMask == 0 && barrier.dstStageMask == 0 &&
+            barrier.dstAccessMask == 0) {
             if (!this->unexpected_use_logged) {
                 this->unexpected_use_logged = true;
                 deren::utility::log("rhi: use({}, {}) is not a transition this backend can spell; nothing was recorded",
-                                    static_cast<std::uint32_t>(from),
-                                    static_cast<std::uint32_t>(to));
+                                    static_cast<std::uint32_t>(from), static_cast<std::uint32_t>(to));
             }
             return rhi::error::unsupported;
         }
@@ -1943,10 +1998,11 @@ namespace deren::vulkan {
         std::uint32_t const pair_bit = (from == rhi::image_use::color_attachment) ? 1u : 2u;
         if ((this->shadow_gate_dumped & pair_bit) == 0) {
             this->shadow_gate_dumped |= pair_bit;
-            VkImageMemoryBarrier2 const& recipe = (from == rhi::image_use::color_attachment) ? deren::vulkan::color_attachment_to_transfer_transition
-                                                                                             : deren::vulkan::transfer_to_color_attachment_transition;
-            deren::utility::log("rhi shadow gate (A5) use({}, {}) image={:#x}", static_cast<std::uint32_t>(from), static_cast<std::uint32_t>(to),
-                                reinterpret_cast<std::uintptr_t>(barrier.image));
+            VkImageMemoryBarrier2 const& recipe = (from == rhi::image_use::color_attachment)
+                                                      ? deren::vulkan::color_attachment_to_transfer_transition
+                                                      : deren::vulkan::transfer_to_color_attachment_transition;
+            deren::utility::log("rhi shadow gate (A5) use({}, {}) image={:#x}", static_cast<std::uint32_t>(from),
+                                static_cast<std::uint32_t>(to), reinterpret_cast<std::uintptr_t>(barrier.image));
             deren::utility::log("rhi shadow gate (A5)   derived: {}", barrier_text(barrier));
             deren::utility::log("rhi shadow gate (A5)   recipe : {}", barrier_text(recipe));
         }
@@ -1956,8 +2012,7 @@ namespace deren::vulkan {
         return rhi::error::ok;
     }
 
-    rhi::error core::frame_commands::copy_image_to_buffer(rhi::buffer& destination,
-                                                          rhi::image const& source,
+    rhi::error core::frame_commands::copy_image_to_buffer(rhi::buffer& destination, rhi::image const& source,
                                                           rhi::image_copy_region const& region) noexcept {
         if (parent) {
             ++parent->operation_requests[3]; // copy_image_to_buffer
@@ -2013,7 +2068,8 @@ namespace deren::vulkan {
             }
             auto const width = std::max(1u, image.width >> region.mip_level);
             auto const height = std::max(1u, image.height >> region.mip_level);
-            if (region.offset_x > width || region.extent.width > width - region.offset_x || region.offset_y > height || region.extent.height > height - region.offset_y) {
+            if (region.offset_x > width || region.extent.width > width - region.offset_x || region.offset_y > height ||
+                region.extent.height > height - region.offset_y) {
                 return rhi::error::invalid_argument;
             }
             std::uint64_t needed = static_cast<std::uint64_t>(region.extent.width) * region.extent.height;
@@ -2073,12 +2129,15 @@ namespace deren::vulkan {
 
         // The copy the screenshot path recorded by hand, field for field (batch-2 spec §3.3 item 2):
         // tightly packed, whole subresource, at the source's CURRENT layout (GENERAL everywhere here).
-        VkBufferImageCopy const copy = make_buffer_image_copy(
-            0, 0, 0,
-            make_image_subresource_layers(VK_IMAGE_ASPECT_COLOR_BIT, region.mip_level, region.base_array_layer, region.array_layer_count),
-            {static_cast<std::int32_t>(region.offset_x), static_cast<std::int32_t>(region.offset_y), static_cast<std::int32_t>(region.offset_z)},
-            {region.extent.width, region.extent.height, region.extent.depth});
-        vkCmdCopyImageToBuffer(command_buffer, self->frame.frame_image_view.handle(), VK_IMAGE_LAYOUT_GENERAL, self->frame.readback_slot_handle, 1, &copy);
+        VkBufferImageCopy const copy =
+            make_buffer_image_copy(0, 0, 0,
+                                   make_image_subresource_layers(VK_IMAGE_ASPECT_COLOR_BIT, region.mip_level,
+                                                                 region.base_array_layer, region.array_layer_count),
+                                   {static_cast<std::int32_t>(region.offset_x), static_cast<std::int32_t>(region.offset_y),
+                                    static_cast<std::int32_t>(region.offset_z)},
+                                   {region.extent.width, region.extent.height, region.extent.depth});
+        vkCmdCopyImageToBuffer(command_buffer, self->frame.frame_image_view.handle(), VK_IMAGE_LAYOUT_GENERAL,
+                               self->frame.readback_slot_handle, 1, &copy);
         return rhi::error::ok;
     }
 
@@ -2096,10 +2155,12 @@ namespace deren::vulkan {
         /// The stage/access pair one buffer role needs. SMALL ON PURPOSE (four real sites): the
         /// shader roles read and write through the shader stages, the transfer roles through the
         /// transfer stage - the same derivation shape `barrier_for` gives the image roles.
-        [[nodiscard]] constexpr bool buffer_masks_for(rhi::buffer_use const use, VkPipelineStageFlags2& stage, VkAccessFlags2& access) noexcept {
+        [[nodiscard]] constexpr bool buffer_masks_for(rhi::buffer_use const use, VkPipelineStageFlags2& stage,
+                                                      VkAccessFlags2& access) noexcept {
             switch (use) {
             case rhi::buffer_use::shader_read:
-                stage = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+                stage = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+                        VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
                 access = VK_ACCESS_2_SHADER_READ_BIT;
                 return true;
             case rhi::buffer_use::shader_write:
@@ -2196,29 +2257,32 @@ namespace deren::vulkan {
         // THE ACCELERATION-STRUCTURE TABLE'S COMPILE-TIME WITNESS (RT stage 1): pinned entry by entry, the same
         // rule the image declaration table's static_asserts follow - a value that changes its masks must change
         // this witness in the same commit.
-        static_assert([] {
-            VkPipelineStageFlags2 stage = 0;
-            VkAccessFlags2 access = 0;
-            return acceleration_structure_masks_for(rhi::acceleration_structure_use::build_write, stage, access) &&
-                   stage == VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR &&
-                   access == VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
-        }(),
-                      "build_write is the AS build stage with the extension's WRITE access");
-        static_assert([] {
-            VkPipelineStageFlags2 stage = 0;
-            VkAccessFlags2 access = 0;
-            return acceleration_structure_masks_for(rhi::acceleration_structure_use::shader_read, stage, access) &&
-                   (stage & VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR) != 0 &&
-                   (stage & VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT) != 0 &&
-                   access == VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR;
-        }(),
-                      "shader_read covers the ray-tracing and compute stages with the extension's READ access");
-        static_assert([] {
-            VkPipelineStageFlags2 stage = 0;
-            VkAccessFlags2 access = 0;
-            return !acceleration_structure_masks_for(rhi::acceleration_structure_use::undefined, stage, access);
-        }(),
-                      "undefined is refused, never silently mapped");
+        static_assert(
+            [] {
+                VkPipelineStageFlags2 stage = 0;
+                VkAccessFlags2 access = 0;
+                return acceleration_structure_masks_for(rhi::acceleration_structure_use::build_write, stage, access) &&
+                       stage == VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR &&
+                       access == VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+            }(),
+            "build_write is the AS build stage with the extension's WRITE access");
+        static_assert(
+            [] {
+                VkPipelineStageFlags2 stage = 0;
+                VkAccessFlags2 access = 0;
+                return acceleration_structure_masks_for(rhi::acceleration_structure_use::shader_read, stage, access) &&
+                       (stage & VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR) != 0 &&
+                       (stage & VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT) != 0 &&
+                       access == VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR;
+            }(),
+            "shader_read covers the ray-tracing and compute stages with the extension's READ access");
+        static_assert(
+            [] {
+                VkPipelineStageFlags2 stage = 0;
+                VkAccessFlags2 access = 0;
+                return !acceleration_structure_masks_for(rhi::acceleration_structure_use::undefined, stage, access);
+            }(),
+            "undefined is refused, never silently mapped");
 
         /// THE STAGE HINT, in one place (abi 21): the recipes name the stage their SHADER side runs at (the
         /// storage-image recipes say COMPUTE_SHADER), and a site whose producer or consumer is another shader
@@ -2227,10 +2291,12 @@ namespace deren::vulkan {
         ///
         /// A SIDE THAT NAMES NO SHADER STAGE IS RETURNED UNTOUCHED, which is what keeps a transfer side of a
         /// pair (a copy's destination, say) exactly as the recipe spelled it.
-        [[nodiscard]] constexpr VkPipelineStageFlags2 with_stage_hint(VkPipelineStageFlags2 const mask, rhi::stage_hint const hint) noexcept {
-            constexpr VkPipelineStageFlags2 shader_stages = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
-                                                            VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT |
-                                                            VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
+        [[nodiscard]] constexpr VkPipelineStageFlags2 with_stage_hint(VkPipelineStageFlags2 const mask,
+                                                                      rhi::stage_hint const hint) noexcept {
+            constexpr VkPipelineStageFlags2 shader_stages =
+                VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
+                VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT |
+                VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
             if (hint == rhi::stage_hint::none || (mask & shader_stages) == 0) {
                 return mask;
             }
@@ -2249,7 +2315,8 @@ namespace deren::vulkan {
 
         /// The subresource range a barrier covers: all-zero means "the whole image", which Vulkan
         /// spells with the REMAINING sentinels.
-        [[nodiscard]] constexpr VkImageSubresourceRange subresource_of(VkImageAspectFlags const aspect, rhi::subresource_range const& range) noexcept {
+        [[nodiscard]] constexpr VkImageSubresourceRange subresource_of(VkImageAspectFlags const aspect,
+                                                                       rhi::subresource_range const& range) noexcept {
             return VkImageSubresourceRange{
                 .aspectMask = aspect,
                 .baseMipLevel = range.base_mip,
@@ -2287,18 +2354,22 @@ namespace deren::vulkan {
         static_assert([] {
             VkPipelineStageFlags2 stage = 0;
             VkAccessFlags2 access = 0;
-            return buffer_masks_for(rhi::buffer_use::transfer_destination, stage, access) && stage == VK_PIPELINE_STAGE_2_TRANSFER_BIT &&
-                   access == VK_ACCESS_2_TRANSFER_WRITE_BIT;
+            return buffer_masks_for(rhi::buffer_use::transfer_destination, stage, access) &&
+                   stage == VK_PIPELINE_STAGE_2_TRANSFER_BIT && access == VK_ACCESS_2_TRANSFER_WRITE_BIT;
         }());
         static_assert([] {
             VkPipelineStageFlags2 stage = 0;
             VkAccessFlags2 access = 0;
             return !buffer_masks_for(rhi::buffer_use::undefined, stage, access); // the undefined role spells nothing
         }());
-        static_assert(subresource_of(VK_IMAGE_ASPECT_COLOR_BIT, rhi::subresource_range{}).levelCount == VK_REMAINING_MIP_LEVELS &&
-                      subresource_of(VK_IMAGE_ASPECT_COLOR_BIT, rhi::subresource_range{}).layerCount == VK_REMAINING_ARRAY_LAYERS);
-        static_assert(subresource_of(VK_IMAGE_ASPECT_COLOR_BIT, rhi::subresource_range{.base_mip = 1, .mip_count = 3}).levelCount == 3);
-        static_assert(aspect_for(VK_FORMAT_D32_SFLOAT) == VK_IMAGE_ASPECT_DEPTH_BIT && aspect_for(VK_FORMAT_R8G8B8A8_UNORM) == VK_IMAGE_ASPECT_COLOR_BIT);
+        static_assert(subresource_of(VK_IMAGE_ASPECT_COLOR_BIT, rhi::subresource_range{}).levelCount ==
+                          VK_REMAINING_MIP_LEVELS &&
+                      subresource_of(VK_IMAGE_ASPECT_COLOR_BIT, rhi::subresource_range{}).layerCount ==
+                          VK_REMAINING_ARRAY_LAYERS);
+        static_assert(
+            subresource_of(VK_IMAGE_ASPECT_COLOR_BIT, rhi::subresource_range{.base_mip = 1, .mip_count = 3}).levelCount == 3);
+        static_assert(aspect_for(VK_FORMAT_D32_SFLOAT) == VK_IMAGE_ASPECT_DEPTH_BIT &&
+                      aspect_for(VK_FORMAT_R8G8B8A8_UNORM) == VK_IMAGE_ASPECT_COLOR_BIT);
     } // namespace
 
     rhi::error core::frame_commands::barrier(rhi::barrier_group const& group) {
@@ -2319,7 +2390,9 @@ namespace deren::vulkan {
         // core itself creates (the same object `use()` accepts by identity) - so the identity check is the
         // second acceptance, with the format the swapchain was created with.
         auto const resolve_image = [&](rhi::image const* const resource, VkImage& native, VkFormat& format) -> rhi::error {
-            if (resource == nullptr || (!rhi::is_concrete(*resource, concrete::image) && !rhi::is_concrete(*resource, concrete::frame_image) && !rhi::is_concrete(*resource, concrete::frame_snapshot))) {
+            if (resource == nullptr ||
+                (!rhi::is_concrete(*resource, concrete::image) && !rhi::is_concrete(*resource, concrete::frame_image) &&
+                 !rhi::is_concrete(*resource, concrete::frame_snapshot))) {
                 return rhi::error::invalid_argument;
             }
             if (static_cast<void const*>(resource) == static_cast<void const*>(&self->frame.frame_image_view)) {
@@ -2355,11 +2428,15 @@ namespace deren::vulkan {
         // THE TWO APPENDED FIELDS ARE READ ONLY AS FAR AS THE CALLER DECLARED (the `struct_size` rule the
         // whole descriptor family lives by): an older caller's bytes decode to "the recipes' stages, no global
         // barrier", which is exactly the behaviour it compiled against.
-        rhi::stage_hint const hint = covered_by(group.struct_size, offsetof(rhi::barrier_group, stage), sizeof(rhi::barrier_group::stage))
-                                         ? group.stage
-                                         : rhi::stage_hint::none;
-        bool const memory_used = covered_by(group.struct_size, offsetof(rhi::barrier_group, has_memory), sizeof(rhi::barrier_group::has_memory)) && group.has_memory;
-        rhi::memory_barrier const memory = memory_used && covered_by(group.struct_size, offsetof(rhi::barrier_group, memory), sizeof(rhi::barrier_group::memory))
+        rhi::stage_hint const hint =
+            covered_by(group.struct_size, offsetof(rhi::barrier_group, stage), sizeof(rhi::barrier_group::stage))
+                ? group.stage
+                : rhi::stage_hint::none;
+        bool const memory_used =
+            covered_by(group.struct_size, offsetof(rhi::barrier_group, has_memory), sizeof(rhi::barrier_group::has_memory)) &&
+            group.has_memory;
+        rhi::memory_barrier const memory = memory_used && covered_by(group.struct_size, offsetof(rhi::barrier_group, memory),
+                                                                     sizeof(rhi::barrier_group::memory))
                                                ? group.memory
                                                : rhi::memory_barrier{};
         std::uint32_t image_count = 0;
@@ -2381,14 +2458,16 @@ namespace deren::vulkan {
             }
             if (registered) {
                 auto const& image = *static_cast<core::image const*>(one.resource);
-                if (image.source && (one.range.base_mip >= image.mip_levels || one.range.base_layer >= image.array_layers ||
-                                     (one.range.mip_count && one.range.mip_count > image.mip_levels - one.range.base_mip) ||
-                                     (one.range.layer_count && one.range.layer_count > image.array_layers - one.range.base_layer))) {
+                if (image.source &&
+                    (one.range.base_mip >= image.mip_levels || one.range.base_layer >= image.array_layers ||
+                     (one.range.mip_count && one.range.mip_count > image.mip_levels - one.range.base_mip) ||
+                     (one.range.layer_count && one.range.layer_count > image.array_layers - one.range.base_layer))) {
                     return rhi::error::invalid_argument;
                 }
             }
             VkImageMemoryBarrier2 barrier = barrier_for(one.from, one.to);
-            if (barrier.srcStageMask == 0 && barrier.srcAccessMask == 0 && barrier.dstStageMask == 0 && barrier.dstAccessMask == 0) {
+            if (barrier.srcStageMask == 0 && barrier.srcAccessMask == 0 && barrier.dstStageMask == 0 &&
+                barrier.dstAccessMask == 0) {
                 return rhi::error::unsupported; // a pair nobody has defined - the same honest answer `use()` gives
             }
             // THE STAGE HINT ON TOP OF THE PAIR (abi 21): the recipes name the stage their shader side runs at,
@@ -2422,13 +2501,14 @@ namespace deren::vulkan {
             VkAccessFlags2 source_access = 0;
             VkPipelineStageFlags2 destination_stage = 0;
             VkAccessFlags2 destination_access = 0;
-            if (!buffer_masks_for(one.from, source_stage, source_access) || !buffer_masks_for(one.to, destination_stage, destination_access)) {
+            if (!buffer_masks_for(one.from, source_stage, source_access) ||
+                !buffer_masks_for(one.to, destination_stage, destination_access)) {
                 return rhi::error::unsupported;
             }
-            buffer_barriers[buffer_count++] = make_buffer_memory_barrier_2(
-                source_stage, source_access, destination_stage, destination_access,
-                concrete->source ? VK_NULL_HANDLE : concrete->native,
-                one.offset, one.size == 0 ? (concrete->size_bytes - one.offset) : one.size);
+            buffer_barriers[buffer_count++] =
+                make_buffer_memory_barrier_2(source_stage, source_access, destination_stage, destination_access,
+                                             concrete->source ? VK_NULL_HANDLE : concrete->native, one.offset,
+                                             one.size == 0 ? (concrete->size_bytes - one.offset) : one.size);
         }
         // THE GLOBAL MEMORY BARRIER OF THE BATCH (abi 21), if the caller declared one: the same role-pair
         // derivation the buffer loop uses, with NO operand - which is the whole reason the field exists. A
@@ -2453,7 +2533,8 @@ namespace deren::vulkan {
         }
         // THE APPENDED SPAN IS READ ONLY AS FAR AS THE CALLER DECLARED (the same `struct_size` rule as the two
         // fields above): an older caller's bytes decode to "no acceleration-structure barriers".
-        if (covered_by(group.struct_size, offsetof(rhi::barrier_group, acceleration_structures), sizeof(rhi::barrier_group::acceleration_structures))) {
+        if (covered_by(group.struct_size, offsetof(rhi::barrier_group, acceleration_structures),
+                       sizeof(rhi::barrier_group::acceleration_structures))) {
             for (rhi::acceleration_structure_barrier const& one : group.acceleration_structures) {
                 if (one.resource == nullptr || !rhi::is_concrete(*one.resource, concrete::acceleration_structure)) {
                     return rhi::error::invalid_argument;
@@ -2515,7 +2596,9 @@ namespace deren::vulkan {
             }
             buffer_barriers[i].buffer = static_cast<core::buffer const*>(group.buffers[i].resource)->native;
         }
-        VkDependencyInfo const dependency = make_dependency_info(image_count, image_barriers.data(), buffer_count, buffer_barriers.data(), memory_count, memory_count != 0 ? memory_barriers.data() : nullptr);
+        VkDependencyInfo const dependency =
+            make_dependency_info(image_count, image_barriers.data(), buffer_count, buffer_barriers.data(), memory_count,
+                                 memory_count != 0 ? memory_barriers.data() : nullptr);
         vkCmdPipelineBarrier2(command_buffer, &dependency);
         return rhi::error::ok;
     }
@@ -2573,11 +2656,14 @@ namespace deren::vulkan {
             if (native_view == VK_NULL_HANDLE) {
                 return rhi::error::invalid_argument;
             }
-            VkAttachmentLoadOp const load_op = one.load == rhi::load_op::clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : one.load == rhi::load_op::dont_care ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
-                                                                                                                                                   : VK_ATTACHMENT_LOAD_OP_LOAD;
-            VkAttachmentStoreOp const store_op = one.store == rhi::store_op::dont_care ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+            VkAttachmentLoadOp const load_op = one.load == rhi::load_op::clear       ? VK_ATTACHMENT_LOAD_OP_CLEAR
+                                               : one.load == rhi::load_op::dont_care ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
+                                                                                     : VK_ATTACHMENT_LOAD_OP_LOAD;
+            VkAttachmentStoreOp const store_op =
+                one.store == rhi::store_op::dont_care ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
             VkClearValue const clear_value = {.color = {{one.clear[0], one.clear[1], one.clear[2], one.clear[3]}}};
-            attachments[color_count] = make_attachment_info(native_view, VK_IMAGE_LAYOUT_GENERAL, load_op, store_op, clear_value);
+            attachments[color_count] =
+                make_attachment_info(native_view, VK_IMAGE_LAYOUT_GENERAL, load_op, store_op, clear_value);
             ++color_count;
         }
         VkRenderingAttachmentInfo depth_attachment = {};
@@ -2587,20 +2673,21 @@ namespace deren::vulkan {
             if (native_view == VK_NULL_HANDLE) {
                 return rhi::error::invalid_argument;
             }
-            VkAttachmentLoadOp const load_op = info.depth.load == rhi::load_op::clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : info.depth.load == rhi::load_op::dont_care ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
-                                                                                                                                                                 : VK_ATTACHMENT_LOAD_OP_LOAD;
-            VkAttachmentStoreOp const store_op = info.depth.store == rhi::store_op::dont_care ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
-            VkClearValue const clear_value = {.depthStencil = {.depth = info.depth.clear_depth, .stencil = info.depth.clear_stencil}};
+            VkAttachmentLoadOp const load_op = info.depth.load == rhi::load_op::clear       ? VK_ATTACHMENT_LOAD_OP_CLEAR
+                                               : info.depth.load == rhi::load_op::dont_care ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
+                                                                                            : VK_ATTACHMENT_LOAD_OP_LOAD;
+            VkAttachmentStoreOp const store_op =
+                info.depth.store == rhi::store_op::dont_care ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+            VkClearValue const clear_value = {
+                .depthStencil = {.depth = info.depth.clear_depth, .stencil = info.depth.clear_stencil}};
             depth_attachment = make_attachment_info(native_view, VK_IMAGE_LAYOUT_GENERAL, load_op, store_op, clear_value);
         }
-        VkRenderingFlags const rendering_flags = info.secondary_contents ? VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT : 0u;
+        VkRenderingFlags const rendering_flags =
+            info.secondary_contents ? VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT : 0u;
         VkRenderingInfo const rendering = make_rendering_info(
             rendering_flags,
             VkRect2D{.offset = {info.area.offset_x, info.area.offset_y}, .extent = {info.area.width, info.area.height}},
-            attachments.data(),
-            color_count,
-            depth_used ? &depth_attachment : nullptr,
-            info.layer_count);
+            attachments.data(), color_count, depth_used ? &depth_attachment : nullptr, info.layer_count);
         vkCmdBeginRendering(command_buffer, &rendering);
         rendering_active = true;
         return rhi::error::ok;
@@ -2659,16 +2746,16 @@ namespace deren::vulkan {
             .srcStageMask = VK_PIPELINE_STAGE_2_HOST_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT,
             .srcAccessMask = VK_ACCESS_2_HOST_WRITE_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT,
             .dstStageMask = VK_PIPELINE_STAGE_2_MICROMAP_BUILD_BIT_EXT,
-            .dstAccessMask = VK_ACCESS_2_MICROMAP_READ_BIT_EXT | VK_ACCESS_2_MICROMAP_WRITE_BIT_EXT | VK_ACCESS_2_SHADER_READ_BIT,
+            .dstAccessMask =
+                VK_ACCESS_2_MICROMAP_READ_BIT_EXT | VK_ACCESS_2_MICROMAP_WRITE_BIT_EXT | VK_ACCESS_2_SHADER_READ_BIT,
         };
         VkDependencyInfo const dependency = make_dependency_info(0, nullptr, 0, nullptr, 1, &barrier);
         vkCmdPipelineBarrier2(command_buffer, &dependency);
 
         VkMicromapBuildInfoEXT const info = make_micromap_build_info(
             VK_MICROMAP_TYPE_OPACITY_MICROMAP_EXT, VK_BUILD_MICROMAP_PREFER_FAST_TRACE_BIT_EXT,
-            VK_BUILD_MICROMAP_MODE_BUILD_EXT, micromap.native, 1, &micromap.usage,
-            micromap.data_address, micromap.triangles_address, micromap.triangle_array_stride,
-            micromap.scratch_address);
+            VK_BUILD_MICROMAP_MODE_BUILD_EXT, micromap.native, 1, &micromap.usage, micromap.data_address,
+            micromap.triangles_address, micromap.triangle_array_stride, micromap.scratch_address);
         self->device.micromap_build(command_buffer, 1u, &info);
         return rhi::error::ok;
     }
@@ -2683,7 +2770,8 @@ namespace deren::vulkan {
         if (this->native != VK_NULL_HANDLE && this->parent != nullptr && this->parent->device.micromap_destroy != nullptr) {
             this->parent->device.micromap_destroy(this->parent->device.logical_device, this->native, nullptr);
         }
-        for (deren::promise::rhi::buffer* const buffer : {this->indices, this->triangles, this->data, this->scratch, this->storage}) {
+        for (deren::promise::rhi::buffer* const buffer :
+             {this->indices, this->triangles, this->data, this->scratch, this->storage}) {
             if (buffer != nullptr) {
                 buffer->release();
             }
@@ -2723,8 +2811,10 @@ namespace deren::vulkan {
         constexpr VkMemoryBarrier2 barrier{
             .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
             .pNext = nullptr,
-            .srcStageMask = VK_PIPELINE_STAGE_2_HOST_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
-            .srcAccessMask = VK_ACCESS_2_HOST_WRITE_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
+            .srcStageMask = VK_PIPELINE_STAGE_2_HOST_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT |
+                            VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+            .srcAccessMask =
+                VK_ACCESS_2_HOST_WRITE_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
             .dstStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
             .dstAccessMask = VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
         };
@@ -2732,12 +2822,13 @@ namespace deren::vulkan {
         vkCmdPipelineBarrier2(command_buffer, &dependency);
 
         VkAccelerationStructureBuildGeometryInfoKHR const build_info = make_acceleration_structure_build_info(
-            structure.top_level ? VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR : VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
-            (structure.top_level ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR : VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR) |
+            structure.top_level ? VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR
+                                : VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
+            (structure.top_level ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR
+                                 : VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR) |
                 (structure.refittable ? VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR : 0u),
             VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR, VK_NULL_HANDLE, structure.native,
-            static_cast<std::uint32_t>(structure.geometries.size()), structure.geometries.data(),
-            structure.scratch_address);
+            static_cast<std::uint32_t>(structure.geometries.size()), structure.geometries.data(), structure.scratch_address);
         if (structure.top_level) {
             structure.ranges.front().primitiveCount = structure.instance_count; // the build reads what the caller last wrote
         }
@@ -2776,8 +2867,10 @@ namespace deren::vulkan {
         constexpr VkMemoryBarrier2 barrier{
             .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
             .pNext = nullptr,
-            .srcStageMask = VK_PIPELINE_STAGE_2_HOST_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
-            .srcAccessMask = VK_ACCESS_2_HOST_WRITE_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
+            .srcStageMask = VK_PIPELINE_STAGE_2_HOST_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT |
+                            VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+            .srcAccessMask =
+                VK_ACCESS_2_HOST_WRITE_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
             .dstStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
             .dstAccessMask = VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
         };
@@ -2785,12 +2878,13 @@ namespace deren::vulkan {
         vkCmdPipelineBarrier2(command_buffer, &dependency);
 
         VkAccelerationStructureBuildGeometryInfoKHR const build_info = make_acceleration_structure_build_info(
-            structure.top_level ? VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR : VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
-            (structure.top_level ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR : VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR) |
+            structure.top_level ? VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR
+                                : VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
+            (structure.top_level ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR
+                                 : VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR) |
                 VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR,
             VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR, structure.native, structure.native,
-            static_cast<std::uint32_t>(structure.geometries.size()), structure.geometries.data(),
-            structure.scratch_address);
+            static_cast<std::uint32_t>(structure.geometries.size()), structure.geometries.data(), structure.scratch_address);
         if (structure.top_level) {
             structure.ranges.front().primitiveCount = structure.instance_count;
         }
@@ -2846,7 +2940,8 @@ namespace deren::vulkan {
             parent->resource.contract_structures.erase(this);
         }
         // THE ORDER IS THE POINT (see the type's note): the structure first, then the memory it lives in.
-        if (this->native != VK_NULL_HANDLE && this->parent != nullptr && this->parent->device.acceleration_structure_destroy != nullptr) {
+        if (this->native != VK_NULL_HANDLE && this->parent != nullptr &&
+            this->parent->device.acceleration_structure_destroy != nullptr) {
             this->parent->device.acceleration_structure_destroy(this->parent->device.logical_device, this->native, nullptr);
         }
         if (this->instances != nullptr) {
@@ -2859,7 +2954,8 @@ namespace deren::vulkan {
             this->storage->release();
         }
     }
-    rhi::error core::frame_commands::draw_indirect(rhi::buffer const& arguments, std::uint64_t offset, std::uint32_t count, std::uint32_t stride) {
+    rhi::error core::frame_commands::draw_indirect(rhi::buffer const& arguments, std::uint64_t offset, std::uint32_t count,
+                                                   std::uint32_t stride) {
         if (parent) {
             ++parent->operation_requests[19]; // draw_indirect
         }
@@ -2893,12 +2989,14 @@ namespace deren::vulkan {
         if (!rendering_active) {
             return rhi::error::invalid_argument;
         }
-        operations.append<rec::operation_kind::draw_indirect>({reinterpret_cast<std::uintptr_t>(&concrete), concrete.identity, offset, count, stride});
+        operations.append<rec::operation_kind::draw_indirect>(
+            {reinterpret_cast<std::uintptr_t>(&concrete), concrete.identity, offset, count, stride});
         ++parent->deferred_requested;
         return rhi::error::ok;
     }
 
-    rhi::error core::frame_commands::draw_mesh_tasks_indirect(rhi::buffer const& argument_buffer, std::uint64_t const offset, std::uint32_t const count, std::uint32_t const stride) {
+    rhi::error core::frame_commands::draw_mesh_tasks_indirect(rhi::buffer const& argument_buffer, std::uint64_t const offset,
+                                                              std::uint32_t const count, std::uint32_t const stride) {
         if (parent) {
             ++parent->operation_requests[20]; // draw_mesh_tasks_indirect
         }
@@ -2944,7 +3042,8 @@ namespace deren::vulkan {
         if (!rendering_active) {
             return rhi::error::invalid_argument;
         }
-        operations.append<rec::operation_kind::mesh_indirect>({reinterpret_cast<std::uintptr_t>(concrete), concrete->identity, offset, count, stride});
+        operations.append<rec::operation_kind::mesh_indirect>(
+            {reinterpret_cast<std::uintptr_t>(concrete), concrete->identity, offset, count, stride});
         ++parent->deferred_requested;
         return rhi::error::ok;
     }
@@ -2967,8 +3066,11 @@ namespace deren::vulkan {
         VkFormat destination_format;
         {
             std::lock_guard const lock(self->resource.contract_images_mutex);
-            if (copy.source == nullptr || copy.destination == nullptr || (!rhi::is_concrete(*copy.source, concrete::image) && !rhi::is_concrete(*copy.source, concrete::frame_image)) ||
-                (!rhi::is_concrete(*copy.destination, concrete::image) && !rhi::is_concrete(*copy.destination, concrete::frame_image)) || !self->resource.contract_images.contains(copy.source) ||
+            if (copy.source == nullptr || copy.destination == nullptr ||
+                (!rhi::is_concrete(*copy.source, concrete::image) && !rhi::is_concrete(*copy.source, concrete::frame_image)) ||
+                (!rhi::is_concrete(*copy.destination, concrete::image) &&
+                 !rhi::is_concrete(*copy.destination, concrete::frame_image)) ||
+                !self->resource.contract_images.contains(copy.source) ||
                 !self->resource.contract_images.contains(copy.destination)) {
                 return rhi::error::invalid_argument;
             }
@@ -2982,26 +3084,30 @@ namespace deren::vulkan {
             destination_native = destination_resource->native_handle;
             destination_format = destination_resource->resolved_format;
         }
-        VkImageSubresourceLayers const source_layers =
-            make_image_subresource_layers(VK_IMAGE_ASPECT_COLOR_BIT, copy.source_region.mip_level, copy.source_region.base_array_layer,
-                                          copy.source_region.array_layer_count == 0 ? VK_REMAINING_ARRAY_LAYERS : copy.source_region.array_layer_count);
-        VkImageSubresourceLayers const destination_layers =
-            make_image_subresource_layers(VK_IMAGE_ASPECT_COLOR_BIT, copy.destination_region.mip_level, copy.destination_region.base_array_layer,
-                                          copy.destination_region.array_layer_count == 0 ? VK_REMAINING_ARRAY_LAYERS : copy.destination_region.array_layer_count);
+        VkImageSubresourceLayers const source_layers = make_image_subresource_layers(
+            VK_IMAGE_ASPECT_COLOR_BIT, copy.source_region.mip_level, copy.source_region.base_array_layer,
+            copy.source_region.array_layer_count == 0 ? VK_REMAINING_ARRAY_LAYERS : copy.source_region.array_layer_count);
+        VkImageSubresourceLayers const destination_layers = make_image_subresource_layers(
+            VK_IMAGE_ASPECT_COLOR_BIT, copy.destination_region.mip_level, copy.destination_region.base_array_layer,
+            copy.destination_region.array_layer_count == 0 ? VK_REMAINING_ARRAY_LAYERS
+                                                           : copy.destination_region.array_layer_count);
         VkImageCopy2 const regions = make_image_copy_2(
-            source_layers, static_cast<std::int32_t>(copy.source_region.offset_x), static_cast<std::int32_t>(copy.source_region.offset_y),
-            static_cast<std::int32_t>(copy.source_region.offset_z), destination_layers, static_cast<std::int32_t>(copy.destination_region.offset_x),
-            static_cast<std::int32_t>(copy.destination_region.offset_y), static_cast<std::int32_t>(copy.destination_region.offset_z),
-            copy.source_region.extent.width, copy.source_region.extent.height, copy.source_region.extent.depth);
+            source_layers, static_cast<std::int32_t>(copy.source_region.offset_x),
+            static_cast<std::int32_t>(copy.source_region.offset_y), static_cast<std::int32_t>(copy.source_region.offset_z),
+            destination_layers, static_cast<std::int32_t>(copy.destination_region.offset_x),
+            static_cast<std::int32_t>(copy.destination_region.offset_y),
+            static_cast<std::int32_t>(copy.destination_region.offset_z), copy.source_region.extent.width,
+            copy.source_region.extent.height, copy.source_region.extent.depth);
         (void)source_format; // both sides live in GENERAL; the aspects are colour (the copy sites' shape)
         (void)destination_format;
-        VkCopyImageInfo2 const copy_info = make_copy_image_info_2(source_native, VK_IMAGE_LAYOUT_GENERAL, destination_native, VK_IMAGE_LAYOUT_GENERAL, 1, &regions);
+        VkCopyImageInfo2 const copy_info = make_copy_image_info_2(source_native, VK_IMAGE_LAYOUT_GENERAL, destination_native,
+                                                                  VK_IMAGE_LAYOUT_GENERAL, 1, &regions);
         vkCmdCopyImage2(command_buffer, &copy_info);
         return rhi::error::ok;
     }
 
-    rhi::error core::frame_commands::copy_buffer(rhi::buffer& destination, rhi::buffer const& source, std::uint64_t const size, std::uint64_t const source_offset,
-                                                 std::uint64_t const destination_offset) {
+    rhi::error core::frame_commands::copy_buffer(rhi::buffer& destination, rhi::buffer const& source, std::uint64_t const size,
+                                                 std::uint64_t const source_offset, std::uint64_t const destination_offset) {
         if (parent) {
             ++parent->operation_requests[27]; // copy_buffer
         }
@@ -3022,16 +3128,20 @@ namespace deren::vulkan {
         }
         // ABI 53: reject an empty copy or an overrun instead of handing it to vkCmdCopyBuffer2.
         if (size == 0u || source_offset > source_resource->size_bytes || size > source_resource->size_bytes - source_offset ||
-            destination_offset > destination_resource->size_bytes || size > destination_resource->size_bytes - destination_offset) {
+            destination_offset > destination_resource->size_bytes ||
+            size > destination_resource->size_bytes - destination_offset) {
             return rhi::error::invalid_argument;
         }
         VkBufferCopy2 const regions = make_buffer_copy_2(source_offset, destination_offset, size);
-        VkCopyBufferInfo2 const copy_info = make_copy_buffer_info_2(source_resource->native, destination_resource->native, 1, &regions);
+        VkCopyBufferInfo2 const copy_info =
+            make_copy_buffer_info_2(source_resource->native, destination_resource->native, 1, &regions);
         vkCmdCopyBuffer2(command_buffer, &copy_info);
         return rhi::error::ok;
     }
 
-    rhi::error core::frame_commands::clear_color_image(rhi::image const& target, deren::utility::vessel::array<float, 4> const& color, rhi::subresource_range const& range) {
+    rhi::error core::frame_commands::clear_color_image(rhi::image const& target,
+                                                       deren::utility::vessel::array<float, 4> const& color,
+                                                       rhi::subresource_range const& range) {
         if (parent) {
             ++parent->operation_requests[28]; // clear_color_image
         }
@@ -3062,7 +3172,8 @@ namespace deren::vulkan {
 
     // ---- tier-2: device_address --------------------------------------------------------------------
 
-    std::uint64_t core::buffer_address_view::buffer_address(rhi::buffer const& resource, std::uint64_t const offset) const noexcept {
+    std::uint64_t core::buffer_address_view::buffer_address(rhi::buffer const& resource,
+                                                            std::uint64_t const offset) const noexcept {
         // THE PRECONDITION IS THE CONTRACT'S RULE, STATED RATHER THAN GUESSED AT: a caller may only
         // ask about a buffer THIS backend handed out (rhi.api_core.cppm says the same about every handle
         // it gives back). `frame_commands::use()` can afford a stricter check because its views are
@@ -3078,10 +3189,13 @@ namespace deren::vulkan {
             // and 0 is the contract's spelling of "none" - the module's guard, not a failure.
             return 0ull;
         }
-        VkBufferDeviceAddressInfo const query = {.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, .pNext = nullptr, .buffer = concrete->native};
-        std::uint64_t const address = static_cast<std::uint64_t>(vkGetBufferDeviceAddress(this->parent->device.logical_device, &query));
+        VkBufferDeviceAddressInfo const query = {
+            .sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, .pNext = nullptr, .buffer = concrete->native};
+        std::uint64_t const address =
+            static_cast<std::uint64_t>(vkGetBufferDeviceAddress(this->parent->device.logical_device, &query));
         if (address == 0u) {
-            deren::utility::log("rhi: buffer_address() answered 0 for native {:#x} (usage flags {:#x}) - the address is only defined when the device enabled "
+            deren::utility::log("rhi: buffer_address() answered 0 for native {:#x} (usage flags {:#x}) - the address is only "
+                                "defined when the device enabled "
                                 "bufferDeviceAddress, which is what the flag promised",
                                 reinterpret_cast<std::uintptr_t>(concrete->native), concrete->declared_flags);
         }
@@ -3099,7 +3213,8 @@ namespace deren::vulkan {
     //     is submitted or the slot advances - outside a frame it names nothing, which is the truthful answer.
 
     rhi::error core::frame_shader_group_access::read(rhi::pipeline const& resource, std::uint32_t const first_group,
-                                                     std::uint32_t const group_count, std::span<std::uint8_t> const out) const noexcept {
+                                                     std::uint32_t const group_count,
+                                                     std::span<std::uint8_t> const out) const noexcept {
         if (this->parent == nullptr || !this->parent->device.ray_tracing_pipeline_available) {
             return rhi::error::unsupported;
         }
@@ -3109,12 +3224,15 @@ namespace deren::vulkan {
             return rhi::error::invalid_argument;
         }
         auto const& concrete = static_cast<core::pipeline const&>(resource);
-        std::uint64_t const required = static_cast<std::uint64_t>(group_count) * self.device.ray_tracing_pipeline_properties.shaderGroupHandleSize;
+        std::uint64_t const required =
+            static_cast<std::uint64_t>(group_count) * self.device.ray_tracing_pipeline_properties.shaderGroupHandleSize;
         if (concrete.bind_point != VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR || group_count == 0 ||
-            first_group >= concrete.group_count || group_count > concrete.group_count - first_group || required == 0 || required > out.size()) {
+            first_group >= concrete.group_count || group_count > concrete.group_count - first_group || required == 0 ||
+            required > out.size()) {
             return rhi::error::invalid_argument;
         }
-        auto const query = reinterpret_cast<PFN_vkGetRayTracingShaderGroupHandlesKHR>(vkGetDeviceProcAddr(self.device.logical_device, "vkGetRayTracingShaderGroupHandlesKHR"));
+        auto const query = reinterpret_cast<PFN_vkGetRayTracingShaderGroupHandlesKHR>(
+            vkGetDeviceProcAddr(self.device.logical_device, "vkGetRayTracingShaderGroupHandlesKHR"));
         if (query == nullptr) {
             return rhi::error::unsupported;
         }
@@ -3130,7 +3248,8 @@ namespace deren::vulkan {
     // command and no submission - so both build the same `VkImageToMemoryCopy` through this helper. A
     // device fact (`host_image_copy_available`) gates both, which is what keeps them from disagreeing.
     namespace {
-        [[nodiscard]] rhi::error host_copy_image_out(core const& self, VkImage const source, std::span<std::byte> const destination,
+        [[nodiscard]] rhi::error host_copy_image_out(core const& self, VkImage const source,
+                                                     std::span<std::byte> const destination,
                                                      rhi::image_copy_region const& region) noexcept {
             if (!self.device.host_image_copy_available || source == VK_NULL_HANDLE) {
                 return rhi::error::unsupported;
@@ -3148,15 +3267,17 @@ namespace deren::vulkan {
             // backend cannot repair.
             VkImageToMemoryCopy const memory_copy = make_image_to_memory_copy(
                 destination.data(),
-                make_image_subresource_layers(VK_IMAGE_ASPECT_COLOR_BIT, region.mip_level, region.base_array_layer, region.array_layer_count),
-                {static_cast<std::int32_t>(region.offset_x), static_cast<std::int32_t>(region.offset_y), static_cast<std::int32_t>(region.offset_z)},
+                make_image_subresource_layers(VK_IMAGE_ASPECT_COLOR_BIT, region.mip_level, region.base_array_layer,
+                                              region.array_layer_count),
+                {static_cast<std::int32_t>(region.offset_x), static_cast<std::int32_t>(region.offset_y),
+                 static_cast<std::int32_t>(region.offset_z)},
                 {region.extent.width, region.extent.height, region.extent.depth});
             // GENERAL, AND THAT IS THIS RENDERER'S CONVENTION rather than a choice made here: every image
             // it creates is kept in GENERAL (the heap-native shaders index the grid directly), and the
             // device's host-copy source layouts list GENERAL among what it can read from - which is exactly
             // what `host_image_copy_available` verifies at startup.
-            VkCopyImageToMemoryInfo const copy_info = make_copy_image_to_memory_info(
-                source, VK_IMAGE_LAYOUT_GENERAL, 1, &memory_copy);
+            VkCopyImageToMemoryInfo const copy_info =
+                make_copy_image_to_memory_info(source, VK_IMAGE_LAYOUT_GENERAL, 1, &memory_copy);
             return generic_error(self.device.copy_image_to_memory(self.device.logical_device, &copy_info));
         }
     } // namespace
@@ -3208,7 +3329,9 @@ namespace deren::vulkan {
     }
 
     std::uint64_t core::frame_device_capabilities::acceleration_structure_scratch_alignment() const noexcept {
-        return this->parent == nullptr ? 0u : this->parent->device.acceleration_structure_properties.minAccelerationStructureScratchOffsetAlignment;
+        return this->parent == nullptr
+                   ? 0u
+                   : this->parent->device.acceleration_structure_properties.minAccelerationStructureScratchOffsetAlignment;
     }
 
     std::uint64_t core::frame_device_capabilities::max_acceleration_structure_instances() const noexcept {
@@ -3261,16 +3384,16 @@ namespace deren::vulkan {
         rhi::image_extent const whole{this->width, this->height, 1u};
         bool const whole_image = region.extent.width == 0u || region.extent.height == 0u;
         rhi::image_extent const extent = whole_image ? whole : region.extent;
-        rhi::image_copy_region const asked = whole_image
-                                                 ? rhi::image_copy_region{.extent = whole, .array_layer_count = this->array_layers}
-                                                 : region;
+        rhi::image_copy_region const asked =
+            whole_image ? rhi::image_copy_region{.extent = whole, .array_layer_count = this->array_layers} : region;
         std::uint32_t const bpp = rhi::bytes_per_pixel(this->declared_format);
         if (bpp == 0u) {
             // A format with no host spelling here (a depth ROLE, `unknown`): the caller would not be able to
             // unpack what it received, so the honest answer is the refusal.
             return std::unexpected(rhi::error::unsupported);
         }
-        std::size_t const texels = static_cast<std::size_t>(extent.width) * extent.height * extent.depth * asked.array_layer_count;
+        std::size_t const texels =
+            static_cast<std::size_t>(extent.width) * extent.height * extent.depth * asked.array_layer_count;
         rhi::image_content content{};
         content.extent = extent;
         content.bytes_per_pixel = bpp;
@@ -3295,7 +3418,8 @@ namespace deren::vulkan {
     // refusal is a MEASURED property of the surface, not a gap in this backend. A caller that wants pixels on
     // such a surface reads an image this backend created (`image_flag::host_transfer`), which is what the
     // probes do.
-    std::expected<rhi::image_content, rhi::error> core::frame_image_slot::get_content(rhi::image_copy_region const& region) const {
+    std::expected<rhi::image_content, rhi::error>
+    core::frame_image_slot::get_content(rhi::image_copy_region const& region) const {
         static_cast<void>(region);
         if (this->parent == nullptr) {
             return std::unexpected(rhi::error::invalid_argument);

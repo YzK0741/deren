@@ -63,7 +63,7 @@ namespace deren::utility::diagnostics {
         }
         auto executable = options.executable.empty() ? std::string_view(native::default_symbolizer()) : options.executable;
         bool disabled = executable.empty() || executable == "off";
-        bool invalid = executable.find('\0') != std::string_view::npos || executable.size() >= 2048;
+        bool invalid = executable.contains('\0') || executable.size() >= 2048;
         vessel::string tool(executable);
         auto timeout = std::min(options.timeout_ms, std::uint32_t{10000});
         auto deadline = native::monotonic_ms() + timeout;
@@ -86,8 +86,8 @@ namespace deren::utility::diagnostics {
                 }
                 offsets[j - i] = next.offset;
                 // Always keep raw evidence, including when symbols are missing or a child fails.
-                result.text += vessel::format("frame pc=0x{:x} base=0x{:x} rva=0x{:x} module={}\n",
-                                              trace.addresses[j], next.base, trace.addresses[j] - next.base, next.module);
+                result.text += vessel::format("frame pc=0x{:x} base=0x{:x} rva=0x{:x} module={}\n", trace.addresses[j],
+                                              next.base, trace.addresses[j] - next.base, next.module);
             }
             auto status = symbolizer_status::ok;
             auto now = native::monotonic_ms();
@@ -101,8 +101,9 @@ namespace deren::utility::diagnostics {
                 status = symbolizer_status::timeout;
             } else {
                 std::size_t written = 0;
-                auto raw_status = native::symbolize_group(tool.c_str(), frame.module, offsets, j - i, options.inlines,
-                                                          output.data(), remaining_output, written, static_cast<std::uint32_t>(deadline - now));
+                auto raw_status =
+                    native::symbolize_group(tool.c_str(), frame.module, offsets, j - i, options.inlines, output.data(),
+                                            remaining_output, written, static_cast<std::uint32_t>(deadline - now));
                 switch (raw_status) {
                 case native::process_status::ok:
                     break;

@@ -43,7 +43,8 @@ export namespace deren::engine::gaussian_splatting {
     };
     static_assert(sizeof(gpu_instance_range) == 16);
     static_assert(sizeof(gpu_prepare_parameters) == 176 && offsetof(gpu_prepare_parameters, forward) == 112 &&
-                  offsetof(gpu_prepare_parameters, ranges_address) == 128 && offsetof(gpu_prepare_parameters, candidate_count) == 168);
+                  offsetof(gpu_prepare_parameters, ranges_address) == 128 &&
+                  offsetof(gpu_prepare_parameters, candidate_count) == 168);
     class gpu_frame : public std::enable_shared_from_this<gpu_frame> {
     public:
         gpu_frame(gpu_frame const&) = delete ("gpu_frame is non-copyable: pass it by reference or construct a new instance");
@@ -73,24 +74,31 @@ export namespace deren::engine::gaussian_splatting {
         [[nodiscard]] deren::promise::rhi::buffer* values_buffer() const noexcept {
             return buffers[values].get();
         }
-        [[nodiscard]] deren::promise::rhi::error record_preparation(deren::promise::rhi::command_buffer&, gpu_prepare_pipelines const&, deren::engine::pass::resolved_io::push_endpoint const&, gpu_frame_timing const& = {}) const;
+        [[nodiscard]] deren::promise::rhi::error record_preparation(deren::promise::rhi::command_buffer&,
+                                                                    gpu_prepare_pipelines const&,
+                                                                    deren::engine::pass::resolved_io::push_endpoint const&,
+                                                                    gpu_frame_timing const& = {}) const;
         /// Call only after the submitted frame using this slot has completed.
         [[nodiscard]] gpu_frame_stats completed_stats(std::uint64_t frame_id) const noexcept;
 
     private:
         gpu_frame() = default;
-        friend std::expected<std::shared_ptr<gpu_frame>, foundation_error> prepare_gpu_frame(deren::promise::rhi::api_core&, std::span<raster_instance const>, raster_camera const&, foundation_limits const&, gpu_frame*, deren::promise::rhi::shared_object<deren::promise::rhi::api_core>);
-        enum buffer_index : std::size_t { instances,
-                                          ranges,
-                                          keys,
-                                          values,
-                                          references,
-                                          scratch,
-                                          status,
-                                          draw,
-                                          parameters,
-                                          projected,
-                                          buffer_count,
+        friend std::expected<std::shared_ptr<gpu_frame>, foundation_error>
+        prepare_gpu_frame(deren::promise::rhi::api_core&, std::span<raster_instance const>, raster_camera const&,
+                          foundation_limits const&, gpu_frame*,
+                          deren::promise::rhi::shared_object<deren::promise::rhi::api_core>);
+        enum buffer_index : std::size_t {
+            instances,
+            ranges,
+            keys,
+            values,
+            references,
+            scratch,
+            status,
+            draw,
+            parameters,
+            projected,
+            buffer_count,
         };
         deren::promise::rhi::api_core* parent = nullptr;
         raster_push push;
@@ -105,8 +113,11 @@ export namespace deren::engine::gaussian_splatting {
         deren::utility::vessel::array<render_resource::instances::view<deren::promise::rhi::buffer>, buffer_count> buffers;
     };
     /// reuse must be a completed slot obtained from this factory on the same core.
-    /// A caller that supplies no shared device handle must guarantee the core outlives the frame; production passes provide one.
-    /// An allocated frame created that way cannot gain a shared device handle through reuse; create a fresh frame instead.
+    /// A caller that supplies no shared device handle must guarantee the core outlives the frame; production passes provide
+    /// one. An allocated frame created that way cannot gain a shared device handle through reuse; create a fresh frame instead.
     // NOLINTNEXTLINE(readability-trailing-comma): Clang 23 mislocates commas around empty module default arguments.
-    [[nodiscard]] std::expected<std::shared_ptr<gpu_frame>, foundation_error> prepare_gpu_frame(deren::promise::rhi::api_core&, std::span<raster_instance const>, raster_camera const&, foundation_limits const& = {}, gpu_frame* = nullptr, deren::promise::rhi::shared_object<deren::promise::rhi::api_core> = {});
+    [[nodiscard]] std::expected<std::shared_ptr<gpu_frame>, foundation_error>
+    prepare_gpu_frame(deren::promise::rhi::api_core&, std::span<raster_instance const>, raster_camera const&,
+                      foundation_limits const& = {}, gpu_frame* = nullptr,
+                      deren::promise::rhi::shared_object<deren::promise::rhi::api_core> = {});
 } // namespace deren::engine::gaussian_splatting

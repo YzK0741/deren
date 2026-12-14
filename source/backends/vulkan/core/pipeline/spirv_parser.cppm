@@ -66,13 +66,10 @@ namespace deren::vulkan::pipeline {
      * @param stage the shader stage to parse
      * @return shader_stage_interface on success, error message on failure
      */
-    export std::expected<shader_stage_interface, std::string_view> parse_shader_stage_interface(
-        std::span<uint8_t const> spirv_code,
-        VkShaderStageFlagBits stage);
+    export std::expected<shader_stage_interface, std::string_view>
+    parse_shader_stage_interface(std::span<uint8_t const> spirv_code, VkShaderStageFlagBits stage);
 
-    bool validate_interface_match(
-        shader_stage_interface const& producer,
-        shader_stage_interface const& consumer);
+    bool validate_interface_match(shader_stage_interface const& producer, shader_stage_interface const& consumer);
 
     /**
      * @ingroup vulkan_spirv_parser
@@ -82,9 +79,7 @@ namespace deren::vulkan::pipeline {
      * @return vector of descriptor set layout data on success, error message on failure
      */
     export std::expected<deren::utility::vessel::vector<descriptor_set_layout_data>, std::string_view>
-    parse_descriptor_set_layouts(
-        std::span<uint8_t const> spirv_code,
-        VkShaderStageFlagBits shader_stage);
+    parse_descriptor_set_layouts(std::span<uint8_t const> spirv_code, VkShaderStageFlagBits shader_stage);
 
     /**
      * @ingroup vulkan_spirv_parser
@@ -113,8 +108,8 @@ namespace deren::vulkan::pipeline {
      * @param spirv_code the SPIR-V binary code
      * @return push_constant_layout on success, error message on failure
      */
-    export std::expected<deren::vulkan::pipeline::push_constant_layout, std::string_view> parse_push_constant_layout(
-        std::span<uint8_t const> spirv_code);
+    export std::expected<deren::vulkan::pipeline::push_constant_layout, std::string_view>
+    parse_push_constant_layout(std::span<uint8_t const> spirv_code);
 } // namespace deren::vulkan::pipeline
 
 namespace {
@@ -129,13 +124,13 @@ namespace {
     }
 
     void sort_interface_variables(deren::utility::vessel::vector<deren::vulkan::pipeline::interface_variable_info>& vars) {
-        std::ranges::sort(vars,
-                          [](deren::vulkan::pipeline::interface_variable_info const& a, deren::vulkan::pipeline::interface_variable_info const& b) {
-                              if (a.location != b.location) {
-                                  return a.location < b.location;
-                              }
-                              return a.component < b.component;
-                          });
+        std::ranges::sort(vars, [](deren::vulkan::pipeline::interface_variable_info const& a,
+                                   deren::vulkan::pipeline::interface_variable_info const& b) {
+            if (a.location != b.location) {
+                return a.location < b.location;
+            }
+            return a.component < b.component;
+        });
     }
 } // namespace
 
@@ -314,9 +309,8 @@ uint32_t deren::vulkan::pipeline::format_size(VkFormat const format) {
 }
 
 std::expected<deren::vulkan::pipeline::shader_stage_interface, std::string_view>
-deren::vulkan::pipeline::parse_shader_stage_interface(
-    std::span<uint8_t const> const spirv_code,
-    VkShaderStageFlagBits const stage) {
+deren::vulkan::pipeline::parse_shader_stage_interface(std::span<uint8_t const> const spirv_code,
+                                                      VkShaderStageFlagBits const stage) {
     using fail = std::unexpected<std::string_view>;
 
     shader_stage_interface out_interface;
@@ -325,10 +319,7 @@ deren::vulkan::pipeline::parse_shader_stage_interface(
     out_interface.outputs.clear();
 
     SpvReflectShaderModule module = {};
-    SpvReflectResult result = spvReflectCreateShaderModule(
-        spirv_code.size(),
-        spirv_code.data(),
-        &module);
+    SpvReflectResult result = spvReflectCreateShaderModule(spirv_code.size(), spirv_code.data(), &module);
     if (result != SPV_REFLECT_RESULT_SUCCESS) {
         return fail("spv reflect failed");
     }
@@ -370,9 +361,8 @@ deren::vulkan::pipeline::parse_shader_stage_interface(
     return out_interface;
 }
 
-bool deren::vulkan::pipeline::validate_interface_match(
-    shader_stage_interface const& producer,
-    shader_stage_interface const& consumer) {
+bool deren::vulkan::pipeline::validate_interface_match(shader_stage_interface const& producer,
+                                                       shader_stage_interface const& consumer) {
     // Get the non-builtin outputs and inputs
     deren::utility::vessel::vector<interface_variable_info const*> producer_outputs;
     deren::utility::vessel::vector<interface_variable_info const*> consumer_inputs;
@@ -417,9 +407,8 @@ bool deren::vulkan::pipeline::validate_interface_match(
 }
 
 std::expected<deren::utility::vessel::vector<deren::vulkan::pipeline::descriptor_set_layout_data>, std::string_view>
-deren::vulkan::pipeline::parse_descriptor_set_layouts(
-    std::span<uint8_t const> const spirv_code,
-    VkShaderStageFlagBits const shader_stage) {
+deren::vulkan::pipeline::parse_descriptor_set_layouts(std::span<uint8_t const> const spirv_code,
+                                                      VkShaderStageFlagBits const shader_stage) {
 
     using fail = std::unexpected<std::string_view>;
 
@@ -427,10 +416,7 @@ deren::vulkan::pipeline::parse_descriptor_set_layouts(
 
     // 1. Create and load the shader module
     SpvReflectShaderModule module = {};
-    SpvReflectResult result = spvReflectCreateShaderModule(
-        spirv_code.size(),
-        spirv_code.data(),
-        &module);
+    SpvReflectResult result = spvReflectCreateShaderModule(spirv_code.size(), spirv_code.data(), &module);
     if (result != SPV_REFLECT_RESULT_SUCCESS) {
         return fail("spv reflect failed"); // load failed, return empty
     }
@@ -488,18 +474,15 @@ deren::vulkan::pipeline::parse_descriptor_set_layouts(
     return set_layouts;
 }
 
-std::expected<deren::vulkan::pipeline::push_constant_layout, std::string_view> deren::vulkan::pipeline::parse_push_constant_layout(
-    std::span<uint8_t const> spirv_code) {
+std::expected<deren::vulkan::pipeline::push_constant_layout, std::string_view>
+deren::vulkan::pipeline::parse_push_constant_layout(std::span<uint8_t const> spirv_code) {
 
     using fail = std::unexpected<std::string_view>;
     push_constant_layout out_layout;
     out_layout.constants.clear();
 
     SpvReflectShaderModule module = {};
-    SpvReflectResult result = spvReflectCreateShaderModule(
-        spirv_code.size(),
-        spirv_code.data(),
-        &module);
+    SpvReflectResult result = spvReflectCreateShaderModule(spirv_code.size(), spirv_code.data(), &module);
     if (result != SPV_REFLECT_RESULT_SUCCESS) {
         return fail("spv reflect failed");
     }
@@ -541,9 +524,7 @@ std::expected<deren::vulkan::pipeline::push_constant_layout, std::string_view> d
     }
 
     std::ranges::sort(out_layout.constants,
-                      [](push_constant_info const& a, push_constant_info const& b) {
-                          return a.offset < b.offset;
-                      });
+                      [](push_constant_info const& a, push_constant_info const& b) { return a.offset < b.offset; });
 
     out_layout.total_size = max_offset;
 

@@ -24,7 +24,10 @@ int main() {
         return deren::vk_test::finish("subtilis_dag");
     }
     sub::cut_parameters p;
-    auto want = [&](sub::vector<uint32_t> expected) { auto cut=sub::select_cut(*asset,p); CHECK(cut && *cut==expected); };
+    auto want = [&](sub::vector<uint32_t> expected) {
+        auto cut = sub::select_cut(*asset, p);
+        CHECK(cut && *cut == expected);
+    };
     p.threshold = 0;
     want({0, 1, 2, 3});
     p.threshold = std::nextafter(.1f, 0.f);
@@ -39,7 +42,11 @@ int main() {
     want({8, 9});
     p.threshold = 0;
     CHECK(!sub::select_cut(*asset, p));
-    auto reject = [&](auto mutate) { auto bad=cross_dag(); mutate(bad); CHECK(!sub::make_asset(std::move(bad.source),std::move(bad.data),{})); };
+    auto reject = [&](auto mutate) {
+        auto bad = cross_dag();
+        mutate(bad);
+        CHECK(!sub::make_asset(std::move(bad.source), std::move(bad.data), {}));
+    };
     reject([](auto& x) { x.data.clusters[4].consumer = 3; });
     reject([](auto& x) { x.data.references[7] = 4; });
     reject([](auto& x) { x.data.roots.pop_back(); });
@@ -47,16 +54,23 @@ int main() {
     reject([](auto& x) { x.data.groups[2].error = .05f; });
     reject([](auto& x) { x.data.groups[2].lod.radius = 3.99f; });
     reject([](auto& x) { x.data.clusters[0].geometry.radius = 1.4f; });
-    reject([](auto& x) { std::swap(x.data.indices[0], x.data.indices[1]); });                                                     // leaf winding
-    reject([](auto& x) { x.data.indices[x.data.clusters[8].first_index] = x.data.indices[x.data.clusters[8].first_index + 1]; }); // broken boundary/degenerate face
-    reject([](auto& x) { x.source.positions[0][0] = .01f; });                                                                     // stale source binding
+    reject([](auto& x) { std::swap(x.data.indices[0], x.data.indices[1]); }); // leaf winding
+    reject([](auto& x) {
+        x.data.indices[x.data.clusters[8].first_index] = x.data.indices[x.data.clusters[8].first_index + 1];
+    });                                                       // broken boundary/degenerate face
+    reject([](auto& x) { x.source.positions[0][0] = .01f; }); // stale source binding
     reject([](auto& x) { x.data.groups[0].fine_count = std::numeric_limits<std::uint32_t>::max(); });
     reject([](auto& x) { x.data.clusters[0].index_count = std::numeric_limits<std::uint32_t>::max(); });
     reject([](auto& x) { x.data.leaves[1] = 0; });
-    reject([](auto& x) { x.data.references.push_back(std::numeric_limits<std::uint32_t>::max()); }); // even unused reference cells carry cluster IDs
+    reject([](auto& x) {
+        x.data.references.push_back(std::numeric_limits<std::uint32_t>::max());
+    }); // even unused reference cells carry cluster IDs
     reject([](auto& x) { x.data.groups[0].error = std::numeric_limits<float>::quiet_NaN(); });
-    reject([](auto& x) { for(auto& c:x.data.clusters){ c.geometry.radius=std::sqrt(2.f);
-} }); // f32 sqrt rounds inward
+    reject([](auto& x) {
+        for (auto& c : x.data.clusters) {
+            c.geometry.radius = std::sqrt(2.f);
+        }
+    }); // f32 sqrt rounds inward
     auto outward = cross_dag();
     for (auto& c : outward.data.clusters) {
         c.geometry.radius = std::nextafter(std::sqrt(2.f), std::numeric_limits<float>::infinity());
@@ -113,8 +127,9 @@ int main() {
         unsigned distance = camera_seed % 80;
         p.model[14] = -float(distance);
         // Hand-derived integer-distance intervals; f32 .1/.2 sit above the exact decimals.
-        want(distance >= 25 ? sub::vector<uint32_t>{8, 9} : distance >= 15 ? sub::vector<uint32_t>{4, 5, 6, 7}
-                                                                           : sub::vector<uint32_t>{0, 1, 2, 3});
+        want(distance >= 25   ? sub::vector<uint32_t>{8, 9}
+             : distance >= 15 ? sub::vector<uint32_t>{4, 5, 6, 7}
+                              : sub::vector<uint32_t>{0, 1, 2, 3});
     }
     p.projection[11] = 1;
     want({0, 1, 2, 3}); // unsupported handedness
@@ -130,8 +145,9 @@ int main() {
     for (unsigned i = 0; i < 128; ++i) {
         seed = 1664525u * seed + 1013904223u;
         p.threshold = float(seed % 400) / 1000;
-        want(p.threshold < .1f ? sub::vector<uint32_t>{0, 1, 2, 3} : p.threshold < .2f ? sub::vector<uint32_t>{4, 5, 6, 7}
-                                                                                       : sub::vector<uint32_t>{8, 9});
+        want(p.threshold < .1f   ? sub::vector<uint32_t>{0, 1, 2, 3}
+             : p.threshold < .2f ? sub::vector<uint32_t>{4, 5, 6, 7}
+                                 : sub::vector<uint32_t>{8, 9});
     }
     return deren::vk_test::finish("subtilis_dag");
 }

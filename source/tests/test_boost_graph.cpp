@@ -75,13 +75,13 @@ void operator delete[](void* p, std::align_val_t) noexcept {
 }
 #include "../engine/render_graph/graph_backend.hpp"
 static int failures = 0, checks = 0;
-#define CHECK(x)                                                      \
-    do {                                                              \
-        ++checks;                                                     \
-        if (!(x)) {                                                   \
-            ++failures;                                               \
-            std::fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); \
-        }                                                             \
+#define CHECK(x)                                                                                                               \
+    do {                                                                                                                       \
+        ++checks;                                                                                                              \
+        if (!(x)) {                                                                                                            \
+            ++failures;                                                                                                        \
+            std::fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x);                                                          \
+        }                                                                                                                      \
     } while (false)
 int main(int argc, char** argv) {
     if (argc > 1) {
@@ -159,9 +159,11 @@ int main(int argc, char** argv) {
         auto bytes = *ranges.import_buffer({78, 1}, rg::initial_contents::defined, "bytes", {64});
         rg::resource_access readers[] = {{bytes, rg::content_access::read, rg::buffer_range{0, 32}}};
         CHECK(ranges.add_pass("read", readers, {true}));
-        rg::resource_access writers[] = {{bytes, rg::content_access::discard_write, rg::buffer_range{16, 24}}, {bytes, rg::content_access::discard_write, rg::buffer_range{24, 24}}};
+        rg::resource_access writers[] = {{bytes, rg::content_access::discard_write, rg::buffer_range{16, 24}},
+                                         {bytes, rg::content_access::discard_write, rg::buffer_range{24, 24}}};
         CHECK(ranges.add_pass("overlapping union", writers, {true}));
-        auto image = *ranges.import_texture({78, 2}, rg::initial_contents::undefined, "image", {3, 3, rg::texture_aspect::depth | rg::texture_aspect::stencil});
+        auto image = *ranges.import_texture({78, 2}, rg::initial_contents::undefined, "image",
+                                            {3, 3, rg::texture_aspect::depth | rg::texture_aspect::stencil});
         rg::texture_range center{1, 1, 1, 1, rg::texture_aspect::depth};
         rg::resource_access image_write[] = {{image, rg::content_access::discard_write, center}};
         CHECK(ranges.add_pass("center", image_write));
@@ -175,20 +177,27 @@ int main(int argc, char** argv) {
         CHECK(typed_plan && typed_plan->passes[0].parameters.get<graph_probe_parameters>()->constants.size() == 3);
         rg::builder sync;
         auto sync_image = *sync.import_texture({80, 1}, rg::initial_contents::undefined, "sync", {2, 2}, rg::resource_state{});
-        rg::resource_access sync_write[] = {{sync_image, rg::content_access::discard_write, {}, {rg::resource_usage::storage, rg::pipeline_stage::compute_shader}}};
+        rg::resource_access sync_write[] = {{sync_image,
+                                             rg::content_access::discard_write,
+                                             {},
+                                             {rg::resource_usage::storage, rg::pipeline_stage::compute_shader}}};
         CHECK(sync.add_pass("sync write", sync_write, {true}));
-        rg::resource_access sync_read[] = {{sync_image, rg::content_access::read, {0, 1}, {rg::resource_usage::sampled, rg::pipeline_stage::fragment_shader}}};
+        rg::resource_access sync_read[] = {
+            {sync_image, rg::content_access::read, {0, 1}, {rg::resource_usage::sampled, rg::pipeline_stage::fragment_shader}}};
         CHECK(sync.add_pass("sync read", sync_read, {true}));
         auto sync_plan = sync.compile({true});
-        CHECK(sync_plan && sync_plan->synchronization_planned && sync_plan->barriers.size() == 2 && sync_plan->final_states.size() == 2);
+        CHECK(sync_plan && sync_plan->synchronization_planned && sync_plan->barriers.size() == 2 &&
+              sync_plan->final_states.size() == 2);
         auto lowered_scopes = rg::rhi_bridge::lower_scopes(*sync_plan);
         CHECK(lowered_scopes && lowered_scopes->barriers.size() == sync_plan->barriers.size());
         auto json_dump = rg::dump_json(*sync_plan);
         auto text_dump = rg::dump_text(*sync_plan);
-        CHECK(json_dump.find("\"synchronization_planned\":true") != json_dump.npos && text_dump.find("barrier[0]") != text_dump.npos);
+        CHECK(json_dump.find("\"synchronization_planned\":true") != json_dump.npos &&
+              text_dump.find("barrier[0]") != text_dump.npos);
     }
     CHECK(ordinary_new.load() == baseline);
-    std::printf("Boost %s probe: %d checks, %d failures, ordinary new delta=%zu\n", BOOST_LIB_VERSION, checks, failures, ordinary_new.load() - baseline);
+    std::printf("Boost %s probe: %d checks, %d failures, ordinary new delta=%zu\n", BOOST_LIB_VERSION, checks, failures,
+                ordinary_new.load() - baseline);
     std::remove("deren-crash.log");
     auto oom = vessel_run_child(argv[0], "--oom", "boost-graph-oom.log");
     CHECK(oom.started && oom.code != 0 && oom.code != 99);

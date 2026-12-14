@@ -45,7 +45,8 @@ namespace {
         if (!plan) {
             return;
         }
-        CHECK(plan->barriers[2].before_pass == 2 && plan->barriers[2].memory_dependency && !plan->barriers[2].layout_transition);
+        CHECK(plan->barriers[2].before_pass == 2 && plan->barriers[2].memory_dependency &&
+              !plan->barriers[2].layout_transition);
         auto const& overwrite = plan->barriers.back();
         CHECK(overwrite.before_pass == 4);
         CHECK((overwrite.before.stages & fragment) == fragment && (overwrite.before.stages & compute) == compute);
@@ -90,11 +91,16 @@ namespace {
         auto failure = missing.compile({true});
         CHECK(!failure && failure.error().code == rg::error_code::missing_initial_state);
         rg::builder scopes;
-        bytes = *scopes.import_buffer({3, 1}, rg::initial_contents::defined, "bytes", {16}, rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::read});
+        bytes = *scopes.import_buffer({3, 1}, rg::initial_contents::defined, "bytes", {16},
+                                      rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::read});
         CHECK(!add(scopes, "bad role", {{bytes, rg::content_access::read, {}, sampled}}));
-        CHECK(!add(scopes, "bad stage", {{bytes, rg::content_access::read, {}, {rg::resource_usage::storage, rg::pipeline_stage::none}}}));
-        CHECK(!add(scopes, "bad mode", {{bytes, rg::content_access::discard_write, {}, {rg::resource_usage::uniform_buffer, compute}}}));
-        CHECK(!add(scopes, "conflict", {{bytes, rg::content_access::read, {}, storage}, {bytes, rg::content_access::read, {}, {rg::resource_usage::uniform_buffer, compute}}}));
+        CHECK(!add(scopes, "bad stage",
+                   {{bytes, rg::content_access::read, {}, {rg::resource_usage::storage, rg::pipeline_stage::none}}}));
+        CHECK(!add(scopes, "bad mode",
+                   {{bytes, rg::content_access::discard_write, {}, {rg::resource_usage::uniform_buffer, compute}}}));
+        CHECK(!add(scopes, "conflict",
+                   {{bytes, rg::content_access::read, {}, storage},
+                    {bytes, rg::content_access::read, {}, {rg::resource_usage::uniform_buffer, compute}}}));
         CHECK(add(scopes, "unscoped", {{bytes, rg::content_access::read}})->index() == 0);
         failure = scopes.compile({true});
         CHECK(!failure && failure.error().code == rg::error_code::missing_scope);
@@ -117,11 +123,17 @@ namespace {
         rg::builder partial;
         image = *partial.import_texture({4, 2}, rg::initial_contents::defined, "partial", {2, 1}, shader_read);
         CHECK(add(partial, "live mip0", {{image, rg::content_access::discard_write, {0, 1}, storage}}, false));
-        CHECK(add(partial, "dead mip1", {{image, rg::content_access::discard_write, {1, 1}, {rg::resource_usage::transfer_destination, rg::pipeline_stage::transfer}}}, false));
+        CHECK(add(partial, "dead mip1",
+                  {{image,
+                    rg::content_access::discard_write,
+                    {1, 1},
+                    {rg::resource_usage::transfer_destination, rg::pipeline_stage::transfer}}},
+                  false));
         CHECK(partial.export_resource(image, {0, 1}));
         plan = partial.compile({true});
         CHECK(plan && plan->execution_order.size() == 1);
-        auto mip1 = std::find_if(plan->final_states.begin(), plan->final_states.end(), [](auto const& s) { return std::get<rg::texture_range>(s.range).base_mip == 1; });
+        auto mip1 = std::find_if(plan->final_states.begin(), plan->final_states.end(),
+                                 [](auto const& s) { return std::get<rg::texture_range>(s.range).base_mip == 1; });
         CHECK(mip1 != plan->final_states.end() && mip1->state == shader_read);
     }
     void boundary_and_buffer_tests() {
@@ -137,21 +149,36 @@ namespace {
         rg::builder next;
         auto imported = next.import_texture({5, 1}, rg::initial_contents::defined, "image", {}, frontier);
         CHECK(imported);
-        add(next, "new stage", {{*imported, rg::content_access::read, {}, {rg::resource_usage::sampled, rg::pipeline_stage::vertex_shader}}});
+        add(next, "new stage",
+            {{*imported, rg::content_access::read, {}, {rg::resource_usage::sampled, rg::pipeline_stage::vertex_shader}}});
         auto second = next.compile({true});
         CHECK(second && second->barriers.size() == 1 && second->barriers[0].memory_dependency);
         rg::builder buffers;
-        auto bytes = *buffers.import_buffer({5, 2}, rg::initial_contents::defined, "bytes", {32}, rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::read});
-        add(buffers, "vertex", {{bytes, rg::content_access::read, {0, 16}, {rg::resource_usage::vertex_buffer, rg::pipeline_stage::vertex_input}}});
-        add(buffers, "indirect", {{bytes, rg::content_access::read, {0, 16}, {rg::resource_usage::indirect_buffer, rg::pipeline_stage::draw_indirect}}});
+        auto bytes = *buffers.import_buffer({5, 2}, rg::initial_contents::defined, "bytes", {32},
+                                            rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::read});
+        add(buffers, "vertex",
+            {{bytes,
+              rg::content_access::read,
+              {0, 16},
+              {rg::resource_usage::vertex_buffer, rg::pipeline_stage::vertex_input}}});
+        add(buffers, "indirect",
+            {{bytes,
+              rg::content_access::read,
+              {0, 16},
+              {rg::resource_usage::indirect_buffer, rg::pipeline_stage::draw_indirect}}});
         add(buffers, "write", {{bytes, rg::content_access::discard_write, {8, 16}, storage}});
         auto plan = buffers.compile({true});
         CHECK(plan && plan->barriers.size() == 2);
-        CHECK(std::all_of(plan->barriers.begin(), plan->barriers.end(), [](auto const& b) { return b.before_pass == 2 && b.memory_dependency && !b.layout_transition; }));
-        auto overlap = std::find_if(plan->barriers.begin(), plan->barriers.end(), [](auto const& b) { return std::get<rg::buffer_range>(b.range).offset == 8; });
-        CHECK(overlap != plan->barriers.end() && (overlap->before.stages & (rg::pipeline_stage::vertex_input | rg::pipeline_stage::draw_indirect)) == (rg::pipeline_stage::vertex_input | rg::pipeline_stage::draw_indirect));
+        CHECK(std::all_of(plan->barriers.begin(), plan->barriers.end(),
+                          [](auto const& b) { return b.before_pass == 2 && b.memory_dependency && !b.layout_transition; }));
+        auto overlap = std::find_if(plan->barriers.begin(), plan->barriers.end(),
+                                    [](auto const& b) { return std::get<rg::buffer_range>(b.range).offset == 8; });
+        CHECK(overlap != plan->barriers.end() &&
+              (overlap->before.stages & (rg::pipeline_stage::vertex_input | rg::pipeline_stage::draw_indirect)) ==
+                  (rg::pipeline_stage::vertex_input | rg::pipeline_stage::draw_indirect));
         // Untouched bytes keep the import frontier.
-        auto untouched = std::find_if(plan->final_states.begin(), plan->final_states.end(), [](auto const& s) { return std::get<rg::buffer_range>(s.range).offset == 24; });
+        auto untouched = std::find_if(plan->final_states.begin(), plan->final_states.end(),
+                                      [](auto const& s) { return std::get<rg::buffer_range>(s.range).offset == 24; });
         CHECK(untouched != plan->final_states.end() && untouched->state.access == rg::memory_access::read);
     }
     void readonly_transition_tests() {
@@ -170,7 +197,8 @@ namespace {
         rg::builder next;
         auto imported = next.import_texture({9, 1}, rg::initial_contents::defined, "input", {}, frontier);
         CHECK(imported);
-        add(next, "next graph", {{*imported, rg::content_access::read, {}, {rg::resource_usage::storage, rg::pipeline_stage::vertex_shader}}});
+        add(next, "next graph",
+            {{*imported, rg::content_access::read, {}, {rg::resource_usage::storage, rg::pipeline_stage::vertex_shader}}});
         auto result = next.compile({true});
         CHECK(result && result->synchronization_planned);
     }
@@ -178,30 +206,52 @@ namespace {
         for (bool texture : {false, true}) {
             rg::builder graph;
             auto image = *graph.import_texture({6, 1}, rg::initial_contents::defined, "image", {}, shader_read);
-            auto bytes = *graph.import_buffer({6, 2}, rg::initial_contents::defined, "bytes", {16}, rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::read});
+            auto bytes =
+                *graph.import_buffer({6, 2}, rg::initial_contents::defined, "bytes", {16},
+                                     rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::read});
             rg::access_scope src{rg::resource_usage::transfer_source, rg::pipeline_stage::transfer};
             rg::access_scope dst{rg::resource_usage::transfer_destination, rg::pipeline_stage::transfer};
             if (texture) {
                 CHECK(add(graph, "copy read", {{image, rg::content_access::read, {}, src}}));
                 CHECK(add(graph, "copy write", {{image, rg::content_access::discard_write, {}, dst}}));
-                CHECK(add(graph, "color", {{image, rg::content_access::preserve_write, {}, {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}}));
+                CHECK(add(graph, "color",
+                          {{image,
+                            rg::content_access::preserve_write,
+                            {},
+                            {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}}));
             } else {
                 CHECK(add(graph, "copy read", {{bytes, rg::content_access::read, {}, src}}));
                 CHECK(add(graph, "copy write", {{bytes, rg::content_access::discard_write, {}, dst}}));
-                CHECK(add(graph, "index", {{bytes, rg::content_access::read, {}, {rg::resource_usage::index_buffer, rg::pipeline_stage::vertex_input}}}));
-                CHECK(add(graph, "uniform", {{bytes, rg::content_access::read, {}, {rg::resource_usage::uniform_buffer, compute | fragment}}}));
+                CHECK(add(graph, "index",
+                          {{bytes,
+                            rg::content_access::read,
+                            {},
+                            {rg::resource_usage::index_buffer, rg::pipeline_stage::vertex_input}}}));
+                CHECK(add(graph, "uniform",
+                          {{bytes, rg::content_access::read, {}, {rg::resource_usage::uniform_buffer, compute | fragment}}}));
             }
             CHECK(graph.compile({true}));
         }
         rg::builder depth;
-        auto image = *depth.import_texture({6, 3}, rg::initial_contents::undefined, "depth", {1, 1, rg::texture_aspect::depth | rg::texture_aspect::stencil}, undefined);
-        CHECK(add(depth, "depth write", {{image, rg::content_access::discard_write, {}, {rg::resource_usage::depth_stencil_attachment, rg::pipeline_stage::depth_stencil}}}));
-        CHECK(add(depth, "depth read", {{image, rg::content_access::read, {}, {rg::resource_usage::depth_stencil_read, rg::pipeline_stage::depth_stencil}}}));
+        auto image = *depth.import_texture({6, 3}, rg::initial_contents::undefined, "depth",
+                                           {1, 1, rg::texture_aspect::depth | rg::texture_aspect::stencil}, undefined);
+        CHECK(add(depth, "depth write",
+                  {{image,
+                    rg::content_access::discard_write,
+                    {},
+                    {rg::resource_usage::depth_stencil_attachment, rg::pipeline_stage::depth_stencil}}}));
+        CHECK(add(depth, "depth read",
+                  {{image,
+                    rg::content_access::read,
+                    {},
+                    {rg::resource_usage::depth_stencil_read, rg::pipeline_stage::depth_stencil}}}));
         auto plan = depth.compile({true});
         CHECK(plan && plan->barriers.size() == 2);
         CHECK(plan->barriers.back().after.layout == rg::resource_layout::depth_stencil_read_only);
         rg::builder unsupported;
-        auto buffer = *unsupported.import_buffer({6, 4}, rg::initial_contents::defined, "buffer", {}, rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::read});
+        auto buffer =
+            *unsupported.import_buffer({6, 4}, rg::initial_contents::defined, "buffer", {},
+                                       rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::read});
         CHECK(add(unsupported, "invalidate", {{buffer, rg::content_access::invalidate}}));
         auto error = unsupported.compile({true});
         CHECK(!error && error.error().code == rg::error_code::unsupported_access);
@@ -211,13 +261,16 @@ namespace {
         CHECK(!graph.import_texture({7, 1}, rg::initial_contents::defined, "undefined state", {}, undefined));
         CHECK(!graph.import_buffer({7, 2}, rg::initial_contents::defined, "bad layout", {}, shader_read));
         // RT stage 1 moved the boundary: 1024 is `pipeline_stage::ray_tracing` now, so the invalid bit is 2048.
-        CHECK(!graph.import_texture({7, 3}, rg::initial_contents::defined, "bad stage", {}, rg::resource_state{rg::resource_layout::general, static_cast<rg::pipeline_stage>(2048), rg::memory_access::read}));
+        CHECK(!graph.import_texture(
+            {7, 3}, rg::initial_contents::defined, "bad stage", {},
+            rg::resource_state{rg::resource_layout::general, static_cast<rg::pipeline_stage>(2048), rg::memory_access::read}));
         auto first = graph.import_texture({7, 1}, rg::initial_contents::defined, "input", {}, shader_read);
         CHECK(first && first->index() == 0);
         auto alias = graph.import_texture({7, 1}, rg::initial_contents::defined, "alias", {}, shader_read);
         CHECK(alias && *alias == *first);
         CHECK(!graph.import_texture({7, 1}, rg::initial_contents::defined, "no state"));
-        CHECK(!graph.import_texture({7, 1}, rg::initial_contents::defined, "different state", {}, rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::write}));
+        CHECK(!graph.import_texture({7, 1}, rg::initial_contents::defined, "different state", {},
+                                    rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::write}));
         CHECK(graph.export_resource(*first));
         auto plan = graph.compile({true});
         CHECK(plan && plan->barriers.empty() && plan->final_states.size() == 1);
@@ -225,7 +278,10 @@ namespace {
     // Dense byte oracle checks hazard coverage, independent of sparse splitting.
     void byte_oracle_tests() {
         uint32_t random = 0x31415926U;
-        auto roll = [&] { random = random * 1664525U + 1013904223U; return random; };
+        auto roll = [&] {
+            random = random * 1664525U + 1013904223U;
+            return random;
+        };
         constexpr unsigned cells = 16, count = 32;
         struct event {
             unsigned offset, size, stage;
@@ -233,14 +289,21 @@ namespace {
         };
         for (unsigned trial = 0; trial < 64; ++trial) {
             rg::builder graph;
-            auto bytes = *graph.import_buffer({8, 1}, rg::initial_contents::defined, "bytes", {cells}, rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::read});
+            auto bytes =
+                *graph.import_buffer({8, 1}, rg::initial_contents::defined, "bytes", {cells},
+                                     rg::resource_state{rg::resource_layout::general, compute, rg::memory_access::read});
             std::array<event, count> events{};
             for (auto& event : events) {
                 event.offset = roll() % cells;
                 event.size = 1 + roll() % (cells - event.offset);
                 event.stage = 1U << (roll() % 3);
-                event.mode = std::array{rg::content_access::read, rg::content_access::discard_write, rg::content_access::read_write}[roll() % 3];
-                add(graph, "event", {{bytes, event.mode, {event.offset, event.size}, {rg::resource_usage::storage, static_cast<rg::pipeline_stage>(event.stage)}}});
+                event.mode = std::array{rg::content_access::read, rg::content_access::discard_write,
+                                        rg::content_access::read_write}[roll() % 3];
+                add(graph, "event",
+                    {{bytes,
+                      event.mode,
+                      {event.offset, event.size},
+                      {rg::resource_usage::storage, static_cast<rg::pipeline_stage>(event.stage)}}});
             }
             auto plan = graph.compile({true});
             CHECK(plan && plan->execution_order.size() == count);
@@ -269,7 +332,8 @@ namespace {
                         if ((access & 2) && (stages & writer[cell]) == writer[cell]) {
                             raw = true;
                         }
-                        if ((stages & (writer[cell] | readers[cell])) == (writer[cell] | readers[cell]) && (!writer[cell] || (access & 2)) && (!readers[cell] || (access & 1))) {
+                        if ((stages & (writer[cell] | readers[cell])) == (writer[cell] | readers[cell]) &&
+                            (!writer[cell] || (access & 2)) && (!readers[cell] || (access & 1))) {
                             overwrite = true;
                         }
                     }
@@ -292,7 +356,8 @@ namespace {
                 auto range = std::get<rg::buffer_range>(state.range);
                 for (unsigned cell = static_cast<unsigned>(range.offset); cell < range.offset + range.size; ++cell) {
                     ++covered[cell];
-                    correct = correct && (static_cast<unsigned>(state.state.stages) & (writer[cell] | readers[cell])) == (writer[cell] | readers[cell]);
+                    correct = correct && (static_cast<unsigned>(state.state.stages) & (writer[cell] | readers[cell])) ==
+                                             (writer[cell] | readers[cell]);
                 }
             }
             CHECK(correct && std::all_of(covered.begin(), covered.end(), [](auto value) { return value == 1; }));

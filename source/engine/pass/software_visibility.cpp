@@ -41,7 +41,8 @@ namespace deren::engine::pass {
         if (this->visibility_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const spirv = context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const spirv =
+            context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
         if (spirv.empty()) {
             deren::utility::log("software visibility disabled: the parent has no {}", shader_name);
             return;
@@ -56,15 +57,18 @@ namespace deren::engine::pass {
         this->visibility_pipeline = std::move(built->trace);
         auto const* caps = rhi::query_extension<rhi::device_capabilities>(*context.face);
         if (this->triangle_requested && caps && caps->buffer_int64_atomics()) {
-            auto const atomic_spirv = context.shader ? context.shader(context.parent, "software_visibility_atomic.comp.spv") : std::span<std::uint8_t const>{};
+            auto const atomic_spirv = context.shader ? context.shader(context.parent, "software_visibility_atomic.comp.spv")
+                                                     : std::span<std::uint8_t const>{};
             if (!atomic_spirv.empty()) {
                 if (auto atomic_built = pipelines::build_software_visibility(*context.face, atomic_spirv)) {
                     this->triangle_pipeline = std::move(atomic_built->trace);
                 }
             }
-            deren::utility::log("software triangle prototype: pipeline {}", this->triangle_pipeline ? "ready" : "unavailable; hardware fallback");
+            deren::utility::log("software triangle prototype: pipeline {}",
+                                this->triangle_pipeline ? "ready" : "unavailable; hardware fallback");
         }
-        deren::utility::log("SUCCESS: software visibility pipeline created (compute, sparse active-tile dispatch, two R32_UINT software images)");
+        deren::utility::log("SUCCESS: software visibility pipeline created (compute, sparse active-tile dispatch, two R32_UINT "
+                            "software images)");
     }
 
     bool software_visibility_pass::prepare_triangles(std::uint32_t slot, std::uint32_t width, std::uint32_t height) {
@@ -117,7 +121,8 @@ namespace deren::engine::pass {
         return {reinterpret_cast<std::uint32_t*>(bytes.data()), bytes.size() / 4u};
     }
 
-    bool software_visibility_pass::prepare_gpu_route(std::uint32_t slot, std::uint32_t width, std::uint32_t height, gpu_route_parameters const& parameters) {
+    bool software_visibility_pass::prepare_gpu_route(std::uint32_t slot, std::uint32_t width, std::uint32_t height,
+                                                     gpu_route_parameters const& parameters) {
         this->gpu_route_ready = false;
         if (!this->device || !std::isfinite(parameters.threshold_px) || parameters.threshold_px <= 0.0f ||
             !std::isfinite(parameters.near_plane) || parameters.near_plane <= 0.0f ||
@@ -134,20 +139,26 @@ namespace deren::engine::pass {
             return false;
         }
         constexpr std::uint64_t metadata_bytes = (8u + visibility::software::software_entry_budget) * 4ull;
-        auto prepare = [&](rhi::shared_object<rhi::buffer>& buffer, std::uint64_t bytes, std::uint32_t heap_slot, bool indirect) {
+        auto prepare = [&](rhi::shared_object<rhi::buffer>& buffer, std::uint64_t bytes, std::uint32_t heap_slot,
+                           bool indirect) {
             if (!buffer || buffer->size() != bytes) {
                 auto flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::storage);
                 if (indirect) {
                     flags |= rhi::to_bits(rhi::buffer_flag::indirect);
                 }
-                auto created = this->device->resources->create_buffer({.size = bytes, .usage = rhi::buffer_usage::storage_coherent, .flags = flags});
+                auto created = this->device->resources->create_buffer(
+                    {.size = bytes, .usage = rhi::buffer_usage::storage_coherent, .flags = flags});
                 if (!created) {
                     return false;
                 }
                 buffer = rhi::shared_object<rhi::buffer>{std::move(created)};
             }
             auto mapped = buffer->mapped();
-            return mapped.size() >= bytes && heap->write_buffer({.slot = heap_slot + slot, .resource = buffer.get(), .size = bytes, .type = rhi::descriptor_type::storage_buffer}) == rhi::error::ok;
+            return mapped.size() >= bytes &&
+                   heap->write_buffer({.slot = heap_slot + slot,
+                                       .resource = buffer.get(),
+                                       .size = bytes,
+                                       .type = rhi::descriptor_type::storage_buffer}) == rhi::error::ok;
         };
         if (!prepare(this->route_metadata[slot], metadata_bytes, render_layout::heap_slots::software_route_metadata, false) ||
             !prepare(this->route_arguments[slot], 16u, render_layout::heap_slots::software_route_arguments, true)) {
@@ -170,13 +181,14 @@ namespace deren::engine::pass {
     }
 
     rhi::error software_visibility_pass::record_content(resolved_io const& io) noexcept {
-        if (!this->has_pipeline() || io.list == nullptr || this->software_depth_target == nullptr || this->software_id_target == nullptr ||
-            io.extent.width == 0u || io.extent.height == 0u) {
+        if (!this->has_pipeline() || io.list == nullptr || this->software_depth_target == nullptr ||
+            this->software_id_target == nullptr || io.extent.width == 0u || io.extent.height == 0u) {
             return rhi::error::invalid_argument;
         }
         if (this->triangle_frame) {
             auto order = [&](rhi::buffer_use from, rhi::buffer_use to) {
-                rhi::buffer_barrier const barrier{.resource = this->triangle_scratch[this->triangle_slot].get(), .from = from, .to = to};
+                rhi::buffer_barrier const barrier{
+                    .resource = this->triangle_scratch[this->triangle_slot].get(), .from = from, .to = to};
                 return io.list->barrier(rhi::barrier_group{.buffers = std::span<rhi::buffer_barrier const>(&barrier, 1u)});
             };
             std::uint32_t const gx = (io.extent.width + tile_extent - 1u) / tile_extent;
@@ -206,7 +218,8 @@ namespace deren::engine::pass {
             io.list->dispatch(gx, gy, 1u);
             static bool logged = false;
             if (!logged) {
-                deren::utility::log("software triangle prototype: recorded clear/raster/unpack, {} unique cluster(s)", this->active_tile_count);
+                deren::utility::log("software triangle prototype: recorded clear/raster/unpack, {} unique cluster(s)",
+                                    this->active_tile_count);
                 logged = true;
             }
             return rhi::error::ok;

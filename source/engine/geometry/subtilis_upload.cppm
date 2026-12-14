@@ -21,9 +21,10 @@ export namespace deren::engine::subtilis {
         std::int32_t base_vertex;
         double maximum_edge;
     };
-    enum class geometry_upload_mode { automatic,
-                                      synchronous,
-                                      batched,
+    enum class geometry_upload_mode {
+        automatic,
+        synchronous,
+        batched,
     };
     /// One frame's page-install pass over the cut's request buffer. `requests` counts entries the
     /// completed slot wrote, `installed` counts completed pages, `submitted` counts queued pages,
@@ -94,8 +95,10 @@ export namespace deren::engine::subtilis {
         [[nodiscard]] static std::expected<std::shared_ptr<page_arena_pool>, upload_rhi::error>
         create(upload_rhi::shared_object<upload_rhi::api_core> const& device, std::uint64_t bytes);
         ~page_arena_pool();
-        page_arena_pool(page_arena_pool const&) = delete ("page_arena_pool owns one shared GPU arena; share the handle instead");
-        page_arena_pool& operator=(page_arena_pool const&) = delete ("page_arena_pool owns one shared GPU arena; share the handle instead");
+        page_arena_pool(page_arena_pool const&) =
+            delete ("page_arena_pool owns one shared GPU arena; share the handle instead");
+        page_arena_pool&
+        operator=(page_arena_pool const&) = delete ("page_arena_pool owns one shared GPU arena; share the handle instead");
 
         [[nodiscard]] std::uint32_t capacity_slots() const noexcept;
         [[nodiscard]] std::shared_ptr<render_resource::instances::generation const> const& arena() const noexcept;
@@ -104,7 +107,8 @@ export namespace deren::engine::subtilis {
         /// Removes `count` free slots from the pool. When the pool is full, owners of unreferenced
         /// slots are asked to evict one page; `skip_owner` keeps the requesting source out of that
         /// search because its residency plan is already in flight.
-        [[nodiscard]] bool acquire(std::uint32_t count, deren::utility::vessel::vector<std::uint32_t>& out, void const* skip_owner = nullptr, std::uint32_t* evicted = nullptr);
+        [[nodiscard]] bool acquire(std::uint32_t count, deren::utility::vessel::vector<std::uint32_t>& out,
+                                   void const* skip_owner = nullptr, std::uint32_t* evicted = nullptr);
         void set_owner(std::uint32_t slot, void* context, slot_evict_fn evict);
         void clear_owner(std::uint32_t slot);
         /// Returns a slot to the pool. Releasing an already-free slot is a no-op: a page can be
@@ -118,12 +122,10 @@ export namespace deren::engine::subtilis {
     };
 
     [[nodiscard]] std::expected<std::shared_ptr<uploaded_geometry const>, upload_rhi::error>
-    upload_geometry(upload_rhi::shared_object<upload_rhi::api_core> const& device,
-                    std::shared_ptr<built_geometry const> source,
+    upload_geometry(upload_rhi::shared_object<upload_rhi::api_core> const& device, std::shared_ptr<built_geometry const> source,
                     upload_rhi::buffer_flags flags = upload_rhi::to_bits(upload_rhi::buffer_flag::device_address),
                     geometry_upload_mode mode = geometry_upload_mode::automatic,
-                    std::uint64_t resident_page_bytes = 64ull << 20,
-                    std::shared_ptr<page_arena_pool> arena_pool = {});
+                    std::uint64_t resident_page_bytes = 64ull << 20, std::shared_ptr<page_arena_pool> arena_pool = {});
     /// One immutable CPU hierarchy and its complete GPU payload. Buffers reachable through it
     /// are valid while this generation, or a view that shares it, still exists.
     class uploaded_geometry {
@@ -140,22 +142,23 @@ export namespace deren::engine::subtilis {
         std::uint32_t page_count_ = 0, page_request_capacity_ = 0;
         std::shared_ptr<page_state> page_state_;
         friend std::expected<std::shared_ptr<uploaded_geometry const>, upload_rhi::error>
-        upload_geometry(upload_rhi::shared_object<upload_rhi::api_core> const&, std::shared_ptr<built_geometry const>, upload_rhi::buffer_flags,
-                        geometry_upload_mode, std::uint64_t, std::shared_ptr<page_arena_pool>);
+        upload_geometry(upload_rhi::shared_object<upload_rhi::api_core> const&, std::shared_ptr<built_geometry const>,
+                        upload_rhi::buffer_flags, geometry_upload_mode, std::uint64_t, std::shared_ptr<page_arena_pool>);
 
     public:
-        uploaded_geometry(construction_key /*unused*/, std::shared_ptr<void const> resources, std::shared_ptr<built_geometry const> source,
+        uploaded_geometry(construction_key /*unused*/, std::shared_ptr<void const> resources,
+                          std::shared_ptr<built_geometry const> source,
                           std::shared_ptr<render_resource::instances::generation const> vertices,
                           std::shared_ptr<render_resource::instances::generation const> indices,
                           std::shared_ptr<render_resource::instances::generation const> cut_groups,
                           std::shared_ptr<render_resource::instances::generation const> cut_references,
-                          std::shared_ptr<render_resource::instances::generation const> cut_clusters, std::uint32_t cut_group_count,
-                          std::uint32_t cut_reference_count, std::uint32_t cut_cluster_count,
+                          std::shared_ptr<render_resource::instances::generation const> cut_clusters,
+                          std::uint32_t cut_group_count, std::uint32_t cut_reference_count, std::uint32_t cut_cluster_count,
                           std::shared_ptr<render_resource::instances::generation const> page_arena,
                           std::shared_ptr<render_resource::instances::generation const> page_table,
-                          std::shared_ptr<render_resource::instances::generation const> page_requests,
-                          std::uint32_t page_count, std::uint32_t page_request_capacity,
-                          deren::utility::vessel::vector<triangle_edge_record> edges, std::shared_ptr<page_state> page_state)
+                          std::shared_ptr<render_resource::instances::generation const> page_requests, std::uint32_t page_count,
+                          std::uint32_t page_request_capacity, deren::utility::vessel::vector<triangle_edge_record> edges,
+                          std::shared_ptr<page_state> page_state)
             : resources_(std::move(resources))
             , source_(std::move(source))
             , triangle_edges_(std::move(edges))
@@ -175,8 +178,10 @@ export namespace deren::engine::subtilis {
             , page_state_(std::move(page_state)) {
         }
 
-        uploaded_geometry(uploaded_geometry const&) = delete ("uploaded_geometry is non-copyable: pass it by reference or construct a new instance");
-        uploaded_geometry& operator=(uploaded_geometry const&) = delete ("uploaded_geometry is non-copyable: modify the existing instance instead");
+        uploaded_geometry(uploaded_geometry const&) =
+            delete ("uploaded_geometry is non-copyable: pass it by reference or construct a new instance");
+        uploaded_geometry& operator=(uploaded_geometry const&) =
+            delete ("uploaded_geometry is non-copyable: modify the existing instance instead");
         [[nodiscard]] double triangle_edge(meshlet const& record) const noexcept;
         [[nodiscard]] built_geometry const& source() const noexcept {
             return *source_;

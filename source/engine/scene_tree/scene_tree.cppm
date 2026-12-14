@@ -283,15 +283,15 @@ namespace deren::engine::scene_tree {
     export void update_world(scene_node& node, glm::mat4 const& parent_world);
 
     /** @brief find an imported node's accumulated world transform; leave output unchanged when absent. */
-    export [[nodiscard]] bool find_world(scene const& parent, std::uint64_t import_instance, std::size_t source_index, glm::mat4& output);
+    export [[nodiscard]] bool find_world(scene const& parent, std::uint64_t import_instance, std::size_t source_index,
+                                         glm::mat4& output);
 
     /**
      * @ingroup engine_scene_tree
      * @brief walk the subtree and call @p visit on every primitive leaf
      * @tparam F invocable(scene_node const&, glm::mat4 const& world)
      */
-    export template <class F>
-    void visit_primitives(scene_node const& node, glm::mat4 const& parent_world, F&& visit) {
+    export template <class F> void visit_primitives(scene_node const& node, glm::mat4 const& parent_world, F&& visit) {
         if (!node.visible) {
             return; // hidden nodes hide their whole subtree, including shadow-caster collection
         }

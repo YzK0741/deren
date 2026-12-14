@@ -31,7 +31,8 @@ namespace deren::engine::pass {
         if (this->resolve_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const spirv = context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const spirv =
+            context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
         if (spirv.empty()) {
             deren::utility::log("visibility resolve disabled: the parent has no {}", shader_name);
             return;
@@ -44,7 +45,8 @@ namespace deren::engine::pass {
             return;
         }
         this->resolve_pipeline = std::move(built->trace);
-        deren::utility::log("SUCCESS: visibility resolve pipeline created (compute, one 8x8 group per pixel tile, five G-buffer storage targets)");
+        deren::utility::log("SUCCESS: visibility resolve pipeline created (compute, one 8x8 group per pixel tile, five "
+                            "G-buffer storage targets)");
     }
 
     rhi::error visibility_resolve_pass::record_content(resolved_io const& io) noexcept {

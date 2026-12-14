@@ -22,22 +22,24 @@ void vessel_prepare_child() noexcept {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
 #endif
-    std::signal(SIGABRT, +[](int) {
-        constexpr char marker[] = "abort signal received\n";
+    std::signal(
+        SIGABRT, +[](int) {
+            constexpr char marker[] = "abort signal received\n";
 #if defined(_WIN32)
-        DWORD written = 0;
-        WriteFile(GetStdHandle(STD_ERROR_HANDLE), marker, sizeof(marker) - 1, &written, nullptr);
+            DWORD written = 0;
+            WriteFile(GetStdHandle(STD_ERROR_HANDLE), marker, sizeof(marker) - 1, &written, nullptr);
 #else
         static_cast<void>(::write(STDERR_FILENO, marker, sizeof(marker) - 1));
 #endif
-    });
+        });
 }
 
 vessel_child_result vessel_run_child(char const* executable, char const* mode, char const* log) noexcept {
 #if defined(_WIN32)
     deren::utility::vessel::wstring path(std::filesystem::absolute(executable).wstring());
     deren::utility::vessel::string mode_text(mode);
-    deren::utility::vessel::wstring command = L"\"" + path + L"\" " + deren::utility::vessel::wstring(mode_text.begin(), mode_text.end());
+    deren::utility::vessel::wstring command =
+        L"\"" + path + L"\" " + deren::utility::vessel::wstring(mode_text.begin(), mode_text.end());
     SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
     HANDLE capture = CreateFileA(log, GENERIC_WRITE, FILE_SHARE_READ, &security, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (capture == INVALID_HANDLE_VALUE) {
@@ -50,7 +52,8 @@ vessel_child_result vessel_run_child(char const* executable, char const* mode, c
     startup.hStdError = capture;
     startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
     PROCESS_INFORMATION child{};
-    BOOL created = CreateProcessW(path.c_str(), command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &child);
+    BOOL created = CreateProcessW(path.c_str(), command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr,
+                                  &startup, &child);
     CloseHandle(capture);
     if (!created) {
         return {};

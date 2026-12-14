@@ -108,8 +108,13 @@ namespace {
     int preview(std::filesystem::path const& file) {
         auto result = deren::audio::create_from_file(file);
         if (!result) {
-            std::visit([](auto error) { std::fprintf(stderr, "Audio creation failed: stage=%s code=%u\n",
-                                                     std::is_same_v<decltype(error), deren::audio::audio_file_error> ? "decode" : "playback", static_cast<unsigned>(error)); }, result.error());
+            std::visit(
+                [](auto error) {
+                    std::fprintf(stderr, "Audio creation failed: stage=%s code=%u\n",
+                                 std::is_same_v<decltype(error), deren::audio::audio_file_error> ? "decode" : "playback",
+                                 static_cast<unsigned>(error));
+                },
+                result.error());
             return 1;
         }
         auto& music = **result;
@@ -122,7 +127,8 @@ namespace {
         }
         std::printf("Playing through the default output device at volume 0.35\n");
         std::fflush(stdout);
-        auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(static_cast<long long>(music.duration()) + 15);
+        auto const deadline =
+            std::chrono::steady_clock::now() + std::chrono::seconds(static_cast<long long>(music.duration()) + 15);
         double reported = -5;
         while (!music.at_end() && std::chrono::steady_clock::now() < deadline) {
             auto const position = music.position();

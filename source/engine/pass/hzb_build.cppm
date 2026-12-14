@@ -90,7 +90,8 @@ export namespace deren::engine::pass {
         }
 
         std::string_view feature() const noexcept override {
-            return {}; // no feature knob: the DEREN_HZB_BUILD gate (default off) is the runtime's, and whether the pass is appended at all is the graph's decision
+            return {}; // no feature knob: the DEREN_HZB_BUILD gate (default off) is the runtime's, and whether the pass is
+                       // appended at all is the graph's decision
         }
 
         /// @brief whether the pass can record: its pipeline exists (the runtime asks this before appending the lane)
@@ -113,8 +114,8 @@ export namespace deren::engine::pass {
 
         /**
          * @brief hand the pass the LEVELS buffer the inter-level barriers are recorded on
-         * @param levels the HZB pyramid buffer the runtime creates and destroys, or null when this frame has none (the pass then
-         *        refuses to record rather than recording an unordered sequence of dispatches)
+         * @param levels the HZB pyramid buffer the runtime creates and destroys, or null when this frame has none (the pass
+         * then refuses to record rather than recording an unordered sequence of dispatches)
          * @note the buffer itself lives in the RUNTIME (spec §5.2's fallback that lives there), because its lane
          *       stride depends on the render extent and the resource manager's scene tables do not fit a
          *       GPU-only, extent-dependent table (see runtime::ensure_hzb_resources's note). The pass references the

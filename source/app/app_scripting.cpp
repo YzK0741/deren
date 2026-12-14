@@ -113,18 +113,24 @@ namespace deren::app {
             glm::vec3 skew{0.0f, 0.0f, 0.0f};
             glm::vec4 perspective{0.0f, 0.0f, 0.0f, 1.0f};
             glm::quat orientation{1.0f, 0.0f, 0.0f, 0.0f};
-            if (!glm::decompose(matrix, scale, orientation, translation, skew, perspective) ||
-                !std::isfinite(translation.x) || !std::isfinite(translation.y) || !std::isfinite(translation.z) ||
-                !std::isfinite(scale.x) || !std::isfinite(scale.y) || !std::isfinite(scale.z) ||
-                !std::isfinite(orientation.w) || !std::isfinite(orientation.x) || !std::isfinite(orientation.y) ||
-                !std::isfinite(orientation.z) || scale.x == 0.0f || scale.y == 0.0f || scale.z == 0.0f) {
+            if (!glm::decompose(matrix, scale, orientation, translation, skew, perspective) || !std::isfinite(translation.x) ||
+                !std::isfinite(translation.y) || !std::isfinite(translation.z) || !std::isfinite(scale.x) ||
+                !std::isfinite(scale.y) || !std::isfinite(scale.z) || !std::isfinite(orientation.w) ||
+                !std::isfinite(orientation.x) || !std::isfinite(orientation.y) || !std::isfinite(orientation.z) ||
+                scale.x == 0.0f || scale.y == 0.0f || scale.z == 0.0f) {
                 return std::nullopt;
             }
-            auto const rotation = glm::degrees(glm::eulerAngles(glm::normalize(orientation)));
-            return scripting::transform_value{
-                {.x = translation.x, .y = translation.y, .z = translation.z},
-                {.x = rotation.x, .y = rotation.y, .z = rotation.z},
-                {.x = scale.x, .y = scale.y, .z = scale.z}};
+            // Invert to_local_matrix's Y * X * Z product. At a pitch pole, fold roll into yaw.
+            // GLM indexes by column first. Keep small cosine terms in double precision near the poles.
+            auto const axes = glm::mat3_cast(glm::normalize(glm::dquat(orientation)));
+            double const cos_pitch = std::sqrt(axes[2][0] * axes[2][0] + axes[2][2] * axes[2][2]);
+            double const pitch = std::atan2(-axes[2][1], cos_pitch);
+            double const yaw = cos_pitch > 1e-6 ? std::atan2(axes[2][0], axes[2][2]) : std::atan2(-axes[0][2], axes[0][0]);
+            double const roll = cos_pitch > 1e-6 ? std::atan2(axes[0][1], axes[1][1]) : 0.0;
+            glm::vec3 const rotation{glm::degrees(glm::dvec3{pitch, yaw, roll})};
+            return scripting::transform_value{{.x = translation.x, .y = translation.y, .z = translation.z},
+                                              {.x = rotation.x, .y = rotation.y, .z = rotation.z},
+                                              {.x = scale.x, .y = scale.y, .z = scale.z}};
         }
 
         // World transform of the node with @p id below @p node, accumulated the way update_world()
@@ -146,8 +152,7 @@ namespace deren::app {
             return false;
         }
 
-        bool find_world_in_scene(engine::scene_tree::scene const& scene, utility::ecs::entity const id,
-                                 glm::mat4& output) {
+        bool find_world_in_scene(engine::scene_tree::scene const& scene, utility::ecs::entity const id, glm::mat4& output) {
             for (auto const& root : scene.roots) {
                 if (find_world_by_id(root, id, glm::mat4{1.0f}, output)) {
                     return true;
@@ -295,65 +300,13 @@ namespace deren::app {
             return scripting::script_status::success;
         }
 
-        scripting::script_status asset_catalog_root(scripting::utf8_view* result) {
-            return borrow_asset_path(assets().root, result);
-        }
-
         scripting::script_status asset_catalog_directory(scripting::utf8_view const id, scripting::utf8_view* result) {
             if (result == nullptr || id.data == nullptr || id.length == 0) {
                 return scripting::script_status::invalid_argument;
             }
             *result = {};
             auto const* entry = assets().library.find(std::string_view(id.data, id.length));
-            return entry != nullptr ? borrow_asset_path(entry->directory, result)
-                                    : scripting::script_status::asset_not_found;
-        }
-
-        scripting::script_status asset_catalog_metadata(scripting::utf8_view const id, std::uint32_t const field,
-                                                        scripting::utf8_view* result) {
-            if (result == nullptr || id.data == nullptr || id.length == 0 || field > 1) {
-                return scripting::script_status::invalid_argument;
-            }
-            *result = {};
-            auto const* entry = assets().library.find(std::string_view(id.data, id.length));
-            if (entry == nullptr) {
-                return scripting::script_status::asset_not_found;
-            }
-            if (field == 1) {
-                return borrow_asset_path(entry->motion, result);
-            }
-            *result = {.data = entry->name.data(), .length = static_cast<std::uint32_t>(entry->name.size())};
-            return scripting::script_status::success;
-        }
-
-        scripting::script_status choose_asset_file(scripting::utf8_view* result) {
-            if (result == nullptr) {
-                return scripting::script_status::invalid_argument;
-            }
-            auto const picked = utility::ask_open_file("Import Model", "*.glb;*.gltf", {}, "Model files");
-            return borrow_asset_path(picked.value_or(std::filesystem::path{}), result);
-        }
-
-        // ABI 43: the environment-map picker. Same contract as choose_asset_file, but the catalogue only
-        // ever carries equirectangular HDR skies, so the dialog opens in the asset library and filters for
-        // `.hdr`: an `.ibl` is a baked product of a source image and is not something the user picks first.
-        scripting::script_status choose_environment_file(scripting::utf8_view* result) {
-            if (result == nullptr) {
-                return scripting::script_status::invalid_argument;
-            }
-            auto const picked = utility::ask_open_file("Choose Environment Map", "*.hdr", assets().root, "Environment maps");
-            return borrow_asset_path(picked.value_or(std::filesystem::path{}), result);
-        }
-
-        scripting::script_status refresh_asset_catalog() {
-            auto& state = assets();
-            if (!has_asset_directory(state)) {
-                return scripting::script_status::asset_invalid;
-            }
-            // Only publish the catalogue. Loaded asset handles and bound primitive trees have
-            // their own storage, and refreshing the directory must not disturb either one.
-            state.library = asset_library::asset_library::scan(state.root);
-            return scripting::script_status::success;
+            return entry != nullptr ? borrow_asset_path(entry->directory, result) : scripting::script_status::asset_not_found;
         }
 
         managed_asset* find_asset(std::uint64_t const id) {
@@ -403,8 +356,8 @@ namespace deren::app {
         tree_id = 0;
     }
 
-    std::expected<scripting::startup_options, std::string> script_scene::preinit(
-        std::filesystem::path const& assembly, std::int32_t argc, char** argv) {
+    std::expected<scripting::startup_options, std::string> script_scene::preinit(std::filesystem::path const& assembly,
+                                                                                 std::int32_t argc, char** argv) {
         auto const runtime_dir = utility::executable_directory() / "managed";
 #if defined(_WIN32)
         constexpr char const* nethost_library = "nethost.dll";
@@ -413,22 +366,22 @@ namespace deren::app {
 #else
         constexpr char const* nethost_library = "libnethost.so";
 #endif
-        scripting::native_api const api{.log = log,
-                                        .get_module = get_module,
-                                        .request_screenshot = request_screenshot,
-                                        .set_input_event_callback = set_input_event_callback,
-                                        .abi_layout = abi_layout,
-                                        .notify_rendering = notify_rendering,
-                                        .set_frame_boundary_timeout = set_frame_boundary_timeout,
-                                        .panic = panic_report};
+        constexpr scripting::native_api api{.log = log,
+                                            .get_module = get_module,
+                                            .request_screenshot = request_screenshot,
+                                            .set_input_event_callback = set_input_event_callback,
+                                            .abi_layout = abi_layout,
+                                            .notify_rendering = notify_rendering,
+                                            .set_frame_boundary_timeout = set_frame_boundary_timeout,
+                                            .panic = panic_report};
         scripting::startup_options options{};
         auto const dotnet_root = bundled_dotnet_root(runtime_dir);
         if (!dotnet_root.empty()) {
             utility::log("scripts: using bundled .NET runtime at '{}'", dotnet_root.string());
         }
         auto const result = scripting::configure_managed_host(
-            {.assembly = runtime_dir / "Deren.Managed.dll",
-             .runtime_config = runtime_dir / "Deren.Managed.runtimeconfig.json",
+            {.assembly = assembly.filename() == "scripts_base.dll" ? assembly : runtime_dir / "scripts_base.dll",
+             .runtime_config = runtime_dir / "scripts_base.runtimeconfig.json",
              .nethost = runtime_dir / nethost_library,
              .dotnet_root = dotnet_root,
              .game_assembly = assembly,
@@ -438,18 +391,21 @@ namespace deren::app {
         if (result.status != scripting::host_status::success) {
             if (result.status == scripting::host_status::runtime_discovery_failed ||
                 result.status == scripting::host_status::runtime_initialization_failed) {
-                return std::unexpected(std::format("Cannot start .NET 10 for '{}'. Check the installed runtime (host detail 0x{:08x}).",
-                                                   assembly.string(), static_cast<std::uint32_t>(result.detail)));
+                return std::unexpected(
+                    std::format("Cannot start .NET 10 for '{}'. Check the installed runtime (host detail 0x{:08x}).",
+                                assembly.string(), static_cast<std::uint32_t>(result.detail)));
             }
-            return std::unexpected(std::format("Cannot configure managed scripting from '{}' (host status {}, detail 0x{:08x}).",
-                                               runtime_dir.string(), static_cast<int>(result.status), static_cast<std::uint32_t>(result.detail)));
+            return std::unexpected(
+                std::format("Cannot configure managed scripting from '{}' (host status {}, detail 0x{:08x}).",
+                            runtime_dir.string(), static_cast<int>(result.status), static_cast<std::uint32_t>(result.detail)));
         }
         return options;
     }
 
-    std::expected<void, std::string> script_scene::start(
-        std::filesystem::path const& assembly, managed_scene_host scene_host,
-        std::filesystem::path const& asset_library_root, managed_asset_binder binder) {
+    std::expected<void, std::string> script_scene::start(std::filesystem::path const& assembly,
+                                                         managed_scene_host const& scene_host,
+                                                         std::filesystem::path const& asset_library_root,
+                                                         managed_asset_binder const& binder, bool check_project) {
         if (this->owns_audio_session || !scripting::audio_host::begin_session()) {
             return std::unexpected("an audio scripting session is already active");
         }
@@ -464,9 +420,7 @@ namespace deren::app {
         // ABI 45: boxes name colliders by the managed side's own ids, so a fresh scene starts empty; a
         // stale box left from the previous scene would answer sweeps the new document never authored.
         collision_boxes.clear();
-        // Every failure below must leave the scene as it found it: the editor retries play() after a
-        // rejected game, and a half-installed host plus the owned audio session made that retry fail
-        // with "an audio scripting session is already active" for a session that no longer exists.
+        // Release the session on failure so a later launch can acquire it.
         auto const rollback = [this]() {
             host = {};
             asset_binder = {};
@@ -489,18 +443,18 @@ namespace deren::app {
 #else
         constexpr char const* nethost_library = "libnethost.so";
 #endif
-        scripting::native_api const api{.log = log,
-                                        .get_module = get_module,
-                                        .request_screenshot = request_screenshot,
-                                        .set_input_event_callback = set_input_event_callback,
-                                        .abi_layout = abi_layout,
-                                        .notify_rendering = notify_rendering,
-                                        .set_frame_boundary_timeout = set_frame_boundary_timeout,
-                                        .panic = panic_report};
+        constexpr scripting::native_api api{.log = log,
+                                            .get_module = get_module,
+                                            .request_screenshot = request_screenshot,
+                                            .set_input_event_callback = set_input_event_callback,
+                                            .abi_layout = abi_layout,
+                                            .notify_rendering = notify_rendering,
+                                            .set_frame_boundary_timeout = set_frame_boundary_timeout,
+                                            .panic = panic_report};
         starting_scene = this;
         auto const result = scripting::initialize_managed_host(
-            {.assembly = runtime_dir / "Deren.Managed.dll",
-             .runtime_config = runtime_dir / "Deren.Managed.runtimeconfig.json",
+            {.assembly = assembly.filename() == "scripts_base.dll" ? assembly : runtime_dir / "scripts_base.dll",
+             .runtime_config = runtime_dir / "scripts_base.runtimeconfig.json",
              .nethost = runtime_dir / nethost_library,
              .dotnet_root = bundled_dotnet_root(runtime_dir),
              .game_assembly = assembly},
@@ -510,13 +464,15 @@ namespace deren::app {
             rollback();
             if (result.status == scripting::host_status::runtime_discovery_failed ||
                 result.status == scripting::host_status::runtime_initialization_failed) {
-                return std::unexpected(std::format("Cannot start .NET 10 for '{}'. Check the installed runtime (host detail 0x{:08x}).",
-                                                   assembly.string(), static_cast<std::uint32_t>(result.detail)));
+                return std::unexpected(
+                    std::format("Cannot start .NET 10 for '{}'. Check the installed runtime (host detail 0x{:08x}).",
+                                assembly.string(), static_cast<std::uint32_t>(result.detail)));
             }
-            return std::unexpected(std::format("Cannot initialize managed scripting from '{}' (host status {}, detail 0x{:08x}).",
-                                               runtime_dir.string(), static_cast<int>(result.status), static_cast<std::uint32_t>(result.detail)));
+            return std::unexpected(
+                std::format("Cannot initialize managed scripting from '{}' (host status {}, detail 0x{:08x}).",
+                            runtime_dir.string(), static_cast<int>(result.status), static_cast<std::uint32_t>(result.detail)));
         }
-        if (tree == nullptr) {
+        if (!check_project && tree == nullptr) {
             rollback();
             return std::unexpected("The managed game did not activate a scene tree.");
         }
@@ -526,12 +482,11 @@ namespace deren::app {
         return {};
     }
 
-    bool script_scene::update(float dt, std::span<std::uint8_t const> input_frame) {
-        scripting::frame_info const frame{
-            .scene = scene_id,
-            .delta_time = dt,
-            .input_count = static_cast<std::uint32_t>(input_frame.size()),
-            .input = input_frame.data()};
+    bool script_scene::update(float dt, std::span<std::uint8_t const> input_frame) const {
+        scripting::frame_info const frame{.scene = scene_id,
+                                          .delta_time = dt,
+                                          .input_count = static_cast<std::uint32_t>(input_frame.size()),
+                                          .input = input_frame.data()};
         if (scripts.update(&frame) != scripting::script_status::success) {
             utility::error("scripts: could not update managed scene");
             return false;
@@ -663,9 +618,8 @@ namespace deren::app {
         if (owner == nullptr || owner->host.request_screenshot == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return owner->host.request_screenshot(owner->host.context)
-                   ? scripting::script_status::success
-                   : scripting::script_status::script_failure;
+        return owner->host.request_screenshot(owner->host.context) ? scripting::script_status::success
+                                                                   : scripting::script_status::script_failure;
     }
 
     scripting::script_status script_scene::set_environment_hdr(scripting::utf8_view const path,
@@ -689,8 +643,7 @@ namespace deren::app {
         }
         // The host answers with the real reason (no renderer, bad slot, missing file) so managed
         // code can report it; collapsing every refusal into asset_not_found hid a missing host.
-        return owner->host.set_environment_hdr(owner->host.context, std::string_view{path.data, path.length},
-                                               environment_slot);
+        return owner->host.set_environment_hdr(owner->host.context, std::string_view{path.data, path.length}, environment_slot);
     }
 
     script_scene* script_scene::current_owner() {
@@ -701,7 +654,7 @@ namespace deren::app {
         return scenes.empty() ? nullptr : scenes.back();
     }
 
-    void script_scene::install_ui(managed_ui_host host) {
+    void script_scene::install_ui(managed_ui_host const& host) {
         this->ui_host = host;
     }
 
@@ -711,13 +664,12 @@ namespace deren::app {
         inline constexpr std::uint32_t combo_item_capacity = 64;
     } // namespace
 
-    scripting::script_status script_scene::ui_begin_panel(scripting::utf8_view const title,
-                                                          float const default_width, float const default_height) {
+    scripting::script_status script_scene::ui_begin_panel(scripting::utf8_view const title, float const default_width,
+                                                          float const default_height) {
         if (title.length == 0 || (title.length != 0 && title.data == nullptr)) {
             return scripting::script_status::invalid_argument;
         }
-        if (!std::isfinite(default_width) || !std::isfinite(default_height) || default_width < 0.0F ||
-            default_height < 0.0F) {
+        if (!std::isfinite(default_width) || !std::isfinite(default_height) || default_width < 0.0F || default_height < 0.0F) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
@@ -727,8 +679,8 @@ namespace deren::app {
         if (owner->ui_host.begin_panel == nullptr) {
             return scripting::script_status::module_unavailable;
         }
-        return owner->ui_host.begin_panel(owner->ui_host.context, std::string_view{title.data, title.length},
-                                          default_width, default_height)
+        return owner->ui_host.begin_panel(owner->ui_host.context, std::string_view{title.data, title.length}, default_width,
+                                          default_height)
                    ? scripting::script_status::success
                    : scripting::script_status::script_failure;
     }
@@ -780,8 +732,8 @@ namespace deren::app {
                    : scripting::script_status::script_failure;
     }
 
-    scripting::script_status script_scene::ui_slider(scripting::utf8_view const label, float* const value,
-                                                     float const minimum, float const maximum) {
+    scripting::script_status script_scene::ui_slider(scripting::utf8_view const label, float* const value, float const minimum,
+                                                     float const maximum) {
         if (value == nullptr || !std::isfinite(minimum) || !std::isfinite(maximum) || minimum > maximum) {
             return scripting::script_status::invalid_argument;
         }
@@ -795,14 +747,13 @@ namespace deren::app {
         if (owner->ui_host.slider == nullptr) {
             return scripting::script_status::module_unavailable;
         }
-        return owner->ui_host.slider(owner->ui_host.context, std::string_view{label.data, label.length}, value,
-                                     minimum, maximum)
+        return owner->ui_host.slider(owner->ui_host.context, std::string_view{label.data, label.length}, value, minimum,
+                                     maximum)
                    ? scripting::script_status::success
                    : scripting::script_status::script_failure;
     }
 
-    scripting::script_status script_scene::ui_vec3(scripting::utf8_view const label, float* const value,
-                                                   float const speed) {
+    scripting::script_status script_scene::ui_vec3(scripting::utf8_view const label, float* const value, float const speed) {
         if (value == nullptr || !std::isfinite(speed) || speed <= 0.0F) {
             return scripting::script_status::invalid_argument;
         }
@@ -821,8 +772,7 @@ namespace deren::app {
                    : scripting::script_status::script_failure;
     }
 
-    scripting::script_status script_scene::ui_combo(scripting::utf8_view const label,
-                                                    scripting::utf8_view const* const items,
+    scripting::script_status script_scene::ui_combo(scripting::utf8_view const label, scripting::utf8_view const* const items,
                                                     std::uint32_t const count, std::int32_t* const selected) {
         if (items == nullptr || count == 0 || selected == nullptr) {
             return scripting::script_status::invalid_argument;
@@ -847,8 +797,8 @@ namespace deren::app {
         if (owner->ui_host.combo == nullptr) {
             return scripting::script_status::module_unavailable;
         }
-        return owner->ui_host.combo(owner->ui_host.context, std::string_view{label.data, label.length},
-                                    labels.data(), count, selected)
+        return owner->ui_host.combo(owner->ui_host.context, std::string_view{label.data, label.length}, labels.data(), count,
+                                    selected)
                    ? scripting::script_status::success
                    : scripting::script_status::script_failure;
     }
@@ -913,19 +863,18 @@ namespace deren::app {
 
     scripting::script_status script_scene::set_environment(float const rotation_degrees, float const strength,
                                                            std::int32_t const background, float const color_r,
-                                                           float const color_g, float const color_b,
-                                                           float const blur) {
-        if (!std::isfinite(rotation_degrees) || !in_range(strength, 0.0f, 64.0f) || background < 0 ||
-            background > 3 || !in_range(color_r, 0.0f, 1.0f) || !in_range(color_g, 0.0f, 1.0f) ||
-            !in_range(color_b, 0.0f, 1.0f) || !in_range(blur, 0.0f, 1.0f)) {
+                                                           float const color_g, float const color_b, float const blur) {
+        if (!std::isfinite(rotation_degrees) || !in_range(strength, 0.0f, 64.0f) || background < 0 || background > 3 ||
+            !in_range(color_r, 0.0f, 1.0f) || !in_range(color_g, 0.0f, 1.0f) || !in_range(color_b, 0.0f, 1.0f) ||
+            !in_range(blur, 0.0f, 1.0f)) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
         if (owner == nullptr || owner->host.set_environment == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return owner->host.set_environment(owner->host.context, rotation_degrees, strength, background, color_r,
-                                           color_g, color_b, blur)
+        return owner->host.set_environment(owner->host.context, rotation_degrees, strength, background, color_r, color_g,
+                                           color_b, blur)
                    ? scripting::script_status::success
                    : scripting::script_status::script_failure;
     }
@@ -982,8 +931,8 @@ namespace deren::app {
                    : scripting::script_status::script_failure;
     }
 
-    scripting::script_status script_scene::set_ssao(std::uint8_t const enabled, float const radius,
-                                                    float const intensity, std::uint32_t const samples) {
+    scripting::script_status script_scene::set_ssao(std::uint8_t const enabled, float const radius, float const intensity,
+                                                    std::uint32_t const samples) {
         if (!std::isfinite(radius) || radius < 0.0f || !in_range(intensity, 0.0f, 1.0f) || samples > 16) {
             return scripting::script_status::invalid_argument;
         }
@@ -1018,11 +967,9 @@ namespace deren::app {
                                                                            : scripting::script_status::script_failure;
     }
 
-    scripting::script_status script_scene::set_area_light(float const centre_x, float const centre_y,
-                                                          float const centre_z, float const half,
-                                                          std::uint8_t const irradiance, float const axis_x,
-                                                          float const axis_y, float const axis_z,
-                                                          float const penumbra) {
+    scripting::script_status script_scene::set_area_light(float const centre_x, float const centre_y, float const centre_z,
+                                                          float const half, std::uint8_t const irradiance, float const axis_x,
+                                                          float const axis_y, float const axis_z, float const penumbra) {
         // half <= 0 clears the emitter, so the axis is only meaningful for a live one.
         if (!std::isfinite(centre_x) || !std::isfinite(centre_y) || !std::isfinite(centre_z) || !std::isfinite(half) ||
             !std::isfinite(penumbra) || penumbra < 0.0f) {
@@ -1036,8 +983,8 @@ namespace deren::app {
         if (owner == nullptr || owner->host.set_area_light == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return owner->host.set_area_light(owner->host.context, centre_x, centre_y, centre_z, half, irradiance != 0,
-                                          axis_x, axis_y, axis_z, penumbra)
+        return owner->host.set_area_light(owner->host.context, centre_x, centre_y, centre_z, half, irradiance != 0, axis_x,
+                                          axis_y, axis_z, penumbra)
                    ? scripting::script_status::success
                    : scripting::script_status::script_failure;
     }
@@ -1047,9 +994,8 @@ namespace deren::app {
         if (owner == nullptr || owner->host.set_clustered_lights == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return owner->host.set_clustered_lights(owner->host.context, enabled != 0)
-                   ? scripting::script_status::success
-                   : scripting::script_status::script_failure;
+        return owner->host.set_clustered_lights(owner->host.context, enabled != 0) ? scripting::script_status::success
+                                                                                   : scripting::script_status::script_failure;
     }
 
     scripting::script_status script_scene::set_max_fps(double const fps) {
@@ -1062,25 +1008,23 @@ namespace deren::app {
         if (owner == nullptr || owner->host.set_max_fps == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return owner->host.set_max_fps(owner->host.context, fps)
-                   ? scripting::script_status::success
-                   : scripting::script_status::script_failure;
+        return owner->host.set_max_fps(owner->host.context, fps) ? scripting::script_status::success
+                                                                 : scripting::script_status::script_failure;
     }
 
     scripting::script_status script_scene::set_toon_shading(float const steps, float const softness) {
         // The shader computes its bands from these two floats: a negative count has no meaning, and a
         // count past 32 would quantize into noise, so both are refused instead of clamped.
-        if (!std::isfinite(steps) || !std::isfinite(softness) || steps < 0.0F || steps > 32.0F ||
-            softness < 0.0F || softness > 1.0F) {
+        if (!std::isfinite(steps) || !std::isfinite(softness) || steps < 0.0F || steps > 32.0F || softness < 0.0F ||
+            softness > 1.0F) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
         if (owner == nullptr || owner->host.set_toon_shading == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return owner->host.set_toon_shading(owner->host.context, steps, softness)
-                   ? scripting::script_status::success
-                   : scripting::script_status::script_failure;
+        return owner->host.set_toon_shading(owner->host.context, steps, softness) ? scripting::script_status::success
+                                                                                  : scripting::script_status::script_failure;
     }
 
     scripting::script_status script_scene::set_shadow_enabled(std::uint8_t const enabled) {
@@ -1091,9 +1035,8 @@ namespace deren::app {
         if (owner == nullptr || owner->host.set_shadow_enabled == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return owner->host.set_shadow_enabled(owner->host.context, enabled != 0)
-                   ? scripting::script_status::success
-                   : scripting::script_status::script_failure;
+        return owner->host.set_shadow_enabled(owner->host.context, enabled != 0) ? scripting::script_status::success
+                                                                                 : scripting::script_status::script_failure;
     }
 
     scripting::script_status script_scene::asset_face_frame(scripting::asset_handle const asset,
@@ -1143,17 +1086,16 @@ namespace deren::app {
         // A frame with a null or a degenerate axis cannot be normalised, and the shader would divide by its
         // length: that is a caller error, not a value to clamp.
         if (!finite(value->front) || !finite(value->right) || !finite(value->up) || !finite(value->center) ||
-            length_squared(value->front) < 1.0e-12F || length_squared(value->right) < 1.0e-12F ||
-            value->captured > 1 || value->has_center > 1) {
+            length_squared(value->front) < 1.0e-12F || length_squared(value->right) < 1.0e-12F || value->captured > 1 ||
+            value->has_center > 1) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
         if (owner == nullptr || owner->host.set_head_basis == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return owner->host.set_head_basis(owner->host.context, index, *value)
-                   ? scripting::script_status::success
-                   : scripting::script_status::script_failure;
+        return owner->host.set_head_basis(owner->host.context, index, *value) ? scripting::script_status::success
+                                                                              : scripting::script_status::script_failure;
     }
     scripting::script_status script_scene::set_capture_camera(std::uint8_t const enabled, float const position[3],
                                                               std::uint32_t const face, float const near_plane,
@@ -1165,8 +1107,8 @@ namespace deren::app {
             // The cube faces are the engine's, and a camera with a broken frustum or a non-finite eye
             // would render six useless images rather than fail loudly.
             if (position == nullptr || face > 5 || !std::isfinite(position[0]) || !std::isfinite(position[1]) ||
-                !std::isfinite(position[2]) || !std::isfinite(near_plane) || !std::isfinite(far_plane) ||
-                near_plane <= 0.0F || far_plane <= near_plane) {
+                !std::isfinite(position[2]) || !std::isfinite(near_plane) || !std::isfinite(far_plane) || near_plane <= 0.0F ||
+                far_plane <= near_plane) {
                 return scripting::script_status::invalid_argument;
             }
         }
@@ -1185,13 +1127,11 @@ namespace deren::app {
         }
         // A refused request means one capture is already armed: the caller asked for two frames' worth
         // of radiance and can only collect one image, which is a caller error rather than a failure.
-        return owner->host.request_radiance_capture(owner->host.context)
-                   ? scripting::script_status::success
-                   : scripting::script_status::invalid_argument;
+        return owner->host.request_radiance_capture(owner->host.context) ? scripting::script_status::success
+                                                                         : scripting::script_status::invalid_argument;
     }
-    scripting::script_status script_scene::acquire_radiance_image(std::uint32_t* const width,
-                                                                  std::uint32_t* const height, float* const rgba,
-                                                                  std::uint32_t const float_count) {
+    scripting::script_status script_scene::acquire_radiance_image(std::uint32_t* const width, std::uint32_t* const height,
+                                                                  float* const rgba, std::uint32_t const float_count) {
         if (width == nullptr || height == nullptr || rgba == nullptr) {
             return scripting::script_status::invalid_argument;
         }
@@ -1212,11 +1152,10 @@ namespace deren::app {
                                                                        : scripting::script_status::script_failure;
     }
     scripting::script_status script_scene::write_radiance_cube(scripting::utf8_view const path, std::uint32_t const size,
-                                                               float const* const pixels,
-                                                               std::uint32_t const float_count) {
+                                                               float const* const pixels, std::uint32_t const float_count) {
         // The byte count is the caller's contract with the file format: six faces of size*size RGBA
         // floats. A mismatch would write a probe that decodes as garbage, so it is rejected here.
-        std::uint64_t const expected = std::uint64_t(6) * size * size * 4;
+        std::uint64_t const expected = static_cast<std::uint64_t>(6) * size * size * 4;
         if (path.length == 0 || path.data == nullptr || pixels == nullptr || expected != float_count) {
             return scripting::script_status::invalid_argument;
         }
@@ -1224,8 +1163,8 @@ namespace deren::app {
         if (owner == nullptr || owner->host.write_radiance_cube == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return owner->host.write_radiance_cube(owner->host.context, std::string_view(path.data, path.length), size,
-                                               pixels, float_count)
+        return owner->host.write_radiance_cube(owner->host.context, std::string_view(path.data, path.length), size, pixels,
+                                               float_count)
                    ? scripting::script_status::success
                    : scripting::script_status::script_failure;
     }
@@ -1257,8 +1196,7 @@ namespace deren::app {
         return entry->owner;
     }
 
-    scripting::script_status script_scene::get_animation_state(std::uint64_t const tree,
-                                                               scripting::node_handle const node,
+    scripting::script_status script_scene::get_animation_state(std::uint64_t const tree, scripting::node_handle const node,
                                                                scripting::animation_state* const value) {
         if (value == nullptr) {
             return scripting::script_status::invalid_argument;
@@ -1271,13 +1209,11 @@ namespace deren::app {
         if (scene == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return scene->host.animation_state(scene->host.context, node, *value)
-                   ? scripting::script_status::success
-                   : scripting::script_status::scene_not_found;
+        return scene->host.animation_state(scene->host.context, node, *value) ? scripting::script_status::success
+                                                                              : scripting::script_status::scene_not_found;
     }
 
-    scripting::script_status script_scene::animation_playable_count(std::uint64_t const tree,
-                                                                    scripting::node_handle const node,
+    scripting::script_status script_scene::animation_playable_count(std::uint64_t const tree, scripting::node_handle const node,
                                                                     std::uint32_t* const count) {
         if (count == nullptr) {
             return scripting::script_status::invalid_argument;
@@ -1298,8 +1234,7 @@ namespace deren::app {
         return scripting::script_status::success;
     }
 
-    scripting::script_status script_scene::animation_playable_name(std::uint64_t const tree,
-                                                                   scripting::node_handle const node,
+    scripting::script_status script_scene::animation_playable_name(std::uint64_t const tree, scripting::node_handle const node,
                                                                    std::uint32_t const index,
                                                                    scripting::utf8_view* const name) {
         if (name == nullptr) {
@@ -1322,8 +1257,7 @@ namespace deren::app {
         return scripting::script_status::success;
     }
 
-    scripting::script_status script_scene::animation_select(std::uint64_t const tree,
-                                                            scripting::node_handle const node,
+    scripting::script_status script_scene::animation_select(std::uint64_t const tree, scripting::node_handle const node,
                                                             std::uint32_t const index) {
         if (node.value == 0) {
             return scripting::script_status::invalid_argument;
@@ -1337,8 +1271,21 @@ namespace deren::app {
                    : scripting::script_status::invalid_argument;
     }
 
-    scripting::script_status script_scene::animation_set_playing(std::uint64_t const tree,
-                                                                 scripting::node_handle const node,
+    scripting::script_status script_scene::animation_cross_fade(std::uint64_t const tree, scripting::node_handle const node,
+                                                                std::uint32_t const index, float const seconds) {
+        if (node.value == 0 || !std::isfinite(seconds) || seconds < 0.0f) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const scene = animation_host(tree);
+        if (scene == nullptr || scene->host.animation_command == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return scene->host.animation_command(scene->host.context, node, animation_command_kind::cross_fade, index, seconds)
+                   ? scripting::script_status::success
+                   : scripting::script_status::invalid_argument;
+    }
+
+    scripting::script_status script_scene::animation_set_playing(std::uint64_t const tree, scripting::node_handle const node,
                                                                  std::uint8_t const playing) {
         if (playing > 1) {
             return scripting::script_status::invalid_argument;
@@ -1356,8 +1303,7 @@ namespace deren::app {
                    : scripting::script_status::scene_not_found;
     }
 
-    scripting::script_status script_scene::animation_set_speed(std::uint64_t const tree,
-                                                               scripting::node_handle const node,
+    scripting::script_status script_scene::animation_set_speed(std::uint64_t const tree, scripting::node_handle const node,
                                                                float const speed) {
         // NaN would slip past a plain comparison and poison the clock; a negative rate would play the
         // clip backwards, which the player does not implement, so both are refused rather than clamped.
@@ -1376,8 +1322,7 @@ namespace deren::app {
                    : scripting::script_status::invalid_argument;
     }
 
-    scripting::script_status script_scene::animation_set_time(std::uint64_t const tree,
-                                                              scripting::node_handle const node,
+    scripting::script_status script_scene::animation_set_time(std::uint64_t const tree, scripting::node_handle const node,
                                                               float const seconds) {
         if (!std::isfinite(seconds)) {
             return scripting::script_status::invalid_argument;
@@ -1426,13 +1371,11 @@ namespace deren::app {
         if (owner == nullptr || owner->host.set_point_lights == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return owner->host.set_point_lights(owner->host.context, lights, count)
-                   ? scripting::script_status::success
-                   : scripting::script_status::invalid_argument;
+        return owner->host.set_point_lights(owner->host.context, lights, count) ? scripting::script_status::success
+                                                                                : scripting::script_status::invalid_argument;
     }
 
-    scripting::script_status script_scene::set_material_override(std::uint64_t const tree,
-                                                                 scripting::node_handle const node,
+    scripting::script_status script_scene::set_material_override(std::uint64_t const tree, scripting::node_handle const node,
                                                                  scripting::material_override_desc const* const value) {
         if (value == nullptr) {
             return scripting::script_status::invalid_argument;
@@ -1474,8 +1417,7 @@ namespace deren::app {
         return scripting::script_status::success;
     }
 
-    scripting::script_status script_scene::asset_pipeline(scripting::asset_handle const asset,
-                                                          std::uint32_t const index,
+    scripting::script_status script_scene::asset_pipeline(scripting::asset_handle const asset, std::uint32_t const index,
                                                           scripting::utf8_view* const name) {
         if (name == nullptr) {
             return scripting::script_status::invalid_argument;
@@ -1547,9 +1489,8 @@ namespace deren::app {
         if (owner->host.apply_pipeline == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        return owner->host.apply_pipeline(owner->host.context, *target, requested)
-                   ? scripting::script_status::success
-                   : scripting::script_status::asset_invalid;
+        return owner->host.apply_pipeline(owner->host.context, *target, requested) ? scripting::script_status::success
+                                                                                   : scripting::script_status::asset_invalid;
     }
 
     void script_scene::log(char const* text, std::uint32_t length) {
@@ -1558,10 +1499,6 @@ namespace deren::app {
 
     void script_scene::install_document_ui(scripting::rml_ui_api const* table) noexcept {
         this->document_ui = table;
-    }
-
-    void script_scene::install_editor_ui(scripting::editor_ui_api const* table) noexcept {
-        this->editor_ui = table;
     }
 
     scripting::script_status script_scene::get_module(std::uint32_t const module, void const** table,
@@ -1576,73 +1513,43 @@ namespace deren::app {
                 decltype(&script_scene::query_node_bounds) query;
                 decltype(&script_scene::pick_node) pick;
             };
-            static node_bounds_api const bounds{query_node_bounds, pick_node};
+            static constexpr node_bounds_api bounds{query_node_bounds, pick_node};
             *table = &bounds;
             *byte_size = sizeof(bounds);
             return scripting::script_status::success;
         }
-        if (module == static_cast<std::uint32_t>(scripting::native_module::asset_authoring)) {
-            struct asset_authoring_api {
-                decltype(&asset_catalog_root) root;
-                decltype(&choose_asset_file) choose;
-                decltype(&refresh_asset_catalog) refresh;
-            };
-            static asset_authoring_api const authoring{asset_catalog_root, choose_asset_file, refresh_asset_catalog};
-            *table = &authoring;
-            *byte_size = sizeof(authoring);
-            return scripting::script_status::success;
-        }
-        if (module == static_cast<std::uint32_t>(scripting::native_module::asset_authoring_extended)) {
-            // The original three entries come first, in the same order, so a reader that only knows the
-            // short table can read this one by prefix and a reader that wants the picker gets it by size.
-            struct asset_authoring_extended_api {
-                decltype(&asset_catalog_root) root;
-                decltype(&choose_asset_file) choose;
-                decltype(&refresh_asset_catalog) refresh;
-                decltype(&choose_environment_file) choose_environment;
+        if (module == static_cast<std::uint32_t>(scripting::native_module::asset_catalog)) {
+            struct catalog_api {
                 decltype(&asset_catalog_directory) directory;
-                decltype(&asset_catalog_metadata) metadata;
             };
-            static asset_authoring_extended_api const extended{asset_catalog_root, choose_asset_file, refresh_asset_catalog,
-                                                               choose_environment_file, asset_catalog_directory,
-                                                               asset_catalog_metadata};
-            *table = &extended;
-            *byte_size = sizeof(extended);
+            static constexpr catalog_api catalog{asset_catalog_directory};
+            *table = &catalog;
+            *byte_size = sizeof(catalog);
             return scripting::script_status::success;
         }
         if (module == static_cast<std::uint32_t>(scripting::native_module::collision)) {
             // ABI 45: the whole table, or nothing. The entries are positional, so a partial table would
             // bind a caller to the wrong function; a host without the kernel answers module_unavailable.
-            static scripting::collision_api const collision_api{
-                .world_reset = collision_world_reset,
-                .add_box = collision_add_box,
-                .remove_box = collision_remove_box,
-                .sweep_capsule = collision_sweep_capsule,
-                .move_capsule = collision_move_capsule,
-                .find_floor = collision_find_floor};
+            static constexpr scripting::collision_api collision_api{.world_reset = collision_world_reset,
+                                                                    .add_box = collision_add_box,
+                                                                    .remove_box = collision_remove_box,
+                                                                    .sweep_capsule = collision_sweep_capsule,
+                                                                    .move_capsule = collision_move_capsule,
+                                                                    .find_floor = collision_find_floor};
             *table = &collision_api;
             *byte_size = sizeof(collision_api);
             return scripting::script_status::success;
         }
         constexpr auto rml_ui = static_cast<std::uint32_t>(scripting::native_module::rml_ui);
         constexpr auto rml_ui_extended = static_cast<std::uint32_t>(scripting::native_module::rml_ui_extended);
-        if (module == static_cast<std::uint32_t>(scripting::native_module::editor_ui)) {
-            auto const* owner = current_owner();
-            if (!owner || !owner->editor_ui) {
-                return scripting::script_status::module_unavailable;
-            }
-            *table = owner->editor_ui;
-            *byte_size = sizeof(scripting::editor_ui_api);
-            return scripting::script_status::success;
-        }
         if (module == rml_ui || module == rml_ui_extended) {
             auto const* owner = current_owner();
             if (!owner || !owner->document_ui) {
                 return scripting::script_status::module_unavailable;
             }
             *table = owner->document_ui;
-            *byte_size = module == rml_ui_extended ? sizeof(scripting::rml_ui_api)
-                                                   : offsetof(scripting::rml_ui_api, set_markup);
+            *byte_size =
+                module == rml_ui_extended ? sizeof(scripting::rml_ui_api) : offsetof(scripting::rml_ui_api, set_markup);
             return scripting::script_status::success;
         }
         if (module == static_cast<std::uint32_t>(scripting::native_module::audio)) {
@@ -1653,7 +1560,7 @@ namespace deren::app {
         if (module == static_cast<std::uint32_t>(scripting::native_module::ui)) {
             // The panel table exists even when no overlay is installed: the managed side then gets
             // module_unavailable from the first widget instead of a silently empty frame.
-            static scripting::ui_api const ui_api{
+            static constexpr scripting::ui_api ui_api{
                 .begin_panel = ui_begin_panel,
                 .end_panel = ui_end_panel,
                 .text = ui_text,
@@ -1671,90 +1578,89 @@ namespace deren::app {
         if (module != static_cast<std::uint32_t>(scripting::native_module::scene)) {
             return scripting::script_status::module_unavailable;
         }
-        static scripting::scene_api const scene_api{
-            .get_transform = get_transform,
-            .set_transform = set_transform,
-            .try_spawn = try_spawn,
-            .try_despawn = try_despawn,
-            .create_scene_tree = create_scene_tree,
-            .activate_scene = activate_scene,
-            .get_active_scene = get_active_scene,
-            .deactivate_scene = deactivate_scene,
-            .destroy_scene_tree = destroy_scene_tree,
-            .create_node = create_node,
-            .destroy_node = destroy_node,
-            .get_node_transform = get_node_transform,
-            .set_node_transform = set_node_transform,
-            .set_node_visible = set_node_visible,
-            .list_asset = list_asset,
-            .load_asset = load_asset,
-            .release_asset = release_asset,
-            .bind_asset = bind_asset,
-            .get_camera = get_camera,
-            .set_camera = set_camera,
-            .set_environment_hdr = set_environment_hdr,
-            .asset_pipeline_count = asset_pipeline_count,
-            .asset_pipeline = asset_pipeline,
-            .asset_default_pipeline = asset_default_pipeline,
-            .set_pipeline = set_pipeline,
-            .set_exposure = set_exposure,
-            .set_tone_mapping = set_tone_mapping,
-            .set_environment = set_environment,
-            .set_sun_intensity = set_sun_intensity,
-            .set_bloom = set_bloom,
-            .set_fxaa = set_fxaa,
-            .set_taa = set_taa,
-            .set_ssao = set_ssao,
-            .set_gbuffer_debug = set_gbuffer_debug,
-            .set_sun_direction = set_sun_direction,
-            .set_area_light = set_area_light,
-            .set_clustered_lights = set_clustered_lights,
-            .set_point_lights = set_point_lights,
-            .set_material_override = set_material_override,
-            .set_max_fps = set_max_fps,
-            .set_toon_shading = set_toon_shading,
-            .set_shadow_enabled = set_shadow_enabled,
-            .asset_face_frame = asset_face_frame,
-            .set_head_basis = set_head_basis,
-            .set_capture_camera = set_capture_camera,
-            .request_radiance_capture = request_radiance_capture,
-            .acquire_radiance_image = acquire_radiance_image,
-            .reset_temporal_history = reset_temporal_history,
-            .write_radiance_cube = write_radiance_cube,
-            .get_animation_state = get_animation_state,
-            .animation_playable_count = animation_playable_count,
-            .animation_playable_name = animation_playable_name,
-            .select_animation = animation_select,
-            .set_animation_playing = animation_set_playing,
-            .set_animation_speed = animation_set_speed,
-            .set_animation_time = animation_set_time,
-            .node_child_count = node_child_count,
-            .node_child = node_child,
-            .node_name = node_name,
-            .get_node_flags = get_node_flags,
-            .set_node_flags = set_node_flags,
-            .reparent_node = reparent_node,
-            .viewport_size = viewport_size,
-            .project_point = project_point,
-            .screen_ray = screen_ray,
-            .query_counters = query_counters,
-            .gpu_timing_summary = gpu_timing_summary,
-            .set_toon_rig = set_toon_rig,
-            .get_toon_rig = get_toon_rig,
-            .set_node_name = set_node_name,
-            .set_scene_aspect = set_scene_aspect,
-            .window_minimize = window_minimize,
-            .window_toggle_maximize = window_toggle_maximize,
-            .window_is_maximized = window_is_maximized,
-            .window_close = window_close,
-            .window_begin_drag = window_begin_drag};
+        static constexpr scripting::scene_api scene_api{.get_transform = get_transform,
+                                                        .set_transform = set_transform,
+                                                        .try_spawn = try_spawn,
+                                                        .try_despawn = try_despawn,
+                                                        .create_scene_tree = create_scene_tree,
+                                                        .activate_scene = activate_scene,
+                                                        .get_active_scene = get_active_scene,
+                                                        .deactivate_scene = deactivate_scene,
+                                                        .destroy_scene_tree = destroy_scene_tree,
+                                                        .create_node = create_node,
+                                                        .destroy_node = destroy_node,
+                                                        .get_node_transform = get_node_transform,
+                                                        .set_node_transform = set_node_transform,
+                                                        .set_node_visible = set_node_visible,
+                                                        .list_asset = list_asset,
+                                                        .load_asset = load_asset,
+                                                        .release_asset = release_asset,
+                                                        .bind_asset = bind_asset,
+                                                        .get_camera = get_camera,
+                                                        .set_camera = set_camera,
+                                                        .set_environment_hdr = set_environment_hdr,
+                                                        .asset_pipeline_count = asset_pipeline_count,
+                                                        .asset_pipeline = asset_pipeline,
+                                                        .asset_default_pipeline = asset_default_pipeline,
+                                                        .set_pipeline = set_pipeline,
+                                                        .set_exposure = set_exposure,
+                                                        .set_tone_mapping = set_tone_mapping,
+                                                        .set_environment = set_environment,
+                                                        .set_sun_intensity = set_sun_intensity,
+                                                        .set_bloom = set_bloom,
+                                                        .set_fxaa = set_fxaa,
+                                                        .set_taa = set_taa,
+                                                        .set_ssao = set_ssao,
+                                                        .set_gbuffer_debug = set_gbuffer_debug,
+                                                        .set_sun_direction = set_sun_direction,
+                                                        .set_area_light = set_area_light,
+                                                        .set_clustered_lights = set_clustered_lights,
+                                                        .set_point_lights = set_point_lights,
+                                                        .set_material_override = set_material_override,
+                                                        .set_max_fps = set_max_fps,
+                                                        .set_toon_shading = set_toon_shading,
+                                                        .set_shadow_enabled = set_shadow_enabled,
+                                                        .asset_face_frame = asset_face_frame,
+                                                        .set_head_basis = set_head_basis,
+                                                        .set_capture_camera = set_capture_camera,
+                                                        .request_radiance_capture = request_radiance_capture,
+                                                        .acquire_radiance_image = acquire_radiance_image,
+                                                        .reset_temporal_history = reset_temporal_history,
+                                                        .write_radiance_cube = write_radiance_cube,
+                                                        .get_animation_state = get_animation_state,
+                                                        .animation_playable_count = animation_playable_count,
+                                                        .animation_playable_name = animation_playable_name,
+                                                        .select_animation = animation_select,
+                                                        .set_animation_playing = animation_set_playing,
+                                                        .set_animation_speed = animation_set_speed,
+                                                        .set_animation_time = animation_set_time,
+                                                        .node_child_count = node_child_count,
+                                                        .node_child = node_child,
+                                                        .node_name = node_name,
+                                                        .get_node_flags = get_node_flags,
+                                                        .set_node_flags = set_node_flags,
+                                                        .reparent_node = reparent_node,
+                                                        .viewport_size = viewport_size,
+                                                        .project_point = project_point,
+                                                        .screen_ray = screen_ray,
+                                                        .query_counters = query_counters,
+                                                        .gpu_timing_summary = gpu_timing_summary,
+                                                        .set_toon_rig = set_toon_rig,
+                                                        .get_toon_rig = get_toon_rig,
+                                                        .set_node_name = set_node_name,
+                                                        .set_scene_aspect = set_scene_aspect,
+                                                        .window_minimize = window_minimize,
+                                                        .window_toggle_maximize = window_toggle_maximize,
+                                                        .window_is_maximized = window_is_maximized,
+                                                        .window_close = window_close,
+                                                        .window_begin_drag = window_begin_drag,
+                                                        .cross_fade_animation = animation_cross_fade};
         *table = &scene_api;
         *byte_size = sizeof(scene_api);
         return scripting::script_status::success;
     }
 
-    scripting::script_status script_scene::abi_layout(scripting::abi_layout_entry* const out,
-                                                      std::uint32_t const capacity) {
+    scripting::script_status script_scene::abi_layout(scripting::abi_layout_entry* const out, std::uint32_t const capacity) {
         using scripting::abi_type;
         // ABI 33: one entry per struct the managed side mirrors. The module tables are not listed:
         // get_module() reports their size, so scene_api and ui_api each check their own table.
@@ -1881,9 +1787,9 @@ namespace deren::app {
         return scripting::script_status::success;
     }
 
-    scripting::script_status script_scene::collision_sweep_capsule(
-        scripting::collision_capsule_desc const* const capsule, float const* const displacement,
-        scripting::collision_hit_desc* const out_hit) {
+    scripting::script_status script_scene::collision_sweep_capsule(scripting::collision_capsule_desc const* const capsule,
+                                                                   float const* const displacement,
+                                                                   scripting::collision_hit_desc* const out_hit) {
         if (capsule == nullptr || displacement == nullptr || out_hit == nullptr || !is_valid_capsule(*capsule) ||
             !is_finite3(displacement)) {
             return scripting::script_status::invalid_argument;
@@ -1892,9 +1798,9 @@ namespace deren::app {
         if (owner == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        auto const hit = engine::collision::sweep_capsule(owner->collision_boxes.data(), owner->collision_boxes.size(),
-                                                          to_capsule(*capsule),
-                                                          {displacement[0], displacement[1], displacement[2]});
+        auto const hit =
+            engine::collision::sweep_capsule(owner->collision_boxes.data(), owner->collision_boxes.size(), to_capsule(*capsule),
+                                             {displacement[0], displacement[1], displacement[2]});
         *out_hit = {.hit = static_cast<std::uint8_t>(hit.hit ? 1 : 0),
                     .padding = {0, 0, 0},
                     .time = hit.time,
@@ -1905,9 +1811,10 @@ namespace deren::app {
         return scripting::script_status::success;
     }
 
-    scripting::script_status script_scene::collision_move_capsule(
-        scripting::collision_capsule_desc const* const capsule, float const* const displacement,
-        float const walkable_normal_y, scripting::collision_move_desc* const out_move) {
+    scripting::script_status script_scene::collision_move_capsule(scripting::collision_capsule_desc const* const capsule,
+                                                                  float const* const displacement,
+                                                                  float const walkable_normal_y,
+                                                                  scripting::collision_move_desc* const out_move) {
         if (capsule == nullptr || displacement == nullptr || out_move == nullptr || !is_valid_capsule(*capsule) ||
             !is_finite3(displacement) || !is_walkable_threshold(walkable_normal_y)) {
             return scripting::script_status::invalid_argument;
@@ -1916,10 +1823,9 @@ namespace deren::app {
         if (owner == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        auto const moved = engine::collision::move_capsule(owner->collision_boxes.data(),
-                                                           owner->collision_boxes.size(), to_capsule(*capsule),
-                                                           {displacement[0], displacement[1], displacement[2]},
-                                                           walkable_normal_y);
+        auto const moved =
+            engine::collision::move_capsule(owner->collision_boxes.data(), owner->collision_boxes.size(), to_capsule(*capsule),
+                                            {displacement[0], displacement[1], displacement[2]}, walkable_normal_y);
         *out_move = {.displacement = {moved.displacement.x, moved.displacement.y, moved.displacement.z},
                      .normal = {moved.normal.x, moved.normal.y, moved.normal.z},
                      .id = moved.id,
@@ -1930,9 +1836,9 @@ namespace deren::app {
         return scripting::script_status::success;
     }
 
-    scripting::script_status script_scene::collision_find_floor(
-        scripting::collision_capsule_desc const* const capsule, float const max_distance, float const walkable_normal_y,
-        scripting::collision_floor_desc* const out_floor) {
+    scripting::script_status script_scene::collision_find_floor(scripting::collision_capsule_desc const* const capsule,
+                                                                float const max_distance, float const walkable_normal_y,
+                                                                scripting::collision_floor_desc* const out_floor) {
         if (capsule == nullptr || out_floor == nullptr || !is_valid_capsule(*capsule) || !std::isfinite(max_distance) ||
             max_distance < 0.0F || !is_walkable_threshold(walkable_normal_y)) {
             return scripting::script_status::invalid_argument;
@@ -1977,7 +1883,8 @@ namespace deren::app {
         auto value = std::make_unique<engine::scene_tree::scene>();
         auto* raw = value.get();
         auto const id = next_tree_id();
-        managed_trees().push_back(managed_tree{.id = id, .owned = std::move(value), .value = raw, .owner = nullptr, .active = false});
+        managed_trees().push_back(
+            managed_tree{.id = id, .owned = std::move(value), .value = raw, .owner = nullptr, .active = false});
         *tree = id;
         return scripting::script_status::success;
     }
@@ -2054,11 +1961,9 @@ namespace deren::app {
     }
 
     scripting::script_status script_scene::create_node(std::uint64_t const tree, scripting::node_handle const parent,
-                                                       scripting::utf8_view const name,
-                                                       scripting::transform_value const* local,
+                                                       scripting::utf8_view const name, scripting::transform_value const* local,
                                                        scripting::node_handle* node) {
-        if (node == nullptr || local == nullptr || (name.data == nullptr && name.length != 0) ||
-            !is_valid_pose(*local)) {
+        if (node == nullptr || local == nullptr || (name.data == nullptr && name.length != 0) || !is_valid_pose(*local)) {
             return scripting::script_status::invalid_argument;
         }
         *node = {};
@@ -2066,7 +1971,7 @@ namespace deren::app {
         if (scene == nullptr) {
             return scripting::script_status::scene_not_found;
         }
-        engine::scene_tree::scene_node* added = nullptr;
+        engine::scene_tree::scene_node* added;
         if (parent.value == 0) {
             added = &scene->add_root();
         } else {
@@ -2088,8 +1993,7 @@ namespace deren::app {
     }
 
     scripting::script_status script_scene::pick_node(std::uint64_t tree, scripting::vector_3 const* origin,
-                                                     scripting::vector_3 const* direction,
-                                                     scripting::node_handle* hit) {
+                                                     scripting::vector_3 const* direction, scripting::node_handle* hit) {
         if (!origin || !direction || !hit) {
             return scripting::script_status::invalid_argument;
         }
@@ -2103,8 +2007,7 @@ namespace deren::app {
         };
         glm::vec3 const ray_origin{origin->x, origin->y, origin->z};
         glm::vec3 const ray_direction{direction->x, direction->y, direction->z};
-        if (!finite_vector(ray_origin) || !finite_vector(ray_direction) ||
-            glm::dot(ray_direction, ray_direction) == 0.0F) {
+        if (!finite_vector(ray_origin) || !finite_vector(ray_direction) || glm::dot(ray_direction, ray_direction) == 0.0F) {
             return scripting::script_status::invalid_argument;
         }
 
@@ -2137,8 +2040,7 @@ namespace deren::app {
                     entry = std::max(entry, std::min(first, last));
                     exit = std::min(exit, std::max(first, last));
                 }
-                if (entry <= exit && entry < nearest &&
-                    finite_vector(local_origin) && finite_vector(local_direction)) {
+                if (entry <= exit && entry < nearest && finite_vector(local_origin) && finite_vector(local_direction)) {
                     nearest = entry;
                     *hit = to_handle(node.node_id);
                 }
@@ -2166,8 +2068,8 @@ namespace deren::app {
         glm::vec3 low{}, high{}, pivot{};
         bool found = false;
         bool has_bounds = false;
-        auto collect = [&](auto&& self, engine::scene_tree::scene_node const& current,
-                           glm::mat4 const& parent, bool selected, bool visible) -> void {
+        auto collect = [&](auto&& self, engine::scene_tree::scene_node const& current, glm::mat4 const& parent, bool selected,
+                           bool visible) -> void {
             glm::mat4 const world = parent * current.local;
             if (current.node_id == id) {
                 pivot = glm::vec3(world[3]);
@@ -2283,8 +2185,7 @@ namespace deren::app {
         return scripting::script_status::success;
     }
 
-    scripting::script_status script_scene::set_node_visible(std::uint64_t const tree,
-                                                            scripting::node_handle const node,
+    scripting::script_status script_scene::set_node_visible(std::uint64_t const tree, scripting::node_handle const node,
                                                             std::uint8_t const visible) {
         auto* scene = find_managed_tree(tree);
         if (scene == nullptr) {
@@ -2335,7 +2236,7 @@ namespace deren::app {
         auto const visit = [&](auto const& children) -> engine::scene_tree::scene_node const* {
             return index < children.size() ? &children[index] : nullptr;
         };
-        engine::scene_tree::scene_node const* found = nullptr;
+        engine::scene_tree::scene_node const* found;
         if (node.value == 0) {
             found = visit(scene->roots);
         } else {
@@ -2699,8 +2600,7 @@ namespace deren::app {
                                                                      : scripting::script_status::script_failure;
     }
 
-    scripting::script_status script_scene::list_asset(std::uint32_t const index,
-                                                      scripting::utf8_view* const id) {
+    scripting::script_status script_scene::list_asset(std::uint32_t const index, scripting::utf8_view* const id) {
         if (id == nullptr) {
             return scripting::script_status::invalid_argument;
         }
@@ -2718,8 +2618,7 @@ namespace deren::app {
         return scripting::script_status::success;
     }
 
-    scripting::script_status script_scene::load_asset(scripting::utf8_view const id,
-                                                      scripting::asset_handle* asset) {
+    scripting::script_status script_scene::load_asset(scripting::utf8_view const id, scripting::asset_handle* asset) {
         if (asset == nullptr) {
             return scripting::script_status::invalid_argument;
         }
@@ -2749,8 +2648,8 @@ namespace deren::app {
         if (entry->type == asset_library::asset_type::gaussian) {
             auto loaded = deren::gaussian::load_ply(entry->model.string());
             if (!loaded) {
-                utility::error("scripts: could not read the gaussian cloud '{}' from '{}' (error {}, byte {})",
-                               entry->id, entry->model.string(), static_cast<std::int32_t>(loaded.error().code),
+                utility::error("scripts: could not read the gaussian cloud '{}' from '{}' (error {}, byte {})", entry->id,
+                               entry->model.string(), static_cast<std::int32_t>(loaded.error().code),
                                loaded.error().byte_offset);
                 return scripting::script_status::asset_invalid;
             }
@@ -2759,13 +2658,12 @@ namespace deren::app {
             auto const cloud_center = (low + high) * 0.5F;
             auto const cloud_radius = glm::length(high - low) * 0.5F;
             std::array<float, 3> const import_shift{-cloud_center.x, -cloud_center.y - cloud_radius, -cloud_center.z};
-            std::array<float, 3> const scene_center{cloud_center.x + import_shift[0],
-                                                    cloud_center.y + import_shift[1],
+            std::array<float, 3> const scene_center{cloud_center.x + import_shift[0], cloud_center.y + import_shift[1],
                                                     cloud_center.z + import_shift[2]};
             utility::log("gaussian cloud: '{}' - {} splats, SH degree {}, bounds ({:.2f}, {:.2f}, {:.2f})..({:.2f}, "
                          "{:.2f}, {:.2f})",
-                         entry->model.string(), loaded->particles.size(), loaded->sh_degree, low.x, low.y, low.z,
-                         high.x, high.y, high.z);
+                         entry->model.string(), loaded->particles.size(), loaded->sh_degree, low.x, low.y, low.z, high.x,
+                         high.y, high.z);
             auto const cloud_handle = state.next_asset_id++;
             state.assets.push_back(managed_asset{.id = cloud_handle,
                                                  .asset_id = entry->id,
@@ -2786,8 +2684,7 @@ namespace deren::app {
         }
         auto loaded = gltf::load_model(entry->model.string(),
                                        gltf::load_options{.extract_subtilis_payload = false,
-                                                          .asset_up_axis = entry->z_up ? gltf::up_axis::z
-                                                                                       : gltf::up_axis::y,
+                                                          .asset_up_axis = entry->z_up ? gltf::up_axis::z : gltf::up_axis::y,
                                                           .motion_file = entry->motion.string()});
         if (!loaded) {
             utility::error("scripts: could not load asset '{}' from '{}'", entry->id, entry->model.string());
@@ -2832,14 +2729,12 @@ namespace deren::app {
                 }
                 // An overlay leaf multiplies its captured `_BaseColor` over what the character stage wrote;
                 // its alpha is squared because the reference's overlay shader does that (see HEAD).
-                if (gltf::overlay_kind_of(material.name) != gltf::overlay_kind::none &&
-                    row->others.contains("_GameToon0")) {
+                if (gltf::overlay_kind_of(material.name) != gltf::overlay_kind::none && row->others.contains("_GameToon0")) {
                     auto const base = row->others.find("_BaseColor");
                     if (base != row->others.end()) {
                         if (auto const tint = parse_toon_colour(base->second, 4); tint && tint->a <= 1.0f) {
-                            material.factors.base_color_factor =
-                                glm::vec4(toon_srgb_decode(tint->r), toon_srgb_decode(tint->g),
-                                          toon_srgb_decode(tint->b), tint->a * tint->a);
+                            material.factors.base_color_factor = glm::vec4(toon_srgb_decode(tint->r), toon_srgb_decode(tint->g),
+                                                                           toon_srgb_decode(tint->b), tint->a * tint->a);
                         }
                     }
                     continue;
@@ -2848,8 +2743,7 @@ namespace deren::app {
                 // state `_UseEmission 0` and their glow is the albedo's, so a material that switches the
                 // flag off keeps the slot glTF gave it. A material that already HAS an emissive texture is
                 // the artist's own choice and is left alone.
-                if (!row->enabled_by_flag("_UseEmission") ||
-                    gltf::toon_family_of(material.name) != gltf::toon_family::cloth ||
+                if (!row->enabled_by_flag("_UseEmission") || gltf::toon_family_of(material.name) != gltf::toon_family::cloth ||
                     material.texture_indices.contains("emissive")) {
                     continue;
                 }
@@ -2894,16 +2788,15 @@ namespace deren::app {
         std::array<float, 3> const import_shift{-center.x, -center.y - radius, -center.z};
         // Where the bounds' centre lands once the import shift is applied - the sphere the shadow
         // fit frames (HEAD's single-object `scene_sink`, which is (0, -radius, 0)).
-        std::array<float, 3> const scene_center{center.x + import_shift[0],
-                                                center.y + import_shift[1],
+        std::array<float, 3> const scene_center{center.x + import_shift[0], center.y + import_shift[1],
                                                 center.z + import_shift[2]};
         // THE FACE FRAME, measured once here rather than on every query: it picks the face-family mesh
         // and averages its UV side bands, and the answer cannot change after the load.
         deren::gltf::face_frame const face_frame = deren::gltf::face_frame_of(*model, 0);
         if (face_frame.valid) {
             utility::log("face frame: '{}' forward ({:.3f}, {:.3f}, {:.3f}) right ({:.3f}, {:.3f}, {:.3f}) head-relative {}",
-                         entry->id, face_frame.forward.x, face_frame.forward.y, face_frame.forward.z,
-                         face_frame.right.x, face_frame.right.y, face_frame.right.z, face_frame.head_relative);
+                         entry->id, face_frame.forward.x, face_frame.forward.y, face_frame.forward.z, face_frame.right.x,
+                         face_frame.right.y, face_frame.right.z, face_frame.head_relative);
         }
         auto const handle = state.next_asset_id++;
         utility::vessel::vector<std::string> pipelines;
@@ -2911,22 +2804,21 @@ namespace deren::app {
         for (std::string const& pipeline : entry->pipelines) {
             pipelines.push_back(pipeline);
         }
-        state.assets.push_back(managed_asset{
-            .id = handle,
-            .asset_id = entry->id,
-            .model = std::move(model),
-            .materials = std::move(materials),
-            .sidecar = std::move(sidecar),
-            .toon = std::move(toon),
-            .cloud = nullptr,
-            .face_frame = face_frame,
-            .import_shift = import_shift,
-            .scene_center = scene_center,
-            .scene_radius = radius,
-            .bounds_half_extent = (bounds.max - bounds.min) * 0.5F,
-            .default_pipeline = entry->default_pipeline,
-            .pipelines = std::move(pipelines),
-            .references = 1});
+        state.assets.push_back(managed_asset{.id = handle,
+                                             .asset_id = entry->id,
+                                             .model = std::move(model),
+                                             .materials = std::move(materials),
+                                             .sidecar = std::move(sidecar),
+                                             .toon = std::move(toon),
+                                             .cloud = nullptr,
+                                             .face_frame = face_frame,
+                                             .import_shift = import_shift,
+                                             .scene_center = scene_center,
+                                             .scene_radius = radius,
+                                             .bounds_half_extent = (bounds.max - bounds.min) * 0.5F,
+                                             .default_pipeline = entry->default_pipeline,
+                                             .pipelines = std::move(pipelines),
+                                             .references = 1});
         *asset = {.value = handle};
         return scripting::script_status::success;
     }
@@ -2953,8 +2845,7 @@ namespace deren::app {
 
     scripting::script_status script_scene::bind_asset(std::uint64_t const tree, scripting::node_handle const parent,
                                                       scripting::asset_handle const asset,
-                                                      scripting::transform_value const* offset,
-                                                      scripting::node_handle* root) {
+                                                      scripting::transform_value const* offset, scripting::node_handle* root) {
         if (root == nullptr || offset == nullptr || !is_valid_pose(*offset)) {
             return scripting::script_status::invalid_argument;
         }
@@ -2970,7 +2861,7 @@ namespace deren::app {
             return scripting::script_status::asset_not_found;
         }
 
-        engine::scene_tree::scene_node* wrapper = nullptr;
+        engine::scene_tree::scene_node* wrapper;
         if (parent.value == 0) {
             wrapper = &scene->add_root();
         } else {
@@ -2993,23 +2884,23 @@ namespace deren::app {
             center -= glm::vec3{source->import_shift[0], source->import_shift[1], source->import_shift[2]};
         }
         if (engine::scene_tree::components().try_emplace<pipeline_binding>(
-                to_entity(wrapper_handle), pipeline_binding{source->pipelines, center, source->bounds_half_extent}) == nullptr) {
+                to_entity(wrapper_handle), pipeline_binding{source->pipelines, center, source->bounds_half_extent}) ==
+            nullptr) {
             scene->destroy_node(wrapper->node_id);
             return scripting::script_status::invalid_node;
         }
 
         if (is_active) {
             auto* owner = tree_entry == nullptr ? nullptr : tree_entry->owner;
-            managed_asset_source const asset_source{
-                .scenes = source->model.get(),
-                .cloud = source->cloud.get(),
-                .materials = source->materials,
-                .import_shift = source->import_shift,
-                .scene_center = source->scene_center,
-                .scene_radius = source->scene_radius,
-                .toon = source->toon.get(),
-                .default_pipeline = source->default_pipeline,
-                .pipelines = source->pipelines};
+            managed_asset_source const asset_source{.scenes = source->model.get(),
+                                                    .cloud = source->cloud.get(),
+                                                    .materials = source->materials,
+                                                    .import_shift = source->import_shift,
+                                                    .scene_center = source->scene_center,
+                                                    .scene_radius = source->scene_radius,
+                                                    .toon = source->toon.get(),
+                                                    .default_pipeline = source->default_pipeline,
+                                                    .pipelines = source->pipelines};
             if (owner == nullptr || owner->asset_binder.bind == nullptr ||
                 !owner->asset_binder.bind(owner->asset_binder.context, *wrapper, source->asset_id, asset_source)) {
                 scene->destroy_node(wrapper->node_id);
@@ -3019,12 +2910,10 @@ namespace deren::app {
             return scripting::script_status::success;
         }
 
-        scripting::transform_value const identity{
-            .position = {.x = 0.0f, .y = 0.0f, .z = 0.0f},
-            .rotation_degrees = {.x = 0.0f, .y = 0.0f, .z = 0.0f},
-            .scale = {.x = 1.0f, .y = 1.0f, .z = 1.0f}};
-        auto add_node_components = [](engine::scene_tree::scene_node& node,
-                                      scripting::transform_value const& pose) {
+        constexpr scripting::transform_value identity{.position = {.x = 0.0f, .y = 0.0f, .z = 0.0f},
+                                                      .rotation_degrees = {.x = 0.0f, .y = 0.0f, .z = 0.0f},
+                                                      .scale = {.x = 1.0f, .y = 1.0f, .z = 1.0f}};
+        auto add_node_components = [](engine::scene_tree::scene_node const& node, scripting::transform_value const& pose) {
             return engine::scene_tree::components().try_emplace<placement>(node.node_id, placement{pose}) != nullptr;
         };
 
@@ -3035,8 +2924,7 @@ namespace deren::app {
                 scene->destroy_node(wrapper->node_id);
                 return scripting::script_status::invalid_node;
             }
-            auto append_children = [&](auto&& self, engine::scene_tree::scene_node& target,
-                                       gltf::scene const& scene_value,
+            auto append_children = [&](auto&& self, engine::scene_tree::scene_node& target, gltf::scene const& scene_value,
                                        std::size_t const index) -> bool {
                 if (index >= scene_value.nodes.size()) {
                     return false;
@@ -3046,7 +2934,8 @@ namespace deren::app {
                 node.node_name.assign(value.name.data(), value.name.size());
                 node.local = value.local_transform;
                 node.source_index = value.source_index;
-                if (!add_node_components(node, pose_from_matrix(value.local_transform).value_or(scripting::transform_value{}))) {
+                if (!add_node_components(node,
+                                         pose_from_matrix(value.local_transform).value_or(scripting::transform_value{}))) {
                     return false;
                 }
                 for (auto const child : value.children) {
@@ -3095,11 +2984,12 @@ namespace deren::app {
     }
 
     scripting::script_status script_scene::try_spawn(std::uint64_t const scene, scripting::utf8_view asset,
-                                                     scripting::transform_value const* value, scripting::node_handle* node) {
+                                                     scripting::transform_value const* value,
+                                                     scripting::node_handle* node) { // NOLINT
         static_cast<void>(scene);
-        if (asset.data == nullptr || asset.length == 0 || value == nullptr || node == nullptr ||
-            !is_finite(value->position) || !is_finite(value->rotation_degrees) || !is_finite(value->scale) ||
-            value->scale.x == 0.0f || value->scale.y == 0.0f || value->scale.z == 0.0f) {
+        if (asset.data == nullptr || asset.length == 0 || value == nullptr || node == nullptr || !is_finite(value->position) ||
+            !is_finite(value->rotation_degrees) || !is_finite(value->scale) || value->scale.x == 0.0f ||
+            value->scale.y == 0.0f || value->scale.z == 0.0f) {
             return scripting::script_status::invalid_argument;
         }
         // Spawn slots belong to the managed scene. The game creates and destroys those nodes through

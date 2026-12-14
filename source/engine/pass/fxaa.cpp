@@ -42,8 +42,8 @@ namespace deren::engine::pass {
     std::string_view fxaa_pass::feature() const noexcept {
         // THE NAME THE RENDERER ALREADY ANSWERS: `f.fxaa` = "the knob is on AND the pipeline exists", which is one
         // definition (`runtime::post_fxaa_active`) shared with the composite's target choice and the choice of
-        // which pass draws the overlay - so the record step's gate, the frame's target and the overlay cannot disagree about whether this pass
-        // runs.
+        // which pass draws the overlay - so the record step's gate, the frame's target and the overlay cannot disagree about
+        // whether this pass runs.
         return "fxaa";
     }
 
@@ -58,8 +58,10 @@ namespace deren::engine::pass {
         if (this->pass_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const vertex_spirv = context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
-        std::span<std::uint8_t const> const fragment_spirv = context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const vertex_spirv =
+            context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const fragment_spirv =
+            context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
         if (vertex_spirv.empty() || fragment_spirv.empty()) {
             deren::utility::log("fxaa disabled: the parent has no {} or {}", vertex_shader_name, fragment_shader_name);
             return;
@@ -104,9 +106,9 @@ namespace deren::engine::pass {
     }
 
     rhi::error fxaa_pass::record_content(resolved_io const& io) noexcept {
-        if (!this->pipeline_ready() || io.targets.empty() || io.pipelines.empty() || !io.pipelines[0] ||
-            !io.cmd || !io.list || io.cmd != io.list || !io.targets[0].image_handle || !io.targets[0].view_handle ||
-            io.extent.width == 0 || io.extent.height == 0) {
+        if (!this->pipeline_ready() || io.targets.empty() || io.pipelines.empty() || !io.pipelines[0] || !io.cmd || !io.list ||
+            io.cmd != io.list || !io.targets[0].image_handle || !io.targets[0].view_handle || io.extent.width == 0 ||
+            io.extent.height == 0) {
             return rhi::error::invalid_argument;
         }
         // The push block is composed HERE (S3): the frame's settings (exposure, the bloom weight/threshold and
@@ -130,7 +132,8 @@ namespace deren::engine::pass {
         // THE RENDERING SCOPE RIDES THE CONTRACT (abi 20): one colour attachment, CLEAR + STORE (what the
         // raw helper spelled), zero clear colour, no depth - the whole scope this pass opens.
         deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {
-            rhi::color_attachment{.view = io.targets[0].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}},
+            rhi::color_attachment{
+                .view = io.targets[0].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}},
         };
         rhi::rendering_info const rendering_info{
             .struct_size = sizeof(rhi::rendering_info),

@@ -42,7 +42,8 @@ struct test_composite final : pass::frame_pass {
     void on_swapchain_recreated(pass::pass_host const&) override {
     }
     pass::pipeline_ref named_pipeline(std::string_view name) const noexcept override {
-        return name == "post_hdr" ? pass::pipeline_ref{.contract = const_cast<test_pipeline*>(&pipeline)} : pass::pipeline_ref{};
+        return name == "post_hdr" ? pass::pipeline_ref{.contract = const_cast<test_pipeline*>(&pipeline)}
+                                  : pass::pipeline_ref{};
     }
 };
 int main() {
@@ -57,7 +58,8 @@ int main() {
     std::array<deren::engine::resource_handle<rhi::image_view>, 4> views;
     bloom::description description{};
     description.input = rg::execution::identify(input);
-    description.input_state = {rg::resource_layout::shader_read_only, rg::pipeline_stage::fragment_shader, rg::memory_access::read};
+    description.input_state = {rg::resource_layout::shader_read_only, rg::pipeline_stage::fragment_shader,
+                               rg::memory_access::read};
     for (unsigned i = 0; i < 4; ++i) {
         desc.extent.width = desc.extent.height = 8U >> i;
         levels[i] = *cluster->create_image(desc);
@@ -76,7 +78,8 @@ int main() {
     }
     auto reused = description;
     for (auto& state : reused.level_states) {
-        state = {rg::resource_layout::shader_read_only, rg::pipeline_stage::fragment_shader | rg::pipeline_stage::color_output, rg::memory_access::read | rg::memory_access::write};
+        state = {rg::resource_layout::shader_read_only, rg::pipeline_stage::fragment_shader | rg::pipeline_stage::color_output,
+                 rg::memory_access::read | rg::memory_access::write};
     }
     auto reuse_plan = bloom::compile(reused);
     CHECK(reuse_plan);
@@ -106,7 +109,8 @@ int main() {
         CHECK(level == calls && context.image(level + 1) == levels[level].get());
         pass::post_bloom_pass stage(level);
         pass::resolved_io io{};
-        std::array<pass::resolved_binding, 1> target{{{.image_handle = levels[level].get(), .view_handle = views[level].get()}}};
+        std::array<pass::resolved_binding, 1> target{
+            {{.image_handle = levels[level].get(), .view_handle = views[level].get()}}};
         io.cmd = command_handle.get();
         io.list = commands;
         io.targets = target;

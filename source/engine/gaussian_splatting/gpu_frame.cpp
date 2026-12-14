@@ -11,7 +11,9 @@ namespace deren::engine::gaussian_splatting {
             return std::unexpected(foundation_error{code, message});
         }
     } // namespace
-    std::expected<std::shared_ptr<gpu_frame>, foundation_error> prepare_gpu_frame(rhi::api_core& core, std::span<raster_instance const> inputs, raster_camera const& camera, foundation_limits const& limits, gpu_frame* reuse, rhi::shared_object<rhi::api_core> device_root) {
+    std::expected<std::shared_ptr<gpu_frame>, foundation_error>
+    prepare_gpu_frame(rhi::api_core& core, std::span<raster_instance const> inputs, raster_camera const& camera,
+                      foundation_limits const& limits, gpu_frame* reuse, rhi::shared_object<rhi::api_core> device_root) {
         if (device_root && device_root.get() != &core) {
             return failure(error_code::invalid_argument, "GPU device handle was created for another core");
         }
@@ -23,9 +25,11 @@ namespace deren::engine::gaussian_splatting {
             return failure(error_code::invalid_argument, "GPU frame belongs to another core");
         }
         if (reuse && device_root && !reuse->device_root && reuse->storage_view.size()) {
-            return failure(error_code::invalid_argument, "Legacy GPU storage cannot gain a shared device handle; prepare a new frame");
+            return failure(error_code::invalid_argument,
+                           "Legacy GPU storage cannot gain a shared device handle; prepare a new frame");
         }
-        if (inputs.size() > std::numeric_limits<std::uint32_t>::max() || inputs.size() > limits.max_packed_bytes / (sizeof(instance_record) + sizeof(gpu_instance_range))) {
+        if (inputs.size() > std::numeric_limits<std::uint32_t>::max() ||
+            inputs.size() > limits.max_packed_bytes / (sizeof(instance_record) + sizeof(gpu_instance_range))) {
             return failure(error_code::limit_exceeded, "GPU instance tables exceed budget");
         }
         deren::utility::vessel::vector<std::uint32_t> order(inputs.size());
@@ -105,15 +109,9 @@ namespace deren::engine::gaussian_splatting {
         namespace managed = render_resource::instances;
         using render_resource::resource_id;
         static constexpr deren::utility::vessel::array ids{
-            resource_id::gaussian_instances,
-            resource_id::gaussian_ranges,
-            resource_id::gaussian_keys,
-            resource_id::gaussian_values,
-            resource_id::gaussian_references,
-            resource_id::gaussian_sort_scratch,
-            resource_id::gaussian_status,
-            resource_id::gaussian_draw,
-            resource_id::gaussian_parameters,
+            resource_id::gaussian_instances, resource_id::gaussian_ranges,     resource_id::gaussian_keys,
+            resource_id::gaussian_values,    resource_id::gaussian_references, resource_id::gaussian_sort_scratch,
+            resource_id::gaussian_status,    resource_id::gaussian_draw,       resource_id::gaussian_parameters,
             resource_id::gaussian_projected,
         };
         deren::utility::vessel::array<managed::request, gpu_frame::buffer_count> requests;
@@ -125,7 +123,8 @@ namespace deren::engine::gaussian_splatting {
             request.type = managed::kind::buffer;
             request.life = managed::lifetime::frame_slot;
             request.scope = render_resource::resource_scope::device_wide; // one completed slot's subchain
-            bool const host = i == gpu_frame::instances || i == gpu_frame::ranges || i == gpu_frame::status || i == gpu_frame::parameters;
+            bool const host =
+                i == gpu_frame::instances || i == gpu_frame::ranges || i == gpu_frame::status || i == gpu_frame::parameters;
             request.buffer.size = sizes[i];
             request.buffer.usage = host ? rhi::buffer_usage::storage_coherent : rhi::buffer_usage::storage_gpu_only;
             request.buffer.flags = flags;
@@ -140,7 +139,8 @@ namespace deren::engine::gaussian_splatting {
             }
             auto previous = result->storage_view.find(ids[i]);
             rebuild |= !previous || previous->objects.size() != 1 || previous->objects[0].buffer->size() < sizes[i] ||
-                       previous->description.buffer.flags != request.buffer.flags || previous->description.buffer.usage != request.buffer.usage;
+                       previous->description.buffer.flags != request.buffer.flags ||
+                       previous->description.buffer.usage != request.buffer.usage;
         }
         deren::utility::vessel::array<rhi::buffer*, gpu_frame::buffer_count> candidates{};
         deren::utility::vessel::array<std::uint64_t, gpu_frame::buffer_count> addresses{};
@@ -162,13 +162,17 @@ namespace deren::engine::gaussian_splatting {
                     return rhi::error::unsupported;
                 }
                 bytes += capacity;
-                addresses[i] = address->buffer_address(*candidates[i], 0); // NOLINT(bugprone-pointer-arithmetic-on-polymorphic-object): false positive on pointer-array
-                if (!addresses[i] || addresses[i] % 16u) {                 // NOLINT(bugprone-pointer-arithmetic-on-polymorphic-object): false positive on integer array subscript
+                addresses[i] = address->buffer_address(
+                    *candidates[i],
+                    0); // NOLINT(bugprone-pointer-arithmetic-on-polymorphic-object): false positive on pointer-array
+                if (!addresses[i] || addresses[i] % 16u) { // NOLINT(bugprone-pointer-arithmetic-on-polymorphic-object): false
+                                                           // positive on integer array subscript
                     admission_code = error_code::invalid_address;
                     admission_message = "GPU frame buffer address is not aligned";
                     return rhi::error::unsupported;
                 }
-                if (requests[i].buffer.usage == rhi::buffer_usage::storage_coherent && candidates[i]->mapped().size() < sizes[i]) {
+                if (requests[i].buffer.usage == rhi::buffer_usage::storage_coherent &&
+                    candidates[i]->mapped().size() < sizes[i]) {
                     admission_message = "GPU frame requires host mapped parameter and status buffers";
                     return rhi::error::unsupported;
                 }
@@ -185,7 +189,8 @@ namespace deren::engine::gaussian_splatting {
                 return failure(error_code::invalid_argument, "GPU frame storage requires a shared device handle");
             }
             auto root = result->device_root;
-            if (result->storage_chain.prepare_resources(root, managed::resource_context{.frame_slots = 1, .output_images = 1}, admit) != rhi::error::ok) {
+            if (result->storage_chain.prepare_resources(root, managed::resource_context{.frame_slots = 1, .output_images = 1},
+                                                        admit) != rhi::error::ok) {
                 return failure(admission_code, admission_message);
             }
             pending = result->storage_chain.resources().snapshot();
@@ -200,7 +205,14 @@ namespace deren::engine::gaussian_splatting {
             records[range.instance_index].padding[1] = static_cast<std::uint32_t>(cached >> 32u);
         }
         gpu_prepare_parameters data;
-        data.raster = {.view_projection = camera.view_projection, .camera_position = glm::vec4{camera.position, 1}, .references_address = addresses[gpu_frame::references], .instances_address = addresses[gpu_frame::instances], .viewport_width = static_cast<float>(camera.extent.width), .viewport_height = static_cast<float>(camera.extent.height), .visible_count = static_cast<std::uint32_t>(count), .flags = 0u};
+        data.raster = {.view_projection = camera.view_projection,
+                       .camera_position = glm::vec4{camera.position, 1},
+                       .references_address = addresses[gpu_frame::references],
+                       .instances_address = addresses[gpu_frame::instances],
+                       .viewport_width = static_cast<float>(camera.extent.width),
+                       .viewport_height = static_cast<float>(camera.extent.height),
+                       .visible_count = static_cast<std::uint32_t>(count),
+                       .flags = 0u};
         data.forward = glm::vec4{view->forward, 0};
         data.ranges_address = addresses[gpu_frame::ranges];
         data.keys_address = addresses[gpu_frame::keys];
@@ -209,8 +221,10 @@ namespace deren::engine::gaussian_splatting {
         data.draw_address = addresses[gpu_frame::draw];
         data.candidate_count = static_cast<std::uint32_t>(count);
         data.range_count = static_cast<std::uint32_t>(range_data.size());
-        std::memcpy(get(gpu_frame::instances)->mapped().data(), records.data(), static_cast<std::size_t>(sizes[gpu_frame::instances]));
-        std::memcpy(get(gpu_frame::ranges)->mapped().data(), range_data.data(), static_cast<std::size_t>(sizes[gpu_frame::ranges]));
+        std::memcpy(get(gpu_frame::instances)->mapped().data(), records.data(),
+                    static_cast<std::size_t>(sizes[gpu_frame::instances]));
+        std::memcpy(get(gpu_frame::ranges)->mapped().data(), range_data.data(),
+                    static_cast<std::size_t>(sizes[gpu_frame::ranges]));
         std::memcpy(get(gpu_frame::parameters)->mapped().data(), &data, sizeof(data));
         for (std::size_t i = 0; i < sizes.size(); ++i) {
             result->buffers[i] = {candidates[i]};
@@ -224,7 +238,9 @@ namespace deren::engine::gaussian_splatting {
         result->bytes = bytes;
         return result;
     }
-    rhi::error gpu_frame::record_preparation(rhi::command_buffer& list, gpu_prepare_pipelines const& pipelines, deren::engine::pass::resolved_io::push_endpoint const& push_block, gpu_frame_timing const& timing) const {
+    rhi::error gpu_frame::record_preparation(rhi::command_buffer& list, gpu_prepare_pipelines const& pipelines,
+                                             deren::engine::pass::resolved_io::push_endpoint const& push_block,
+                                             gpu_frame_timing const& timing) const {
         struct timing_scope {
             gpu_frame_timing const& points;
             std::uint32_t next = 0;
@@ -260,7 +276,8 @@ namespace deren::engine::gaussian_splatting {
         if (error != rhi::error::ok) {
             return error;
         }
-        rhi::buffer_barrier const status_ready{.resource = buffers[status].get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::shader_read_write};
+        rhi::buffer_barrier const status_ready{
+            .resource = buffers[status].get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::shader_read_write};
         error = list.barrier(rhi::barrier_group{.buffers = std::span{&status_ready, 1}});
         if (error != rhi::error::ok) {
             return error;
@@ -271,7 +288,10 @@ namespace deren::engine::gaussian_splatting {
             return error;
         }
         marks.mark();
-        error = sorter->record(list, {.element_count = candidate_count(), .keys = buffers[keys].get(), .values = buffers[values].get(), .scratch = buffers[scratch].get()});
+        error = sorter->record(list, {.element_count = candidate_count(),
+                                      .keys = buffers[keys].get(),
+                                      .values = buffers[values].get(),
+                                      .scratch = buffers[scratch].get()});
         if (error != rhi::error::ok) {
             return error;
         }
@@ -282,10 +302,17 @@ namespace deren::engine::gaussian_splatting {
             return error;
         }
         deren::utility::vessel::array<rhi::buffer_barrier, 4> const publish = {
-            rhi::buffer_barrier{.resource = buffers[references].get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::shader_read},
-            rhi::buffer_barrier{.resource = buffers[projected].get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::shader_read},
-            rhi::buffer_barrier{.resource = buffers[draw].get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::indirect_read},
-            rhi::buffer_barrier{.resource = buffers[status].get(), .from = rhi::buffer_use::shader_read_write, .to = rhi::buffer_use::host_read},
+            rhi::buffer_barrier{.resource = buffers[references].get(),
+                                .from = rhi::buffer_use::shader_write,
+                                .to = rhi::buffer_use::shader_read},
+            rhi::buffer_barrier{.resource = buffers[projected].get(),
+                                .from = rhi::buffer_use::shader_write,
+                                .to = rhi::buffer_use::shader_read},
+            rhi::buffer_barrier{
+                .resource = buffers[draw].get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::indirect_read},
+            rhi::buffer_barrier{.resource = buffers[status].get(),
+                                .from = rhi::buffer_use::shader_read_write,
+                                .to = rhi::buffer_use::host_read},
         };
         return list.barrier(rhi::barrier_group{.buffers = publish});
     }

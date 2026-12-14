@@ -217,14 +217,12 @@ namespace deren::engine::animation {
             key.frame = read_u32(rec + 15);
             key.translation = glm::vec3(read_f32(rec + 19), read_f32(rec + 23), read_f32(rec + 27));
             // the file stores the quaternion as x, y, z, w; glm::quat's constructor takes w first
-            key.rotation = glm::quat(read_f32(rec + 43), read_f32(rec + 31), read_f32(rec + 35),
-                                     read_f32(rec + 39));
+            key.rotation = glm::quat(read_f32(rec + 43), read_f32(rec + 31), read_f32(rec + 35), read_f32(rec + 39));
             key.ease_x = read_bezier(rec + 47, 0);
             key.ease_y = read_bezier(rec + 47, 1);
             key.ease_z = read_bezier(rec + 47, 2);
             key.ease_r = read_bezier(rec + 47, 3);
-            key.physics_flags = static_cast<std::uint16_t>(rec[47 + 2]) |
-                                (static_cast<std::uint16_t>(rec[47 + 3]) << 8u);
+            key.physics_flags = static_cast<std::uint16_t>(rec[47 + 2]) | (static_cast<std::uint16_t>(rec[47 + 3]) << 8u);
             auto const [it, inserted] = bone_track.try_emplace(name, motion.bones.size());
             if (inserted) {
                 motion.bones.push_back(mmd_bone_track{std::move(name), {}});
@@ -309,15 +307,13 @@ namespace deren::engine::animation {
         // order them here; the last frame any track reaches is the timeline length.
         std::uint32_t last = 0;
         for (auto& track : motion.bones) {
-            std::ranges::sort(track.keys,
-                              [](mmd_bone_key const& a, mmd_bone_key const& b) { return a.frame < b.frame; });
+            std::ranges::sort(track.keys, [](mmd_bone_key const& a, mmd_bone_key const& b) { return a.frame < b.frame; });
             if (!track.keys.empty() && track.keys.back().frame > last) {
                 last = track.keys.back().frame;
             }
         }
         for (auto& track : motion.morphs) {
-            std::ranges::sort(track.keys,
-                              [](mmd_morph_key const& a, mmd_morph_key const& b) { return a.frame < b.frame; });
+            std::ranges::sort(track.keys, [](mmd_morph_key const& a, mmd_morph_key const& b) { return a.frame < b.frame; });
             if (!track.keys.empty() && track.keys.back().frame > last) {
                 last = track.keys.back().frame;
             }
@@ -484,9 +480,8 @@ namespace deren::engine::animation {
         return result;
     }
 
-    mmd_two_bone_solution solve_two_bone(glm::vec3 const& hip, glm::vec3 const& knee,
-                                         glm::vec3 const& ankle, glm::vec3 const& target,
-                                         glm::vec3 const& pole) {
+    mmd_two_bone_solution solve_two_bone(glm::vec3 const& hip, glm::vec3 const& knee, glm::vec3 const& ankle,
+                                         glm::vec3 const& target, glm::vec3 const& pole) {
         mmd_two_bone_solution out;
         float const upper_length = glm::length(knee - hip);
         float const lower_length = glm::length(ankle - knee);
@@ -507,14 +502,12 @@ namespace deren::engine::animation {
         // the plane: everything perpendicular to the chain axis, with the pole projected into it
         glm::vec3 bend = pole - axis * glm::dot(pole, axis);
         if (glm::length(bend) <= 1e-5f) {
-            glm::vec3 const fallback = std::fabs(axis.y) < 0.9f ? glm::vec3(0.0f, 1.0f, 0.0f)
-                                                                : glm::vec3(1.0f, 0.0f, 0.0f);
+            glm::vec3 const fallback = std::fabs(axis.y) < 0.9f ? glm::vec3(0.0f, 1.0f, 0.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
             bend = fallback - axis * glm::dot(fallback, axis);
         }
         bend = glm::normalize(bend);
         // law of cosines: the angle at the hip between the chain and the hip -> target direction
-        float const cosine = (d * d + upper_length * upper_length - lower_length * lower_length) /
-                             (2.0f * d * upper_length);
+        float const cosine = (d * d + upper_length * upper_length - lower_length * lower_length) / (2.0f * d * upper_length);
         float const angle = std::acos(std::min(1.0f, std::max(-1.0f, cosine)));
         out.upper = axis * std::cos(angle) + bend * std::sin(angle);
         glm::vec3 const reach = hip + out.upper * upper_length;
@@ -545,9 +538,8 @@ namespace deren::engine::animation {
 
     } // namespace
 
-    mmd_ik_result solve_leg_ik(glm::quat const& hip_local, glm::vec3 const& knee_offset,
-                               glm::quat const& knee_local, glm::vec3 const& ankle_offset,
-                               glm::quat const& parent_world, glm::vec3 const& hip_world,
+    mmd_ik_result solve_leg_ik(glm::quat const& hip_local, glm::vec3 const& knee_offset, glm::quat const& knee_local,
+                               glm::vec3 const& ankle_offset, glm::quat const& parent_world, glm::vec3 const& hip_world,
                                glm::vec3 const& target_world, glm::vec3 const& pole_world) {
         mmd_ik_result out;
         glm::quat const hip_world_rotation = parent_world * hip_local;
@@ -555,8 +547,7 @@ namespace deren::engine::animation {
         glm::quat const knee_world_rotation = hip_world_rotation * knee_local;
         glm::vec3 const ankle_world = knee_world + knee_world_rotation * ankle_offset;
 
-        mmd_two_bone_solution const solved =
-            solve_two_bone(hip_world, knee_world, ankle_world, target_world, pole_world);
+        mmd_two_bone_solution const solved = solve_two_bone(hip_world, knee_world, ankle_world, target_world, pole_world);
         out.clamped = solved.clamped;
 
         glm::quat const hip_delta = rotate_between(knee_world - hip_world, solved.upper);
@@ -566,18 +557,14 @@ namespace deren::engine::animation {
         // carried along by hip_delta, so its delta is measured after that
         glm::quat const new_hip_world = parent_world * out.hip_local;
         glm::quat const knee_delta = rotate_between(hip_delta * (ankle_world - knee_world), solved.lower);
-        out.knee_local =
-            glm::normalize(glm::inverse(new_hip_world) * (knee_delta * hip_delta * knee_world_rotation));
+        out.knee_local = glm::normalize(glm::inverse(new_hip_world) * (knee_delta * hip_delta * knee_world_rotation));
         return out;
     }
-    clip bake_mmd_clip(mmd_motion const& motion, mmd_retarget const& retarget,
-                       mmd_bake_options const& options) {
+    clip bake_mmd_clip(mmd_motion const& motion, mmd_retarget const& retarget, mmd_bake_options const& options) {
         clip baked;
         baked.name = motion.model_name;
-        float const rate = options.frames_per_second > 0.0f ? options.frames_per_second
-                                                            : mmd_motion::frames_per_second;
-        float const last = options.last_frame >= 0.0f ? options.last_frame
-                                                      : static_cast<float>(motion.last_frame);
+        float const rate = options.frames_per_second > 0.0f ? options.frames_per_second : mmd_motion::frames_per_second;
+        float const last = options.last_frame >= 0.0f ? options.last_frame : static_cast<float>(motion.last_frame);
         // MMD frame numbers and clip seconds are related by the SOURCE rate, not the bake rate:
         // frame f always sits at f / 30 seconds, however finely it is sampled.
         float const frames_per_step = mmd_motion::frames_per_second / rate;
@@ -624,8 +611,7 @@ namespace deren::engine::animation {
             baked.samplers.push_back(std::move(translation));
             std::size_t const rotation_sampler = baked.samplers.size();
             baked.samplers.push_back(std::move(rotation));
-            baked.channels.push_back(
-                channel{channel_path::translation, translation_sampler, joint_index});
+            baked.channels.push_back(channel{channel_path::translation, translation_sampler, joint_index});
             baked.channels.push_back(channel{channel_path::rotation, rotation_sampler, joint_index});
         }
         return baked;

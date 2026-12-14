@@ -50,8 +50,10 @@ namespace deren::engine::subtilis {
             page_manager manager;
             std::uint32_t slots = 0;
             std::uint32_t slot_bytes = 64;
-            page_payload_block(page_arena_payload&& arena_bytes, deren::utility::vessel::vector<gpu_page_table_entry>&& table_entries,
-                               std::uint32_t request_capacity, page_manager&& residency, std::uint32_t slot_count, std::uint32_t slot_size)
+            page_payload_block(page_arena_payload&& arena_bytes,
+                               deren::utility::vessel::vector<gpu_page_table_entry>&& table_entries,
+                               std::uint32_t request_capacity, page_manager&& residency, std::uint32_t slot_count,
+                               std::uint32_t slot_size)
                 : arena(std::move(arena_bytes))
                 , table(std::move(table_entries))
                 , requests(request_capacity)
@@ -61,8 +63,8 @@ namespace deren::engine::subtilis {
             }
         };
 
-        std::expected<std::shared_ptr<page_payload_block>, residency_error>
-        make_page_payload(built_geometry const& source, std::uint32_t slots) {
+        std::expected<std::shared_ptr<page_payload_block>, residency_error> make_page_payload(built_geometry const& source,
+                                                                                              std::uint32_t slots) {
             auto const pages = source.pages();
             auto const* dag = source.hierarchy_dag();
             if (pages.empty() || !dag) {
@@ -110,7 +112,8 @@ namespace deren::engine::subtilis {
                 return std::unexpected(packed.error());
             }
             std::uint32_t const slot_bytes = page_arena_pool::slot_bytes;
-            residency_limits limits{.max_resident_bytes = static_cast<std::uint64_t>(slots) * slot_bytes, .max_resident_pages = slots};
+            residency_limits limits{.max_resident_bytes = static_cast<std::uint64_t>(slots) * slot_bytes,
+                                    .max_resident_pages = slots};
             auto manager = make_page_manager(pages, source.page_dependencies(), limits);
             if (!manager) {
                 return std::unexpected(manager.error());
@@ -125,7 +128,8 @@ namespace deren::engine::subtilis {
             // most once per frame. Capacity therefore follows the page count rather than a duplicate
             // estimate; one 16-byte request per page is small next to the 32-byte table row.
             auto const capacity = std::max<std::uint32_t>(static_cast<std::uint32_t>(pages.size()), 1u);
-            return std::make_shared<page_payload_block>(std::move(*packed), std::move(*table), capacity, std::move(*manager), slots, slot_bytes);
+            return std::make_shared<page_payload_block>(std::move(*packed), std::move(*table), capacity, std::move(*manager),
+                                                        slots, slot_bytes);
         }
     } // namespace
 
@@ -167,7 +171,8 @@ namespace deren::engine::subtilis {
         constexpr auto flags = upload_rhi::to_bits(upload_rhi::buffer_flag::device_address) |
                                upload_rhi::to_bits(upload_rhi::buffer_flag::storage) |
                                upload_rhi::to_bits(upload_rhi::buffer_flag::transfer_destination);
-        generation->description.buffer = {.size = count * slot_bytes, .usage = upload_rhi::buffer_usage::storage_coherent, .flags = flags};
+        generation->description.buffer = {
+            .size = count * slot_bytes, .usage = upload_rhi::buffer_usage::storage_coherent, .flags = flags};
         generation->objects.resize(1);
         generation->objects[0].buffer = device->resources->create_buffer(generation->description.buffer);
         if (!generation->objects[0].buffer) {
@@ -176,7 +181,8 @@ namespace deren::engine::subtilis {
         auto pool_state = std::make_shared<state>();
         pool_state->device = device;
         pool_state->arena = std::move(generation);
-        pool_state->buffer = upload_rhi::shared_object<upload_rhi::buffer>{pool_state->arena, pool_state->arena->objects[0].buffer.get()};
+        pool_state->buffer =
+            upload_rhi::shared_object<upload_rhi::buffer>{pool_state->arena, pool_state->arena->objects[0].buffer.get()};
         pool_state->free_slots.reserve(static_cast<std::size_t>(count));
         pool_state->references.assign(static_cast<std::size_t>(count), 0u);
         pool_state->pending_free.assign(static_cast<std::size_t>(count), 0u);
@@ -197,7 +203,8 @@ namespace deren::engine::subtilis {
         return state_->arena;
     }
 
-    bool page_arena_pool::acquire(std::uint32_t count, deren::utility::vessel::vector<std::uint32_t>& out, void const* skip_owner, std::uint32_t* evicted) {
+    bool page_arena_pool::acquire(std::uint32_t count, deren::utility::vessel::vector<std::uint32_t>& out,
+                                  void const* skip_owner, std::uint32_t* evicted) {
         out.clear();
         if (evicted) {
             *evicted = 0;
@@ -246,7 +253,8 @@ namespace deren::engine::subtilis {
                 }
                 needed = count - available;
                 for (std::uint32_t slot = 0; slot < state_->references.size(); ++slot) {
-                    if (state_->owner_evict[slot] != nullptr && state_->owner_context[slot] != skip_owner && state_->references[slot] == 0) {
+                    if (state_->owner_evict[slot] != nullptr && state_->owner_context[slot] != skip_owner &&
+                        state_->references[slot] == 0) {
                         victims.push_back({state_->owner_context[slot], state_->owner_evict[slot], slot});
                     }
                 }
@@ -352,7 +360,8 @@ namespace deren::engine::subtilis {
         for (std::uint32_t t = 0u; t < record.index_count; t += 3u) {
             std::array<std::array<float, 3>, 3> p{};
             for (std::uint32_t c = 0u; c < 3u; ++c) {
-                auto const index = static_cast<std::int64_t>(indices[static_cast<std::size_t>(record.first_index) + t + c]) + record.base_vertex;
+                auto const index = static_cast<std::int64_t>(indices[static_cast<std::size_t>(record.first_index) + t + c]) +
+                                   record.base_vertex;
                 if (index < 0 || static_cast<std::uint64_t>(index) >= vertices.size() / stride) {
                     return invalid;
                 }
@@ -377,8 +386,11 @@ namespace deren::engine::subtilis {
     double uploaded_geometry::triangle_edge(meshlet const& record) const noexcept {
         auto const key = std::tuple(record.first_index, record.index_count, record.base_vertex);
         auto const found = std::lower_bound(this->triangle_edges_.begin(), this->triangle_edges_.end(), key,
-                                            [](triangle_edge_record const& a, auto const& b) { return std::tuple(a.first_index, a.index_count, a.base_vertex) < b; });
-        if (found == this->triangle_edges_.end() || std::tuple(found->first_index, found->index_count, found->base_vertex) != key) {
+                                            [](triangle_edge_record const& a, auto const& b) {
+                                                return std::tuple(a.first_index, a.index_count, a.base_vertex) < b;
+                                            });
+        if (found == this->triangle_edges_.end() ||
+            std::tuple(found->first_index, found->index_count, found->base_vertex) != key) {
             return std::numeric_limits<double>::infinity();
         }
         return found->maximum_edge;
@@ -475,10 +487,11 @@ namespace deren::engine::subtilis {
     };
 
     std::expected<std::shared_ptr<uploaded_geometry const>, upload_rhi::error>
-    upload_geometry(upload_rhi::shared_object<upload_rhi::api_core> const& device,
-                    std::shared_ptr<built_geometry const> source, upload_rhi::buffer_flags flags, geometry_upload_mode mode,
-                    std::uint64_t resident_page_bytes, std::shared_ptr<page_arena_pool> arena_pool) {
-        if (mode != geometry_upload_mode::automatic && mode != geometry_upload_mode::synchronous && mode != geometry_upload_mode::batched) {
+    upload_geometry(upload_rhi::shared_object<upload_rhi::api_core> const& device, std::shared_ptr<built_geometry const> source,
+                    upload_rhi::buffer_flags flags, geometry_upload_mode mode, std::uint64_t resident_page_bytes,
+                    std::shared_ptr<page_arena_pool> arena_pool) {
+        if (mode != geometry_upload_mode::automatic && mode != geometry_upload_mode::synchronous &&
+            mode != geometry_upload_mode::batched) {
             return std::unexpected(upload_rhi::error::invalid_argument);
         }
         if (!device || !source || source->vertices().empty() || source->indices().empty() || !source->lod0_index_count() ||
@@ -486,7 +499,8 @@ namespace deren::engine::subtilis {
             return std::unexpected(upload_rhi::error::invalid_argument);
         }
         auto* scopes = upload_rhi::query_extension<upload_rhi::scoped_synchronization>(*device);
-        bool const available = device.is_live() && scopes && upload_rhi::query_extension<upload_rhi::command_submission>(*device);
+        bool const available =
+            device.is_live() && scopes && upload_rhi::query_extension<upload_rhi::command_submission>(*device);
         if (mode == geometry_upload_mode::batched && !available) {
             return std::unexpected(upload_rhi::error::unsupported);
         }
@@ -537,7 +551,9 @@ namespace deren::engine::subtilis {
             }
             std::uint32_t pinned = 0;
             for (auto const& page : pages) {
-                pinned += (page.flags & static_cast<std::uint16_t>(deren::asset::subtilis::page_flags::always_resident)) != 0u ? 1u : 0u;
+                pinned += (page.flags & static_cast<std::uint16_t>(deren::asset::subtilis::page_flags::always_resident)) != 0u
+                              ? 1u
+                              : 0u;
             }
             page_pages = std::make_shared<page_state>();
             page_pages->pool = pool;
@@ -546,7 +562,8 @@ namespace deren::engine::subtilis {
                 page_pages.reset();
             }
             if (page_pages) {
-                auto const slot_limit = std::min<std::uint32_t>(static_cast<std::uint32_t>(pages.size()), pool->capacity_slots());
+                auto const slot_limit =
+                    std::min<std::uint32_t>(static_cast<std::uint32_t>(pages.size()), pool->capacity_slots());
                 auto made = make_page_payload(*source, slot_limit);
                 if (!made) {
                     return std::unexpected(upload_rhi::error::invalid_argument);
@@ -573,7 +590,8 @@ namespace deren::engine::subtilis {
                     if (!source_offset || entry.bytes > page_payload->slot_bytes) {
                         return std::unexpected(upload_rhi::error::invalid_argument);
                     }
-                    if (!pool->write(slot, std::span<std::byte const>{page_payload->arena.bytes.data() + *source_offset, entry.bytes})) {
+                    if (!pool->write(
+                            slot, std::span<std::byte const>{page_payload->arena.bytes.data() + *source_offset, entry.bytes})) {
                         return std::unexpected(upload_rhi::error::operation_failed);
                     }
                     pool->set_owner(slot, page_pages.get(), &page_state::evict_slot);
@@ -602,24 +620,31 @@ namespace deren::engine::subtilis {
             }
             bytes.push_back(data);
         };
-        append(render_resource::resource_id::scene_geometry_vertices, std::as_bytes(source->vertices()), upload_rhi::buffer_usage::vertex, flags, source);
-        append(render_resource::resource_id::scene_geometry_indices, std::as_bytes(source->indices()), upload_rhi::buffer_usage::index, flags, source);
+        append(render_resource::resource_id::scene_geometry_vertices, std::as_bytes(source->vertices()),
+               upload_rhi::buffer_usage::vertex, flags, source);
+        append(render_resource::resource_id::scene_geometry_indices, std::as_bytes(source->indices()),
+               upload_rhi::buffer_usage::index, flags, source);
         if (cut_payload) {
             // Small immutable payload read only by the future cut compute stage. storage_coherent
             // (rather than storage_gpu_only) is required by the one-shot initial-data path.
             constexpr auto storage_flags = upload_rhi::to_bits(upload_rhi::buffer_flag::device_address) |
                                            upload_rhi::to_bits(upload_rhi::buffer_flag::storage) |
                                            upload_rhi::to_bits(upload_rhi::buffer_flag::transfer_destination);
-            append(render_resource::resource_id::scene_cut_groups, std::as_bytes(std::span(cut_payload->groups)), upload_rhi::buffer_usage::storage_coherent, storage_flags, cut_payload);
-            append(render_resource::resource_id::scene_cut_references, std::as_bytes(std::span(cut_payload->references)), upload_rhi::buffer_usage::storage_coherent, storage_flags, cut_payload);
-            append(render_resource::resource_id::scene_cut_clusters, std::as_bytes(std::span(cut_payload->clusters)), upload_rhi::buffer_usage::storage_coherent, storage_flags, cut_payload);
+            append(render_resource::resource_id::scene_cut_groups, std::as_bytes(std::span(cut_payload->groups)),
+                   upload_rhi::buffer_usage::storage_coherent, storage_flags, cut_payload);
+            append(render_resource::resource_id::scene_cut_references, std::as_bytes(std::span(cut_payload->references)),
+                   upload_rhi::buffer_usage::storage_coherent, storage_flags, cut_payload);
+            append(render_resource::resource_id::scene_cut_clusters, std::as_bytes(std::span(cut_payload->clusters)),
+                   upload_rhi::buffer_usage::storage_coherent, storage_flags, cut_payload);
         }
         if (page_payload) {
             constexpr auto storage_flags = upload_rhi::to_bits(upload_rhi::buffer_flag::device_address) |
                                            upload_rhi::to_bits(upload_rhi::buffer_flag::storage) |
                                            upload_rhi::to_bits(upload_rhi::buffer_flag::transfer_destination);
-            append(render_resource::resource_id::scene_page_table, std::as_bytes(std::span(page_payload->table)), upload_rhi::buffer_usage::storage_coherent, storage_flags, page_payload);
-            append(render_resource::resource_id::scene_page_requests, page_payload->requests.bytes(), upload_rhi::buffer_usage::storage_coherent, storage_flags, page_payload);
+            append(render_resource::resource_id::scene_page_table, std::as_bytes(std::span(page_payload->table)),
+                   upload_rhi::buffer_usage::storage_coherent, storage_flags, page_payload);
+            append(render_resource::resource_id::scene_page_requests, page_payload->requests.bytes(),
+                   upload_rhi::buffer_usage::storage_coherent, storage_flags, page_payload);
         }
         provider.configure(requests);
         auto admit = [&](managed::resource_snapshot const& snapshot) {
@@ -660,9 +685,11 @@ namespace deren::engine::subtilis {
             // Immutable geometry is read by vertex input and the available shader stages.
             // The AS build verb records its own transfer-write -> build-read pre-barrier.
             constexpr auto readers = sync::stage::vertex_input | sync::stage::vertex_shader | sync::stage::fragment_shader |
-                                     sync::stage::compute_shader | sync::stage::task_shader | sync::stage::mesh_shader | sync::stage::ray_tracing;
+                                     sync::stage::compute_shader | sync::stage::task_shader | sync::stage::mesh_shader |
+                                     sync::stage::ray_tracing;
             auto const supported = static_cast<std::uint32_t>(scopes->supported_stages());
-            sync::scope const published{static_cast<sync::stage>(supported & static_cast<std::uint32_t>(readers)), sync::access::read};
+            sync::scope const published{static_cast<sync::stage>(supported & static_cast<std::uint32_t>(readers)),
+                                        sync::access::read};
             buffer_transfer_service transfers(device);
             auto batch = transfers.make_batch();
             deren::utility::vessel::vector<std::shared_ptr<managed::generation const>> generations;
@@ -676,9 +703,11 @@ namespace deren::engine::subtilis {
                     return std::unexpected(upload_rhi::error::unsupported);
                 }
                 auto* buffer = generation->objects[0].buffer.get();
-                auto access = resource_handle<upload_rhi::buffer>::from_shared(device, upload_rhi::shared_object<upload_rhi::buffer>{generation, buffer});
+                auto access = resource_handle<upload_rhi::buffer>::from_shared(
+                    device, upload_rhi::shared_object<upload_rhi::buffer>{generation, buffer});
                 // clang-tidy 23 mistakes the required separator after {} for an initializer trailing comma.
-                if (auto result = batch.upload(std::move(access), 0, bytes[i], {}, published); result != upload_rhi::error::ok) { // NOLINT(readability-trailing-comma)
+                if (auto result = batch.upload(std::move(access), 0, bytes[i], {}, published);
+                    result != upload_rhi::error::ok) { // NOLINT(readability-trailing-comma)
                     return std::unexpected(result);
                 }
             }
@@ -718,18 +747,19 @@ namespace deren::engine::subtilis {
                 }
             }
             std::ranges::sort(edges, [](auto const& a, auto const& b) {
-                return std::tuple(a.first_index, a.index_count, a.base_vertex) < std::tuple(b.first_index, b.index_count, b.base_vertex);
+                return std::tuple(a.first_index, a.index_count, a.base_vertex) <
+                       std::tuple(b.first_index, b.index_count, b.base_vertex);
             });
         }
-        return std::allocate_shared<uploaded_geometry>(deren::utility::memory::allocator<uploaded_geometry>{}, uploaded_geometry::construction_key{},
-                                                       std::move(resources), std::move(source), std::move(vertices), std::move(indices), std::move(cut_groups),
-                                                       std::move(cut_references), std::move(cut_clusters),
-                                                       cut_payload ? static_cast<std::uint32_t>(cut_payload->groups.size()) : 0u,
-                                                       cut_payload ? static_cast<std::uint32_t>(cut_payload->references.size()) : 0u,
-                                                       cut_payload ? static_cast<std::uint32_t>(cut_payload->clusters.size()) : 0u,
-                                                       std::move(page_arena), std::move(page_table), std::move(page_requests),
-                                                       page_payload ? static_cast<std::uint32_t>(page_payload->table.size()) : 0u,
-                                                       page_payload ? page_payload->requests.capacity() : 0u, std::move(edges), std::move(page_pages));
+        return std::allocate_shared<uploaded_geometry>(
+            deren::utility::memory::allocator<uploaded_geometry>{}, uploaded_geometry::construction_key{}, std::move(resources),
+            std::move(source), std::move(vertices), std::move(indices), std::move(cut_groups), std::move(cut_references),
+            std::move(cut_clusters), cut_payload ? static_cast<std::uint32_t>(cut_payload->groups.size()) : 0u,
+            cut_payload ? static_cast<std::uint32_t>(cut_payload->references.size()) : 0u,
+            cut_payload ? static_cast<std::uint32_t>(cut_payload->clusters.size()) : 0u, std::move(page_arena),
+            std::move(page_table), std::move(page_requests),
+            page_payload ? static_cast<std::uint32_t>(page_payload->table.size()) : 0u,
+            page_payload ? page_payload->requests.capacity() : 0u, std::move(edges), std::move(page_pages));
     }
 
     upload_rhi::error uploaded_geometry::configure_page_frames(std::uint32_t count) const {
@@ -760,8 +790,13 @@ namespace deren::engine::subtilis {
             }
             constexpr auto flags = upload_rhi::to_bits(upload_rhi::buffer_flag::device_address) |
                                    upload_rhi::to_bits(upload_rhi::buffer_flag::storage);
-            frames[i].table = state->device->resources->create_buffer({.size = this->page_table()->size(), .usage = upload_rhi::buffer_usage::storage_coherent, .flags = flags, .initial_bytes = std::as_bytes(std::span(state->payload->table))});
-            frames[i].requests = state->device->resources->create_buffer({.size = this->page_requests()->size(), .usage = upload_rhi::buffer_usage::storage_coherent, .flags = flags});
+            frames[i].table =
+                state->device->resources->create_buffer({.size = this->page_table()->size(),
+                                                         .usage = upload_rhi::buffer_usage::storage_coherent,
+                                                         .flags = flags,
+                                                         .initial_bytes = std::as_bytes(std::span(state->payload->table))});
+            frames[i].requests = state->device->resources->create_buffer(
+                {.size = this->page_requests()->size(), .usage = upload_rhi::buffer_usage::storage_coherent, .flags = flags});
             if (!frames[i].table || !frames[i].requests) {
                 return upload_rhi::error::operation_failed;
             }
@@ -817,7 +852,8 @@ namespace deren::engine::subtilis {
         frame.overflow |= header.overflow | (header.count > page_request_capacity_ ? 1u : 0u);
         for (std::uint32_t i = 0; i < std::min(header.count, page_request_capacity_); ++i) {
             gpu_page_request request{};
-            std::memcpy(&request, bytes.data() + sizeof(header) + static_cast<std::size_t>(i) * sizeof(request), sizeof(request));
+            std::memcpy(&request, bytes.data() + sizeof(header) + static_cast<std::size_t>(i) * sizeof(request),
+                        sizeof(request));
             if (request.page < page_count_ && !state->payload->manager.resident(request.page)) {
                 auto const found = std::ranges::find(state->pending, request.page);
                 if (found == state->pending.end()) {
@@ -893,9 +929,7 @@ namespace deren::engine::subtilis {
                     entry.state = static_cast<std::uint32_t>(gpu_page_state::absent);
                     entry.offset = 0;
                 }
-                std::erase_if(state->pending, [&](auto page) {
-                    return std::ranges::find(installs, page) != installs.end();
-                });
+                std::erase_if(state->pending, [&](auto page) { return std::ranges::find(installs, page) != installs.end(); });
                 stats.abandoned = static_cast<std::uint32_t>(installs.size());
                 stats.in_flight = 0;
                 stats.in_flight_bytes = 0;
@@ -1053,7 +1087,8 @@ namespace deren::engine::subtilis {
                         // not listed in installing_pages, so reclaiming any of its pages could
                         // invalidate the dependency-closed plan before apply.
                         state->installing_pages = std::span<std::uint32_t const>{plan->installs};
-                        acquired_slots = state->pool->acquire(static_cast<std::uint32_t>(plan->installs.size()), assigned, state, &cross_evicted);
+                        acquired_slots = state->pool->acquire(static_cast<std::uint32_t>(plan->installs.size()), assigned,
+                                                              state, &cross_evicted);
                         state->installing_pages = {};
                     }
                     stats.evicted += cross_evicted;
@@ -1073,7 +1108,8 @@ namespace deren::engine::subtilis {
                         };
                         auto batch = state->transfers->make_batch();
                         auto arena = resource_handle<upload_rhi::buffer>::from_shared(
-                            state->device, upload_rhi::shared_object<upload_rhi::buffer>{state->arena, state->arena->objects[0].buffer.get()});
+                            state->device,
+                            upload_rhi::shared_object<upload_rhi::buffer>{state->arena, state->arena->objects[0].buffer.get()});
                         for (std::size_t k = 0; k < plan->installs.size(); ++k) {
                             auto const install = plan->installs[k];
                             auto const physical = assigned[k];
@@ -1082,9 +1118,12 @@ namespace deren::engine::subtilis {
                                 stats.result = upload_rhi::error::invalid_argument;
                                 break;
                             }
-                            auto bytes = std::span<std::byte const>{state->payload->arena.bytes.data() + *source_offset, table[install].bytes};
+                            auto bytes = std::span<std::byte const>{state->payload->arena.bytes.data() + *source_offset,
+                                                                    table[install].bytes};
                             constexpr sync::scope no_before{};
-                            stats.result = batch.upload(arena, static_cast<std::uint64_t>(physical) * state->payload->slot_bytes, bytes, no_before, published);
+                            stats.result =
+                                batch.upload(arena, static_cast<std::uint64_t>(physical) * state->payload->slot_bytes, bytes,
+                                             no_before, published);
                             if (stats.result != upload_rhi::error::ok) {
                                 break;
                             }

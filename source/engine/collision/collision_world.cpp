@@ -37,7 +37,8 @@ namespace deren::engine::collision {
         float overlap_depth(obb const& box, glm::vec3 point, glm::vec3& normal) noexcept {
             glm::vec3 const local = point - box.center;
             glm::vec3 const axes[3] = {box.axis_x, box.axis_y, box.axis_z};
-            float const coordinates[3] = {glm::dot(local, box.axis_x), glm::dot(local, box.axis_y), glm::dot(local, box.axis_z)};
+            float const coordinates[3] = {glm::dot(local, box.axis_x), glm::dot(local, box.axis_y),
+                                          glm::dot(local, box.axis_z)};
             float const halves[3] = {box.half.x, box.half.y, box.half.z};
             float least = 1e30f;
             glm::vec3 least_normal = box.axis_y;

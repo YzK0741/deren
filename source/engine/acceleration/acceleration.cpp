@@ -46,7 +46,8 @@ namespace deren::engine::acceleration_structure {
         void fill_instance_transform(rhi::acceleration_structure_instance& out, glm::mat4 const& matrix) noexcept {
             for (std::uint32_t row = 0; row < 3u; ++row) {
                 for (std::uint32_t column = 0; column < 4u; ++column) {
-                    out.transform[static_cast<std::int32_t>(row * 4u + column)] = matrix[static_cast<std::int32_t>(column)][static_cast<std::int32_t>(row)];
+                    out.transform[static_cast<std::int32_t>(row * 4u + column)] =
+                        matrix[static_cast<std::int32_t>(column)][static_cast<std::int32_t>(row)];
                 }
             }
         }
@@ -69,9 +70,12 @@ namespace deren::engine::acceleration_structure {
     // destructor documents.
     bottom_level_structures::~bottom_level_structures() = default;
 
-    std::expected<std::uint32_t, deren::utility::vessel::string> bottom_level_structures::add(geometry_source const& source, bool const refittable, std::span<std::shared_ptr<void const> const> dependencies) {
+    std::expected<std::uint32_t, deren::utility::vessel::string>
+    bottom_level_structures::add(geometry_source const& source, bool const refittable,
+                                 std::span<std::shared_ptr<void const> const> dependencies) {
         if (this->contract == nullptr) {
-            return std::unexpected(deren::utility::vessel::string("acceleration structure: this structure set has no contract face"));
+            return std::unexpected(
+                deren::utility::vessel::string("acceleration structure: this structure set has no contract face"));
         }
         // THE MICROMAP RIDES THE DESCRIPTION NOW (plan S1's P4): the contract's geometry carries the object, and
         // nothing here refuses it any more - the BACKEND creates and destroys the 256-byte address alignment, the setup buffers
@@ -105,7 +109,8 @@ namespace deren::engine::acceleration_structure {
         request.type = managed::kind::acceleration_structure;
         request.life = managed::lifetime::scene;
         request.structure.type = rhi::acceleration_structure_type::bottom_level;
-        request.structure.flags = refittable ? rhi::to_bits(rhi::acceleration_structure_flag::allow_update) : rhi::no_acceleration_structure_flags;
+        request.structure.flags =
+            refittable ? rhi::to_bits(rhi::acceleration_structure_flag::allow_update) : rhi::no_acceleration_structure_flags;
         request.geometries.push_back(geometry);
         request.dependencies.assign(dependencies.begin(), dependencies.end());
         auto& provider = item.storage_chain.emplace<deren::engine::pass::resource_storage_pass>();
@@ -114,15 +119,18 @@ namespace deren::engine::acceleration_structure {
         auto const admit = [&](managed::resource_snapshot const& snapshot) {
             auto generation = snapshot.find(request.id);
             structure = generation && generation->objects.size() == 1 ? generation->objects[0].structure.get() : nullptr;
-            return structure && structure->device_address() && structure->size_bytes() ? rhi::error::ok : rhi::error::unsupported;
+            return structure && structure->device_address() && structure->size_bytes() ? rhi::error::ok
+                                                                                       : rhi::error::unsupported;
         };
         if (!device_root) {
-            return std::unexpected(deren::utility::vessel::string("acceleration structure: a shared device handle is required to prepare storage"));
+            return std::unexpected(deren::utility::vessel::string(
+                "acceleration structure: a shared device handle is required to prepare storage"));
         }
         auto root = device_root;
         if (item.storage_chain.prepare_resources(root, {}, admit) != rhi::error::ok) {
-            return std::unexpected(deren::utility::vessel::string("acceleration structure: the backend could not create the bottom level structure "
-                                                                  "(see its log line for why)"));
+            return std::unexpected(deren::utility::vessel::string(
+                "acceleration structure: the backend could not create the bottom level structure "
+                "(see its log line for why)"));
         }
         item.storage_view = item.storage_chain.resources().snapshot();
         item.structure = {structure};
@@ -142,16 +150,21 @@ namespace deren::engine::acceleration_structure {
             }
             // ONE CALL PER STRUCTURE, where this module used to batch every build into one
             // `vkCmdBuildAccelerationStructuresKHR`. That batching was a CPU-side win and its note says so;
-            // what it cost was the BACKEND creating and destroying the scratch, which is exactly the trade this interface makes.
-            if (rhi::error const recorded = commands.build_acceleration_structure(*item.structure); recorded != rhi::error::ok) {
-                return std::unexpected(deren::utility::vessel::string("acceleration structure: recording a bottom level build failed with error ") + deren::utility::vessel::to_string(static_cast<std::uint32_t>(recorded)));
+            // what it cost was the BACKEND creating and destroying the scratch, which is exactly the trade this interface
+            // makes.
+            if (rhi::error const recorded = commands.build_acceleration_structure(*item.structure);
+                recorded != rhi::error::ok) {
+                return std::unexpected(deren::utility::vessel::string(
+                                           "acceleration structure: recording a bottom level build failed with error ") +
+                                       deren::utility::vessel::to_string(static_cast<std::uint32_t>(recorded)));
             }
         }
         this->stats.build_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         return {};
     }
 
-    std::expected<void, deren::utility::vessel::string> bottom_level_structures::record_update(rhi::command_buffer& commands, std::span<std::uint32_t const> const indices) const {
+    std::expected<void, deren::utility::vessel::string>
+    bottom_level_structures::record_update(rhi::command_buffer& commands, std::span<std::uint32_t const> const indices) const {
         for (std::uint32_t const index : indices) {
             if (index >= this->entries.size()) {
                 continue;
@@ -161,8 +174,11 @@ namespace deren::engine::acceleration_structure {
                 continue; // not built, or built without ALLOW_UPDATE: a refit against it is not legal (and the
                           // backend refuses it by name anyway - see `refit_acceleration_structure`)
             }
-            if (rhi::error const recorded = commands.refit_acceleration_structure(*item.structure); recorded != rhi::error::ok) {
-                return std::unexpected(deren::utility::vessel::string("acceleration structure: recording a bottom level refit failed with error ") + deren::utility::vessel::to_string(static_cast<std::uint32_t>(recorded)));
+            if (rhi::error const recorded = commands.refit_acceleration_structure(*item.structure);
+                recorded != rhi::error::ok) {
+                return std::unexpected(deren::utility::vessel::string(
+                                           "acceleration structure: recording a bottom level refit failed with error ") +
+                                       deren::utility::vessel::to_string(static_cast<std::uint32_t>(recorded)));
             }
         }
         return {};
@@ -173,7 +189,8 @@ namespace deren::engine::acceleration_structure {
     // Spelled exactly as the declaration in the module interface is: doxygen matches a definition against
     // its declaration by the written signature, and `std::uint32_t` here against `uint32_t` there made it
     // report "no matching class member found" for this one constructor (the only warning in the doc build).
-    top_level_structure::top_level_structure(rhi::api_core& face, std::uint32_t const frame_slot_count, rhi::shared_object<rhi::api_core> const& access)
+    top_level_structure::top_level_structure(rhi::api_core& face, std::uint32_t const frame_slot_count,
+                                             rhi::shared_object<rhi::api_core> const& access)
         : contract(access && access.get() != &face ? nullptr : &face)
         , device_root(access)
         , max_instances(max_instances_of(face))
@@ -193,7 +210,8 @@ namespace deren::engine::acceleration_structure {
         return {};
     }
 
-    std::expected<void, deren::utility::vessel::string> top_level_structure::add(bottom_level_structures const& levels, instance_source const& source) {
+    std::expected<void, deren::utility::vessel::string> top_level_structure::add(bottom_level_structures const& levels,
+                                                                                 instance_source const& source) {
         if (this->contract == nullptr || this->current_slot >= this->slots.size()) {
             return std::unexpected(deren::utility::vessel::string("acceleration structures: no frame slot is being built"));
         }
@@ -209,7 +227,8 @@ namespace deren::engine::acceleration_structure {
         if (target.count >= target.capacity) {
             std::uint32_t const wanted = std::max(target.capacity * 2u, 256u);
             if (this->max_instances != 0u && static_cast<std::uint64_t>(wanted) > this->max_instances) {
-                return std::unexpected(deren::utility::vessel::string("acceleration structures: the scene has more instances than the device allows in one top level structure"));
+                return std::unexpected(deren::utility::vessel::string(
+                    "acceleration structures: the scene has more instances than the device allows in one top level structure"));
             }
             namespace managed = render_resource::instances;
             deren::utility::vessel::array<managed::request, 2> requests;
@@ -224,7 +243,8 @@ namespace deren::engine::acceleration_structure {
             requests[1].buffer = {
                 .size = static_cast<std::uint64_t>(wanted) * sizeof(instance_record),
                 .usage = rhi::buffer_usage::storage_coherent,
-                .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::acceleration_structure_input),
+                .flags = rhi::to_bits(rhi::buffer_flag::device_address) |
+                         rhi::to_bits(rhi::buffer_flag::acceleration_structure_input),
             };
             if (!target.storage_provider) {
                 target.storage_provider = &target.storage_chain.emplace<deren::engine::pass::resource_storage_pass>();
@@ -235,10 +255,15 @@ namespace deren::engine::acceleration_structure {
             auto const admit = [&](managed::resource_snapshot const& snapshot) {
                 auto record_generation = snapshot.find(requests[1].id);
                 auto structure_generation = snapshot.find(requests[0].id);
-                records = record_generation && record_generation->objects.size() == 1 ? record_generation->objects[0].buffer.get() : nullptr;
-                structure = structure_generation && structure_generation->objects.size() == 1 ? structure_generation->objects[0].structure.get() : nullptr;
-                if (!records || records->size() < requests[1].buffer.size || records->mapped().size() < requests[1].buffer.size ||
-                    !structure || !structure->device_address() || !structure->size_bytes()) {
+                records = record_generation && record_generation->objects.size() == 1
+                              ? record_generation->objects[0].buffer.get()
+                              : nullptr;
+                structure = structure_generation && structure_generation->objects.size() == 1
+                                ? structure_generation->objects[0].structure.get()
+                                : nullptr;
+                if (!records || records->size() < requests[1].buffer.size ||
+                    records->mapped().size() < requests[1].buffer.size || !structure || !structure->device_address() ||
+                    !structure->size_bytes()) {
                     return rhi::error::unsupported;
                 }
                 auto const used = static_cast<std::size_t>(target.count) * sizeof(instance_record);
@@ -251,11 +276,14 @@ namespace deren::engine::acceleration_structure {
                 return rhi::error::ok;
             };
             if (!device_root) {
-                return std::unexpected(deren::utility::vessel::string("acceleration structures: a shared device handle is required to prepare top-level storage"));
+                return std::unexpected(deren::utility::vessel::string(
+                    "acceleration structures: a shared device handle is required to prepare top-level storage"));
             }
             auto root = device_root;
-            if (target.storage_chain.prepare_resources(root, managed::resource_context{.frame_slots = 1, .output_images = 1}, admit) != rhi::error::ok) {
-                return std::unexpected(deren::utility::vessel::string("acceleration structures: top level storage could not be prepared"));
+            if (target.storage_chain.prepare_resources(root, managed::resource_context{.frame_slots = 1, .output_images = 1},
+                                                       admit) != rhi::error::ok) {
+                return std::unexpected(
+                    deren::utility::vessel::string("acceleration structures: top level storage could not be prepared"));
             }
             target.storage_view = target.storage_chain.resources().snapshot();
             target.records = {records};
@@ -278,8 +306,7 @@ namespace deren::engine::acceleration_structure {
 
         // ... and the ENGINE's record beside it, which is what a shader reads at a hit.
         std::memcpy(target.records->mapped().data() + static_cast<std::size_t>(target.count) * sizeof(instance_record),
-                    &source.record,
-                    sizeof(source.record));
+                    &source.record, sizeof(source.record));
         target.count += 1u;
         return {};
     }
@@ -297,10 +324,14 @@ namespace deren::engine::acceleration_structure {
         // THE RECORDS GO TO THE BACKEND FIRST, then the build records: `write_instances` is host work on the
         // backend's memory, and the build reads it by address.
         if (rhi::error const written = target.structure->write_instances(target.pending); written != rhi::error::ok) {
-            return std::unexpected(deren::utility::vessel::string("acceleration structures: writing the instance records failed with error ") + deren::utility::vessel::to_string(static_cast<std::uint32_t>(written)));
+            return std::unexpected(
+                deren::utility::vessel::string("acceleration structures: writing the instance records failed with error ") +
+                deren::utility::vessel::to_string(static_cast<std::uint32_t>(written)));
         }
         if (rhi::error const built = commands.build_acceleration_structure(*target.structure); built != rhi::error::ok) {
-            return std::unexpected(deren::utility::vessel::string("acceleration structures: recording the top level build failed with error ") + deren::utility::vessel::to_string(static_cast<std::uint32_t>(built)));
+            return std::unexpected(
+                deren::utility::vessel::string("acceleration structures: recording the top level build failed with error ") +
+                deren::utility::vessel::to_string(static_cast<std::uint32_t>(built)));
         }
         this->stats.geometry_count = target.count;
         target.build_ready = true;

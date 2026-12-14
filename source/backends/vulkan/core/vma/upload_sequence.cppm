@@ -11,8 +11,8 @@ export namespace deren::vulkan::detail {
     // Never wait after failed submit. An unsuccessful wait other than device loss does not prove
     // completion: the caller must preserve resources or terminate rather than recycle/free them.
     template <class Begin, class Record, class End, class Submit, class Wait, class Reset>
-    [[nodiscard]] upload_result upload_sequence(Begin&& begin, Record&& record, End&& end,
-                                                Submit&& submit, Wait&& wait, Reset&& reset) {
+    [[nodiscard]] upload_result upload_sequence(Begin&& begin, Record&& record, End&& end, Submit&& submit, Wait&& wait,
+                                                Reset&& reset) {
         auto status = begin();
         if (status != VK_SUCCESS) {
             return {status, false};

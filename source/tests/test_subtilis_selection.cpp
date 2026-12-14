@@ -19,8 +19,7 @@ import deren.engine.subtilis.selection;
 namespace sub = deren::engine::subtilis;
 namespace rhi = deren::promise::rhi;
 namespace {
-    template <class T>
-    auto bytes(std::span<T> value) {
+    template <class T> auto bytes(std::span<T> value) {
         return std::span<std::uint8_t const>{reinterpret_cast<std::uint8_t const*>(value.data()), value.size_bytes()};
     }
     std::shared_ptr<sub::built_geometry const> source(std::uint32_t stride = 80, std::uint32_t normal = 12) {
@@ -40,7 +39,10 @@ namespace {
             }
         }
         // A nonstandard stride is a distinct CPU-only fixture, not valid raster geometry.
-        auto built = sub::build({{bytes(std::span(vertices)), stride, 289, bytes(std::span(indices)), 4, 0, static_cast<unsigned>(indices.size()), 0}, normal, 24});
+        auto built = sub::build({{bytes(std::span(vertices)), stride, 289, bytes(std::span(indices)), 4, 0,
+                                  static_cast<unsigned>(indices.size()), 0},
+                                 normal,
+                                 24});
         return built ? std::make_shared<sub::built_geometry const>(std::move(*built)) : nullptr;
     }
 } // namespace
@@ -69,7 +71,11 @@ int main() {
     CHECK(view.selection.kind == sub::projection_kind::orthographic && std::abs(view.selection.near_plane - .1f) < 1e-5f);
     deren::utility::vessel::vector<deren::engine::meshlet> selected;
     unsigned writes = 0;
-    auto publish = [&](unsigned base, auto records) { ++writes; CHECK(base == 4 && !records.empty()); return true; };
+    auto publish = [&](unsigned base, auto records) {
+        ++writes;
+        CHECK(base == 4 && !records.empty());
+        return true;
+    };
     auto run = sub::prepare_item(leaf, {}, view, selected, {}, publish);
     CHECK(run.source == sub::run_source::visible && run.count > 0 && run.count < leaf.meshlet_count && writes == 1);
     auto saved = leaf.draw_index_count;
@@ -89,7 +95,8 @@ int main() {
     auto require_mismatch = [&] {
         auto before = writes;
         auto result = sub::prepare_item(leaf, {}, view, selected, {}, publish);
-        CHECK(result.source == sub::run_source::shared && result.reason == sub::fallback_reason::source_mismatch && writes == before && selected.empty());
+        CHECK(result.source == sub::run_source::shared && result.reason == sub::fallback_reason::source_mismatch &&
+              writes == before && selected.empty());
     };
     leaf.index_type = rhi::index_type::uint16;
     require_mismatch();
@@ -135,7 +142,8 @@ int main() {
     CHECK(run.count == leaf.meshlet_count);
     leaf.pipeline_name = {};
     auto perspective = sub::make_item_view(glm::mat4(1), camera, glm::perspectiveRH_ZO(1.f, 1.f, 2.f, 1000.f), 800, 600);
-    CHECK(perspective.selection.kind == sub::projection_kind::perspective && perspective.selection.near_plane >= 2.f && perspective.selection.near_plane < 2.00001f);
+    CHECK(perspective.selection.kind == sub::projection_kind::perspective && perspective.selection.near_plane >= 2.f &&
+          perspective.selection.near_plane < 2.00001f);
     auto oblique_projection = glm::perspectiveRH_ZO(1.f, 1.f, 2.f, 1000.f);
     oblique_projection[0][2] = .25f;
     auto oblique = sub::make_item_view(glm::mat4(1), camera, oblique_projection, 800, 600);
@@ -157,7 +165,8 @@ int main() {
     run = sub::prepare_item(leaf, {}, view, selected, overlaps, publish);
     CHECK(run.reason == sub::fallback_reason::overlap && writes == before);
     run = sub::prepare_item(leaf, {}, view, selected, {}, [](unsigned, auto) { return false; });
-    CHECK(run.source == sub::run_source::shared && run.reason == sub::fallback_reason::publication_failed && run.count == leaf.meshlet_count);
+    CHECK(run.source == sub::run_source::shared && run.reason == sub::fallback_reason::publication_failed &&
+          run.count == leaf.meshlet_count);
     auto alt = source(64, 0);
     CHECK(alt && alt->statistics().normal_offset == 0);
     if (alt) {

@@ -42,7 +42,8 @@ namespace deren::vulkan {
      * @note DEVICE_LOCAL is left to preferredFlags, so a device that can serve coherent
      *       host-visible DEVICE_LOCAL memory still gets it.
      */
-    export constexpr VkMemoryPropertyFlags coherent_host_visible_flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    export constexpr VkMemoryPropertyFlags coherent_host_visible_flags =
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 
     /**
      * @ingroup vulkan_vma
@@ -66,9 +67,11 @@ namespace deren::vulkan {
             other.buffer = VK_NULL_HANDLE;
             other.allocation = VK_NULL_HANDLE;
         }
-        buffer_detail(buffer_detail const&) = delete ("buffer_detail carries an atomic use_count; only its custom move constructor transfers it");
+        buffer_detail(buffer_detail const&) =
+            delete ("buffer_detail carries an atomic use_count; only its custom move constructor transfers it");
         buffer_detail& operator=(buffer_detail const&) = delete ("assign the vma_allocator resource instead");
-        buffer_detail& operator=(buffer_detail&&) = delete ("move-construct the detail; move-assign would discard its allocation");
+        buffer_detail&
+        operator=(buffer_detail&&) = delete ("move-construct the detail; move-assign would discard its allocation");
     };
 
     /**
@@ -171,9 +174,11 @@ namespace deren::vulkan {
             other.image = VK_NULL_HANDLE;
             other.allocation = VK_NULL_HANDLE;
         }
-        image_detail(image_detail const&) = delete ("image_detail carries an atomic use_count; only its custom move constructor transfers it");
+        image_detail(image_detail const&) =
+            delete ("image_detail carries an atomic use_count; only its custom move constructor transfers it");
         image_detail& operator=(image_detail const&) = delete ("assign the vma_allocator resource instead");
-        image_detail& operator=(image_detail&&) = delete ("move-construct the detail; move-assign would discard its allocation");
+        image_detail&
+        operator=(image_detail&&) = delete ("move-construct the detail; move-assign would discard its allocation");
     };
 
     /**
@@ -188,8 +193,10 @@ namespace deren::vulkan {
         VmaAllocator allocator = {};
         detail::resource_memory_tracker<deren::promise::rhi::resource_memory_statistics> memory_tracker;
         void account_allocation(bool image, VmaAllocation allocation, bool adding) noexcept;
-        VkResult allocate_buffer(VkBufferCreateInfo const* buffer_create_info, VmaAllocationCreateInfo const* options, VkBuffer* buffer, VmaAllocation* allocation, VmaAllocationInfo* detail);
-        VkResult allocate_image(VkImageCreateInfo const* image_create_info, VmaAllocationCreateInfo const* options, VkImage* image, VmaAllocation* allocation, VmaAllocationInfo* detail);
+        VkResult allocate_buffer(VkBufferCreateInfo const* buffer_create_info, VmaAllocationCreateInfo const* options,
+                                 VkBuffer* buffer, VmaAllocation* allocation, VmaAllocationInfo* detail);
+        VkResult allocate_image(VkImageCreateInfo const* image_create_info, VmaAllocationCreateInfo const* options,
+                                VkImage* image, VmaAllocation* allocation, VmaAllocationInfo* detail);
         void destroy_buffer(VkBuffer buffer, VmaAllocation allocation);
         void destroy_image(VkImage image, VmaAllocation allocation);
 
@@ -247,7 +254,8 @@ namespace deren::vulkan {
         [[nodiscard]] bool is_host_coherent(std::uint32_t memory_type_index) const noexcept;
         // Called with staging_mutex locked: reuse the cached buffer if large enough, else destroy and rebuild
         bool ensure_staging_buffer(VkDeviceSize size, VkBuffer& buffer, VmaAllocation& allocation, VmaAllocationInfo& info);
-        bool direct_upload(VmaAllocation const& allocation, VmaAllocationInfo& allocation_info, void const* data, std::uint64_t size) const;
+        bool direct_upload(VmaAllocation const& allocation, VmaAllocationInfo& allocation_info, void const* data,
+                           std::uint64_t size) const;
         bool staging_upload(VkBuffer dst_buffer, void const* data, VkDeviceSize size);
         bool direct_image_upload(VmaAllocation allocation, void const* data, VkDeviceSize size) const;
         /// THE image upload: one mechanism, `vkCopyMemoryToImageEXT` (see its definition). The name says
@@ -270,7 +278,8 @@ namespace deren::vulkan {
          * @param queue a queue used for staging uploads
          * @param queue_family_index the queue family of the given queue
          */
-        void init(VkInstance instance, VkDevice device, VkPhysicalDevice physical_device, VkQueue queue, std::uint32_t queue_family_index);
+        void init(VkInstance instance, VkDevice device, VkPhysicalDevice physical_device, VkQueue queue,
+                  std::uint32_t queue_family_index);
 
         /**
          * @ingroup vulkan_vma
@@ -295,7 +304,8 @@ namespace deren::vulkan {
          *       this exists for the paths that write through a mapping VMA did not promise coherency
          *       for (or chose not to provide), where skipping it is a silent stale-data bug
          */
-        void flush_if_not_coherent(VmaAllocation allocation, std::uint32_t memory_type_index, VkDeviceSize offset, VkDeviceSize size) const;
+        void flush_if_not_coherent(VmaAllocation allocation, std::uint32_t memory_type_index, VkDeviceSize offset,
+                                   VkDeviceSize size) const;
 
         /**
          * @ingroup vulkan_vma
@@ -308,7 +318,8 @@ namespace deren::vulkan {
          *       call, but a device that served the allocation from a non-coherent host-visible type
          *       would otherwise hand the CPU a stale cache line
          */
-        void invalidate_if_not_coherent(VmaAllocation allocation, std::uint32_t memory_type_index, VkDeviceSize offset, VkDeviceSize size) const;
+        void invalidate_if_not_coherent(VmaAllocation allocation, std::uint32_t memory_type_index, VkDeviceSize offset,
+                                        VkDeviceSize size) const;
 
         /**
          * @ingroup vulkan_vma
@@ -332,7 +343,8 @@ namespace deren::vulkan {
          *       replacement for it (a usage bit is not a feature; enabling one the device lacks is a
          *       validation error, not a fallback).
          */
-        vk_buffer create_buffer(std::uint8_t const* data, std::uint64_t size_byte, buffer_type type, VkBufferUsageFlags extra_usage = 0);
+        vk_buffer create_buffer(std::uint8_t const* data, std::uint64_t size_byte, buffer_type type,
+                                VkBufferUsageFlags extra_usage = 0);
 
         /**
          * @ingroup vulkan_vma
@@ -373,7 +385,8 @@ namespace deren::vulkan {
          * @return a vk_image (copying shares the image, destroying releases one
          *         reference); empty when creation failed
          */
-        vk_image create_image(std::uint8_t const* data, std::uint64_t size_byte, image_create_info const& create_info, image_type type);
+        vk_image create_image(std::uint8_t const* data, std::uint64_t size_byte, image_create_info const& create_info,
+                              image_type type);
 
         /**
          * @ingroup vulkan_vma
@@ -469,23 +482,20 @@ namespace {
             // coherence the type documents has to be REQUIRED of the driver, not merely hoped for
             // (see coherent_host_visible_flags)
             info.requiredFlags = deren::vulkan::coherent_host_visible_flags;
-            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT |
-                         VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
+            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
             break;
         }
         case deren::vulkan::buffer_type::uniform_cached: {
             info.usage = VMA_MEMORY_USAGE_CPU_ONLY;
             info.requiredFlags = deren::vulkan::coherent_host_visible_flags;
             info.preferredFlags = VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
-            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT |
-                         VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT;
+            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT;
             break;
         }
         case deren::vulkan::buffer_type::storage_coherent: {
             info.usage = VMA_MEMORY_USAGE_CPU_TO_GPU;
             info.requiredFlags = deren::vulkan::coherent_host_visible_flags; // see uniform_coherent above
-            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT |
-                         VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
+            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
             break;
         }
         case deren::vulkan::buffer_type::readback_coherent: {
@@ -493,8 +503,7 @@ namespace {
             // for random access reads
             info.usage = VMA_MEMORY_USAGE_CPU_ONLY;
             info.requiredFlags = deren::vulkan::coherent_host_visible_flags;
-            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT |
-                         VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT;
+            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT;
             break;
         }
         case deren::vulkan::buffer_type::staging_source: {
@@ -504,8 +513,7 @@ namespace {
             // Exposed mapped buffers have no public flush/invalidate verb. This
             // differs from the internal upload cache, which explicitly flushes.
             info.requiredFlags = deren::vulkan::coherent_host_visible_flags;
-            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT |
-                         VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
+            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
             break;
         }
         }
@@ -518,18 +526,15 @@ namespace {
 
         switch (type) {
         case deren::vulkan::buffer_type::vertex: {
-            info.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT |
-                         VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+            info.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
             break;
         }
         case deren::vulkan::buffer_type::index: {
-            info.usage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
-                         VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+            info.usage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
             break;
         }
         case deren::vulkan::buffer_type::uniform_gpu_only: {
-            info.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |
-                         VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+            info.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
             break;
         }
         case deren::vulkan::buffer_type::uniform_coherent:
@@ -546,15 +551,13 @@ namespace {
             break;
         }
         case deren::vulkan::buffer_type::acceleration_structure_storage: {
-            info.usage = VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR |
-                         VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+            info.usage = VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
             break;
         }
         case deren::vulkan::buffer_type::acceleration_structure_scratch:
             [[fallthrough]];
         case deren::vulkan::buffer_type::storage_gpu_only: {
-            info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
-                         VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+            info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
             break;
         }
         case deren::vulkan::buffer_type::staging_source: {
@@ -584,17 +587,15 @@ namespace {
             // types above) does not flush on the per-frame path - so require coherence rather than
             // hoping for it (see coherent_host_visible_flags)
             info.requiredFlags = deren::vulkan::coherent_host_visible_flags;
-            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT |
-                         VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
+            info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
             break;
         }
         }
         return info;
     }
 
-    constexpr VkImageCreateInfo get_image_create_info_from_type(
-        deren::vulkan::image_type const type,
-        deren::vulkan::image_create_info const& info) {
+    constexpr VkImageCreateInfo get_image_create_info_from_type(deren::vulkan::image_type const type,
+                                                                deren::vulkan::image_create_info const& info) {
         VkImageCreateInfo image_info = {};
         image_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
         image_info.extent.width = info.width;
@@ -613,10 +614,8 @@ namespace {
             // HOST_TRANSFER is what the ONE upload mechanism needs (vkCopyMemoryToImageEXT, see
             // host_image_upload): the image is written by the implementation from the caller's memory, so
             // the usage bit follows the mechanism rather than a choice between mechanisms.
-            image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT |
-                               VK_IMAGE_USAGE_SAMPLED_BIT |
-                               VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT |
-                               info.extra_usage;
+            image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
+                               VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT | info.extra_usage;
             break;
 
         case deren::vulkan::image_type::texture_2d_staging:
@@ -628,15 +627,12 @@ namespace {
             // again at any time; the caller is responsible for the layout transitions around that.
             image_info.imageType = VK_IMAGE_TYPE_2D;
             image_info.tiling = VK_IMAGE_TILING_LINEAR;
-            image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT |
-                               VK_IMAGE_USAGE_SAMPLED_BIT |
-                               info.extra_usage;
+            image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | info.extra_usage;
             break;
 
         case deren::vulkan::image_type::texture_2d_color:
             image_info.imageType = VK_IMAGE_TYPE_2D;
-            image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT |
-                               VK_IMAGE_USAGE_SAMPLED_BIT |
+            image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
                                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
                                VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT | // see texture_2d above
                                info.extra_usage;
@@ -644,27 +640,24 @@ namespace {
 
         case deren::vulkan::image_type::texture_2d_depth:
             image_info.imageType = VK_IMAGE_TYPE_2D;
-            image_info.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT |
-                               info.extra_usage;
+            image_info.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | info.extra_usage;
             break;
 
         case deren::vulkan::image_type::texture_cubemap:
             image_info.imageType = VK_IMAGE_TYPE_2D;
             image_info.flags = VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
-            image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT |
-                               VK_IMAGE_USAGE_SAMPLED_BIT |
+            image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
                                VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT | // see texture_2d above
                                info.extra_usage;
             break;
 
         case deren::vulkan::image_type::render_target:
             image_info.imageType = VK_IMAGE_TYPE_2D;
-            image_info.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
-                               VK_IMAGE_USAGE_TRANSFER_DST_BIT |
-                               VK_IMAGE_USAGE_SAMPLED_BIT |
-                               VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-                               VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT | // see texture_2d above: a target WITH data is uploaded the same way
-                               info.extra_usage;
+            image_info.usage =
+                VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
+                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+                VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT | // see texture_2d above: a target WITH data is uploaded the same way
+                info.extra_usage;
             break;
         }
 
@@ -735,12 +728,11 @@ namespace deren::vulkan {
         return result;
     }
 
-    void vma_allocator::init(
-        VkInstance const instance,              // NOLINT(*-misplaced-const)
-        VkDevice const device,                  // NOLINT(*-misplaced-const)
-        VkPhysicalDevice const physical_device, // NOLINT(*-misplaced-const)
-        VkQueue const queue,                    // NOLINT(*-misplaced-const)
-        std::uint32_t const queue_family_index) {
+    void vma_allocator::init(VkInstance const instance,              // NOLINT(*-misplaced-const)
+                             VkDevice const device,                  // NOLINT(*-misplaced-const)
+                             VkPhysicalDevice const physical_device, // NOLINT(*-misplaced-const)
+                             VkQueue const queue,                    // NOLINT(*-misplaced-const)
+                             std::uint32_t const queue_family_index) {
 
         std::lock_guard guard(this->access_mutex);
         if (this->allocator != VK_NULL_HANDLE) {
@@ -778,13 +770,15 @@ namespace deren::vulkan {
         return (properties & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
     }
 
-    void vma_allocator::flush_if_not_coherent(VmaAllocation const allocation, std::uint32_t const memory_type_index, VkDeviceSize const offset, VkDeviceSize const size) const {
+    void vma_allocator::flush_if_not_coherent(VmaAllocation const allocation, std::uint32_t const memory_type_index,
+                                              VkDeviceSize const offset, VkDeviceSize const size) const {
         if (!this->is_host_coherent(memory_type_index)) {
             vmaFlushAllocation(this->allocator, allocation, offset, size);
         }
     }
 
-    void vma_allocator::invalidate_if_not_coherent(VmaAllocation const allocation, std::uint32_t const memory_type_index, VkDeviceSize const offset, VkDeviceSize const size) const {
+    void vma_allocator::invalidate_if_not_coherent(VmaAllocation const allocation, std::uint32_t const memory_type_index,
+                                                   VkDeviceSize const offset, VkDeviceSize const size) const {
         if (!this->is_host_coherent(memory_type_index)) {
             vmaInvalidateAllocation(this->allocator, allocation, offset, size);
         }
@@ -839,7 +833,8 @@ namespace deren::vulkan {
         return fence;
     }
 
-    bool vma_allocator::ensure_staging_buffer(VkDeviceSize const size, VkBuffer& buffer, VmaAllocation& allocation, VmaAllocationInfo& info) {
+    bool vma_allocator::ensure_staging_buffer(VkDeviceSize const size, VkBuffer& buffer, VmaAllocation& allocation,
+                                              VmaAllocationInfo& info) {
         // Reuse if the cached capacity is sufficient
         if (this->staging_cache.buffer != VK_NULL_HANDLE && this->buffer_size >= size) {
             buffer = this->staging_cache.buffer;
@@ -859,15 +854,9 @@ namespace deren::vulkan {
 
         VmaAllocationCreateInfo staging_alloc_info = {};
         staging_alloc_info.usage = VMA_MEMORY_USAGE_CPU_TO_GPU;
-        staging_alloc_info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT |
-                                   VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
+        staging_alloc_info.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
 
-        VkResult const result = this->allocate_buffer(
-            &staging_create_info,
-            &staging_alloc_info,
-            &buffer,
-            &allocation,
-            &info);
+        VkResult const result = this->allocate_buffer(&staging_create_info, &staging_alloc_info, &buffer, &allocation, &info);
 
         if (result != VK_SUCCESS) {
             deren::utility::error("Failed to create staging buffer: {}", static_cast<std::int32_t>(result));
@@ -879,7 +868,8 @@ namespace deren::vulkan {
         return true;
     }
 
-    bool vma_allocator::direct_upload(VmaAllocation const& allocation, VmaAllocationInfo& allocation_info, void const* data, VkDeviceSize const size) const {
+    bool vma_allocator::direct_upload(VmaAllocation const& allocation, VmaAllocationInfo& allocation_info, void const* data,
+                                      VkDeviceSize const size) const {
         void* mapped_data = nullptr;
         if (VkResult const result = vmaMapMemory(this->allocator, allocation, &mapped_data); result != VK_SUCCESS) {
             deren::utility::error("Failed to map memory: {}", static_cast<std::int32_t>(result));
@@ -901,7 +891,8 @@ namespace deren::vulkan {
         return true;
     }
 
-    bool vma_allocator::staging_upload(VkBuffer const dst_buffer, void const* data, VkDeviceSize const size) { // NOLINT(*-misplaced-const)
+    bool vma_allocator::staging_upload(VkBuffer const dst_buffer, void const* data,
+                                       VkDeviceSize const size) { // NOLINT(*-misplaced-const)
         VkBuffer staging_buffer = VK_NULL_HANDLE;
         VmaAllocation staging_allocation = VK_NULL_HANDLE;
         VmaAllocationInfo staging_info = {};
@@ -917,7 +908,8 @@ namespace deren::vulkan {
         // Copy data
         if (staging_info.pMappedData) {
             memcpy(staging_info.pMappedData, data, size);
-            if ((!this->is_host_coherent(staging_info.memoryType)) && (vmaFlushAllocation(this->allocator, staging_allocation, 0, size) != VK_SUCCESS)) {
+            if ((!this->is_host_coherent(staging_info.memoryType)) &&
+                (vmaFlushAllocation(this->allocator, staging_allocation, 0, size) != VK_SUCCESS)) {
                 return false;
             }
 
@@ -958,15 +950,29 @@ namespace deren::vulkan {
             discard();
             return false;
         }
-        VkCommandBufferBeginInfo begin_info = make_command_buffer_begin_info(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, nullptr);
+        VkCommandBufferBeginInfo begin_info =
+            make_command_buffer_begin_info(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, nullptr);
         VkSubmitInfo submit_info = make_submit_info(&command_buffer);
         auto result = detail::upload_sequence(
             [&] { return vkBeginCommandBuffer(command_buffer, &begin_info); },
-            [&] { VkBufferCopy copy_region{}; copy_region.size = size; vkCmdCopyBuffer(command_buffer, staging_buffer, dst_buffer, 1, &copy_region); },
+            [&] {
+                VkBufferCopy copy_region{};
+                copy_region.size = size;
+                vkCmdCopyBuffer(command_buffer, staging_buffer, dst_buffer, 1, &copy_region);
+            },
             [&] { return vkEndCommandBuffer(command_buffer); },
-            [&] { std::lock_guard guard(this->queue_mutex); return vkQueueSubmit(this->upload_queue, 1, &submit_info, fence); },
-            [&] { return vkWaitForFences(this->logical_device, 1, &fence, VK_TRUE, std::numeric_limits<std::uint64_t>::max()); },
-            [&] { auto reset = vkResetFences(this->logical_device, 1, &fence); return reset == VK_SUCCESS ? vkResetCommandBuffer(command_buffer, VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT) : reset; });
+            [&] {
+                std::lock_guard guard(this->queue_mutex);
+                return vkQueueSubmit(this->upload_queue, 1, &submit_info, fence);
+            },
+            [&] {
+                return vkWaitForFences(this->logical_device, 1, &fence, VK_TRUE, std::numeric_limits<std::uint64_t>::max());
+            },
+            [&] {
+                auto reset = vkResetFences(this->logical_device, 1, &fence);
+                return reset == VK_SUCCESS ? vkResetCommandBuffer(command_buffer, VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT)
+                                           : reset;
+            });
         if (result.may_be_pending) {
             deren::utility::fast_panic("upload wait failed with GPU completion unknown");
         }
@@ -984,7 +990,8 @@ namespace deren::vulkan {
         return true;
     }
 
-    bool vma_allocator::direct_image_upload(VmaAllocation const allocation, void const* data, VkDeviceSize const size) const { // NOLINT(*-misplaced-const)
+    bool vma_allocator::direct_image_upload(VmaAllocation const allocation, void const* data,
+                                            VkDeviceSize const size) const { // NOLINT(*-misplaced-const)
         void* mapped_data = nullptr;
         if (VkResult const result = vmaMapMemory(this->allocator, allocation, &mapped_data); result != VK_SUCCESS) {
             deren::utility::error("Failed to map image memory: {}", static_cast<std::int32_t>(result));
@@ -1007,7 +1014,8 @@ namespace deren::vulkan {
         return true;
     }
 
-    bool vma_allocator::host_image_upload(VkImage dst_image, void const* data, VkDeviceSize size, image_create_info const& info) {
+    bool vma_allocator::host_image_upload(VkImage dst_image, void const* data, VkDeviceSize size,
+                                          image_create_info const& info) {
         // ---- THE IMAGE UPLOAD, AND THE ONLY ONE: VK_EXT_host_image_copy. The implementation performs the
         //      copy between the caller's memory and the image, so there is no staging buffer, no
         //      VkBufferImageCopy and no copy command - and no second path to choose between. It needs two
@@ -1021,7 +1029,8 @@ namespace deren::vulkan {
         }
 
         // 在形成指针和录制 barrier 前拒绝非法布局与短数据，避免偏移越界。
-        auto const required_size = detail::packed_image_size(info.format, info.width, info.height, info.array_layers, info.mip_levels);
+        auto const required_size =
+            detail::packed_image_size(info.format, info.width, info.height, info.array_layers, info.mip_levels);
         if (!required_size || *required_size > size) {
             deren::utility::error("Invalid or undersized host image upload layout");
             return false;
@@ -1072,9 +1081,11 @@ namespace deren::vulkan {
         // between the two calls is NOT a queue operation, so the ordering around it has to be spelled as
         // two submissions: "make the image available TO THE HOST" before, "publish the host's writes to
         // the shaders" after. HOST as a pipeline stage is what carries both directions.
-        auto const submit_barrier = [&](VkImageLayout const old_layout, VkImageLayout const new_layout, VkAccessFlags const src_access, VkAccessFlags const dst_access,
+        auto const submit_barrier = [&](VkImageLayout const old_layout, VkImageLayout const new_layout,
+                                        VkAccessFlags const src_access, VkAccessFlags const dst_access,
                                         VkPipelineStageFlags const src_stage, VkPipelineStageFlags const dst_stage) {
-            constexpr VkCommandBufferBeginInfo begin_info = make_command_buffer_begin_info(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, nullptr);
+            constexpr VkCommandBufferBeginInfo begin_info =
+                make_command_buffer_begin_info(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, nullptr);
 
             VkImageMemoryBarrier barrier = {};
             barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -1094,9 +1105,19 @@ namespace deren::vulkan {
                 [&] { return vkBeginCommandBuffer(command_buffer, &begin_info); },
                 [&] { vkCmdPipelineBarrier(command_buffer, src_stage, dst_stage, 0, 0, nullptr, 0, nullptr, 1, &barrier); },
                 [&] { return vkEndCommandBuffer(command_buffer); },
-                [&] { std::lock_guard guard(this->queue_mutex); return vkQueueSubmit(this->upload_queue, 1, &submit_info, fence); },
-                [&] { return vkWaitForFences(this->logical_device, 1, &fence, VK_TRUE, std::numeric_limits<std::uint64_t>::max()); },
-                [&] { auto reset = vkResetFences(this->logical_device, 1, &fence); return reset == VK_SUCCESS ? vkResetCommandBuffer(command_buffer, VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT) : reset; });
+                [&] {
+                    std::lock_guard guard(this->queue_mutex);
+                    return vkQueueSubmit(this->upload_queue, 1, &submit_info, fence);
+                },
+                [&] {
+                    return vkWaitForFences(this->logical_device, 1, &fence, VK_TRUE, std::numeric_limits<std::uint64_t>::max());
+                },
+                [&] {
+                    auto reset = vkResetFences(this->logical_device, 1, &fence);
+                    return reset == VK_SUCCESS
+                               ? vkResetCommandBuffer(command_buffer, VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT)
+                               : reset;
+                });
             if (result.may_be_pending) {
                 deren::utility::fast_panic("image upload wait failed with GPU completion unknown");
             }
@@ -1111,7 +1132,8 @@ namespace deren::vulkan {
         // Step 1: UNDEFINED -> GENERAL, and the transition's target stage is the HOST: the image is not
         // being written by a transfer command any more, it is about to be written BY THE CPU through the
         // extension, so HOST_WRITE (not TRANSFER_WRITE) is the access that has to be made available.
-        if (!submit_barrier(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, 0, VK_ACCESS_HOST_WRITE_BIT, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_HOST_BIT)) {
+        if (!submit_barrier(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, 0, VK_ACCESS_HOST_WRITE_BIT,
+                            VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_HOST_BIT)) {
             release_pair();
             return false;
         }
@@ -1126,17 +1148,18 @@ namespace deren::vulkan {
             std::uint32_t const mip_width = std::max(1u, info.width >> mip);
             std::uint32_t const mip_height = std::max(1u, info.height >> mip);
 
-            regions.push_back(make_memory_to_image_copy(
-                static_cast<std::uint8_t const*>(data) + memory_offset,
-                make_image_subresource_layers(VK_IMAGE_ASPECT_COLOR_BIT, mip, 0, info.array_layers),
-                {0, 0, 0}, {mip_width, mip_height, 1}));
+            regions.push_back(
+                make_memory_to_image_copy(static_cast<std::uint8_t const*>(data) + memory_offset,
+                                          make_image_subresource_layers(VK_IMAGE_ASPECT_COLOR_BIT, mip, 0, info.array_layers),
+                                          {0, 0, 0}, {mip_width, mip_height, 1}));
 
             memory_offset += *detail::packed_mip_size(info.format, mip_width, mip_height, info.array_layers);
         }
         if (memory_offset > size) {
             // The caller already refuses a short payload (see create_image's expected-size check); this is
             // the same fact where the per-mip offsets are computed, and it is the reason that check exists.
-            deren::utility::error("host image upload: the per-mip layout needs {} bytes, the caller provided {}", memory_offset, size);
+            deren::utility::error("host image upload: the per-mip layout needs {} bytes, the caller provided {}", memory_offset,
+                                  size);
             release_pair();
             return false;
         }
@@ -1145,14 +1168,16 @@ namespace deren::vulkan {
             dst_image, VK_IMAGE_LAYOUT_GENERAL, static_cast<std::uint32_t>(regions.size()), regions.data());
         VkResult const copied = this->copy_memory_to_image(this->logical_device, &copy_info);
         if (copied != VK_SUCCESS) {
-            deren::utility::error("host image upload: vkCopyMemoryToImageEXT failed (VkResult {})", static_cast<std::int32_t>(copied));
+            deren::utility::error("host image upload: vkCopyMemoryToImageEXT failed (VkResult {})",
+                                  static_cast<std::int32_t>(copied));
             release_pair();
             return false;
         }
 
         // Step 3: publish it to the fragment stage (GENERAL -> GENERAL; the barrier is the dependency). The
         // source side is the HOST stage, because that is where the writes came from.
-        if (!submit_barrier(VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_HOST_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_HOST_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT)) {
+        if (!submit_barrier(VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_HOST_WRITE_BIT,
+                            VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_HOST_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT)) {
             release_pair();
             return false;
         }
@@ -1160,12 +1185,12 @@ namespace deren::vulkan {
         release_pair();
         return true;
     }
-    vk_buffer vma_allocator::create_buffer(std::uint8_t const* data, std::uint64_t const size_byte, buffer_type const type, VkBufferUsageFlags const extra_usage) {
+    vk_buffer vma_allocator::create_buffer(std::uint8_t const* data, std::uint64_t const size_byte, buffer_type const type,
+                                           VkBufferUsageFlags const extra_usage) {
         // the returned wrapper carries lambdas that call back into this allocator; they are
         // created here (a member function), so they may call the private free/add_use below
         auto const make_handle = [this](std::uint64_t const handle) {
-            return vk_buffer{handle,
-                             [this](std::uint64_t const h) { this->add_use_buffer(h); },
+            return vk_buffer{handle, [this](std::uint64_t const h) { this->add_use_buffer(h); },
                              [this](std::uint64_t const h) { this->free_buffer(h); }};
         };
 
@@ -1189,12 +1214,8 @@ namespace deren::vulkan {
         VmaAllocationInfo alloc_info = {};
 
         // VMA is internally thread-safe; allocation and upload need no access_mutex
-        VkResult const result = this->allocate_buffer(
-            &buffer_create_info,
-            &allocation_create_info,
-            &buffer,
-            &allocation,
-            &alloc_info);
+        VkResult const result =
+            this->allocate_buffer(&buffer_create_info, &allocation_create_info, &buffer, &allocation, &alloc_info);
 
         if (result != VK_SUCCESS) {
             deren::utility::error("Failed to create buffer: {}", static_cast<std::int32_t>(result));
@@ -1253,12 +1274,12 @@ namespace deren::vulkan {
         return make_handle(handle);
     }
 
-    vk_image vma_allocator::create_image(std::uint8_t const* data, std::uint64_t const size_byte, image_create_info const& create_info, image_type const type) {
+    vk_image vma_allocator::create_image(std::uint8_t const* data, std::uint64_t const size_byte,
+                                         image_create_info const& create_info, image_type const type) {
         // the returned wrapper carries lambdas that call back into this allocator; they are
         // created here (a member function), so they may call the private free/add_use below
         auto const make_handle = [this](std::uint64_t const handle) {
-            return vk_image{handle,
-                            [this](std::uint64_t const h) { this->add_use_image(h); },
+            return vk_image{handle, [this](std::uint64_t const h) { this->add_use_image(h); },
                             [this](std::uint64_t const h) { this->free_image(h); }};
         };
 
@@ -1300,9 +1321,11 @@ namespace deren::vulkan {
 
         // 压缩格式按块计数；总大小与 host copy 的逐 mip 偏移使用同一算法。
         if (data != nullptr) {
-            auto const packed_size = detail::packed_image_size(create_info.format, create_info.width, create_info.height, create_info.array_layers, create_info.mip_levels);
+            auto const packed_size = detail::packed_image_size(create_info.format, create_info.width, create_info.height,
+                                                               create_info.array_layers, create_info.mip_levels);
             if (!packed_size) {
-                deren::utility::error("Invalid or overflowing image upload layout (format {})", static_cast<std::int32_t>(create_info.format));
+                deren::utility::error("Invalid or overflowing image upload layout (format {})",
+                                      static_cast<std::int32_t>(create_info.format));
                 this->recycle(handle);
                 return vk_image{};
             }
@@ -1314,7 +1337,8 @@ namespace deren::vulkan {
                 // a vkCopyMemoryToImageEXT that reads past the end of that memory - a host-side
                 // out-of-range access, not a cosmetic log line. The other direction (expected < given)
                 // only leaves part of the payload unread, so it stays a log.
-                deren::utility::error("incorrect image size [{}], expected [{}] - refusing the upload", image_size, expected_size);
+                deren::utility::error("incorrect image size [{}], expected [{}] - refusing the upload", image_size,
+                                      expected_size);
                 this->recycle(handle);
                 return vk_image{};
             }
@@ -1335,12 +1359,7 @@ namespace deren::vulkan {
         VkImage image = VK_NULL_HANDLE;
         VmaAllocationInfo alloc_detail = {};
 
-        VkResult const vk_result = this->allocate_image(
-            &image_create_info,
-            &alloc_info,
-            &image,
-            &allocation,
-            &alloc_detail);
+        VkResult const vk_result = this->allocate_image(&image_create_info, &alloc_info, &image, &allocation, &alloc_detail);
 
         if (vk_result != VK_SUCCESS) {
             deren::utility::error("Failed to create image: {}", static_cast<std::int32_t>(vk_result));
@@ -1398,29 +1417,29 @@ namespace deren::vulkan {
 
     void vma_allocator::log_statistics() const {
         auto usage = memory_statistics();
-        deren::utility::log("resource memory: buffer {} B (peak {}), image {} B (peak {}), device-local {} B (peak {}), total {} B (peak {}), reserved {} B",
-                            usage.buffers.current_bytes, usage.buffers.peak_bytes, usage.images.current_bytes, usage.images.peak_bytes,
-                            usage.total.current_device_local_bytes, usage.total.peak_device_local_bytes,
-                            usage.total.current_bytes, usage.total.peak_bytes, usage.allocator_reserved_bytes);
+        deren::utility::log("resource memory: buffer {} B (peak {}), image {} B (peak {}), device-local {} B (peak {}), total "
+                            "{} B (peak {}), reserved {} B",
+                            usage.buffers.current_bytes, usage.buffers.peak_bytes, usage.images.current_bytes,
+                            usage.images.peak_bytes, usage.total.current_device_local_bytes,
+                            usage.total.peak_device_local_bytes, usage.total.current_bytes, usage.total.peak_bytes,
+                            usage.allocator_reserved_bytes);
         auto cpu = deren::utility::memory::statistics();
-        deren::utility::log("vessel memory: {} B usable (peak {}), {} allocations (peak {})",
-                            cpu.current_bytes, cpu.peak_bytes, cpu.current_allocations, cpu.peak_allocations);
+        deren::utility::log("vessel memory: {} B usable (peak {}), {} allocations (peak {})", cpu.current_bytes, cpu.peak_bytes,
+                            cpu.current_allocations, cpu.peak_allocations);
 
         VmaTotalStatistics totals = {};
         vmaCalculateStatistics(this->allocator, &totals);
         VmaBudget budgets[VK_MAX_MEMORY_HEAPS] = {};
         vmaGetHeapBudgets(this->allocator, budgets);
         deren::utility::log("vma: {} allocations in {} blocks | requested {:.1f} MB | blocks {:.1f} MB",
-                            totals.total.statistics.allocationCount,
-                            totals.total.statistics.blockCount,
+                            totals.total.statistics.allocationCount, totals.total.statistics.blockCount,
                             static_cast<double>(totals.total.statistics.allocationBytes) / (1024.0 * 1024.0),
                             static_cast<double>(totals.total.statistics.blockBytes) / (1024.0 * 1024.0));
         for (std::uint32_t type = 0; type < VK_MAX_MEMORY_TYPES; ++type) {
             if (totals.memoryType[type].statistics.blockCount == 0) {
                 continue;
             }
-            deren::utility::log("vma:   memory type {}: {} allocations, requested {:.1f} MB, blocks {:.1f} MB",
-                                type,
+            deren::utility::log("vma:   memory type {}: {} allocations, requested {:.1f} MB, blocks {:.1f} MB", type,
                                 totals.memoryType[type].statistics.allocationCount,
                                 static_cast<double>(totals.memoryType[type].statistics.allocationBytes) / (1024.0 * 1024.0),
                                 static_cast<double>(totals.memoryType[type].statistics.blockBytes) / (1024.0 * 1024.0));
@@ -1429,8 +1448,7 @@ namespace deren::vulkan {
             if (budgets[heap].budget == 0) {
                 continue;
             }
-            deren::utility::log("vma:   heap {}: usage {:.1f} MB of budget {:.1f} MB ({:.1f} MB of blocks)",
-                                heap,
+            deren::utility::log("vma:   heap {}: usage {:.1f} MB of budget {:.1f} MB ({:.1f} MB of blocks)", heap,
                                 static_cast<double>(budgets[heap].usage) / (1024.0 * 1024.0),
                                 static_cast<double>(budgets[heap].budget) / (1024.0 * 1024.0),
                                 static_cast<double>(budgets[heap].statistics.blockBytes) / (1024.0 * 1024.0));
@@ -1498,7 +1516,8 @@ namespace deren::vulkan {
         }
 
         VkCommandBuffer command_buffer = VK_NULL_HANDLE;
-        VkCommandBufferAllocateInfo buffer_allocate_info = make_command_buffer_allocate_info(command_pool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+        VkCommandBufferAllocateInfo buffer_allocate_info =
+            make_command_buffer_allocate_info(command_pool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
         if (vkAllocateCommandBuffers(this->logical_device, &buffer_allocate_info, &command_buffer) != VK_SUCCESS) {
             vkDestroyCommandPool(this->logical_device, command_pool, nullptr);
             return {};

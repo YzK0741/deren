@@ -19,11 +19,7 @@ namespace {
     using namespace deren::scripting;
 
     struct scene_fixture {
-        enum class module_mode {
-            ok,
-            unavailable,
-            invalid
-        };
+        enum class module_mode { ok, unavailable, invalid };
 
         struct tree_node {
             std::uint64_t value = 0;
@@ -366,8 +362,8 @@ namespace {
         return script_status::success;
     }
 
-    script_status create_node(std::uint64_t tree, node_handle parent, utf8_view name,
-                              transform_value const* local, node_handle* node) {
+    script_status create_node(std::uint64_t tree, node_handle parent, utf8_view name, transform_value const* local,
+                              node_handle* node) {
         auto& state = *module_context;
         if (tree == 0 || local == nullptr || node == nullptr || tree != state.live_tree) {
             return script_status::invalid_argument;
@@ -537,8 +533,8 @@ namespace {
         return script_status::asset_not_found;
     }
 
-    script_status bind_asset(std::uint64_t tree, node_handle parent, asset_handle asset,
-                             transform_value const* offset, node_handle* root) {
+    script_status bind_asset(std::uint64_t tree, node_handle parent, asset_handle asset, transform_value const* offset,
+                             node_handle* root) {
         auto& state = *module_context;
         (void)parent;
         if (tree == 0 || offset == nullptr || root == nullptr) {
@@ -613,8 +609,7 @@ namespace {
         return script_status::success;
     }
 
-    script_status animation_playable_name(std::uint64_t tree, node_handle node, std::uint32_t index,
-                                          utf8_view* name) {
+    script_status animation_playable_name(std::uint64_t tree, node_handle node, std::uint32_t index, utf8_view* name) {
         if (name == nullptr) {
             return script_status::invalid_argument;
         }
@@ -629,7 +624,8 @@ namespace {
         if (index >= animation_clip_count) {
             return script_status::invalid_argument;
         }
-        *name = {.data = animation_clip_names[index], .length = static_cast<std::uint32_t>(std::strlen(animation_clip_names[index]))};
+        *name = {.data = animation_clip_names[index],
+                 .length = static_cast<std::uint32_t>(std::strlen(animation_clip_names[index]))};
         return script_status::success;
     }
 
@@ -779,11 +775,11 @@ namespace {
         return script_status::success;
     }
 
-    script_status set_environment(float rotation_degrees, float strength, std::int32_t background, float color_r,
-                                  float color_g, float color_b, float blur) {
-        if (!std::isfinite(rotation_degrees) || !in_range(strength, 0.0F, 64.0F) || background < 0 ||
-            background > 3 || !in_range(color_r, 0.0F, 1.0F) || !in_range(color_g, 0.0F, 1.0F) ||
-            !in_range(color_b, 0.0F, 1.0F) || !in_range(blur, 0.0F, 1.0F)) {
+    script_status set_environment(float rotation_degrees, float strength, std::int32_t background, float color_r, float color_g,
+                                  float color_b, float blur) {
+        if (!std::isfinite(rotation_degrees) || !in_range(strength, 0.0F, 64.0F) || background < 0 || background > 3 ||
+            !in_range(color_r, 0.0F, 1.0F) || !in_range(color_g, 0.0F, 1.0F) || !in_range(color_b, 0.0F, 1.0F) ||
+            !in_range(blur, 0.0F, 1.0F)) {
             ++post_processing_rejections;
             return script_status::invalid_argument;
         }
@@ -819,8 +815,7 @@ namespace {
     }
 
     script_status set_taa(std::uint8_t enabled, float blend_static, float blend_min) {
-        if (enabled > 1 || !in_range(blend_static, 0.0F, 0.99F) || blend_min < 0.0F ||
-            blend_min > blend_static) {
+        if (enabled > 1 || !in_range(blend_static, 0.0F, 0.99F) || blend_min < 0.0F || blend_min > blend_static) {
             ++post_processing_rejections;
             return script_status::invalid_argument;
         }
@@ -829,8 +824,7 @@ namespace {
     }
 
     script_status set_ssao(std::uint8_t enabled, float radius, float intensity, std::uint32_t samples) {
-        if (enabled > 1 || !std::isfinite(radius) || radius < 0.0F || !in_range(intensity, 0.0F, 1.0F) ||
-            samples > 16) {
+        if (enabled > 1 || !std::isfinite(radius) || radius < 0.0F || !in_range(intensity, 0.0F, 1.0F) || samples > 16) {
             ++post_processing_rejections;
             return script_status::invalid_argument;
         }
@@ -860,8 +854,8 @@ namespace {
 
     script_status set_area_light(float centre_x, float centre_y, float centre_z, float half, std::uint8_t irradiance,
                                  float axis_x, float axis_y, float axis_z, float penumbra) {
-        if (!std::isfinite(centre_x) || !std::isfinite(centre_y) || !std::isfinite(centre_z) ||
-            !std::isfinite(half) || !std::isfinite(penumbra) || penumbra < 0.0F || irradiance > 1 ||
+        if (!std::isfinite(centre_x) || !std::isfinite(centre_y) || !std::isfinite(centre_z) || !std::isfinite(half) ||
+            !std::isfinite(penumbra) || penumbra < 0.0F || irradiance > 1 ||
             (half > 0.0F && (!std::isfinite(axis_x) || !std::isfinite(axis_y) || !std::isfinite(axis_z) ||
                              axis_x * axis_x + axis_y * axis_y + axis_z * axis_z <= 1e-12F))) {
             ++lighting_rejections;
@@ -884,8 +878,8 @@ namespace {
     /// managed caller that sent a bad record would be reported here instead of reaching a renderer.
     /// ABI 30: the capture camera. `enabled == 0` clears it; a live camera needs a position, a face in
     /// 0..5, a positive near plane, and a far plane beyond it.
-    script_status set_capture_camera(std::uint8_t enabled, float const position[3], std::uint32_t face,
-                                     float near_plane, float far_plane) {
+    script_status set_capture_camera(std::uint8_t enabled, float const position[3], std::uint32_t face, float near_plane,
+                                     float far_plane) {
         ++capture_camera_calls;
         if (enabled > 1) {
             ++capture_rejections;
@@ -895,8 +889,7 @@ namespace {
             return script_status::success;
         }
         if (position == nullptr || face >= capture_face_capacity || !std::isfinite(position[0]) ||
-            !std::isfinite(position[1]) || !std::isfinite(position[2]) || !(near_plane > 0.0F) ||
-            !(far_plane > near_plane)) {
+            !std::isfinite(position[1]) || !std::isfinite(position[2]) || !(near_plane > 0.0F) || !(far_plane > near_plane)) {
             ++capture_rejections;
             return script_status::invalid_argument;
         }
@@ -915,8 +908,7 @@ namespace {
     }
 
     /// ABI 30: the readback of the requested face, as canonicalized RGBA floats.
-    script_status acquire_radiance_image(std::uint32_t* width, std::uint32_t* height, float* rgba,
-                                         std::uint32_t float_count) {
+    script_status acquire_radiance_image(std::uint32_t* width, std::uint32_t* height, float* rgba, std::uint32_t float_count) {
         ++radiance_reads;
         if (width == nullptr || height == nullptr || rgba == nullptr || !radiance_outstanding) {
             ++capture_rejections;
@@ -943,8 +935,7 @@ namespace {
     }
 
     /// ABI 30: the cube file. The fixture validates the same geometry and value ranges the writer does.
-    script_status write_radiance_cube(utf8_view path, std::uint32_t size, float const* pixels,
-                                      std::uint32_t float_count) {
+    script_status write_radiance_cube(utf8_view path, std::uint32_t size, float const* pixels, std::uint32_t float_count) {
         ++cube_writes;
         if (path.data == nullptr || path.length == 0 || pixels == nullptr || size < 16 || size > 512 ||
             (size & (size - 1)) != 0 || float_count != 6u * size * size * 4) {
@@ -969,10 +960,9 @@ namespace {
         for (std::uint32_t index = 0; index < count; ++index) {
             auto const& record = lights[index];
             if (!std::isfinite(record.position[0]) || !std::isfinite(record.position[1]) ||
-                !std::isfinite(record.position[2]) || !std::isfinite(record.intensity) ||
-                !std::isfinite(record.range) || record.range <= 0.0F || !std::isfinite(record.outer_cos) ||
-                !std::isfinite(record.inner_cos) || !std::isfinite(record.npr_mode) || record.spot > 1 ||
-                record.has_inner_cos > 1) {
+                !std::isfinite(record.position[2]) || !std::isfinite(record.intensity) || !std::isfinite(record.range) ||
+                record.range <= 0.0F || !std::isfinite(record.outer_cos) || !std::isfinite(record.inner_cos) ||
+                !std::isfinite(record.npr_mode) || record.spot > 1 || record.has_inner_cos > 1) {
                 ++light_rig_rejections;
                 return script_status::invalid_argument;
             }
@@ -1000,8 +990,8 @@ namespace {
     }
 
     script_status set_toon_shading(float steps, float softness) {
-        if (!std::isfinite(steps) || !std::isfinite(softness) || steps < 0.0F || steps > 32.0F ||
-            softness < 0.0F || softness > 1.0F) {
+        if (!std::isfinite(steps) || !std::isfinite(softness) || steps < 0.0F || steps > 32.0F || softness < 0.0F ||
+            softness > 1.0F) {
             return script_status::invalid_argument;
         }
         ++toon_shading_requests;
@@ -1056,9 +1046,9 @@ namespace {
             return std::isfinite(axis[0]) && std::isfinite(axis[1]) && std::isfinite(axis[2]) &&
                    axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2] > 1.0e-12F;
         };
-        if (!usable(record.front) || !usable(record.right) || !usable(record.up) ||
-            !std::isfinite(record.center[0]) || !std::isfinite(record.center[1]) ||
-            !std::isfinite(record.center[2]) || record.captured > 1 || record.has_center > 1) {
+        if (!usable(record.front) || !usable(record.right) || !usable(record.up) || !std::isfinite(record.center[0]) ||
+            !std::isfinite(record.center[1]) || !std::isfinite(record.center[2]) || record.captured > 1 ||
+            record.has_center > 1) {
             ++head_basis_rejections;
             return script_status::invalid_argument;
         }
@@ -1069,17 +1059,15 @@ namespace {
 
     /// ABI 27: per-object material factors. The fixture mirrors the host's validator, so a managed
     /// caller that sent a non-finite factor or a lane above 3 is reported here.
-    script_status set_material_override(std::uint64_t tree, node_handle node,
-                                        material_override_desc const* value) {
+    script_status set_material_override(std::uint64_t tree, node_handle node, material_override_desc const* value) {
         if (value == nullptr) {
             ++material_override_rejections;
             return script_status::invalid_argument;
         }
         auto const& record = *value;
-        if (!std::isfinite(record.tint[0]) || !std::isfinite(record.tint[1]) ||
-            !std::isfinite(record.tint[2]) || !std::isfinite(record.metallic_scale) ||
-            !std::isfinite(record.roughness_scale) || !std::isfinite(record.emissive_scale) ||
-            record.environment_slot >= 16u || record.unlit > 1 || record.enabled > 1) {
+        if (!std::isfinite(record.tint[0]) || !std::isfinite(record.tint[1]) || !std::isfinite(record.tint[2]) ||
+            !std::isfinite(record.metallic_scale) || !std::isfinite(record.roughness_scale) ||
+            !std::isfinite(record.emissive_scale) || record.environment_slot >= 16u || record.unlit > 1 || record.enabled > 1) {
             ++material_override_rejections;
             return script_status::invalid_argument;
         }
@@ -1095,8 +1083,8 @@ namespace {
     /// ABI 31 panel verbs. The fixture validates what the host validates (an empty label is not a
     /// widget) so a managed caller cannot silently produce an empty panel.
     script_status ui_begin_panel(utf8_view title, float default_width, float default_height) {
-        if (title.length == 0 || title.data == nullptr || !std::isfinite(default_width) ||
-            !std::isfinite(default_height) || default_width < 0.0F || default_height < 0.0F) {
+        if (title.length == 0 || title.data == nullptr || !std::isfinite(default_width) || !std::isfinite(default_height) ||
+            default_width < 0.0F || default_height < 0.0F) {
             ++ui_rejections;
             return script_status::invalid_argument;
         }
@@ -1123,8 +1111,7 @@ namespace {
     }
 
     script_status ui_slider(utf8_view label, float* value, float minimum, float maximum) {
-        if (label.length == 0 || value == nullptr || !std::isfinite(minimum) || !std::isfinite(maximum) ||
-            minimum > maximum) {
+        if (label.length == 0 || value == nullptr || !std::isfinite(minimum) || !std::isfinite(maximum) || minimum > maximum) {
             ++ui_rejections;
             return script_status::invalid_argument;
         }
@@ -1142,8 +1129,7 @@ namespace {
     }
 
     script_status ui_combo(utf8_view label, utf8_view const* items, std::uint32_t count, std::int32_t* selected) {
-        if (label.length == 0 || items == nullptr || selected == nullptr || count == 0 ||
-            count > ui_combo_capacity) {
+        if (label.length == 0 || items == nullptr || selected == nullptr || count == 0 || count > ui_combo_capacity) {
             ++ui_rejections;
             return script_status::invalid_argument;
         }
@@ -1222,8 +1208,8 @@ namespace {
         value.id = descriptor->id;
         value.enabled = descriptor->enabled != 0;
         // Same rule as the host: a known id is replaced in place, not appended.
-        auto const existing = std::find_if(collision_boxes.begin(), collision_boxes.end(),
-                                           [&](auto const& box) { return box.id == value.id; });
+        auto const existing =
+            std::find_if(collision_boxes.begin(), collision_boxes.end(), [&](auto const& box) { return box.id == value.id; });
         if (existing != collision_boxes.end()) {
             *existing = value;
         } else {
@@ -1246,9 +1232,9 @@ namespace {
             return script_status::invalid_argument;
         }
         auto const shape = collision_shape(descriptor);
-        auto const answer = deren::engine::collision::sweep_capsule(
-            collision_boxes.data(), collision_boxes.size(), shape,
-            glm::vec3{displacement[0], displacement[1], displacement[2]});
+        auto const answer =
+            deren::engine::collision::sweep_capsule(collision_boxes.data(), collision_boxes.size(), shape,
+                                                    glm::vec3{displacement[0], displacement[1], displacement[2]});
         *out_hit = collision_hit_desc{};
         out_hit->hit = answer.hit ? 1u : 0u;
         out_hit->time = answer.time;
@@ -1271,9 +1257,9 @@ namespace {
             return script_status::invalid_argument;
         }
         auto const shape = collision_shape(descriptor);
-        auto const answer = deren::engine::collision::move_capsule(
-            collision_boxes.data(), collision_boxes.size(), shape,
-            glm::vec3{displacement[0], displacement[1], displacement[2]}, walkable_normal_y);
+        auto const answer = deren::engine::collision::move_capsule(collision_boxes.data(), collision_boxes.size(), shape,
+                                                                   glm::vec3{displacement[0], displacement[1], displacement[2]},
+                                                                   walkable_normal_y);
         *out_move = collision_move_desc{};
         out_move->displacement[0] = answer.displacement.x;
         out_move->displacement[1] = answer.displacement.y;
@@ -1289,15 +1275,15 @@ namespace {
         return script_status::success;
     }
 
-    script_status collision_find_floor(collision_capsule_desc const* descriptor, float max_distance,
-                                       float walkable_normal_y, collision_floor_desc* out_floor) {
+    script_status collision_find_floor(collision_capsule_desc const* descriptor, float max_distance, float walkable_normal_y,
+                                       collision_floor_desc* out_floor) {
         if (descriptor == nullptr || out_floor == nullptr) {
             ++collision_rejections;
             return script_status::invalid_argument;
         }
         auto const shape = collision_shape(descriptor);
-        auto const answer = deren::engine::collision::find_floor(collision_boxes.data(), collision_boxes.size(),
-                                                                 shape, max_distance, walkable_normal_y);
+        auto const answer = deren::engine::collision::find_floor(collision_boxes.data(), collision_boxes.size(), shape,
+                                                                 max_distance, walkable_normal_y);
         *out_floor = collision_floor_desc{};
         out_floor->hit = answer.hit ? 1u : 0u;
         out_floor->walkable = answer.walkable ? 1u : 0u;
@@ -1332,9 +1318,7 @@ namespace {
                 value.set_element_style = nullptr;
                 return value;
             }();
-            *table = rml_module_mode == 3   ? &incomplete
-                     : rml_module_mode == 4 ? &legacy
-                                            : &deren::ui::rml_scripting::table();
+            *table = rml_module_mode == 3 ? &incomplete : rml_module_mode == 4 ? &legacy : &deren::ui::rml_scripting::table();
             *byte_size = rml_module_mode == 2 ? sizeof(rml_ui_api) + sizeof(void*) : offsetof(rml_ui_api, set_markup);
             return script_status::success;
         }
@@ -1384,68 +1368,67 @@ namespace {
         if (mode == scene_fixture::module_mode::invalid) {
             return script_status::success;
         }
-        static scene_api const published{
-            .get_transform = get_pose,
-            .set_transform = set_pose,
-            .try_spawn = spawn_helmet,
-            .try_despawn = despawn_helmet,
-            .create_scene_tree = create_tree,
-            .activate_scene = activate_tree,
-            .get_active_scene = get_active_tree,
-            .deactivate_scene = deactivate_tree,
-            .destroy_scene_tree = destroy_tree,
-            .create_node = create_node,
-            .destroy_node = destroy_node,
-            .get_node_transform = get_node_pose,
-            .set_node_transform = set_node_pose,
-            .set_node_visible = set_tree_visible,
-            .list_asset = list_asset,
-            .load_asset = load_asset,
-            .release_asset = release_asset,
-            .bind_asset = bind_asset,
-            .get_camera = get_camera,
-            .set_camera = set_camera,
-            .set_environment_hdr = set_environment_hdr,
-            .asset_pipeline_count = asset_pipeline_count,
-            .asset_pipeline = asset_pipeline,
-            .asset_default_pipeline = asset_default_pipeline,
-            .set_pipeline = set_pipeline,
-            .set_exposure = set_exposure,
-            .set_tone_mapping = set_tone_mapping,
-            .set_environment = set_environment,
-            .set_sun_intensity = set_sun_intensity,
-            .set_bloom = set_bloom,
-            .set_fxaa = set_fxaa,
-            .set_taa = set_taa,
-            .set_ssao = set_ssao,
-            .set_gbuffer_debug = set_gbuffer_debug,
-            .set_sun_direction = set_sun_direction,
-            .set_area_light = set_area_light,
-            .set_clustered_lights = set_clustered_lights,
-            .set_point_lights = set_point_lights,
-            .set_material_override = set_material_override,
-            .set_max_fps = set_max_fps,
-            .set_toon_shading = set_toon_shading,
-            .set_shadow_enabled = set_shadow_enabled,
-            .asset_face_frame = query_face_frame,
-            .set_head_basis = set_head_basis,
-            .set_capture_camera = set_capture_camera,
-            .request_radiance_capture = request_radiance_capture,
-            .acquire_radiance_image = acquire_radiance_image,
-            .reset_temporal_history = reset_temporal_history,
-            .write_radiance_cube = write_radiance_cube,
-            .get_animation_state = get_animation_state,
-            .animation_playable_count = animation_playable_count,
-            .animation_playable_name = animation_playable_name,
-            .select_animation = select_animation,
-            .set_animation_playing = set_animation_playing,
-            .set_animation_speed = set_animation_speed,
-            .set_animation_time = set_animation_time,
-            .node_name = node_name,
-            .set_toon_rig = set_toon_rig,
-            .get_toon_rig = get_toon_rig,
-            .set_node_name = set_node_name,
-            .set_scene_aspect = set_scene_aspect};
+        static scene_api const published{.get_transform = get_pose,
+                                         .set_transform = set_pose,
+                                         .try_spawn = spawn_helmet,
+                                         .try_despawn = despawn_helmet,
+                                         .create_scene_tree = create_tree,
+                                         .activate_scene = activate_tree,
+                                         .get_active_scene = get_active_tree,
+                                         .deactivate_scene = deactivate_tree,
+                                         .destroy_scene_tree = destroy_tree,
+                                         .create_node = create_node,
+                                         .destroy_node = destroy_node,
+                                         .get_node_transform = get_node_pose,
+                                         .set_node_transform = set_node_pose,
+                                         .set_node_visible = set_tree_visible,
+                                         .list_asset = list_asset,
+                                         .load_asset = load_asset,
+                                         .release_asset = release_asset,
+                                         .bind_asset = bind_asset,
+                                         .get_camera = get_camera,
+                                         .set_camera = set_camera,
+                                         .set_environment_hdr = set_environment_hdr,
+                                         .asset_pipeline_count = asset_pipeline_count,
+                                         .asset_pipeline = asset_pipeline,
+                                         .asset_default_pipeline = asset_default_pipeline,
+                                         .set_pipeline = set_pipeline,
+                                         .set_exposure = set_exposure,
+                                         .set_tone_mapping = set_tone_mapping,
+                                         .set_environment = set_environment,
+                                         .set_sun_intensity = set_sun_intensity,
+                                         .set_bloom = set_bloom,
+                                         .set_fxaa = set_fxaa,
+                                         .set_taa = set_taa,
+                                         .set_ssao = set_ssao,
+                                         .set_gbuffer_debug = set_gbuffer_debug,
+                                         .set_sun_direction = set_sun_direction,
+                                         .set_area_light = set_area_light,
+                                         .set_clustered_lights = set_clustered_lights,
+                                         .set_point_lights = set_point_lights,
+                                         .set_material_override = set_material_override,
+                                         .set_max_fps = set_max_fps,
+                                         .set_toon_shading = set_toon_shading,
+                                         .set_shadow_enabled = set_shadow_enabled,
+                                         .asset_face_frame = query_face_frame,
+                                         .set_head_basis = set_head_basis,
+                                         .set_capture_camera = set_capture_camera,
+                                         .request_radiance_capture = request_radiance_capture,
+                                         .acquire_radiance_image = acquire_radiance_image,
+                                         .reset_temporal_history = reset_temporal_history,
+                                         .write_radiance_cube = write_radiance_cube,
+                                         .get_animation_state = get_animation_state,
+                                         .animation_playable_count = animation_playable_count,
+                                         .animation_playable_name = animation_playable_name,
+                                         .select_animation = select_animation,
+                                         .set_animation_playing = set_animation_playing,
+                                         .set_animation_speed = set_animation_speed,
+                                         .set_animation_time = set_animation_time,
+                                         .node_name = node_name,
+                                         .set_toon_rig = set_toon_rig,
+                                         .get_toon_rig = get_toon_rig,
+                                         .set_node_name = set_node_name,
+                                         .set_scene_aspect = set_scene_aspect};
         *table = &published;
         *byte_size = sizeof(published);
         return script_status::success;
@@ -1614,13 +1597,9 @@ namespace {
         return script_status::success;
     }
 
-    script_status update_scene(managed_api& scripts, std::uint64_t scene, float delta_time,
-                               std::uint8_t const* input = nullptr, std::uint32_t input_count = 0) {
-        frame_info const frame{
-            .scene = scene,
-            .delta_time = delta_time,
-            .input_count = input_count,
-            .input = input};
+    script_status update_scene(managed_api& scripts, std::uint64_t scene, float delta_time, std::uint8_t const* input = nullptr,
+                               std::uint32_t input_count = 0) {
+        frame_info const frame{.scene = scene, .delta_time = delta_time, .input_count = input_count, .input = input};
         return scripts.update(&frame);
     }
 
@@ -1662,8 +1641,8 @@ namespace {
             std::fprintf(stderr, "frame: before-frame wait answered %u times, expected 1\n", notify_count.load());
             return false;
         }
-        if (scene.active_tree == 0 || scene.trees_created != 1 || scene.nodes_created != 3 ||
-            scene.assets_loaded != 1 || scene.assets_bound != 3 || scene.assets_released != 1) {
+        if (scene.active_tree == 0 || scene.trees_created != 1 || scene.nodes_created != 3 || scene.assets_loaded != 1 ||
+            scene.assets_bound != 3 || scene.assets_released != 1) {
             std::fprintf(stderr, "startup: tree=%llu trees=%u nodes=%u assets=%u/%u/%u\n",
                          static_cast<unsigned long long>(scene.active_tree), scene.trees_created, scene.nodes_created,
                          scene.assets_loaded, scene.assets_bound, scene.assets_released);
@@ -1678,8 +1657,7 @@ namespace {
         // supported_pipelines() queries the count and one entry, then the default is queried and
         // applied to the bind root by the demo game.
         if (pipeline_queries != 3 || pipeline_assignments != 1) {
-            std::fprintf(stderr, "startup: pipeline queries=%u assignments=%u\n", pipeline_queries,
-                         pipeline_assignments);
+            std::fprintf(stderr, "startup: pipeline queries=%u assignments=%u\n", pipeline_queries, pipeline_assignments);
             return false;
         }
         // The demo sets all nine post-processing knobs, has two out-of-range calls rejected, then
@@ -1695,8 +1673,7 @@ namespace {
         // The framework baseline adds the profile's sun direction, its "no area light" clear and the
         // clustered-lights lane: 9.
         if (lighting_requests != 9 || lighting_rejections != 1) {
-            std::fprintf(stderr, "startup: lighting requests=%u rejections=%u\n", lighting_requests,
-                         lighting_rejections);
+            std::fprintf(stderr, "startup: lighting requests=%u rejections=%u\n", lighting_requests, lighting_rejections);
             return false;
         }
         if (scripts.update(nullptr) != script_status::invalid_argument) {
@@ -1749,8 +1726,7 @@ namespace {
         // scenario runs the helmet demo, so the punctual set must still be untouched (a helmet demo
         // that suddenly lit itself with a character rig would be a regression, not a feature).
         if (light_rig_requests != 0 || light_rig_rejections != 0) {
-            std::fprintf(stderr, "frame: point light requests=%u rejections=%u\n", light_rig_requests,
-                         light_rig_rejections);
+            std::fprintf(stderr, "frame: point light requests=%u rejections=%u\n", light_rig_requests, light_rig_rejections);
             return false;
         }
         // The demo builds its panel every frame: no panel, or a rejected verb, means the managed side
@@ -1780,8 +1756,7 @@ namespace {
             press.down = 1;
             input_callback(input_context, &press);
             if (last_log.find("input stream live") == std::string::npos) {
-                std::fprintf(stderr, "frame: input handler did not report delivery (last log: %s)\n",
-                             last_log.c_str());
+                std::fprintf(stderr, "frame: input handler did not report delivery (last log: %s)\n", last_log.c_str());
                 return false;
             }
         }
@@ -1789,8 +1764,7 @@ namespace {
         // started a six-face capture it never asked for.
         if (capture_camera_calls != 0 || radiance_requests != 0 || radiance_reads != 0 || temporal_resets != 0 ||
             cube_writes != 0 || capture_rejections != 0) {
-            std::fprintf(stderr,
-                         "frame: capture calls camera=%u requests=%u reads=%u resets=%u writes=%u rejections=%u\n",
+            std::fprintf(stderr, "frame: capture calls camera=%u requests=%u reads=%u resets=%u writes=%u rejections=%u\n",
                          capture_camera_calls, radiance_requests, radiance_reads, temporal_resets, cube_writes,
                          capture_rejections);
             return false;
@@ -1799,32 +1773,29 @@ namespace {
         // absent and the demo must not try to drive one: the update loop only reads the snapshot.
         if (animation_selects != 0 || animation_play_requests != 0 || animation_speed_requests != 0 ||
             animation_time_requests != 0 || animation_name_queries != 0) {
-            std::fprintf(stderr,
-                         "frame: animation commands selects=%u play=%u speed=%u time=%u names=%u\n",
-                         animation_selects, animation_play_requests, animation_speed_requests,
-                         animation_time_requests, animation_name_queries);
+            std::fprintf(stderr, "frame: animation commands selects=%u play=%u speed=%u time=%u names=%u\n", animation_selects,
+                         animation_play_requests, animation_speed_requests, animation_time_requests, animation_name_queries);
             return false;
         }
         // The head frame is a character feature: the loader measures it per asset and the managed side
         // publishes it for a `game_toon` slot. The helmet demo runs `pbr`, so neither entry may be touched.
         if (face_frame_queries != 0 || head_basis_requests != 0 || head_basis_rejections != 0) {
-            std::fprintf(stderr, "frame: face frame queries=%u head basis requests=%u rejections=%u\n",
-                         face_frame_queries, head_basis_requests, head_basis_rejections);
+            std::fprintf(stderr, "frame: face frame queries=%u head basis requests=%u rejections=%u\n", face_frame_queries,
+                         head_basis_requests, head_basis_rejections);
             return false;
         }
         // The demo binds exactly one override: the left helmet is moved to environment slot 1, which
         // is the per-material lane the same run fills through set_environment_hdr. The record must
         // arrive enabled, with the factors intact (the imported factors, so only the slot differs).
         if (material_override_requests != 1 || material_override_rejections != 0) {
-            std::fprintf(stderr, "frame: material override requests=%u rejections=%u\n",
-                         material_override_requests, material_override_rejections);
+            std::fprintf(stderr, "frame: material override requests=%u rejections=%u\n", material_override_requests,
+                         material_override_rejections);
             return false;
         }
         if (material_override_last.environment_slot != 1 || material_override_last.enabled != 1 ||
             material_override_last.tint[0] != 1.0f || material_override_last.metallic_scale != 1.0f ||
             material_override_last.roughness_scale != 1.0f || material_override_last.emissive_scale != 1.0f) {
-            std::fprintf(stderr,
-                         "frame: material override slot=%u enabled=%u tint=%g metallic=%g roughness=%g emissive=%g\n",
+            std::fprintf(stderr, "frame: material override slot=%u enabled=%u tint=%g metallic=%g roughness=%g emissive=%g\n",
                          material_override_last.environment_slot, material_override_last.enabled,
                          static_cast<double>(material_override_last.tint[0]),
                          static_cast<double>(material_override_last.metallic_scale),
@@ -1833,8 +1804,8 @@ namespace {
             return false;
         }
         if (toon_rig_sets != 0 || toon_rig_rejections != 0 || toon_rig_gets != 0) {
-            std::fprintf(stderr, "frame: toon rig sets=%u rejections=%u gets=%u\n", toon_rig_sets,
-                         toon_rig_rejections, toon_rig_gets);
+            std::fprintf(stderr, "frame: toon rig sets=%u rejections=%u gets=%u\n", toon_rig_sets, toon_rig_rejections,
+                         toon_rig_gets);
             return false;
         }
         if (scripts.stop() != script_status::success || scripts.stop() != script_status::success) {
@@ -1844,8 +1815,8 @@ namespace {
         if (scene.active_tree != 0 || scene.live_tree != 0 || scene.trees_destroyed != 1 ||
             scripts.update(nullptr) != script_status::invalid_argument) {
             std::fprintf(stderr, "shutdown: tree=%llu live=%llu destroyed=%u\n",
-                         static_cast<unsigned long long>(scene.active_tree),
-                         static_cast<unsigned long long>(scene.live_tree), scene.trees_destroyed);
+                         static_cast<unsigned long long>(scene.active_tree), static_cast<unsigned long long>(scene.live_tree),
+                         scene.trees_destroyed);
             return false;
         }
         return true;
@@ -1997,15 +1968,13 @@ namespace {
         }
         // One accepted rename, one host-side rejection (the 300-byte name), one stale handle, and two
         // reads (after the rename and after the refusals).
-        if (node_name_renames != 1 || node_name_rejections != 1 || node_name_misses != 1 ||
-            node_name_reads != 2) {
+        if (node_name_renames != 1 || node_name_rejections != 1 || node_name_misses != 1 || node_name_reads != 2) {
             std::fprintf(stderr, "node name: renames=%u rejections=%u misses=%u reads=%u\n", node_name_renames,
                          node_name_rejections, node_name_misses, node_name_reads);
             return false;
         }
         auto const* renamed = find_tree_node(scene, scene.nodes[0].value);
-        if (renamed == nullptr ||
-            std::string_view{renamed->name, renamed->name_length} != "renamed-node") {
+        if (renamed == nullptr || std::string_view{renamed->name, renamed->name_length} != "renamed-node") {
             std::fprintf(stderr, "node name: the stored name is '%.*s'\n",
                          renamed != nullptr ? static_cast<int>(renamed->name_length) : 0,
                          renamed != nullptr ? renamed->name : "");
@@ -2047,10 +2016,9 @@ namespace {
             std::fputs("scene aspect: the managed self check failed\n", stderr);
             return false;
         }
-        if (aspect_sets != 2 || aspect_rejections != 2 || aspect_last_reset != 1 ||
-            aspect_last != 0.0F) {
-            std::fprintf(stderr, "scene aspect: sets=%u rejections=%u last=%g reset=%u\n", aspect_sets,
-                         aspect_rejections, static_cast<double>(aspect_last), aspect_last_reset);
+        if (aspect_sets != 2 || aspect_rejections != 2 || aspect_last_reset != 1 || aspect_last != 0.0F) {
+            std::fprintf(stderr, "scene aspect: sets=%u rejections=%u last=%g reset=%u\n", aspect_sets, aspect_rejections,
+                         static_cast<double>(aspect_last), aspect_last_reset);
             return false;
         }
         if (scripts.stop() != script_status::success) {
@@ -2089,12 +2057,11 @@ namespace {
             std::fputs("collision: the managed self check failed\n", stderr);
             return false;
         }
-        if (collision_resets != 1 || collision_adds != 1 || collision_removes != 1 ||
-            collision_sweeps != 3 || collision_moves != 2 || collision_floors != 1 ||
-            collision_rejections != 0) {
+        if (collision_resets != 1 || collision_adds != 1 || collision_removes != 1 || collision_sweeps != 3 ||
+            collision_moves != 2 || collision_floors != 1 || collision_rejections != 0) {
             std::fprintf(stderr, "collision: resets=%u adds=%u removes=%u sweeps=%u moves=%u floors=%u rejections=%u\n",
-                         collision_resets, collision_adds, collision_removes, collision_sweeps,
-                         collision_moves, collision_floors, collision_rejections);
+                         collision_resets, collision_adds, collision_removes, collision_sweeps, collision_moves,
+                         collision_floors, collision_rejections);
             return false;
         }
         if (!collision_boxes.empty()) {
@@ -2119,7 +2086,14 @@ namespace {
         configured.argv = const_cast<char**>(arguments);
         scene_fixture scene;
         module_context = &scene;
-        native_api const api{.log = scene_log, .get_module = get_scene_module, .request_screenshot = request_screenshot, .set_input_event_callback = set_input_callback, .abi_layout = publish_abi_layout, .notify_rendering = record_notify, .set_frame_boundary_timeout = record_timeout, .panic = record_panic};
+        native_api const api{.log = scene_log,
+                             .get_module = get_scene_module,
+                             .request_screenshot = request_screenshot,
+                             .set_input_event_callback = set_input_callback,
+                             .abi_layout = publish_abi_layout,
+                             .notify_rendering = record_notify,
+                             .set_frame_boundary_timeout = record_timeout,
+                             .panic = record_panic};
         managed_api scripts;
         auto const result = initialize_managed_host(configured, api, scripts);
         bool ok = result.status == host_status::success;
@@ -2152,7 +2126,14 @@ namespace {
         configured.argv = const_cast<char**>(arguments);
         scene_fixture scene;
         module_context = &scene;
-        native_api const api{.log = scene_log, .get_module = get_scene_module, .request_screenshot = request_screenshot, .set_input_event_callback = set_input_callback, .abi_layout = publish_abi_layout, .notify_rendering = record_notify, .set_frame_boundary_timeout = record_timeout, .panic = record_panic};
+        native_api const api{.log = scene_log,
+                             .get_module = get_scene_module,
+                             .request_screenshot = request_screenshot,
+                             .set_input_event_callback = set_input_callback,
+                             .abi_layout = publish_abi_layout,
+                             .notify_rendering = record_notify,
+                             .set_frame_boundary_timeout = record_timeout,
+                             .panic = record_panic};
         managed_api scripts;
         auto const result = initialize_managed_host(configured, api, scripts);
         bool ok = result.status == host_status::success;
@@ -2180,8 +2161,8 @@ namespace {
             ok = scripts.stop != nullptr && scripts.stop() == script_status::success && ok;
         }
         if (!ok) {
-            std::fprintf(stderr, "RmlUi layout self-test failed: optional_absent %d, host status %d\n",
-                         optional_absent ? 1 : 0, static_cast<int>(result.status));
+            std::fprintf(stderr, "RmlUi layout self-test failed: optional_absent %d, host status %d\n", optional_absent ? 1 : 0,
+                         static_cast<int>(result.status));
         }
         return ok;
     }
@@ -2198,7 +2179,14 @@ namespace {
         if (!deren_audio_test_no_device() || !audio_host::begin_session()) {
             return false;
         }
-        native_api const api{.log = scene_log, .get_module = get_scene_module, .request_screenshot = request_screenshot, .set_input_event_callback = set_input_callback, .abi_layout = publish_abi_layout, .notify_rendering = record_notify, .set_frame_boundary_timeout = record_timeout, .panic = record_panic};
+        native_api const api{.log = scene_log,
+                             .get_module = get_scene_module,
+                             .request_screenshot = request_screenshot,
+                             .set_input_event_callback = set_input_callback,
+                             .abi_layout = publish_abi_layout,
+                             .notify_rendering = record_notify,
+                             .set_frame_boundary_timeout = record_timeout,
+                             .panic = record_panic};
         managed_api scripts;
         auto const result = initialize_managed_host(configured, api, scripts);
         bool ok = result.status == host_status::success;
@@ -2234,26 +2222,27 @@ int main(int argc, char** argv) {
 
     auto const scenario = std::string_view{argv[2]};
     auto const bridge_directory = std::filesystem::path{argv[1]};
-    auto paths = deren::scripting::host_paths{
-        .assembly = bridge_directory / "Deren.Managed.dll",
-        .runtime_config = bridge_directory / "Deren.Managed.runtimeconfig.json",
-        .nethost = bridge_directory / "nethost.dll",
-        .game_assembly = std::filesystem::path{argv[3]}};
-    if (scenario == "rml_lifecycle" || scenario == "rml_module_unavailable" ||
-        scenario == "rml_module_invalid" || scenario == "rml_module_incomplete") {
-        int const mode = scenario == "rml_lifecycle" ? 1 : scenario == "rml_module_invalid"  ? 2
-                                                       : scenario == "rml_module_incomplete" ? 3
-                                                                                             : 0;
+    auto paths = deren::scripting::host_paths{.assembly = bridge_directory / "scripts_base.dll",
+                                              .runtime_config = bridge_directory / "scripts_base.runtimeconfig.json",
+                                              .nethost = bridge_directory / "nethost.dll",
+                                              .game_assembly = std::filesystem::path{argv[3]}};
+    if (scenario == "rml_lifecycle" || scenario == "rml_module_unavailable" || scenario == "rml_module_invalid" ||
+        scenario == "rml_module_incomplete") {
+        int const mode = scenario == "rml_lifecycle"           ? 1
+                         : scenario == "rml_module_invalid"    ? 2
+                         : scenario == "rml_module_incomplete" ? 3
+                                                               : 0;
         return run_rml(paths, mode) ? 0 : 1;
     }
     if (scenario == "rml_layout" || scenario == "rml_module_optional_absent") {
         return run_rml_layout(paths, scenario == "rml_module_optional_absent") ? 0 : 1;
     }
-    if (scenario == "audio_lifecycle" || scenario == "audio_module_unavailable" ||
-        scenario == "audio_module_invalid" || scenario == "audio_module_incomplete") {
-        int const mode = scenario == "audio_lifecycle" ? 1 : scenario == "audio_module_invalid"  ? 2
-                                                         : scenario == "audio_module_incomplete" ? 3
-                                                                                                 : 0;
+    if (scenario == "audio_lifecycle" || scenario == "audio_module_unavailable" || scenario == "audio_module_invalid" ||
+        scenario == "audio_module_incomplete") {
+        int const mode = scenario == "audio_lifecycle"           ? 1
+                         : scenario == "audio_module_invalid"    ? 2
+                         : scenario == "audio_module_incomplete" ? 3
+                                                                 : 0;
         return run_audio(paths, mode) ? 0 : 1;
     }
     if (scenario == "frame_events") {
@@ -2319,8 +2308,8 @@ int main(int argc, char** argv) {
         auto const result = deren::scripting::configure_managed_host(paths, api, options);
         if (result.status != host_status::invalid_api ||
             last_log.find("the layouts of 'native_api' disagree") == std::string::npos) {
-            std::fprintf(stderr, "abi_layout_mismatch: status %d, last log '%s'\n",
-                         static_cast<int>(result.status), last_log.c_str());
+            std::fprintf(stderr, "abi_layout_mismatch: status %d, last log '%s'\n", static_cast<int>(result.status),
+                         last_log.c_str());
             return 1;
         }
         return 0;
@@ -2359,9 +2348,9 @@ int main(int argc, char** argv) {
 
     auto const result = deren::scripting::initialize_managed_host(paths, api, scripts, abi_version);
     if (result.status != expected || received != (expected == host_status::success)) {
-        std::fprintf(stderr, "%s: expected status %d, got %d (detail 0x%08x), callback %d\n",
-                     argv[2], static_cast<int>(expected), static_cast<int>(result.status),
-                     static_cast<unsigned>(result.detail), received);
+        std::fprintf(stderr, "%s: expected status %d, got %d (detail 0x%08x), callback %d\n", argv[2],
+                     static_cast<int>(expected), static_cast<int>(result.status), static_cast<unsigned>(result.detail),
+                     received);
         return 1;
     }
 }

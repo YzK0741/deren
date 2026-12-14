@@ -27,9 +27,13 @@ namespace deren {
 
         /// <summary>`[render] bloom`: whether the four-level bright-pass chain records.</summary>
         public bool bloom = true;
+        public float bloom_intensity = 1.0f;
+        public float bloom_threshold = 0.75f;
 
         /// <summary>`[render] fxaa`: one extra fullscreen edge-adaptive pass.</summary>
         public bool fxaa = false;
+        public float fxaa_subpixel = 0.75f;
+        public float fxaa_edge_threshold = 0.166f;
         /// <summary>`[render] shadow`, applied by the native host before the scene is bound.</summary>
         public bool shadow = true;
 
@@ -67,7 +71,11 @@ namespace deren {
             result.exposure = render.number("exposure") ?? result.exposure;
             result.tone_mapping = render.integer("tone_mapping") ?? result.tone_mapping;
             result.bloom = render.flag("bloom") ?? result.bloom;
+            result.bloom_intensity = render.number("bloom_intensity") ?? result.bloom_intensity;
+            result.bloom_threshold = render.number("bloom_threshold") ?? result.bloom_threshold;
             result.fxaa = render.flag("fxaa") ?? result.fxaa;
+            result.fxaa_subpixel = render.number("fxaa_subpixel") ?? result.fxaa_subpixel;
+            result.fxaa_edge_threshold = render.number("fxaa_edge_threshold") ?? result.fxaa_edge_threshold;
             result.shadow = render.flag("shadow") ?? result.shadow;
             result.taa = render.flag("taa") ?? result.taa;
             result.taa_blend_static = render.number("taa_blend_static") ?? result.taa_blend_static;
@@ -84,6 +92,16 @@ namespace deren {
             result.ssao_samples = result.ssao_samples < 0 ? 0 : result.ssao_samples > 16 ? 16 : result.ssao_samples;
             return result;
         }
+
+        internal render_settings copy() => (render_settings)MemberwiseClone();
+
+        internal bool apply_post_processing() =>
+            post_processing.try_set_exposure(exposure) &
+            post_processing.try_set_tone_mapping(effective_tone_mapping()) &
+            post_processing.try_set_bloom(bloom ? bloom_intensity : 0.0f, bloom_threshold) &
+            post_processing.try_set_fxaa(fxaa, fxaa_subpixel, fxaa_edge_threshold) &
+            post_processing.try_set_taa(taa, taa_blend_static, taa_blend_min) &
+            post_processing.try_set_ssao(ssao, ssao_radius, ssao_intensity, (uint)ssao_samples);
 
         /// <summary>The tone mapping lane the frame ends up on: the game-toon model forces its curve.</summary>
         public int effective_tone_mapping() {

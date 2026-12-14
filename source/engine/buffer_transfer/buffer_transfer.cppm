@@ -102,11 +102,13 @@ export namespace deren::engine {
         friend class buffer_transfer_service;
         std::shared_ptr<transfer_detail::submission> value;
         explicit buffer_transfer_batch(transfer_rhi::shared_object<transfer_rhi::api_core> core)
-            : value(std::allocate_shared<transfer_detail::submission>(deren::utility::memory::allocator<transfer_detail::submission>{}, std::move(core))) {
+            : value(std::allocate_shared<transfer_detail::submission>(
+                  deren::utility::memory::allocator<transfer_detail::submission>{}, std::move(core))) {
         }
-        std::expected<std::size_t, transfer_rhi::error> append(resource_handle<transfer_rhi::buffer> const& resource,
-                                                               std::uint64_t offset, std::uint64_t size, std::span<std::byte const> bytes,
-                                                               transfer_rhi::synchronization::scope before, transfer_rhi::synchronization::scope after, bool download) const {
+        std::expected<std::size_t, transfer_rhi::error>
+        append(resource_handle<transfer_rhi::buffer> const& resource, std::uint64_t offset, std::uint64_t size,
+               std::span<std::byte const> bytes, transfer_rhi::synchronization::scope before,
+               transfer_rhi::synchronization::scope after, bool download) const {
             namespace rhi = transfer_rhi;
             namespace sync = rhi::synchronization;
             if (!value || !value->core) {
@@ -116,8 +118,8 @@ export namespace deren::engine {
             if (!scopes || !rhi::query_extension<rhi::command_submission>(*value->core)) {
                 return std::unexpected(rhi::error::unsupported);
             }
-            if (!resource || resource.device() != value->core.get() || size == 0 ||
-                after.stages == sync::stage::none || after.accesses == sync::access::none) {
+            if (!resource || resource.device() != value->core.get() || size == 0 || after.stages == sync::stage::none ||
+                after.accesses == sync::access::none) {
                 return std::unexpected(rhi::error::invalid_argument);
             }
             rhi::scoped_buffer_info info{};
@@ -130,14 +132,16 @@ export namespace deren::engine {
                 return std::unexpected(rhi::error::invalid_argument);
             }
             transfer_detail::operation op{resource, {}, offset, size, before, after, download};
-            rhi::scoped_buffer_barrier transitions[] = {transfer_detail::transition(op, false), transfer_detail::transition(op, true)};
+            rhi::scoped_buffer_barrier transitions[] = {transfer_detail::transition(op, false),
+                                                        transfer_detail::transition(op, true)};
             if (auto result = scopes->validate({}, transitions); result != rhi::error::ok) {
                 return std::unexpected(result);
             }
             if (!value->allocations) {
                 value->allocations = resource_cluster::create(value->core, "buffer transfers");
             }
-            auto allocation = value->allocations->create_buffer({.size = size, .usage = download ? rhi::buffer_usage::readback_coherent : rhi::buffer_usage::staging_source});
+            auto allocation = value->allocations->create_buffer(
+                {.size = size, .usage = download ? rhi::buffer_usage::readback_coherent : rhi::buffer_usage::staging_source});
             if (!allocation) {
                 return std::unexpected(allocation.error());
             }
@@ -158,17 +162,21 @@ export namespace deren::engine {
         }
 
     public:
-        buffer_transfer_batch(buffer_transfer_batch const&) = delete ("buffer_transfer_batch is non-copyable: pass it by reference or construct a new instance");
-        buffer_transfer_batch& operator=(buffer_transfer_batch const&) = delete ("buffer_transfer_batch is non-copyable: modify the existing instance instead");
+        buffer_transfer_batch(buffer_transfer_batch const&) =
+            delete ("buffer_transfer_batch is non-copyable: pass it by reference or construct a new instance");
+        buffer_transfer_batch& operator=(buffer_transfer_batch const&) =
+            delete ("buffer_transfer_batch is non-copyable: modify the existing instance instead");
         buffer_transfer_batch(buffer_transfer_batch&&) noexcept = default;
         buffer_transfer_batch& operator=(buffer_transfer_batch&&) noexcept = default;
         [[nodiscard]] transfer_rhi::error upload(resource_handle<transfer_rhi::buffer> destination, std::uint64_t offset,
-                                                 std::span<std::byte const> bytes, transfer_rhi::synchronization::scope before, transfer_rhi::synchronization::scope after) const {
+                                                 std::span<std::byte const> bytes, transfer_rhi::synchronization::scope before,
+                                                 transfer_rhi::synchronization::scope after) const {
             auto result = append(std::move(destination), offset, bytes.size(), bytes, before, after, false);
             return result ? transfer_rhi::error::ok : result.error();
         }
-        [[nodiscard]] std::expected<std::size_t, transfer_rhi::error> readback(resource_handle<transfer_rhi::buffer> source,
-                                                                               std::uint64_t offset, std::uint64_t size, transfer_rhi::synchronization::scope before, transfer_rhi::synchronization::scope after) const {
+        [[nodiscard]] std::expected<std::size_t, transfer_rhi::error>
+        readback(resource_handle<transfer_rhi::buffer> source, std::uint64_t offset, std::uint64_t size,
+                 transfer_rhi::synchronization::scope before, transfer_rhi::synchronization::scope after) const {
             return append(std::move(source), offset, size, {}, before, after, true);
         }
     };
@@ -182,8 +190,10 @@ export namespace deren::engine {
         explicit buffer_transfer_service(transfer_rhi::shared_object<transfer_rhi::api_core> device)
             : core(std::move(device)) {
         }
-        buffer_transfer_service(buffer_transfer_service const&) = delete ("buffer_transfer_service is non-copyable: pass it by reference or construct a new instance");
-        buffer_transfer_service& operator=(buffer_transfer_service const&) = delete ("buffer_transfer_service is non-copyable: modify the existing instance instead");
+        buffer_transfer_service(buffer_transfer_service const&) =
+            delete ("buffer_transfer_service is non-copyable: pass it by reference or construct a new instance");
+        buffer_transfer_service& operator=(buffer_transfer_service const&) =
+            delete ("buffer_transfer_service is non-copyable: modify the existing instance instead");
         ~buffer_transfer_service() noexcept {
             if (drain(std::numeric_limits<std::uint64_t>::max()) != transfer_rhi::error::ok) {
                 deren::utility::fast_panic("environment: buffer transfer final drain failed");
@@ -195,7 +205,8 @@ export namespace deren::engine {
         [[nodiscard]] std::size_t pending_count() const noexcept {
             return std::ranges::count_if(pending, [](auto const& state) { return !state->completed; });
         }
-        [[nodiscard]] std::expected<buffer_transfer_ticket, transfer_rhi::error> submit(buffer_transfer_batch&& batch, bool time_on_gpu = false) {
+        [[nodiscard]] std::expected<buffer_transfer_ticket, transfer_rhi::error> submit(buffer_transfer_batch&& batch,
+                                                                                        bool time_on_gpu = false) {
             namespace rhi = transfer_rhi;
             if (!core || !batch.value) {
                 return std::unexpected(rhi::error::not_ready);
@@ -235,7 +246,9 @@ export namespace deren::engine {
                     result = scopes->record(commands, {}, std::span(&post, 1));
                 }
                 if (result == rhi::error::ok && op.download) {
-                    rhi::buffer_barrier host{.resource = op.staging.get(), .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::host_read};
+                    rhi::buffer_barrier host{.resource = op.staging.get(),
+                                             .from = rhi::buffer_use::transfer_destination,
+                                             .to = rhi::buffer_use::host_read};
                     result = commands.barrier(rhi::barrier_group{.buffers = std::span(&host, 1)});
                 }
                 if (result != rhi::error::ok) {

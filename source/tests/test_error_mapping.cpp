@@ -51,14 +51,21 @@ namespace {
         {VK_ERROR_SURFACE_LOST_KHR, rhi::error::surface_lost, rhi::error::surface_lost, rhi::error::surface_lost},
         {VK_ERROR_NATIVE_WINDOW_IN_USE_KHR, rhi::error::surface_lost, rhi::error::surface_lost, rhi::error::surface_lost},
         {VK_ERROR_DEVICE_LOST, rhi::error::device_lost, rhi::error::device_lost, rhi::error::device_lost},
-        {VK_ERROR_OUT_OF_DEVICE_MEMORY, rhi::error::out_of_device_memory, rhi::error::out_of_device_memory, rhi::error::out_of_device_memory},
-        {VK_ERROR_OUT_OF_POOL_MEMORY, rhi::error::out_of_device_memory, rhi::error::out_of_device_memory, rhi::error::out_of_device_memory},
-        {VK_ERROR_FRAGMENTED_POOL, rhi::error::out_of_device_memory, rhi::error::out_of_device_memory, rhi::error::out_of_device_memory},
-        {VK_ERROR_OUT_OF_HOST_MEMORY, rhi::error::out_of_host_memory, rhi::error::out_of_host_memory, rhi::error::out_of_host_memory},
-        {VK_ERROR_MEMORY_MAP_FAILED, rhi::error::out_of_host_memory, rhi::error::out_of_host_memory, rhi::error::out_of_host_memory},
+        {VK_ERROR_OUT_OF_DEVICE_MEMORY, rhi::error::out_of_device_memory, rhi::error::out_of_device_memory,
+         rhi::error::out_of_device_memory},
+        {VK_ERROR_OUT_OF_POOL_MEMORY, rhi::error::out_of_device_memory, rhi::error::out_of_device_memory,
+         rhi::error::out_of_device_memory},
+        {VK_ERROR_FRAGMENTED_POOL, rhi::error::out_of_device_memory, rhi::error::out_of_device_memory,
+         rhi::error::out_of_device_memory},
+        {VK_ERROR_OUT_OF_HOST_MEMORY, rhi::error::out_of_host_memory, rhi::error::out_of_host_memory,
+         rhi::error::out_of_host_memory},
+        {VK_ERROR_MEMORY_MAP_FAILED, rhi::error::out_of_host_memory, rhi::error::out_of_host_memory,
+         rhi::error::out_of_host_memory},
         // creation-shaped failures: only the generic sites (create/query/submit) translate them
-        {VK_ERROR_INITIALIZATION_FAILED, rhi::error::operation_failed, rhi::error::operation_failed, rhi::error::initialization_failed},
-        {VK_ERROR_INCOMPATIBLE_DRIVER, rhi::error::operation_failed, rhi::error::operation_failed, rhi::error::initialization_failed},
+        {VK_ERROR_INITIALIZATION_FAILED, rhi::error::operation_failed, rhi::error::operation_failed,
+         rhi::error::initialization_failed},
+        {VK_ERROR_INCOMPATIBLE_DRIVER, rhi::error::operation_failed, rhi::error::operation_failed,
+         rhi::error::initialization_failed},
         // the "no such mechanism" family: unsupported, and only in generic
         {VK_ERROR_EXTENSION_NOT_PRESENT, rhi::error::operation_failed, rhi::error::operation_failed, rhi::error::unsupported},
         {VK_ERROR_FEATURE_NOT_PRESENT, rhi::error::operation_failed, rhi::error::operation_failed, rhi::error::unsupported},
@@ -69,7 +76,8 @@ namespace {
         {VK_ERROR_UNKNOWN, rhi::error::operation_failed, rhi::error::operation_failed, rhi::error::operation_failed},
         {VK_ERROR_TOO_MANY_OBJECTS, rhi::error::operation_failed, rhi::error::operation_failed, rhi::error::operation_failed},
         {VK_ERROR_NOT_PERMITTED_EXT, rhi::error::operation_failed, rhi::error::operation_failed, rhi::error::operation_failed},
-        {VK_ERROR_VALIDATION_FAILED_EXT, rhi::error::operation_failed, rhi::error::operation_failed, rhi::error::operation_failed},
+        {VK_ERROR_VALIDATION_FAILED_EXT, rhi::error::operation_failed, rhi::error::operation_failed,
+         rhi::error::operation_failed},
     };
 
     void test_per_call_site_translation_tables() {
@@ -100,7 +108,8 @@ namespace {
              }) {
             CHECK_MSG(rhi::zone_of(code) == rhi::error_zone::api, "the retry/rebuild/degrade family is the api zone");
         }
-        for (rhi::error const code : {rhi::error::ok, rhi::error::abi_mismatch, rhi::error::operation_failed, rhi::error::initialization_failed}) {
+        for (rhi::error const code :
+             {rhi::error::ok, rhi::error::abi_mismatch, rhi::error::operation_failed, rhi::error::initialization_failed}) {
             CHECK_MSG(rhi::zone_of(code) == rhi::error_zone::internal, "the machinery family is the internal zone");
         }
     }

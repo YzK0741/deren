@@ -64,7 +64,8 @@ namespace {
         return fixture;
     }
 
-    deren::engine::meshlet_build_input input_for(mesh_fixture const& fixture, uint32_t const first_index = 0, uint32_t const index_count = 0, int32_t const base_vertex = 0) {
+    deren::engine::meshlet_build_input input_for(mesh_fixture const& fixture, uint32_t const first_index = 0,
+                                                 uint32_t const index_count = 0, int32_t const base_vertex = 0) {
         return deren::engine::meshlet_build_input{
             .vertex_data = std::span<uint8_t const>(fixture.vertices),
             .vertex_stride = fixture.vertex_stride,
@@ -207,7 +208,8 @@ int32_t main() {
         auto const meshlets = deren::engine::build_meshlets(input_for(fixture));
         CHECK(!meshlets.empty());
         for (deren::engine::meshlet const& m : meshlets) {
-            CHECK_MSG(deren::engine::meshlet_record_sound(m, fixture.vertex_count), "the splitter's records pass the upload's rule");
+            CHECK_MSG(deren::engine::meshlet_record_sound(m, fixture.vertex_count),
+                      "the splitter's records pass the upload's rule");
         }
         deren::engine::meshlet const good = meshlets.front();
 
@@ -253,7 +255,8 @@ int32_t main() {
                 float b[3] = {};
                 float c[3] = {};
                 auto const read_position = [&fixture](uint32_t const index, float (&out)[3]) {
-                    std::memcpy(out, fixture.vertices.data() + static_cast<std::size_t>(index) * fixture.vertex_stride, sizeof(out));
+                    std::memcpy(out, fixture.vertices.data() + static_cast<std::size_t>(index) * fixture.vertex_stride,
+                                sizeof(out));
                 };
                 // THE WINDOW STARTS AT first_index, not at zero: the fixture's indices are 0..n-1 in order, so an
                 // index IS the offset of the vertex it names - reading from `t` alone checks the WRONG triangles
@@ -263,7 +266,8 @@ int32_t main() {
                 read_position(m.first_index + t + 2u, c);
                 float const e0[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
                 float const e1[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
-                float const n[3] = {e0[1] * e1[2] - e0[2] * e1[1], e0[2] * e1[0] - e0[0] * e1[2], e0[0] * e1[1] - e0[1] * e1[0]};
+                float const n[3] = {e0[1] * e1[2] - e0[2] * e1[1], e0[2] * e1[0] - e0[0] * e1[2],
+                                    e0[0] * e1[1] - e0[1] * e1[0]};
                 float const length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
                 if (length <= 0.0f) {
                     continue; // a degenerate triangle states nothing, and the splitter skips it too

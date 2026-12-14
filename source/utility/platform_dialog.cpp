@@ -174,7 +174,8 @@ extern "C" std::int32_t utility_platform_ask_open_file(char const* title, char c
         // a cancel leaves the extended error at zero; anything else is a failure to show the dialog
         return CommDlgExtendedError() == 0 ? 0 : -1;
     }
-    std::int32_t const written = WideCharToMultiByte(CP_UTF8, 0, file, -1, out, static_cast<std::int32_t>(capacity), nullptr, nullptr);
+    std::int32_t const written =
+        WideCharToMultiByte(CP_UTF8, 0, file, -1, out, static_cast<std::int32_t>(capacity), nullptr, nullptr);
     if (written <= 0) {
         out[0] = '\0';
         return -1;
@@ -203,17 +204,17 @@ extern "C" std::int32_t utility_platform_ask_open_file(char const* title, char c
     }
 #if defined(__APPLE__)
     char command[1024] = {};
-    std::snprintf(command, sizeof(command),
-                  "osascript -e 'POSIX path of (choose file with prompt \"%s\")' 2>/dev/null", safe_title);
+    std::snprintf(command, sizeof(command), "osascript -e 'POSIX path of (choose file with prompt \"%s\")' 2>/dev/null",
+                  safe_title);
     char const* const backends[] = {command};
 #else
     char zenity[1024] = {};
     char kdialog[1024] = {};
     std::snprintf(zenity, sizeof(zenity),
-                  "zenity --file-selection --title='%s' --filename='%s/' --file-filter='%s | %s' 2>/dev/null", safe_title, directory,
-                  safe_label, spaced);
-    std::snprintf(kdialog, sizeof(kdialog),
-                  "kdialog --getopenfilename '%s' '%s' --title '%s' 2>/dev/null", directory, spaced, safe_title);
+                  "zenity --file-selection --title='%s' --filename='%s/' --file-filter='%s | %s' 2>/dev/null", safe_title,
+                  directory, safe_label, spaced);
+    std::snprintf(kdialog, sizeof(kdialog), "kdialog --getopenfilename '%s' '%s' --title '%s' 2>/dev/null", directory, spaced,
+                  safe_title);
     char const* const backends[] = {zenity, kdialog};
 #endif
     for (char const* const backend : backends) {

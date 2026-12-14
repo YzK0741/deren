@@ -69,7 +69,9 @@ namespace {
     }
     void test_cube_filter_continuity() {
         using namespace deren::engine::environment_detail;
-        auto max_delta = [](cube_vector a, cube_vector b) { return std::max({std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z)}); };
+        auto max_delta = [](cube_vector a, cube_vector b) {
+            return std::max({std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z)});
+        };
         struct edge_mapping {
             int face, edge;
             bool reverse;
@@ -92,13 +94,12 @@ namespace {
             for (int face = 0; face < 6; ++face) {
                 for (int edge = 0; edge < 4; ++edge) {
                     for (float along : {-.99f, -.5f, 0.0f, .5f, .99f}) {
-                        float u = edge == 0 ? -1.0f : edge == 1 ? 1.0f
-                                                                : along;
-                        float v = edge == 2 ? -1.0f : edge == 3 ? 1.0f
-                                                                : along;
+                        float u = edge == 0 ? -1.0f : edge == 1 ? 1.0f : along;
+                        float v = edge == 2 ? -1.0f : edge == 3 ? 1.0f : along;
                         auto a = cube_direction(face, edge < 2 ? u * (1 - 1e-6f) : u, edge >= 2 ? v * (1 - 1e-6f) : v);
                         auto b = cube_direction(face, edge < 2 ? u * (1 + 1e-6f) : u, edge >= 2 ? v * (1 + 1e-6f) : v);
-                        edge_error = std::max(edge_error, max_delta(cube_sample_level(fetch, size, a), cube_sample_level(fetch, size, b)));
+                        edge_error = std::max(edge_error,
+                                              max_delta(cube_sample_level(fetch, size, a), cube_sample_level(fetch, size, b)));
                     }
                 }
             }
@@ -119,17 +120,14 @@ namespace {
             for (int face = 0; face < 6; ++face) {
                 for (int edge = 0; edge < 4; ++edge) {
                     for (int i = 0; i < size; ++i) {
-                        int x = edge == 0 ? -1 : edge == 1 ? size
-                                                           : i;
-                        int y = edge == 2 ? -1 : edge == 3 ? size
-                                                           : i;
+                        int x = edge == 0 ? -1 : edge == 1 ? size : i;
+                        int y = edge == 2 ? -1 : edge == 3 ? size : i;
                         auto m = mappings[face][edge];
                         int along = m.reverse ? size - 1 - i : i;
-                        int nx = m.edge == 0 ? 0 : m.edge == 1 ? size - 1
-                                                               : along;
-                        int ny = m.edge == 2 ? 0 : m.edge == 3 ? size - 1
-                                                               : along;
-                        orientation_error = std::max(orientation_error, max_delta(cube_border_texel(fetch, size, face, x, y), fetch(m.face, nx, ny)));
+                        int nx = m.edge == 0 ? 0 : m.edge == 1 ? size - 1 : along;
+                        int ny = m.edge == 2 ? 0 : m.edge == 3 ? size - 1 : along;
+                        orientation_error = std::max(
+                            orientation_error, max_delta(cube_border_texel(fetch, size, face, x, y), fetch(m.face, nx, ny)));
                     }
                 }
             }
@@ -139,7 +137,8 @@ namespace {
                     for (int x = 0; x < size; ++x) {
                         auto d = cube_direction(face, (x + .5f) / size * 2 - 1, (y + .5f) / size * 2 - 1);
                         center_error = std::max(center_error, max_delta(cube_sample_level(fetch, size, d), fetch(face, x, y)));
-                        constant_error = std::max(constant_error, max_delta(cube_sample_level(constant, size, d), {.25f, 1, 4}));
+                        constant_error =
+                            std::max(constant_error, max_delta(cube_sample_level(constant, size, d), {.25f, 1, 4}));
                     }
                 }
             }
@@ -198,18 +197,21 @@ namespace {
         deren::utility::vessel::vector<float> pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
         for (int32_t y = 0; y < height; ++y) {
             for (int32_t x = 0; x < width; ++x) {
-                std::size_t const at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4;
+                std::size_t const at =
+                    (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4;
                 pixels[at + 0] = (static_cast<float>(x) + 0.5f) / static_cast<float>(width);  // u
                 pixels[at + 1] = (static_cast<float>(y) + 0.5f) / static_cast<float>(height); // v, row 0 = top
-                pixels[at + 2] = 0.25f;                                                       // a channel the mapping must not touch
+                pixels[at + 2] = 0.25f; // a channel the mapping must not touch
                 pixels[at + 3] = 1.0f;
             }
         }
         return pixels;
     }
 
-    deren::utility::vessel::vector<float> make_equirect_stripe(int32_t const width, int32_t const height, float const u_centre, float const half_width) {
-        deren::utility::vessel::vector<float> pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4, 0.0f);
+    deren::utility::vessel::vector<float> make_equirect_stripe(int32_t const width, int32_t const height, float const u_centre,
+                                                               float const half_width) {
+        deren::utility::vessel::vector<float> pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4,
+                                                     0.0f);
         for (int32_t y = 0; y < height; ++y) {
             for (int32_t x = 0; x < width; ++x) {
                 float const u = (static_cast<float>(x) + 0.5f) / static_cast<float>(width);
@@ -218,7 +220,8 @@ namespace {
                 if (wrapped > half_width) {
                     continue;
                 }
-                std::size_t const at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4;
+                std::size_t const at =
+                    (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4;
                 pixels[at + 0] = 1.0f;
                 pixels[at + 3] = 1.0f;
             }
@@ -253,7 +256,8 @@ namespace {
         constexpr int32_t source_height = 64;
         constexpr int32_t size = 16;
         deren::utility::vessel::vector<float> const ramp = make_equirect_ramp(source_width, source_height);
-        deren::utility::vessel::vector<float> const cube = deren::engine::generate_environment_cubemap_from_equirect(ramp, source_width, source_height, size);
+        deren::utility::vessel::vector<float> const cube =
+            deren::engine::generate_environment_cubemap_from_equirect(ramp, source_width, source_height, size);
         CHECK(cube.size() == cubemap_float_count(size));
 
         for (std::size_t i = 0; i + 3 < cube.size(); i += 4) {
@@ -299,13 +303,20 @@ namespace {
                 }
             }
         };
-        stripe_lights_only(deren::engine::generate_environment_cubemap_from_equirect(make_equirect_stripe(source_width, source_height, 0.5f, 4.0f / source_width), source_width, source_height, size), 4);
-        stripe_lights_only(deren::engine::generate_environment_cubemap_from_equirect(make_equirect_stripe(source_width, source_height, 0.0f, 4.0f / source_width), source_width, source_height, size), 5);
+        stripe_lights_only(deren::engine::generate_environment_cubemap_from_equirect(
+                               make_equirect_stripe(source_width, source_height, 0.5f, 4.0f / source_width), source_width,
+                               source_height, size),
+                           4);
+        stripe_lights_only(deren::engine::generate_environment_cubemap_from_equirect(
+                               make_equirect_stripe(source_width, source_height, 0.0f, 4.0f / source_width), source_width,
+                               source_height, size),
+                           5);
 
         // The intensity is a plain multiplier on every texel (the reference's world_strength). The ALPHA
         // channel is the exception: it is filled with 1 by both runs, so it is compared for equality rather
         // than for the ratio - a scaled alpha would be a wasted channel and a silent precision loss.
-        deren::utility::vessel::vector<float> const doubled = deren::engine::generate_environment_cubemap_from_equirect(ramp, source_width, source_height, size, 4.0f);
+        deren::utility::vessel::vector<float> const doubled =
+            deren::engine::generate_environment_cubemap_from_equirect(ramp, source_width, source_height, size, 4.0f);
         CHECK(doubled.size() == cube.size());
         for (std::size_t i = 0; i < cube.size(); i += 4) {
             for (std::size_t channel = 0; channel < 3; ++channel) {
@@ -316,7 +327,8 @@ namespace {
 
         // A degenerate source is a zero buffer of the right shape, never a read out of bounds: the caller
         // panics long before this, and this is the belt to that pair of braces.
-        deren::utility::vessel::vector<float> const degenerate = deren::engine::generate_environment_cubemap_from_equirect({}, 0, 0, 4);
+        deren::utility::vessel::vector<float> const degenerate =
+            deren::engine::generate_environment_cubemap_from_equirect({}, 0, 0, 4);
         CHECK(degenerate.size() == cubemap_float_count(4));
         CHECK(std::all_of(degenerate.begin(), degenerate.end(), [](float const value) { return value == 0.0f; }));
     }
@@ -338,12 +350,14 @@ namespace {
         constexpr int32_t env_size = 256;
         constexpr int32_t mip_count = 5;
         deren::utility::vessel::vector<float> const env = deren::engine::generate_environment_cubemap(env_size);
-        deren::utility::vessel::vector<float> const prefiltered = deren::engine::prefilter_environment(env, env_size, mip_count);
+        deren::utility::vessel::vector<float> const prefiltered =
+            deren::engine::prefilter_environment(env, env_size, mip_count);
         std::size_t cursor = 0;
         for (int32_t mip = 0; mip < mip_count; ++mip) {
             int32_t const size = std::max(1, env_size >> mip);
             auto const luminance = [&](int32_t const face, int32_t const x, int32_t const y) {
-                std::size_t const at = cursor + (static_cast<std::size_t>(face) * size * size + static_cast<std::size_t>(y) * size + x) * 4;
+                std::size_t const at =
+                    cursor + (static_cast<std::size_t>(face) * size * size + static_cast<std::size_t>(y) * size + x) * 4;
                 return 0.2126 * prefiltered[at] + 0.7152 * prefiltered[at + 1] + 0.0722 * prefiltered[at + 2];
             };
             double sum = 0.0;
@@ -354,10 +368,11 @@ namespace {
                 for (int32_t y = 1; y < size - 1; ++y) {
                     for (int32_t x = 1; x < size - 1; ++x) {
                         double const centre = luminance(face, x, y);
-                        double const neighbourhood = (luminance(face, x - 1, y - 1) + luminance(face, x, y - 1) + luminance(face, x + 1, y - 1) +
-                                                      luminance(face, x - 1, y) + luminance(face, x + 1, y) +
-                                                      luminance(face, x - 1, y + 1) + luminance(face, x, y + 1) + luminance(face, x + 1, y + 1)) /
-                                                     8.0;
+                        double const neighbourhood =
+                            (luminance(face, x - 1, y - 1) + luminance(face, x, y - 1) + luminance(face, x + 1, y - 1) +
+                             luminance(face, x - 1, y) + luminance(face, x + 1, y) + luminance(face, x - 1, y + 1) +
+                             luminance(face, x, y + 1) + luminance(face, x + 1, y + 1)) /
+                            8.0;
                         sum += centre;
                         counted += 1;
                         brightest = std::max(brightest, centre);

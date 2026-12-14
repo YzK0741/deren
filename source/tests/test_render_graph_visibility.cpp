@@ -37,14 +37,19 @@ namespace {
             std::array<rg::buffer_ref, 10> b{};
             for (unsigned i = 0; i < b.size(); ++i) {
                 b[i] = *graph.import_buffer({83, 100 + i}, rg::initial_contents::defined, "table", {64},
-                                            rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader, rg::memory_access::read});
+                                            rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader,
+                                                               rg::memory_access::read});
             }
             constexpr rg::access_scope compute{rg::resource_usage::storage, rg::pipeline_stage::compute_shader};
-            CHECK(graph.add_pass("hzb cull", cull_outputs{{b[4], {}, compute}, {b[5], {}, compute}, {b[2], {}, compute}}).has_value());
+            CHECK(graph.add_pass("hzb cull", cull_outputs{{b[4], {}, compute}, {b[5], {}, compute}, {b[2], {}, compute}})
+                      .has_value());
             auto image = [&](unsigned id, bool defined, bool depth = false) {
-                return *graph.import_texture({83, id}, defined ? rg::initial_contents::defined : rg::initial_contents::undefined,
-                                             "attachment", {1, 1, depth ? rg::texture_aspect::depth : rg::texture_aspect::color},
-                                             defined ? rg::resource_state{rg::resource_layout::shader_read_only, rg::pipeline_stage::compute_shader, rg::memory_access::read} : rg::resource_state{});
+                return *graph.import_texture(
+                    {83, id}, defined ? rg::initial_contents::defined : rg::initial_contents::undefined, "attachment",
+                    {1, 1, depth ? rg::texture_aspect::depth : rg::texture_aspect::color},
+                    defined ? rg::resource_state{rg::resource_layout::shader_read_only, rg::pipeline_stage::compute_shader,
+                                                 rg::memory_access::read}
+                            : rg::resource_state{});
             };
             auto vis = image(1, resolve), depth = image(2, resolve, true);
             rg::pass_ref consumer{};
@@ -92,10 +97,13 @@ namespace {
                     continue;
                 }
                 bool ordered = false;
-                auto stage = resource == b[2] ? rg::pipeline_stage::draw_indirect : (resolve ? rg::pipeline_stage::compute_shader : rg::pipeline_stage::mesh_shader);
+                auto stage = resource == b[2]
+                                 ? rg::pipeline_stage::draw_indirect
+                                 : (resolve ? rg::pipeline_stage::compute_shader : rg::pipeline_stage::mesh_shader);
                 for (auto const& barrier : plan->barriers) {
                     if (barrier.resource == resource.index() && barrier.before_pass == consumer.index()) {
-                        ordered |= barrier.memory_dependency && barrier.before.stages == rg::pipeline_stage::compute_shader && barrier.after.stages == stage;
+                        ordered |= barrier.memory_dependency && barrier.before.stages == rg::pipeline_stage::compute_shader &&
+                                   barrier.after.stages == stage;
                     }
                 }
                 CHECK(ordered);
@@ -108,13 +116,18 @@ namespace {
         rg::builder graph;
         std::array<rg::buffer_ref, 14> b{};
         for (unsigned i = 0; i < b.size(); ++i) {
-            b[i] = *graph.import_buffer({95, 100 + i}, rg::initial_contents::defined, "route table", {256},
-                                        rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader, rg::memory_access::read});
+            b[i] = *graph.import_buffer(
+                {95, 100 + i}, rg::initial_contents::defined, "route table", {256},
+                rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader, rg::memory_access::read});
         }
         visibility::software_routing_inputs routing{b[0], b[10], b[11], b[12]};
         auto cull = visibility::append_hzb_cull(graph, b[6], b[7], b[8], b[3], b[9], b[5], b[4], b[2], routing);
         CHECK(cull.has_value());
-        auto image = [&](unsigned id, bool depth = false) { return *graph.import_texture({95, id}, rg::initial_contents::undefined, "route image", {1, 1, depth ? rg::texture_aspect::depth : rg::texture_aspect::color}, rg::resource_state{}); };
+        auto image = [&](unsigned id, bool depth = false) {
+            return *graph.import_texture({95, id}, rg::initial_contents::undefined, "route image",
+                                         {1, 1, depth ? rg::texture_aspect::depth : rg::texture_aspect::color},
+                                         rg::resource_state{});
+        };
         auto vid = image(1), depth = image(2, true), sd = image(3), si = image(4);
         visibility::shared_inputs shared{b[0], b[1], b[2]};
         shared.culled_meshlets = b[3];
@@ -152,9 +165,15 @@ namespace {
         rg::builder graph;
         std::array<rg::buffer_ref, 13> b{};
         for (unsigned i = 0; i < b.size(); ++i) {
-            b[i] = *graph.import_buffer({90, 100 + i}, rg::initial_contents::defined, "table", {256}, rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader, rg::memory_access::read});
+            b[i] = *graph.import_buffer(
+                {90, 100 + i}, rg::initial_contents::defined, "table", {256},
+                rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader, rg::memory_access::read});
         }
-        auto image = [&](unsigned id, bool depth = false) { return *graph.import_texture({90, id}, rg::initial_contents::undefined, "image", {1, 1, depth ? rg::texture_aspect::depth : rg::texture_aspect::color}, rg::resource_state{}); };
+        auto image = [&](unsigned id, bool depth = false) {
+            return *graph.import_texture({90, id}, rg::initial_contents::undefined, "image",
+                                         {1, 1, depth ? rg::texture_aspect::depth : rg::texture_aspect::color},
+                                         rg::resource_state{});
+        };
         auto vis = image(1), depth = image(2, true);
         visibility::shared_inputs shared{b[0], b[1], b[2]};
         shared.culled_meshlets = b[3];
@@ -190,7 +209,8 @@ namespace {
         if (!plan || !cull || !raster || !build || !recover || !load || !resolve) {
             return;
         }
-        std::array<std::uint32_t, 6> expected{cull->index(), raster->pass.index(), build->index(), recover->index(), load->pass.index(), resolve->pass.index()};
+        std::array<std::uint32_t, 6> expected{cull->index(),    raster->pass.index(), build->index(),
+                                              recover->index(), load->pass.index(),   resolve->pass.index()};
         CHECK(plan->execution_order.size() == expected.size());
         for (unsigned i = 0; i < expected.size() && i < plan->execution_order.size(); ++i) {
             CHECK(plan->execution_order[i] == expected[i]);
@@ -199,7 +219,8 @@ namespace {
         CHECK(params && params->vis_id.resource == vis && params->depth.resource == depth);
         auto dependency = [&](auto res, rg::pass_ref before, rg::pipeline_stage stage) {
             for (auto const& barrier : plan->barriers) {
-                if (barrier.resource == res.index() && barrier.before_pass == before.index() && barrier.memory_dependency && barrier.after.stages == stage) {
+                if (barrier.resource == res.index() && barrier.before_pass == before.index() && barrier.memory_dependency &&
+                    barrier.after.stages == stage) {
                     return true;
                 }
             }
@@ -225,11 +246,13 @@ namespace {
         rg::builder graph;
         auto image = [&](unsigned const id, bool const depth = false) {
             return *graph.import_texture({41, id}, rg::initial_contents::undefined, "software chain image",
-                                         depth ? rg::texture_shape{1, 1, rg::texture_aspect::depth} : rg::texture_shape{}, rg::resource_state{});
+                                         depth ? rg::texture_shape{1, 1, rg::texture_aspect::depth} : rg::texture_shape{},
+                                         rg::resource_state{});
         };
         auto table = [&](unsigned const id) {
-            return *graph.import_buffer({41, 100 + id}, rg::initial_contents::defined, "software chain table", {64},
-                                        rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::mesh_shader, rg::memory_access::read});
+            return *graph.import_buffer(
+                {41, 100 + id}, rg::initial_contents::defined, "software chain table", {64},
+                rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::mesh_shader, rg::memory_access::read});
         };
         auto const vis_id = image(1);
         auto const hw_depth = image(2, true);
@@ -271,7 +294,8 @@ namespace {
         if (recovery && hardware) {
             CHECK(graph.order_after(*recovery, hardware->pass).has_value());
         }
-        auto software = visibility::append_software_raster(graph, software_inputs, hardware->pass, recovery ? std::optional<rg::pass_ref>{*recovery} : std::nullopt);
+        auto software = visibility::append_software_raster(graph, software_inputs, hardware->pass,
+                                                           recovery ? std::optional<rg::pass_ref>{*recovery} : std::nullopt);
         CHECK(software.has_value());
         // ---- resolve: its two OPTIONAL software reads turn the candidate selection on, nothing else changes ----
         visibility::resolve_inputs resolve_inputs{};
@@ -299,7 +323,8 @@ namespace {
         }
         auto const explicit_edge = [&](rg::pass_ref const from, rg::pass_ref const to) {
             for (auto const& dependency : plan->dependencies) {
-                if (dependency.from == from.index() && dependency.to == to.index() && dependency.reason == rg::dependency_reason::explicit_order) {
+                if (dependency.from == from.index() && dependency.to == to.index() &&
+                    dependency.reason == rg::dependency_reason::explicit_order) {
                     return true;
                 }
             }
@@ -311,7 +336,8 @@ namespace {
         CHECK(explicit_edge(resolve->pass, merge->pass));     // merge after resolve (the winner rule needs it)
         auto const position = [&](rg::pass_ref const ref) {
             auto const found = std::find(plan->execution_order.begin(), plan->execution_order.end(), ref.index());
-            return found == plan->execution_order.end() ? std::numeric_limits<std::size_t>::max() : static_cast<std::size_t>(found - plan->execution_order.begin());
+            return found == plan->execution_order.end() ? std::numeric_limits<std::size_t>::max()
+                                                        : static_cast<std::size_t>(found - plan->execution_order.begin());
         };
         CHECK(position(hardware->pass) < position(software->pass));
         CHECK(position(*recovery) < position(software->pass));
@@ -320,7 +346,8 @@ namespace {
         // ---- the declarations themselves: the software pass names + the merge's reads/writes ----
         CHECK(plan->passes[software->pass.index()].name == "software visibility");
         CHECK(plan->passes[merge->pass.index()].name == "software merge");
-        auto const* merge_parameters = plan->passes[merge->pass.index()].parameters.get<visibility::software_merge_parameters>();
+        auto const* merge_parameters =
+            plan->passes[merge->pass.index()].parameters.get<visibility::software_merge_parameters>();
         CHECK(merge_parameters != nullptr);
         if (merge_parameters != nullptr) {
             CHECK(merge_parameters->software_depth.resource == sw_depth); // sampled (fragment)
@@ -349,23 +376,30 @@ namespace {
             // the hardware depth (its subject is the resolve's ACCESS LIST, not the chain), and a read of an imported,
             // never-written resource is the builder's `undefined_read`. In the real chain the hardware raster is that
             // producer; here the imports say so, with the state the resolve reads them in.
-            constexpr rg::resource_state const visibility_state{rg::resource_layout::shader_read_only, rg::pipeline_stage::compute_shader, rg::memory_access::read};
-            auto const vis_id = *graph.import_texture({52, 1}, rg::initial_contents::defined, "visibility", {}, visibility_state);
-            auto const depth = *graph.import_texture({52, 2}, rg::initial_contents::defined, "depth", {1, 1, rg::texture_aspect::depth}, visibility_state);
+            constexpr rg::resource_state const visibility_state{rg::resource_layout::shader_read_only,
+                                                                rg::pipeline_stage::compute_shader, rg::memory_access::read};
+            auto const vis_id =
+                *graph.import_texture({52, 1}, rg::initial_contents::defined, "visibility", {}, visibility_state);
+            auto const depth = *graph.import_texture({52, 2}, rg::initial_contents::defined, "depth",
+                                                     {1, 1, rg::texture_aspect::depth}, visibility_state);
             std::array<rg::texture_ref, 3> surface{};
             for (unsigned i = 0; i < surface.size(); ++i) {
-                surface[i] = *graph.import_texture({52, 3 + i}, rg::initial_contents::undefined, "surface", {}, rg::resource_state{});
+                surface[i] =
+                    *graph.import_texture({52, 3 + i}, rg::initial_contents::undefined, "surface", {}, rg::resource_state{});
             }
-            auto const velocity = *graph.import_texture({52, 6}, rg::initial_contents::undefined, "velocity", {}, rg::resource_state{});
-            auto const color = *graph.import_texture({52, 7}, rg::initial_contents::undefined, "colour", {}, rg::resource_state{});
+            auto const velocity =
+                *graph.import_texture({52, 6}, rg::initial_contents::undefined, "velocity", {}, rg::resource_state{});
+            auto const color =
+                *graph.import_texture({52, 7}, rg::initial_contents::undefined, "colour", {}, rg::resource_state{});
             // SIX HANDLES, not one reused six times: the graph layer refuses the SAME resource declared with two
             // different access scopes in one pass (builder::add_pass's conflicting_access rule - one resource cannot be
             // both a uniform buffer and a storage buffer in one declaration), and these roles ask for exactly that. The
             // scenario's subject is the resolve's access COUNT, so the fixture is six minimal imports.
             std::array<rg::buffer_ref, 6> tables{};
             for (unsigned i = 0; i < tables.size(); ++i) {
-                tables[i] = *graph.import_buffer({52, 20 + i}, rg::initial_contents::defined, "table", {64},
-                                                 rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::mesh_shader, rg::memory_access::read});
+                tables[i] = *graph.import_buffer(
+                    {52, 20 + i}, rg::initial_contents::defined, "table", {64},
+                    rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::mesh_shader, rg::memory_access::read});
             }
             visibility::resolve_inputs resolve_inputs{};
             resolve_inputs.vis_id = vis_id;
@@ -373,16 +407,20 @@ namespace {
             resolve_inputs.surface = surface;
             resolve_inputs.velocity = velocity;
             resolve_inputs.color = color;
-            resolve_inputs.shared = visibility::resolve_shared_inputs{tables[0], tables[1], tables[2], tables[3], tables[4], tables[5]};
+            resolve_inputs.shared =
+                visibility::resolve_shared_inputs{tables[0], tables[1], tables[2], tables[3], tables[4], tables[5]};
             if (with_software) {
                 // DEFINED + a real initial state: this scenario declares no software pass (its subject is the resolve's
                 // access list), so nothing in THIS graph produces the software images before the resolve reads them -
                 // and a read of an imported, never-written resource is the builder's `undefined_read`. In the real frame
                 // the software raster is that producer; here the imports say "some producer made them earlier, read as
                 // sampled compute data", which is what the builder's valid_initial_state rule asks a defined import for.
-                constexpr rg::resource_state const software_state{rg::resource_layout::shader_read_only, rg::pipeline_stage::compute_shader, rg::memory_access::read};
-                resolve_inputs.software_depth = *graph.import_texture({52, 8}, rg::initial_contents::defined, "software depth", {}, software_state);
-                resolve_inputs.software_id = *graph.import_texture({52, 9}, rg::initial_contents::defined, "software id", {}, software_state);
+                constexpr rg::resource_state const software_state{rg::resource_layout::shader_read_only,
+                                                                  rg::pipeline_stage::compute_shader, rg::memory_access::read};
+                resolve_inputs.software_depth =
+                    *graph.import_texture({52, 8}, rg::initial_contents::defined, "software depth", {}, software_state);
+                resolve_inputs.software_id =
+                    *graph.import_texture({52, 9}, rg::initial_contents::defined, "software id", {}, software_state);
             }
             auto const resolve = visibility::append_resolve(graph, resolve_inputs);
             CHECK(resolve.has_value());
@@ -410,14 +448,20 @@ namespace {
         {
             rg::builder graph;
             visibility::resolve_inputs resolve_inputs{};
-            resolve_inputs.vis_id = *graph.import_texture({53, 1}, rg::initial_contents::undefined, "visibility", {}, rg::resource_state{});
-            resolve_inputs.depth = *graph.import_texture({53, 2}, rg::initial_contents::undefined, "depth", {1, 1, rg::texture_aspect::depth}, rg::resource_state{});
+            resolve_inputs.vis_id =
+                *graph.import_texture({53, 1}, rg::initial_contents::undefined, "visibility", {}, rg::resource_state{});
+            resolve_inputs.depth = *graph.import_texture({53, 2}, rg::initial_contents::undefined, "depth",
+                                                         {1, 1, rg::texture_aspect::depth}, rg::resource_state{});
             for (unsigned i = 0; i < resolve_inputs.surface.size(); ++i) {
-                resolve_inputs.surface[i] = *graph.import_texture({53, 3 + i}, rg::initial_contents::undefined, "surface", {}, rg::resource_state{});
+                resolve_inputs.surface[i] =
+                    *graph.import_texture({53, 3 + i}, rg::initial_contents::undefined, "surface", {}, rg::resource_state{});
             }
-            resolve_inputs.velocity = *graph.import_texture({53, 6}, rg::initial_contents::undefined, "velocity", {}, rg::resource_state{});
-            resolve_inputs.color = *graph.import_texture({53, 7}, rg::initial_contents::undefined, "colour", {}, rg::resource_state{});
-            resolve_inputs.software_depth = *graph.import_texture({53, 8}, rg::initial_contents::undefined, "software depth", {}, rg::resource_state{});
+            resolve_inputs.velocity =
+                *graph.import_texture({53, 6}, rg::initial_contents::undefined, "velocity", {}, rg::resource_state{});
+            resolve_inputs.color =
+                *graph.import_texture({53, 7}, rg::initial_contents::undefined, "colour", {}, rg::resource_state{});
+            resolve_inputs.software_depth =
+                *graph.import_texture({53, 8}, rg::initial_contents::undefined, "software depth", {}, rg::resource_state{});
             CHECK(!visibility::append_resolve(graph, resolve_inputs).has_value());
         }
     }
@@ -434,15 +478,18 @@ int main() {
         rg::builder graph;
         visibility::inputs in{};
         in.vis_id = *graph.import_texture({31, 1}, rg::initial_contents::undefined, "visibility", {}, rg::resource_state{});
-        in.depth = *graph.import_texture({31, 2}, rg::initial_contents::undefined, "depth", {1, 1, rg::texture_aspect::depth}, rg::resource_state{});
+        in.depth = *graph.import_texture({31, 2}, rg::initial_contents::undefined, "depth", {1, 1, rg::texture_aspect::depth},
+                                         rg::resource_state{});
         std::array<rg::buffer_ref, 3> buffers{};
         for (unsigned i = 0; i < buffers.size(); ++i) {
-            buffers[i] = *graph.import_buffer({31, 10 + i}, rg::initial_contents::defined, "visibility table", {64},
-                                              rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::mesh_shader, rg::memory_access::read});
+            buffers[i] = *graph.import_buffer(
+                {31, 10 + i}, rg::initial_contents::defined, "visibility table", {64},
+                rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::mesh_shader, rg::memory_access::read});
         }
         in.shared = visibility::shared_inputs{buffers[0], buffers[1], buffers[2]};
-        auto culled = *graph.import_buffer({31, 100}, rg::initial_contents::defined, "selected run", {64},
-                                           rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader, rg::memory_access::write});
+        auto culled = *graph.import_buffer(
+            {31, 100}, rg::initial_contents::defined, "selected run", {64},
+            rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader, rg::memory_access::write});
         if (with_culled) {
             in.shared->culled_meshlets = culled;
         }
@@ -480,7 +527,8 @@ int main() {
         rg::builder graph;
         visibility::inputs in{};
         in.vis_id = *graph.import_texture({31, 21}, rg::initial_contents::undefined, "visibility", {}, rg::resource_state{});
-        in.depth = *graph.import_texture({31, 22}, rg::initial_contents::undefined, "depth", {1, 1, rg::texture_aspect::depth}, rg::resource_state{});
+        in.depth = *graph.import_texture({31, 22}, rg::initial_contents::undefined, "depth", {1, 1, rg::texture_aspect::depth},
+                                         rg::resource_state{});
         auto added = visibility::append(graph, in);
         CHECK(added.has_value());
         CHECK(graph.export_resource(in.vis_id).has_value());
@@ -496,7 +544,8 @@ int main() {
     {
         rg::builder graph;
         visibility::inputs in{};
-        auto shared_target = *graph.import_texture({31, 41}, rg::initial_contents::undefined, "aliased", {}, rg::resource_state{});
+        auto shared_target =
+            *graph.import_texture({31, 41}, rg::initial_contents::undefined, "aliased", {}, rg::resource_state{});
         in.vis_id = shared_target;
         in.depth = shared_target;
         CHECK(!visibility::append(graph, in).has_value());
@@ -512,28 +561,37 @@ int main() {
             // THE TWO INPUTS ARE DEFINED AT THE IMPORT: the resolve reads them, and a graph whose only write to a
             // sampled image is the raster lane's (this test has no raster pass) would otherwise be the
             // `undefined_read` the graph refuses - the runtime path always has the raster lane ahead of this one.
-            rg::resource_state const sampled_state{rg::resource_layout::shader_read_only, rg::pipeline_stage::compute_shader, rg::memory_access::read};
+            rg::resource_state const sampled_state{rg::resource_layout::shader_read_only, rg::pipeline_stage::compute_shader,
+                                                   rg::memory_access::read};
             in.vis_id = *graph.import_texture({31, 51}, rg::initial_contents::defined, "visibility", {}, sampled_state);
-            in.depth = *graph.import_texture({31, 52}, rg::initial_contents::defined, "GBuffer depth", {1, 1, rg::texture_aspect::depth}, sampled_state);
+            in.depth = *graph.import_texture({31, 52}, rg::initial_contents::defined, "GBuffer depth",
+                                             {1, 1, rg::texture_aspect::depth}, sampled_state);
             for (unsigned i = 0; i < in.surface.size(); ++i) {
-                in.surface[i] = *graph.import_texture({31, 53 + i}, rg::initial_contents::undefined, "GBuffer surface", {}, surface_state);
+                in.surface[i] =
+                    *graph.import_texture({31, 53 + i}, rg::initial_contents::undefined, "GBuffer surface", {}, surface_state);
             }
             in.velocity = *graph.import_texture({31, 56}, rg::initial_contents::undefined, "velocity", {}, surface_state);
             in.color = *graph.import_texture({31, 57}, rg::initial_contents::undefined, "scene colour", {}, surface_state);
             std::array<rg::buffer_ref, 6> buffers{};
             for (unsigned i = 0; i < buffers.size(); ++i) {
-                buffers[i] = *graph.import_buffer({31, 60 + i}, rg::initial_contents::defined, "resolve table", {64},
-                                                  rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader, rg::memory_access::read});
+                buffers[i] =
+                    *graph.import_buffer({31, 60 + i}, rg::initial_contents::defined, "resolve table", {64},
+                                         rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader,
+                                                            rg::memory_access::read});
             }
-            in.shared = visibility::resolve_shared_inputs{buffers[0], buffers[1], buffers[2], buffers[3], buffers[4], buffers[5]};
-            auto culled = *graph.import_buffer({31, 100}, rg::initial_contents::defined, "selected run", {64},
-                                               rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader, rg::memory_access::write});
+            in.shared =
+                visibility::resolve_shared_inputs{buffers[0], buffers[1], buffers[2], buffers[3], buffers[4], buffers[5]};
+            auto culled = *graph.import_buffer(
+                {31, 100}, rg::initial_contents::defined, "selected run", {64},
+                rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader, rg::memory_access::write});
             if (with_culled) {
                 in.shared->culled_meshlets = culled;
             }
             if (with_mip_feedback) {
-                in.mip_feedback = *graph.import_buffer({31, 101}, rg::initial_contents::defined, "mip demand", {65536},
-                                                       rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader, rg::memory_access::write});
+                in.mip_feedback =
+                    *graph.import_buffer({31, 101}, rg::initial_contents::defined, "mip demand", {65536},
+                                         rg::resource_state{rg::resource_layout::general, rg::pipeline_stage::compute_shader,
+                                                            rg::memory_access::write});
             }
             auto added = visibility::append_resolve(graph, in);
             CHECK(added.has_value());
@@ -541,7 +599,8 @@ int main() {
             auto plan = graph.compile({true});
             CHECK(plan.has_value());
             if (plan && added) {
-                CHECK(plan->passes[added->pass.index()].accesses.size() == (with_culled ? 14u : 13u) + (with_mip_feedback ? 1u : 0u)); // 2 reads + 5 writes + 6 buffers
+                CHECK(plan->passes[added->pass.index()].accesses.size() ==
+                      (with_culled ? 14u : 13u) + (with_mip_feedback ? 1u : 0u)); // 2 reads + 5 writes + 6 buffers
                 auto const* params = plan->passes[added->pass.index()].parameters.get<visibility::resolve_parameters>();
                 CHECK(params != nullptr);
                 CHECK(params && params->mip_feedback.has_value() == with_mip_feedback);
@@ -567,7 +626,8 @@ int main() {
                     bool dependency = false;
                     for (auto const& barrier : plan->barriers) {
                         if (barrier.resource == culled.index() && barrier.before_pass == added->pass.index()) {
-                            dependency = barrier.memory_dependency && barrier.after.stages == rg::pipeline_stage::compute_shader;
+                            dependency =
+                                barrier.memory_dependency && barrier.after.stages == rg::pipeline_stage::compute_shader;
                         }
                     }
                     CHECK(dependency);
@@ -580,9 +640,11 @@ int main() {
         rg::builder graph;
         visibility::resolve_inputs in{};
         in.vis_id = *graph.import_texture({31, 71}, rg::initial_contents::undefined, "visibility", {}, rg::resource_state{});
-        in.depth = *graph.import_texture({31, 72}, rg::initial_contents::undefined, "capture depth", {1, 1, rg::texture_aspect::depth}, rg::resource_state{});
+        in.depth = *graph.import_texture({31, 72}, rg::initial_contents::undefined, "capture depth",
+                                         {1, 1, rg::texture_aspect::depth}, rg::resource_state{});
         for (unsigned i = 0; i < in.surface.size(); ++i) {
-            in.surface[i] = *graph.import_texture({31, 73 + i}, rg::initial_contents::undefined, "GBuffer surface", {}, rg::resource_state{});
+            in.surface[i] = *graph.import_texture({31, 73 + i}, rg::initial_contents::undefined, "GBuffer surface", {},
+                                                  rg::resource_state{});
         }
         in.velocity = *graph.import_texture({31, 76}, rg::initial_contents::undefined, "velocity", {}, rg::resource_state{});
         in.color = in.velocity; // the aliasing this lane must refuse
@@ -593,9 +655,11 @@ int main() {
         rg::builder graph;
         visibility::resolve_inputs in{};
         in.vis_id = *graph.import_texture({31, 81}, rg::initial_contents::undefined, "visibility", {}, rg::resource_state{});
-        in.depth = *graph.import_texture({31, 82}, rg::initial_contents::undefined, "capture depth", {1, 1, rg::texture_aspect::depth}, rg::resource_state{});
+        in.depth = *graph.import_texture({31, 82}, rg::initial_contents::undefined, "capture depth",
+                                         {1, 1, rg::texture_aspect::depth}, rg::resource_state{});
         for (unsigned i = 0; i < in.surface.size(); ++i) {
-            in.surface[i] = *graph.import_texture({31, 83 + i}, rg::initial_contents::undefined, "GBuffer surface", {}, rg::resource_state{});
+            in.surface[i] = *graph.import_texture({31, 83 + i}, rg::initial_contents::undefined, "GBuffer surface", {},
+                                                  rg::resource_state{});
         }
         in.velocity = *graph.import_texture({31, 86}, rg::initial_contents::undefined, "velocity", {}, rg::resource_state{});
         in.color = in.vis_id; // a read that is also a write

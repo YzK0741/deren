@@ -43,8 +43,10 @@ export namespace deren::promise::rhi {
         out_of_date = 13,           ///< the swapchain/target expired: rebuild it and retry, skipping this frame
         surface_lost = 14,          ///< the window/surface is gone: rebuild it; if the window closed, exit the loop
         timeout = 15,               ///< a wait or a query ran out of time: retryable, or degrade and carry on
-        out_of_device_memory = 16,  ///< device memory exhausted: UNRECOVERABLE - the engine panics (the host is healthy, so the message and crash log can still be written)
-        out_of_host_memory = 17,    ///< host memory exhausted: UNRECOVERABLE - the engine fast-panics (no allocation is left to write a message or run the crash machinery)
+        out_of_device_memory = 16,  ///< device memory exhausted: UNRECOVERABLE - the engine panics (the host is healthy, so the
+                                    ///< message and crash log can still be written)
+        out_of_host_memory = 17,    ///< host memory exhausted: UNRECOVERABLE - the engine fast-panics (no allocation is left to
+                                    ///< write a message or run the crash machinery)
         initialization_failed = 18, ///< creation failed and no code above names the cause: report and exit
     };
 
@@ -151,9 +153,11 @@ export namespace deren::promise::rhi {
     // static storage - premise 2's guarantee, measured rather than assumed. Trivially copyable is the
     // DESIGN constraint - the struct crosses a C-shaped boundary by value - and standard layout is
     // what makes offsetof below defined at all.
-    static_assert(std::is_trivially_copyable_v<error_info>, "error_info crosses the boundary by value; it must stay trivially copyable");
+    static_assert(std::is_trivially_copyable_v<error_info>,
+                  "error_info crosses the boundary by value; it must stay trivially copyable");
     static_assert(std::is_standard_layout_v<error_info>, "error_info's pinned offsets below need standard layout");
-    static_assert(sizeof(error_info) == 40, "error_info changed size - by-value PODs are frozen: moving abi_version is part of the change");
+    static_assert(sizeof(error_info) == 40,
+                  "error_info changed size - by-value PODs are frozen: moving abi_version is part of the change");
     static_assert(offsetof(error_info, code) == 0, "error_info's pinned layout moved");
     static_assert(offsetof(error_info, api) == 4, "error_info's pinned layout moved");
     static_assert(offsetof(error_info, native_code) == 8, "error_info's pinned layout moved");

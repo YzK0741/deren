@@ -28,12 +28,14 @@ export namespace deren::engine::render_graph::taa {
         texture_ref target;
         pass_ref pass;
     };
-    [[nodiscard]] std::expected<resolve_outputs, graph_error> append_resolve(builder& graph, resolve_inputs const& in) noexcept {
+    [[nodiscard]] std::expected<resolve_outputs, graph_error> append_resolve(builder& graph,
+                                                                             resolve_inputs const& in) noexcept {
         std::array refs{in.scene_color, in.velocity, in.depth, in.history, in.target};
         for (std::size_t i = 0; i < refs.size(); ++i) {
             for (std::size_t j = 0; j < i; ++j) {
                 if (refs[i] == refs[j]) {
-                    return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "TAA resolve", .resource_name = "resolve alias"});
+                    return std::unexpected(graph_error{
+                        .code = error_code::conflicting_import, .pass_name = "TAA resolve", .resource_name = "resolve alias"});
                 }
             }
         }
@@ -65,9 +67,11 @@ export namespace deren::engine::render_graph::taa {
         texture_ref history;
         pass_ref pass;
     };
-    [[nodiscard]] std::expected<copy_outputs, graph_error> append_history_copy(builder& builder_graph, copy_inputs const& in) noexcept {
+    [[nodiscard]] std::expected<copy_outputs, graph_error> append_history_copy(builder& builder_graph,
+                                                                               copy_inputs const& in) noexcept {
         if (in.source == in.history) {
-            return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "TAA history copy", .resource_name = "copy alias"});
+            return std::unexpected(graph_error{
+                .code = error_code::conflicting_import, .pass_name = "TAA history copy", .resource_name = "copy alias"});
         }
         constexpr access_scope read{resource_usage::transfer_source, pipeline_stage::transfer};
         constexpr access_scope write{resource_usage::transfer_destination, pipeline_stage::transfer};

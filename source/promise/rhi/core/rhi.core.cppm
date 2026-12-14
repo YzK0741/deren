@@ -32,28 +32,35 @@ export namespace deren::promise::rhi {
     struct resource_factory {
         resource_factory() noexcept = default;
         virtual ~resource_factory() noexcept = default;
-        resource_factory(resource_factory const&) = delete ("resource_factory is non-copyable: pass it by reference or construct a new instance");
-        resource_factory& operator=(resource_factory const&) = delete ("resource_factory is non-copyable: modify the existing instance instead");
+        resource_factory(resource_factory const&) =
+            delete ("resource_factory is non-copyable: pass it by reference or construct a new instance");
+        resource_factory&
+        operator=(resource_factory const&) = delete ("resource_factory is non-copyable: modify the existing instance instead");
         [[nodiscard]] virtual resource_memory_statistics memory_statistics() const noexcept {
             return {};
         }
-        [[nodiscard]] virtual std::expected<unique_object<lazy_buffer>, error> create_lazy_buffer(lazy_buffer_desc const& /*desc*/) {
+        [[nodiscard]] virtual std::expected<unique_object<lazy_buffer>, error>
+        create_lazy_buffer(lazy_buffer_desc const& /*desc*/) {
             return std::unexpected(error::unsupported);
         }
-        [[nodiscard]] virtual std::expected<unique_object<lazy_image>, error> create_lazy_image(lazy_image_desc const& /*desc*/) {
+        [[nodiscard]] virtual std::expected<unique_object<lazy_image>, error>
+        create_lazy_image(lazy_image_desc const& /*desc*/) {
             return std::unexpected(error::unsupported);
         }
         [[nodiscard]] virtual unique_object<buffer> create_buffer(buffer_desc const& desc) = 0;
         [[nodiscard]] virtual unique_object<image> create_image(image_desc const& desc) = 0;
-        [[nodiscard]] virtual unique_object<acceleration_structure> create_acceleration_structure(acceleration_structure_desc const& desc) = 0;
+        [[nodiscard]] virtual unique_object<acceleration_structure>
+        create_acceleration_structure(acceleration_structure_desc const& desc) = 0;
         [[nodiscard]] virtual unique_object<micromap> create_micromap(micromap_desc const& desc) = 0;
         [[nodiscard]] virtual unique_object<sampler> create_sampler(sampler_desc const& desc) = 0;
         [[nodiscard]] virtual unique_object<shader> create_shader(shader_desc const& desc) = 0;
         [[nodiscard]] virtual unique_object<pipeline> create_pipeline(pipeline_desc const& desc) = 0;
-        [[nodiscard]] virtual std::expected<resource_group_ref, error> create_resource_group(resource_group_desc const& /*unused*/) {
+        [[nodiscard]] virtual std::expected<resource_group_ref, error>
+        create_resource_group(resource_group_desc const& /*unused*/) {
             return std::unexpected(error::unsupported);
         }
-        [[nodiscard]] virtual texture_group_ref assign_texture_group(texture_group_info const& /*info*/, error* result = nullptr) { // NOLINT
+        [[nodiscard]] virtual texture_group_ref assign_texture_group(texture_group_info const& /*info*/,
+                                                                     error* result = nullptr) { // NOLINT
             if (result != nullptr) {
                 *result = error::unsupported;
             }

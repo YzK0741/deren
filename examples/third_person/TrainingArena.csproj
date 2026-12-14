@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AssemblyName>scripts_assemble</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ArenaMovement)" Condition="'$(ArenaMovement)' != ''" />
+    <ProjectReference Include="../../source/scripting/runtime/scripts_base.csproj" Private="false" />
+  </ItemGroup>
+</Project>

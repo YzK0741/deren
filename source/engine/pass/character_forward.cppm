@@ -165,15 +165,16 @@ export namespace deren::engine::pass {
         /// \brief the record body alone - none of this pass's ordering
         ///
         /// The graph recorder calls THIS entry and the graph emits the input transitions and the target write the
-        /// removed legacy path recorded; one submission therefore never runs both barrier paths. character_forward's removed legacy
-        /// record keeps its two hand-offs and its depth hand-back; the two rim passes record no barriers at all (their
+        /// removed legacy path recorded; one submission therefore never runs both barrier paths. character_forward's removed
+        /// legacy record keeps its two hand-offs and its depth hand-back; the two rim passes record no barriers at all (their
         /// sampled inputs are declared here, because the graph orders and transitions what the record only indexes).
         deren::promise::rhi::error record_content(resolved_io const& io) noexcept override;
 
         void set_frame(character_forward_frame const& frame) noexcept;
 
     private:
-        static constexpr deren::utility::vessel::array<std::string_view, 0> pipeline_names = {}; // the leaves name their pipelines
+        static constexpr deren::utility::vessel::array<std::string_view, 0> pipeline_names =
+            {}; // the leaves name their pipelines
         // called pass_behaviour, not behaviour: the class declares behaviour() and a member of that name
         // would duplicate it and hide the override.
         inline static constexpr deren::engine::pass::behaviour pass_behaviour = {

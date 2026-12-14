@@ -1,0 +1,33 @@
+[document]
+version = 13
+name = "Third-Person Training Arena"
+
+[[node]]
+uid = "62fdbac7-34da-4ed3-b238-5d774d092b10"
+name = "Arena Floor"
+asset = "block"
+position = [0, 0.09, 0]
+scale = [18, 0.24, 18]
+material_override = [0.12, 0.14, 0.17, 1, 1, 1]
+
+[[node]]
+uid = "62fdbac7-34da-4ed3-b238-5d774d092b11"
+name = "Player"
+asset = "laevatain"
+script = "scripts_assemble.dll:training_arena.player_controller"
+# Cancel the importer offset so the planted soles sit on the floor.
+position = [0, 2.168, 0]
+
+[[node]]
+uid = "62fdbac7-34da-4ed3-b238-5d774d092b12"
+name = "Training Target"
+asset = "block"
+script = "scripts_assemble.dll:training_arena.training_target"
+position = [0, 1.47, 2.75]
+scale = [0.7, 1.1, 0.7]
+
+[[node]]
+uid = "62fdbac7-34da-4ed3-b238-5d774d092b13"
+name = "Arena Fill"
+position = [-2.5, 3.1, 3.0]
+point_light = [1, 0.96, 0.91, 8.0, 13]

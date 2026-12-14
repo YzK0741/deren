@@ -18,10 +18,11 @@ export namespace deren::engine::subtilis {
         float target_ratio = .5f, max_error = .01f, normal_weight = .1f, uv_weight = .01f;
         std::uint64_t max_output_bytes = 256ull * 1024 * 1024;
     };
-    enum class build_error { invalid_input,
-                             invalid_options,
-                             capacity,
-                             invalid_geometry,
+    enum class build_error {
+        invalid_input,
+        invalid_options,
+        capacity,
+        invalid_geometry,
     };
     struct build_statistics {
         std::uint32_t nodes = 0, roots = 0, clusters = 0, depth = 0;
@@ -35,8 +36,10 @@ export namespace deren::engine::subtilis {
     /// One immutable source/payload/hierarchy generation. Not a disk format or GPU ABI.
     class built_geometry {
     public:
-        built_geometry(built_geometry const&) = delete ("built_geometry is non-copyable: pass it by reference or construct a new instance");
-        built_geometry& operator=(built_geometry const&) = delete ("built_geometry is non-copyable: modify the existing instance instead");
+        built_geometry(built_geometry const&) =
+            delete ("built_geometry is non-copyable: pass it by reference or construct a new instance");
+        built_geometry&
+        operator=(built_geometry const&) = delete ("built_geometry is non-copyable: modify the existing instance instead");
         built_geometry(built_geometry&& other) noexcept
             : vertices_(std::move(other.vertices_))
             , indices_(std::move(other.indices_))
@@ -129,7 +132,8 @@ export namespace deren::engine::subtilis {
             }
             stats.payload_bytes = source->vertices().size() + source->indices().size_bytes();
             // clang-tidy 23 misidentifies the separator after an empty braced argument as a trailing comma.
-            built_geometry out({}, {}, std::move(*empty), {}, std::move(stats), source->vertex_stride(), source->vertex_count(), source->lod0_index_count()); // NOLINT(readability-trailing-comma)
+            built_geometry out({}, {}, std::move(*empty), {}, std::move(stats), source->vertex_stride(), source->vertex_count(),
+                               source->lod0_index_count()); // NOLINT(readability-trailing-comma)
             out.imported_ = std::move(source);
             return out;
         }
@@ -137,9 +141,9 @@ export namespace deren::engine::subtilis {
     private:
         friend std::expected<built_geometry, build_error> build(build_input const&, build_options const&);
         built_geometry(deren::utility::vessel::vector<std::uint8_t>&& vertices,
-                       deren::utility::vessel::vector<std::uint32_t>&& indices, asset&& hierarchy,
-                       build_options const& options, build_statistics&& statistics,
-                       std::uint32_t stride, std::uint32_t vertex_count, std::uint32_t lod0_count)
+                       deren::utility::vessel::vector<std::uint32_t>&& indices, asset&& hierarchy, build_options const& options,
+                       build_statistics&& statistics, std::uint32_t stride, std::uint32_t vertex_count,
+                       std::uint32_t lod0_count)
             : vertices_(std::move(vertices))
             , indices_(std::move(indices))
             , hierarchy_(std::move(hierarchy))
@@ -165,8 +169,7 @@ export namespace deren::engine::subtilis {
 
 // Private implementation declarations of this module, shared with its implementation units.
 namespace deren::engine::subtilis::builder_detail {
-    template <class T>
-    using vector = deren::utility::vessel::vector<T>;
+    template <class T> using vector = deren::utility::vessel::vector<T>;
     struct source {
         vector<std::uint8_t> vertices;
         vector<std::uint32_t> indices;
@@ -196,6 +199,6 @@ namespace deren::engine::subtilis::builder_detail {
     };
     void initialize_meshoptimizer();
     std::expected<meshlet, build_error> make_record(source const&, std::span<std::uint32_t const>, std::uint32_t first);
-    std::expected<void, build_error> simplify(source const&, vector<logical_node>&, vector<std::uint32_t>&,
-                                              build_statistics&, build_options const&);
+    std::expected<void, build_error> simplify(source const&, vector<logical_node>&, vector<std::uint32_t>&, build_statistics&,
+                                              build_options const&);
 } // namespace deren::engine::subtilis::builder_detail

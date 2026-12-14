@@ -24,8 +24,7 @@ namespace {
         std::array<float, 3> position, normal;
         std::array<float, 2> uv;
     };
-    template <class T, std::size_t N>
-    auto bytes(std::span<T, N> data) {
+    template <class T, std::size_t N> auto bytes(std::span<T, N> data) {
         return std::span<std::uint8_t const>{reinterpret_cast<std::uint8_t const*>(data.data()), data.size_bytes()};
     }
     auto root_indices(sub::built_geometry const& built) {
@@ -121,7 +120,8 @@ int main() {
         std::array<std::jthread, 8> threads;
         for (auto& thread : threads) {
             thread = std::jthread([&] {
-                std::array<vertex, 3> v{{{{0, 0, 0}, {0, 0, 1}, {0, 0}}, {{1, 0, 0}, {0, 0, 1}, {1, 0}}, {{0, 1, 0}, {0, 0, 1}, {0, 1}}}};
+                std::array<vertex, 3> v{
+                    {{{0, 0, 0}, {0, 0, 1}, {0, 0}}, {{1, 0, 0}, {0, 0, 1}, {1, 0}}, {{0, 1, 0}, {0, 0, 1}, {0, 1}}}};
                 std::array<std::uint32_t, 3> indices{0, 1, 2};
                 auto result = sub::build({{bytes(std::span(v)), sizeof(vertex), 3, bytes(std::span(indices)), 4, 0, 3, 0}});
                 if (!result || result->hierarchy().lod0_count() != 1) {
@@ -133,7 +133,10 @@ int main() {
     CHECK(concurrent_ok.load());
     auto empty = sub::build({});
     CHECK(empty && empty->indices().empty() && empty->hierarchy().groups().empty());
-    std::array<vertex, 4> vertices{{{{0, 0, 0}, {0, 0, 1}, {0, 0}}, {{1, 0, 0}, {0, 0, 1}, {1, 0}}, {{0, 1, 0}, {0, 0, 1}, {0, 1}}, {{1, 1, 0}, {0, 0, 1}, {1, 1}}}};
+    std::array<vertex, 4> vertices{{{{0, 0, 0}, {0, 0, 1}, {0, 0}},
+                                    {{1, 0, 0}, {0, 0, 1}, {1, 0}},
+                                    {{0, 1, 0}, {0, 0, 1}, {0, 1}},
+                                    {{1, 1, 0}, {0, 0, 1}, {1, 1}}}};
     std::array<std::uint32_t, 3> indices{0, 1, 2};
     sub::build_input input{{bytes(std::span(vertices)), sizeof(vertex), 4, bytes(std::span(indices)), 4, 0, 3, 0}};
     auto built = sub::build(input);
@@ -395,8 +398,9 @@ int main() {
                 auto const& x = deep->hierarchy().groups()[i];
                 auto const& y = repeat->hierarchy().groups()[i];
                 equal = x.record.coarse.first == y.record.coarse.first && x.record.coarse.count == y.record.coarse.count &&
-                        x.record.children.first == y.record.children.first && x.record.children.count == y.record.children.count &&
-                        x.record.error == y.record.error && x.bounds.center == y.bounds.center && x.bounds.radius == y.bounds.radius && x.worst_cut == y.worst_cut;
+                        x.record.children.first == y.record.children.first &&
+                        x.record.children.count == y.record.children.count && x.record.error == y.record.error &&
+                        x.bounds.center == y.bounds.center && x.bounds.radius == y.bounds.radius && x.worst_cut == y.worst_cut;
             }
             CHECK(equal);
         }
@@ -404,7 +408,8 @@ int main() {
         for (auto const& record : deep->hierarchy().clusters()) {
             for (auto id : deep->indices().subspan(record.first_index, record.index_count)) {
                 auto const& p = grid[id].position;
-                bounds = bounds && std::hypot(double(p[0]) - record.center_x, double(p[1]) - record.center_y, double(p[2]) - record.center_z) <= record.radius;
+                bounds = bounds && std::hypot(double(p[0]) - record.center_x, double(p[1]) - record.center_y,
+                                              double(p[2]) - record.center_z) <= record.radius;
             }
         }
         CHECK(bounds);
@@ -435,10 +440,11 @@ int main() {
         auto selection = sub::select_cut(deep->hierarchy(), view, deep->hierarchy().maximum_cut(), selected);
         CHECK(selection && !selected.empty() && selected.size() < deep->hierarchy().lod0_count());
         bool published = false;
-        auto run = sub::prepare_hierarchy(deep->hierarchy(), {0, deep->hierarchy().lod0_count()}, view, selected, {}, [&](unsigned, auto records) {
-            published = !records.empty();
-            return true;
-        });
+        auto run = sub::prepare_hierarchy(deep->hierarchy(), {0, deep->hierarchy().lod0_count()}, view, selected, {},
+                                          [&](unsigned, auto records) {
+                                              published = !records.empty();
+                                              return true;
+                                          });
         CHECK(published && run.source == sub::run_source::visible && run.count < deep->hierarchy().lod0_count());
         view.force_finest = true;
         selection = sub::select_cut(deep->hierarchy(), view, deep->hierarchy().maximum_cut(), selected);
@@ -450,7 +456,8 @@ int main() {
                 view.force_finest = finest;
                 deren::utility::vessel::vector<deren::engine::meshlet> forest_cut, dag_cut;
                 auto f = sub::select_cut(deep->hierarchy(), view, deep->hierarchy().maximum_cut(), forest_cut);
-                auto d = sub::select_cut(*deep->hierarchy_dag(), view, deep->hierarchy_dag()->maximum_selected_bound(), dag_cut);
+                auto d =
+                    sub::select_cut(*deep->hierarchy_dag(), view, deep->hierarchy_dag()->maximum_selected_bound(), dag_cut);
                 CHECK(f && d && forest_cut.size() == dag_cut.size());
                 auto order = [](auto const& a, auto const& b) { return a.first_index < b.first_index; };
                 std::ranges::sort(forest_cut, order);

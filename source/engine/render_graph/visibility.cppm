@@ -49,10 +49,14 @@ export namespace deren::engine::render_graph::visibility {
 
     [[nodiscard]] inline std::expected<outputs, graph_error> append(builder& graph, inputs const& in) noexcept {
         if (in.shared && in.shared->hzb_survivors.has_value() != in.shared->hzb_results.has_value()) {
-            return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "visibility HZB", .resource_name = "incomplete HZB read tables"});
+            return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                               .pass_name = "visibility HZB",
+                                               .resource_name = "incomplete HZB read tables"});
         }
         if (in.vis_id == in.depth) {
-            return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "scene visibility raster", .resource_name = "visibility attachments"});
+            return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                               .pass_name = "scene visibility raster",
+                                               .resource_name = "visibility attachments"});
         }
         constexpr access_scope color{resource_usage::color_attachment, pipeline_stage::color_output};
         constexpr access_scope depth{resource_usage::depth_stencil_attachment, pipeline_stage::depth_stencil};
@@ -61,7 +65,8 @@ export namespace deren::engine::render_graph::visibility {
             constexpr access_scope camera{resource_usage::uniform_buffer, pipeline_stage::mesh_shader};
             constexpr access_scope mesh{resource_usage::storage, pipeline_stage::mesh_shader};
             constexpr access_scope indirect{resource_usage::indirect_buffer, pipeline_stage::draw_indirect};
-            params.shared = shared_parameters{{in.shared->camera, {}, camera}, {in.shared->meshlets, {}, mesh}, {in.shared->indirect, {}, indirect}};
+            params.shared = shared_parameters{
+                {in.shared->camera, {}, camera}, {in.shared->meshlets, {}, mesh}, {in.shared->indirect, {}, indirect}};
             if (in.shared->culled_meshlets) {
                 params.shared->culled_meshlets = buffer_read{*in.shared->culled_meshlets, {}, mesh};
             }
@@ -87,10 +92,14 @@ export namespace deren::engine::render_graph::visibility {
     };
     [[nodiscard]] inline std::expected<outputs, graph_error> append_recovery(builder& graph, inputs const& in) noexcept {
         if (in.shared && in.shared->hzb_survivors.has_value() != in.shared->hzb_results.has_value()) {
-            return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "visibility HZB", .resource_name = "incomplete HZB read tables"});
+            return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                               .pass_name = "visibility HZB",
+                                               .resource_name = "incomplete HZB read tables"});
         }
         if (in.vis_id == in.depth) {
-            return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "visibility recovery raster", .resource_name = "visibility attachments"});
+            return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                               .pass_name = "visibility recovery raster",
+                                               .resource_name = "visibility attachments"});
         }
         constexpr access_scope color{resource_usage::color_attachment, pipeline_stage::color_output};
         constexpr access_scope depth{resource_usage::depth_stencil_attachment, pipeline_stage::depth_stencil};
@@ -99,7 +108,8 @@ export namespace deren::engine::render_graph::visibility {
             constexpr access_scope camera{resource_usage::uniform_buffer, pipeline_stage::mesh_shader};
             constexpr access_scope mesh{resource_usage::storage, pipeline_stage::mesh_shader};
             constexpr access_scope indirect{resource_usage::indirect_buffer, pipeline_stage::draw_indirect};
-            params.shared = shared_parameters{{in.shared->camera, {}, camera}, {in.shared->meshlets, {}, mesh}, {in.shared->indirect, {}, indirect}};
+            params.shared = shared_parameters{
+                {in.shared->camera, {}, camera}, {in.shared->meshlets, {}, mesh}, {in.shared->indirect, {}, indirect}};
             if (in.shared->culled_meshlets) {
                 params.shared->culled_meshlets = buffer_read{*in.shared->culled_meshlets, {}, mesh};
             }
@@ -159,7 +169,8 @@ export namespace deren::engine::render_graph::visibility {
         std::optional<buffer_read> route_camera = {}, route_metadata = {};
         std::optional<buffer_read_write> route_work = {}, route_arguments = {};
         void visit_resources(parameter_visitor& visit) const noexcept {
-            visit(levels, header, items, candidates, draw_items, results, survivors, commands, route_camera, route_metadata, route_work, route_arguments);
+            visit(levels, header, items, candidates, draw_items, results, survivors, commands, route_camera, route_metadata,
+                  route_work, route_arguments);
         }
     };
 
@@ -168,9 +179,12 @@ export namespace deren::engine::render_graph::visibility {
                                                          buffer_ref results, buffer_ref survivors, buffer_ref commands,
                                                          std::optional<software_routing_inputs> const& routing = {}) noexcept {
         constexpr access_scope storage{resource_usage::storage, pipeline_stage::compute_shader};
-        hzb_cull_parameters params{{levels, {}, storage}, {header, {}, storage}, {items, {}, storage}, {candidates, {}, storage}, {draw_items, {}, storage}, {results, {}, storage}, {survivors, {}, storage}, {commands, {}, storage}};
+        hzb_cull_parameters params{{levels, {}, storage},     {header, {}, storage},     {items, {}, storage},
+                                   {candidates, {}, storage}, {draw_items, {}, storage}, {results, {}, storage},
+                                   {survivors, {}, storage},  {commands, {}, storage}};
         if (routing) {
-            params.route_camera = buffer_read{routing->camera, {}, access_scope{resource_usage::uniform_buffer, pipeline_stage::compute_shader}};
+            params.route_camera =
+                buffer_read{routing->camera, {}, access_scope{resource_usage::uniform_buffer, pipeline_stage::compute_shader}};
             params.route_metadata = buffer_read{routing->metadata, {}, storage};
             params.route_work = buffer_read_write{routing->work, {}, storage};
             params.route_arguments = buffer_read_write{routing->arguments, {}, storage};
@@ -189,18 +203,22 @@ export namespace deren::engine::render_graph::visibility {
         std::optional<buffer_read> route_camera = {}, route_metadata = {};
         std::optional<buffer_read_write> route_work = {}, route_arguments = {};
         void visit_resources(parameter_visitor& visit) const noexcept {
-            visit(levels, header, items, candidates, draw_items, results, survivors, commands, route_camera, route_metadata, route_work, route_arguments);
+            visit(levels, header, items, candidates, draw_items, results, survivors, commands, route_camera, route_metadata,
+                  route_work, route_arguments);
         }
     };
 
-    std::expected<pass_ref, graph_error> append_hzb_recovery(builder& description, buffer_ref levels, buffer_ref header,
-                                                             buffer_ref items, buffer_ref candidates, buffer_ref draw_items,
-                                                             buffer_ref results, buffer_ref survivors, buffer_ref commands,
-                                                             std::optional<software_routing_inputs> const& routing = {}) noexcept {
+    std::expected<pass_ref, graph_error>
+    append_hzb_recovery(builder& description, buffer_ref levels, buffer_ref header, buffer_ref items, buffer_ref candidates,
+                        buffer_ref draw_items, buffer_ref results, buffer_ref survivors, buffer_ref commands,
+                        std::optional<software_routing_inputs> const& routing = {}) noexcept {
         constexpr access_scope storage{resource_usage::storage, pipeline_stage::compute_shader};
-        hzb_recovery_parameters params{{levels, {}, storage}, {header, {}, storage}, {items, {}, storage}, {candidates, {}, storage}, {draw_items, {}, storage}, {results, {}, storage}, {survivors, {}, storage}, {commands, {}, storage}};
+        hzb_recovery_parameters params{{levels, {}, storage},     {header, {}, storage},     {items, {}, storage},
+                                       {candidates, {}, storage}, {draw_items, {}, storage}, {results, {}, storage},
+                                       {survivors, {}, storage},  {commands, {}, storage}};
         if (routing) {
-            params.route_camera = buffer_read{routing->camera, {}, access_scope{resource_usage::uniform_buffer, pipeline_stage::compute_shader}};
+            params.route_camera =
+                buffer_read{routing->camera, {}, access_scope{resource_usage::uniform_buffer, pipeline_stage::compute_shader}};
             params.route_metadata = buffer_read{routing->metadata, {}, storage};
             params.route_work = buffer_read_write{routing->work, {}, storage};
             params.route_arguments = buffer_read_write{routing->arguments, {}, storage};
@@ -229,7 +247,8 @@ export namespace deren::engine::render_graph::visibility {
         std::optional<buffer_read> culled_meshlets = {};
         std::optional<buffer_read> hzb_survivors = {}, hzb_results = {};
         void visit_resources(parameter_visitor& visit) const noexcept {
-            visit(camera, materials, items, meshlets, previous_transforms, statistics, culled_meshlets, hzb_survivors, hzb_results);
+            visit(camera, materials, items, meshlets, previous_transforms, statistics, culled_meshlets, hzb_survivors,
+                  hzb_results);
         }
     };
 
@@ -271,15 +290,20 @@ export namespace deren::engine::render_graph::visibility {
         pass_ref pass;
     };
 
-    [[nodiscard]] inline std::expected<resolve_outputs, graph_error> append_resolve(builder& graph, resolve_inputs const& in) noexcept {
+    [[nodiscard]] inline std::expected<resolve_outputs, graph_error> append_resolve(builder& graph,
+                                                                                    resolve_inputs const& in) noexcept {
         if (in.shared && in.shared->hzb_survivors.has_value() != in.shared->hzb_results.has_value()) {
-            return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "visibility HZB", .resource_name = "incomplete HZB read tables"});
+            return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                               .pass_name = "visibility HZB",
+                                               .resource_name = "incomplete HZB read tables"});
         }
         std::array<texture_ref, 5> outputs{in.surface[0], in.surface[1], in.surface[2], in.velocity, in.color};
         for (std::size_t i = 0; i < outputs.size(); ++i) {
             for (std::size_t j = 0; j < i; ++j) {
                 if (outputs[i] == outputs[j]) {
-                    return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "visibility resolve", .resource_name = "G-buffer alias"});
+                    return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                                       .pass_name = "visibility resolve",
+                                                       .resource_name = "G-buffer alias"});
                 }
             }
         }
@@ -289,28 +313,38 @@ export namespace deren::engine::render_graph::visibility {
         for (texture_ref const input : {in.vis_id, in.depth}) {
             for (texture_ref const output : outputs) {
                 if (input == output) {
-                    return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "visibility resolve", .resource_name = "visibility input alias"});
+                    return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                                       .pass_name = "visibility resolve",
+                                                       .resource_name = "visibility input alias"});
                 }
             }
         }
         if (in.software_depth.has_value() != in.software_id.has_value()) {
-            return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "visibility resolve", .resource_name = "incomplete software candidate images"});
+            return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                               .pass_name = "visibility resolve",
+                                               .resource_name = "incomplete software candidate images"});
         }
         if (in.software_depth) {
             for (texture_ref const software : {*in.software_depth, *in.software_id}) {
-                if (software == in.vis_id || software == in.depth || software == in.surface[0] || software == in.surface[1] || software == in.surface[2] ||
-                    software == in.velocity || software == in.color) {
-                    return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "visibility resolve", .resource_name = "software candidate alias"});
+                if (software == in.vis_id || software == in.depth || software == in.surface[0] || software == in.surface[1] ||
+                    software == in.surface[2] || software == in.velocity || software == in.color) {
+                    return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                                       .pass_name = "visibility resolve",
+                                                       .resource_name = "software candidate alias"});
                 }
             }
             if (*in.software_depth == *in.software_id) {
-                return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "visibility resolve", .resource_name = "software candidate alias"});
+                return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                                   .pass_name = "visibility resolve",
+                                                   .resource_name = "software candidate alias"});
             }
         }
         constexpr access_scope read{resource_usage::sampled, pipeline_stage::compute_shader};
         constexpr access_scope write{resource_usage::storage, pipeline_stage::compute_shader};
-        resolve_parameters params{{in.vis_id, {}, read}, {in.depth, {}, read}, {}, {in.velocity, {}, write}, {in.color, {}, write}};
-        params.surface = {texture_discard_write{in.surface[0], {}, write}, texture_discard_write{in.surface[1], {}, write}, texture_discard_write{in.surface[2], {}, write}};
+        resolve_parameters params{
+            {in.vis_id, {}, read}, {in.depth, {}, read}, {}, {in.velocity, {}, write}, {in.color, {}, write}};
+        params.surface = {texture_discard_write{in.surface[0], {}, write}, texture_discard_write{in.surface[1], {}, write},
+                          texture_discard_write{in.surface[2], {}, write}};
         if (in.shared) {
             constexpr access_scope buffer{resource_usage::storage, pipeline_stage::compute_shader};
             constexpr access_scope camera{resource_usage::uniform_buffer, pipeline_stage::compute_shader};
@@ -335,7 +369,8 @@ export namespace deren::engine::render_graph::visibility {
             params.software_id = texture_read{*in.software_id, {}, read};
         }
         if (in.mip_feedback) {
-            params.mip_feedback = buffer_read_write{*in.mip_feedback, {}, {resource_usage::storage, pipeline_stage::compute_shader}};
+            params.mip_feedback =
+                buffer_read_write{*in.mip_feedback, {}, {resource_usage::storage, pipeline_stage::compute_shader}};
         }
         auto added = graph.add_pass("visibility resolve", std::move(params));
         if (!added) {
@@ -361,13 +396,13 @@ export namespace deren::engine::render_graph::visibility {
     /// draw-item and meshlet tables, the host-written CSR tile list, and the mesh statistics counters whose
     /// software-fallback/merge failure lanes it adds to.
     struct software_raster_inputs {
-        texture_ref software_depth;                     ///< R32_UINT: the nearest software candidate's depth bit pattern
-        texture_ref software_id;                        ///< R32_UINT: the same packed 32-bit id the hardware raster writes
-        buffer_ref camera;                              ///< the per-frame camera block (same one the hardware raster projected with)
-        buffer_ref items;                               ///< this frame's draw-item table
-        buffer_ref meshlets;                            ///< the import-time meshlet record table
-        buffer_ref tiles;                               ///< the CSR tile list (host-written per frame lane, see visibility.software)
-        buffer_ref statistics;                          ///< the mesh-statistics buffer; the raster's counters are atomic adds
+        texture_ref software_depth; ///< R32_UINT: the nearest software candidate's depth bit pattern
+        texture_ref software_id;    ///< R32_UINT: the same packed 32-bit id the hardware raster writes
+        buffer_ref camera;          ///< the per-frame camera block (same one the hardware raster projected with)
+        buffer_ref items;           ///< this frame's draw-item table
+        buffer_ref meshlets;        ///< the import-time meshlet record table
+        buffer_ref tiles;           ///< the CSR tile list (host-written per frame lane, see visibility.software)
+        buffer_ref statistics;      ///< the mesh-statistics buffer; the raster's counters are atomic adds
         std::optional<buffer_ref> culled_meshlets = {}; ///< the compacted run table when the HZB cull produced one
         std::optional<buffer_ref> hzb_results = {};     ///< final HZB/recovery flags, when that lane ran this frame
         std::optional<buffer_ref> indirect_arguments = {};
@@ -381,7 +416,8 @@ export namespace deren::engine::render_graph::visibility {
         std::optional<buffer_read> hzb_results = {};
         std::optional<buffer_read> indirect_arguments = {};
         void visit_resources(parameter_visitor& visit) const noexcept {
-            visit(software_depth, software_id, camera, items, meshlets, tiles, statistics, culled_meshlets, hzb_results, indirect_arguments);
+            visit(software_depth, software_id, camera, items, meshlets, tiles, statistics, culled_meshlets, hzb_results,
+                  indirect_arguments);
         }
     };
 
@@ -397,24 +433,24 @@ export namespace deren::engine::render_graph::visibility {
      * depth they are compared against exists - and it keeps the two raster lanes next to each other in the
      * execution order even when nothing reads a software image.
      */
-    [[nodiscard]] inline std::expected<software_raster_outputs, graph_error> append_software_raster(builder& graph, software_raster_inputs const& in,
-                                                                                                    pass_ref hardware_raster,
-                                                                                                    std::optional<pass_ref> visibility_recovery = {}) noexcept {
+    [[nodiscard]] inline std::expected<software_raster_outputs, graph_error>
+    append_software_raster(builder& graph, software_raster_inputs const& in, pass_ref hardware_raster,
+                           std::optional<pass_ref> visibility_recovery = {}) noexcept {
         if (!graph.contains(hardware_raster)) {
-            return std::unexpected(graph_error{.code = error_code::invalid_ref, .pass_name = "software visibility", .resource_name = "hardware raster predecessor"});
+            return std::unexpected(graph_error{.code = error_code::invalid_ref,
+                                               .pass_name = "software visibility",
+                                               .resource_name = "hardware raster predecessor"});
         }
         if (in.software_depth == in.software_id) {
-            return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "software visibility", .resource_name = "software attachments"});
+            return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                               .pass_name = "software visibility",
+                                               .resource_name = "software attachments"});
         }
         constexpr access_scope storage{resource_usage::storage, pipeline_stage::compute_shader};
         constexpr access_scope camera{resource_usage::uniform_buffer, pipeline_stage::compute_shader};
         software_raster_parameters params{
-            {in.software_depth, {}, storage},
-            {in.software_id, {}, storage},
-            {in.camera, {}, camera},
-            {in.items, {}, storage},
-            {in.meshlets, {}, storage},
-            {in.tiles, {}, storage},
+            {in.software_depth, {}, storage}, {in.software_id, {}, storage}, {in.camera, {}, camera},
+            {in.items, {}, storage},          {in.meshlets, {}, storage},    {in.tiles, {}, storage},
             {in.statistics, {}, storage},
         };
         if (in.culled_meshlets) {
@@ -424,7 +460,8 @@ export namespace deren::engine::render_graph::visibility {
             params.hzb_results = buffer_read{*in.hzb_results, {}, storage};
         }
         if (in.indirect_arguments) {
-            params.indirect_arguments = buffer_read{*in.indirect_arguments, {}, access_scope{resource_usage::indirect_buffer, pipeline_stage::draw_indirect}};
+            params.indirect_arguments = buffer_read{
+                *in.indirect_arguments, {}, access_scope{resource_usage::indirect_buffer, pipeline_stage::draw_indirect}};
         }
         auto added = graph.add_pass("software visibility", std::move(params));
         if (!added) {
@@ -436,7 +473,9 @@ export namespace deren::engine::render_graph::visibility {
         }
         if (visibility_recovery) {
             if (!graph.contains(*visibility_recovery)) {
-                return std::unexpected(graph_error{.code = error_code::invalid_ref, .pass_name = "software visibility", .resource_name = "visibility recovery predecessor"});
+                return std::unexpected(graph_error{.code = error_code::invalid_ref,
+                                                   .pass_name = "software visibility",
+                                                   .resource_name = "visibility recovery predecessor"});
             }
             auto recovery_ordered = graph.order_after(*added, *visibility_recovery);
             if (!recovery_ordered) {
@@ -473,17 +512,24 @@ export namespace deren::engine::render_graph::visibility {
      * software images sampled and the G-buffer depth as a READ-WRITE depth attachment, which is what makes the
      * graph emit the merge's WAR/RAW edges and its depth transition.
      */
-    [[nodiscard]] inline std::expected<software_merge_outputs, graph_error> append_software_merge(builder& graph, software_merge_inputs const& in,
-                                                                                                  pass_ref resolve, pass_ref software_raster) noexcept {
+    [[nodiscard]] inline std::expected<software_merge_outputs, graph_error>
+    append_software_merge(builder& graph, software_merge_inputs const& in, pass_ref resolve,
+                          pass_ref software_raster) noexcept {
         if (!graph.contains(resolve) || !graph.contains(software_raster)) {
-            return std::unexpected(graph_error{.code = error_code::invalid_ref, .pass_name = "software merge", .resource_name = "resolve or software raster predecessor"});
+            return std::unexpected(graph_error{.code = error_code::invalid_ref,
+                                               .pass_name = "software merge",
+                                               .resource_name = "resolve or software raster predecessor"});
         }
-        if (in.software_depth == in.software_id || in.software_depth == in.gbuffer_depth || in.software_id == in.gbuffer_depth) {
-            return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "software merge", .resource_name = "software merge attachments"});
+        if (in.software_depth == in.software_id || in.software_depth == in.gbuffer_depth ||
+            in.software_id == in.gbuffer_depth) {
+            return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                               .pass_name = "software merge",
+                                               .resource_name = "software merge attachments"});
         }
         constexpr access_scope sampled{resource_usage::sampled, pipeline_stage::fragment_shader};
         constexpr access_scope depth{resource_usage::depth_stencil_attachment, pipeline_stage::depth_stencil};
-        software_merge_parameters params{{in.software_depth, {}, sampled}, {in.software_id, {}, sampled}, {in.gbuffer_depth, {}, depth}};
+        software_merge_parameters params{
+            {in.software_depth, {}, sampled}, {in.software_id, {}, sampled}, {in.gbuffer_depth, {}, depth}};
         auto added = graph.add_pass("software merge", std::move(params));
         if (!added) {
             return std::unexpected(added.error());

@@ -26,7 +26,8 @@ namespace deren::engine::pass {
         if (this->cull_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const spirv = context.shader != nullptr ? context.shader(context.parent, hzb_cull_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const spirv =
+            context.shader != nullptr ? context.shader(context.parent, hzb_cull_shader_name) : std::span<std::uint8_t const>{};
         if (spirv.empty()) {
             deren::utility::log("hzb cull disabled: the parent has no {}", hzb_cull_shader_name);
             return;
@@ -44,7 +45,8 @@ namespace deren::engine::pass {
     rhi::error hzb_cull_pass::record_content(resolved_io const& io) noexcept {
         // THE SAME GUARD SHAPE THE OTHER COMPUTE PASSES USE. `item_count == 0` is NOT a failure: an empty frame has
         // no dispatch to record (§8.3), and the lane's witness line below is skipped for it.
-        if (!this->cull_pipeline.has_value() || io.list == nullptr || this->frame_extent.width == 0u || this->frame_extent.height == 0u) {
+        if (!this->cull_pipeline.has_value() || io.list == nullptr || this->frame_extent.width == 0u ||
+            this->frame_extent.height == 0u) {
             return rhi::error::invalid_argument;
         }
         if (this->frame_item_count == 0u) {
@@ -53,7 +55,9 @@ namespace deren::engine::pass {
         // ---- THE PUSH BLOCK: the values the HOST knows (spec §7.2's expected extent and the item count) ----
         // The framework appends the two heap index lanes (frame_slot, image_index) after these four words, which is
         // the whole of what the shader reads besides the heap (see HzbCullPush in the shader).
-        std::array<std::uint32_t, 4> const push_block{this->frame_item_count, this->frame_extent.width, this->frame_extent.height, (this->recovery_mode ? 1u : 0u) | (this->gpu_software ? 2u : 0u)};
+        std::array<std::uint32_t, 4> const push_block{this->frame_item_count, this->frame_extent.width,
+                                                      this->frame_extent.height,
+                                                      (this->recovery_mode ? 1u : 0u) | (this->gpu_software ? 2u : 0u)};
         if (!io.push_block(*io.list, std::as_bytes(std::span<std::uint32_t const>(push_block)))) {
             return rhi::error::invalid_argument;
         }
@@ -71,11 +75,10 @@ namespace deren::engine::pass {
         static bool recorded_logged = false;
         if (!recorded_logged) {
             recorded_logged = true;
-            deren::utility::log("hzb: cull pass recorded {} item(s) at {}x{} - one 64-thread group per item, testing against the "
-                                "HISTORY HZB (this frame slot's previous use, 2 frames old)",
-                                this->frame_item_count,
-                                this->frame_extent.width,
-                                this->frame_extent.height);
+            deren::utility::log(
+                "hzb: cull pass recorded {} item(s) at {}x{} - one 64-thread group per item, testing against the "
+                "HISTORY HZB (this frame slot's previous use, 2 frames old)",
+                this->frame_item_count, this->frame_extent.width, this->frame_extent.height);
         }
         return rhi::error::ok;
     }

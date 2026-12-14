@@ -79,7 +79,8 @@ namespace {
             return const_cast<pipeline*>(&state);
         }
         pass::pipeline_ref named_pipeline(std::string_view name) const noexcept override {
-            return composite && name == "post_hdr" ? pass::pipeline_ref{.contract = const_cast<pipeline*>(&state)} : pass::pipeline_ref{};
+            return composite && name == "post_hdr" ? pass::pipeline_ref{.contract = const_cast<pipeline*>(&state)}
+                                                   : pass::pipeline_ref{};
         }
     };
     std::shared_ptr<sub::built_geometry const> source() {
@@ -117,11 +118,17 @@ int exercise(bool adopted) {
         auto payload = deren::asset::subtilis::encode(input.data, {});
         CHECK(payload);
         if (payload) {
-            auto bytes = [](auto const& values) { return std::span<uint8_t const>(reinterpret_cast<uint8_t const*>(values.data()), values.size() * sizeof(values[0])); };
-            auto asset = sub::import_payload({bytes(*payload), 1, "shared-vertices", true, true, bytes(vertices), 80, static_cast<uint32_t>(vertices.size()), bytes(input.source.indices), 4, static_cast<uint32_t>(input.source.indices.size())});
+            auto bytes = [](auto const& values) {
+                return std::span<uint8_t const>(reinterpret_cast<uint8_t const*>(values.data()),
+                                                values.size() * sizeof(values[0]));
+            };
+            auto asset = sub::import_payload({bytes(*payload), 1, "shared-vertices", true, true, bytes(vertices), 80,
+                                              static_cast<uint32_t>(vertices.size()), bytes(input.source.indices), 4,
+                                              static_cast<uint32_t>(input.source.indices.size())});
             CHECK(asset);
             if (asset) {
-                auto built = sub::built_geometry::adopt_imported(std::make_shared<sub::imported_asset const>(std::move(*asset)));
+                auto built =
+                    sub::built_geometry::adopt_imported(std::make_shared<sub::imported_asset const>(std::move(*asset)));
                 CHECK(built);
                 if (built) {
                     cpu = std::make_shared<sub::built_geometry const>(std::move(*built));
@@ -160,7 +167,9 @@ int exercise(bool adopted) {
     } context{&scene_pass, &character};
     deren::engine::runtime::chain_wiring wiring{};
     wiring.parent = &context;
-    wiring.feature_active = [](void*, auto const& facts, std::string_view name) { return (name == "scene" && facts.gbuffer_pipeline) || (name == "character_forward" && facts.character_forward_pending); };
+    wiring.feature_active = [](void*, auto const& facts, std::string_view name) {
+        return (name == "scene" && facts.gbuffer_pipeline) || (name == "character_forward" && facts.character_forward_pending);
+    };
     wiring.prepare = [](void* parent, auto const& services, std::string_view name) {
         if (name == "scene") {
             static_cast<struct context*>(parent)->scene->set_frame(services.make_scene_frame(services.parent));
@@ -179,7 +188,8 @@ int exercise(bool adopted) {
     CHECK(runtime.make_pipeline("pbr", shader, shader, shader));
     CHECK(runtime.make_gbuffer_pipeline(shader, shader, shader));
     CHECK(runtime.visibility_available());
-    CHECK(runtime.make_character_forward_pipeline(deren::engine::runtime::character_forward_pipeline_name, shader, shader, shader));
+    CHECK(runtime.make_character_forward_pipeline(deren::engine::runtime::character_forward_pipeline_name, shader, shader,
+                                                  shader));
     deren::engine::primitive_create_info info;
     info.subtilis_geometry = cpu;
     auto* leaf = runtime.make_primitive("pbr", info);
@@ -214,7 +224,8 @@ int exercise(bool adopted) {
         }
         auto row = row_at(block, block.item_index);
         auto items = deren::vk_test::probe_heap_buffer(*core, layout::heap_slot_offset(layout::heap_slots::hzb_items));
-        auto item_offset = (size_t(block.frame_slot) * pass::hzb_cull_item_capacity + block.item_index) * sizeof(pass::hzb_item);
+        auto item_offset =
+            (size_t(block.frame_slot) * pass::hzb_cull_item_capacity + block.item_index) * sizeof(pass::hzb_item);
         if (adopted && row.meshlet_table == 2 && item_offset + sizeof(pass::hzb_item) <= items.size()) {
             pass::hzb_item item{};
             std::memcpy(&item, items.data() + item_offset, sizeof(item));
@@ -234,7 +245,8 @@ int exercise(bool adopted) {
     CHECK(leaf->draw_index_count == cpu->lod0_index_count()); // shadow/BLAS always see the prefix
     auto selected_bytes = [&](vis::push_block const& block) {
         auto bytes = deren::vk_test::probe_heap_buffer(*core, layout::heap_slot_offset(layout::heap_slots::meshlet_culled));
-        auto offset = (std::size_t(block.frame_slot) * deren::engine::meshlet_capacity + leaf->meshlet_base) * sizeof(deren::engine::meshlet);
+        auto offset = (std::size_t(block.frame_slot) * deren::engine::meshlet_capacity + leaf->meshlet_base) *
+                      sizeof(deren::engine::meshlet);
         auto size = std::size_t(block.geometry.index_count) * sizeof(deren::engine::meshlet);
         CHECK(offset + size <= bytes.size());
         return offset + size <= bytes.size() ? bytes.subspan(offset, size) : std::span<std::byte>{};
@@ -249,7 +261,8 @@ int exercise(bool adopted) {
     }
     CHECK(appended);
     auto material = deren::vk_test::probe_heap_buffer(*core, layout::heap_slot_offset(layout::heap_slots::materials));
-    auto* flags = material.data() + std::size_t(leaf->push.material_index.value) * sizeof(deren::engine::material_record) + offsetof(deren::engine::material_record, flags);
+    auto* flags = material.data() + std::size_t(leaf->push.material_index.value) * sizeof(deren::engine::material_record) +
+                  offsetof(deren::engine::material_record, flags);
     unsigned mask = 16;
     std::memcpy(flags, &mask, sizeof(mask));
     auto masked = record();
@@ -378,7 +391,8 @@ int exercise(bool adopted) {
         }
         std::array<std::array<float, 20>, 3> vertices{};
         vertices[1][0] = vertices[2][1] = 1;
-        deren::utility::vessel::vector<uint32_t> indices(size_t(deren::engine::meshlet_capacity - used - 1) * deren::engine::meshlet_max_indices);
+        deren::utility::vessel::vector<uint32_t> indices(size_t(deren::engine::meshlet_capacity - used - 1) *
+                                                         deren::engine::meshlet_max_indices);
         for (size_t i = 0; i < indices.size(); ++i) {
             indices[i] = static_cast<uint32_t>(i % 3);
         }
@@ -398,7 +412,8 @@ int exercise(bool adopted) {
         CHECK(overflow && overflow->meshlet_count == 0 && overflow->meshlets.empty());
         CHECK(overflow && overflow->draw_index_count == 258 && overflow->index_buffer->size() == 258 * 4);
         CHECK(!runtime.make_shadow_frame().allow_meshlets);
-        auto visibility_table = deren::vk_test::probe_heap_buffer(*core, layout::heap_slot_offset(layout::heap_slots::visibility_items));
+        auto visibility_table =
+            deren::vk_test::probe_heap_buffer(*core, layout::heap_slot_offset(layout::heap_slots::visibility_items));
         std::fill(visibility_table.begin(), visibility_table.end(), std::byte{0xA5});
         CHECK(runtime.pace_and_acquire() == deren::engine::frame_status::proceed);
         CHECK(runtime.begin_recording() == deren::engine::frame_status::proceed);
@@ -413,10 +428,13 @@ int exercise(bool adopted) {
         static deren::engine::mesh_geometry_lanes fallback_lanes{};
         fallback_lanes = {};
         if (!fallback_frame.segments.empty()) {
-            auto env = runtime.make_scene_environment(&runtime, deren::engine::recording_target{fallback_frame.segments.front().buffer}, true);
+            auto env = runtime.make_scene_environment(
+                &runtime, deren::engine::recording_target{fallback_frame.segments.front().buffer}, true);
             env.push_at = [](void*, deren::engine::recording_target const&, uint32_t offset, std::span<std::byte const> bytes) {
-                if (offset == deren::engine::mesh_geometry_push_offset_scene && bytes.size() == deren::engine::mesh_stage_block_size - offset) {
-                    std::memcpy(&fallback_lanes, bytes.data() + deren::engine::mesh_geometry_lanes_offset - offset, sizeof(fallback_lanes));
+                if (offset == deren::engine::mesh_geometry_push_offset_scene &&
+                    bytes.size() == deren::engine::mesh_stage_block_size - offset) {
+                    std::memcpy(&fallback_lanes, bytes.data() + deren::engine::mesh_geometry_lanes_offset - offset,
+                                sizeof(fallback_lanes));
                 }
                 return true;
             };

@@ -98,7 +98,8 @@ namespace deren::engine {
         // generate_environment_cubemap_from_equirect() documents, plus bilinear interpolation in texel
         // space. Row 0 of the buffer is the image's TOP row (the decoder's order) and v = 0 (the zenith)
         // lands there; u wraps around the seam, v clamps at the poles.
-        glm::vec3 sample_equirect(std::span<float const> const pixels, std::int32_t const width, std::int32_t const height, glm::vec3 const& dir) {
+        glm::vec3 sample_equirect(std::span<float const> const pixels, std::int32_t const width, std::int32_t const height,
+                                  glm::vec3 const& dir) {
             float const u = 0.5f + std::atan2(dir.x, dir.z) / (2.0f * k_pi);
             float const v = std::acos(std::clamp(dir.y, -1.0f, 1.0f)) / k_pi;
             // texel-centre convention: texel i covers [i, i+1) and is sampled at i + 0.5
@@ -117,7 +118,8 @@ namespace deren::engine {
             std::int32_t const x0 = wrap(static_cast<std::int32_t>(x0f));
             std::int32_t const x1 = wrap(static_cast<std::int32_t>(x0f) + 1);
             auto const texel = [&](std::int32_t const x, std::int32_t const y) {
-                std::size_t const offset = (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4;
+                std::size_t const offset =
+                    (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4;
                 return glm::vec3(pixels[offset], pixels[offset + 1], pixels[offset + 2]);
             };
             glm::vec3 const top = glm::mix(texel(x0, y0), texel(x1, y0), tx);
@@ -168,7 +170,8 @@ namespace deren::engine {
         }
     } // namespace
 
-    deren::utility::vessel::vector<float> generate_environment_cubemap(std::int32_t const size, deren::utility::vessel::array<float, 3> const sun_direction) {
+    deren::utility::vessel::vector<float>
+    generate_environment_cubemap(std::int32_t const size, deren::utility::vessel::array<float, 3> const sun_direction) {
         deren::utility::vessel::vector<float> data(static_cast<std::size_t>(6) * size * size * 4);
         for (std::int32_t face = 0; face < 6; ++face) {
             for (std::int32_t y = 0; y < size; ++y) {
@@ -176,7 +179,8 @@ namespace deren::engine {
                     float const u = (static_cast<float>(x) + 0.5f) / static_cast<float>(size) * 2.0f - 1.0f;
                     float const v = (static_cast<float>(y) + 0.5f) / static_cast<float>(size) * 2.0f - 1.0f;
                     glm::vec3 const color = environment_color(cube_face_direction(face, u, v), sun_direction);
-                    std::size_t const offset = (static_cast<std::size_t>(face) * size * size + static_cast<std::size_t>(y) * size + x) * 4;
+                    std::size_t const offset =
+                        (static_cast<std::size_t>(face) * size * size + static_cast<std::size_t>(y) * size + x) * 4;
                     data[offset + 0] = color.r;
                     data[offset + 1] = color.g;
                     data[offset + 2] = color.b;
@@ -187,12 +191,16 @@ namespace deren::engine {
         return data;
     }
 
-    deren::utility::vessel::vector<float> generate_environment_cubemap_from_equirect(std::span<float const> const equirect, std::int32_t const width, std::int32_t const height, std::int32_t const size, float const intensity) {
+    deren::utility::vessel::vector<float>
+    generate_environment_cubemap_from_equirect(std::span<float const> const equirect, std::int32_t const width,
+                                               std::int32_t const height, std::int32_t const size, float const intensity) {
         // The source is required, and a degenerate one would otherwise be read out of bounds: the one
         // caller panics before getting here, so this is the belt to that pair of braces rather than a
         // silent fallback to a sky nobody asked for.
-        if (width <= 0 || height <= 0 || equirect.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4 || size <= 0) {
-            return deren::utility::vessel::vector<float>(static_cast<std::size_t>(std::max(size, 0)) * std::max(size, 0) * 6 * 4, 0.0f);
+        if (width <= 0 || height <= 0 ||
+            equirect.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4 || size <= 0) {
+            return deren::utility::vessel::vector<float>(
+                static_cast<std::size_t>(std::max(size, 0)) * std::max(size, 0) * 6 * 4, 0.0f);
         }
         deren::utility::vessel::vector<float> data(static_cast<std::size_t>(6) * size * size * 4);
         for (std::int32_t face = 0; face < 6; ++face) {
@@ -200,8 +208,10 @@ namespace deren::engine {
                 for (std::int32_t x = 0; x < size; ++x) {
                     float const u = (static_cast<float>(x) + 0.5f) / static_cast<float>(size) * 2.0f - 1.0f;
                     float const v = (static_cast<float>(y) + 0.5f) / static_cast<float>(size) * 2.0f - 1.0f;
-                    glm::vec3 const color = sample_equirect(equirect, width, height, cube_face_direction(face, u, v)) * intensity;
-                    std::size_t const offset = (static_cast<std::size_t>(face) * size * size + static_cast<std::size_t>(y) * size + x) * 4;
+                    glm::vec3 const color =
+                        sample_equirect(equirect, width, height, cube_face_direction(face, u, v)) * intensity;
+                    std::size_t const offset =
+                        (static_cast<std::size_t>(face) * size * size + static_cast<std::size_t>(y) * size + x) * 4;
                     data[offset + 0] = color.r;
                     data[offset + 1] = color.g;
                     data[offset + 2] = color.b;
@@ -226,7 +236,8 @@ namespace deren::engine {
     // One box-filtered source mip chain: level k is 2^k times smaller than the environment. The
     // prefilter reads a level per sample instead of always reading level 0, which is what keeps
     // the coarse levels smooth (see prefilter_environment).
-    static deren::utility::vessel::vector<deren::utility::vessel::vector<float>> build_environment_pyramid(std::span<float const> const env, std::int32_t const env_size, std::int32_t const levels) {
+    static deren::utility::vessel::vector<deren::utility::vessel::vector<float>>
+    build_environment_pyramid(std::span<float const> const env, std::int32_t const env_size, std::int32_t const levels) {
         deren::utility::vessel::vector<deren::utility::vessel::vector<float>> pyramid;
         pyramid.reserve(static_cast<std::size_t>(levels));
         pyramid.emplace_back(env.begin(), env.end());
@@ -243,11 +254,15 @@ namespace deren::engine {
                             for (std::int32_t dx = 0; dx < 2; ++dx) {
                                 std::int32_t const sx = std::min(x * 2 + dx, source_size - 1);
                                 std::int32_t const sy = std::min(y * 2 + dy, source_size - 1);
-                                std::size_t const at = (static_cast<std::size_t>(face) * source_size * source_size + static_cast<std::size_t>(sy) * source_size + sx) * 4;
+                                std::size_t const at = (static_cast<std::size_t>(face) * source_size * source_size +
+                                                        static_cast<std::size_t>(sy) * source_size + sx) *
+                                                       4;
                                 sum += glm::vec4(source[at], source[at + 1], source[at + 2], source[at + 3]);
                             }
                         }
-                        std::size_t const at = (static_cast<std::size_t>(face) * target_size * target_size + static_cast<std::size_t>(y) * target_size + x) * 4;
+                        std::size_t const at = (static_cast<std::size_t>(face) * target_size * target_size +
+                                                static_cast<std::size_t>(y) * target_size + x) *
+                                               4;
                         target[at + 0] = sum.x * 0.25f;
                         target[at + 1] = sum.y * 0.25f;
                         target[at + 2] = sum.z * 0.25f;
@@ -286,7 +301,9 @@ namespace deren::engine {
     }
 
     // Trilinear fetch across the pyramid: one bilinear fetch per level, blended by the fraction.
-    static glm::vec3 sample_environment_trilinear(deren::utility::vessel::vector<deren::utility::vessel::vector<float>> const& pyramid, std::int32_t const env_size, glm::vec3 const& dir, float const lod) {
+    static glm::vec3
+    sample_environment_trilinear(deren::utility::vessel::vector<deren::utility::vessel::vector<float>> const& pyramid,
+                                 std::int32_t const env_size, glm::vec3 const& dir, float const lod) {
         float const clamped = std::clamp(lod, 0.0f, static_cast<float>(pyramid.size() - 1));
         std::int32_t const low = static_cast<std::int32_t>(clamped);
         std::int32_t const high = std::min(low + 1, static_cast<std::int32_t>(pyramid.size()) - 1);
@@ -296,7 +313,8 @@ namespace deren::engine {
         return glm::mix(a, b, blend);
     }
 
-    deren::utility::vessel::vector<float> prefilter_environment(std::span<float const> const env, std::int32_t const env_size, std::int32_t const mip_count) {
+    deren::utility::vessel::vector<float> prefilter_environment(std::span<float const> const env, std::int32_t const env_size,
+                                                                std::int32_t const mip_count) {
         // Why the samples read a source mip instead of level 0: this environment carries a hard
         // sun disc, and a narrow GGX lobe either lands on it or misses it. With 64 taps of level 0
         // a coarse level ended up with isolated texels several times brighter than the rest of the
@@ -309,7 +327,8 @@ namespace deren::engine {
         // variance, not energy. It is also FASTER than the 64-tap-of-level-0 version (535 ms
         // against 964 ms for 256^2 x 5 levels here): level 0 needs no samples at all, its texels
         // ARE the mirror reflection, and the coarse levels take half the taps of the level before.
-        deren::utility::vessel::vector<deren::utility::vessel::vector<float>> const pyramid = build_environment_pyramid(env, env_size, mip_count);
+        deren::utility::vessel::vector<deren::utility::vessel::vector<float>> const pyramid =
+            build_environment_pyramid(env, env_size, mip_count);
         float const texel_solid_angle = 4.0f * k_pi / (6.0f * static_cast<float>(env_size) * static_cast<float>(env_size));
         deren::utility::vessel::vector<float> result;
         for (std::int32_t mip = 0; mip < mip_count; ++mip) {
@@ -356,7 +375,9 @@ namespace deren::engine {
                             }
                             color = total_weight > 0.0f ? sum / total_weight : glm::vec3(0.0f);
                         }
-                        std::size_t const offset = (static_cast<std::size_t>(face) * mip_size * mip_size + static_cast<std::size_t>(y) * mip_size + x) * 4;
+                        std::size_t const offset = (static_cast<std::size_t>(face) * mip_size * mip_size +
+                                                    static_cast<std::size_t>(y) * mip_size + x) *
+                                                   4;
                         mip_data[offset + 0] = color.r;
                         mip_data[offset + 1] = color.g;
                         mip_data[offset + 2] = color.b;
@@ -369,7 +390,8 @@ namespace deren::engine {
         return result;
     }
 
-    deren::utility::vessel::vector<float> generate_irradiance_map(std::span<float const> const env, std::int32_t const env_size, std::int32_t const irr_size) {
+    deren::utility::vessel::vector<float> generate_irradiance_map(std::span<float const> const env, std::int32_t const env_size,
+                                                                  std::int32_t const irr_size) {
         deren::utility::vessel::vector<float> result(static_cast<std::size_t>(6) * irr_size * irr_size * 4, 0.0f);
         // Loop-invariant constant: deliberately at function scope (not inside the loops)
         constexpr std::uint32_t sample_count = 512; // NOLINT (some toolchains flag the constant when scoped to the inner loop)
@@ -385,7 +407,8 @@ namespace deren::engine {
         // pyramid level whose texel footprint matches the solid angle it stands for (Karis, the same rule
         // the specular prefilter uses): a VARIANCE fix, not an energy one - the level means and the thigh's
         // mean luma stay where they were.
-        deren::utility::vessel::vector<deren::utility::vessel::vector<float>> const pyramid = build_environment_pyramid(env, env_size, environment_pyramid_levels(env_size));
+        deren::utility::vessel::vector<deren::utility::vessel::vector<float>> const pyramid =
+            build_environment_pyramid(env, env_size, environment_pyramid_levels(env_size));
         float const texel_solid_angle = 4.0f * k_pi / (6.0f * static_cast<float>(env_size) * static_cast<float>(env_size));
         for (std::int32_t face = 0; face < 6; ++face) {
             for (std::int32_t y = 0; y < irr_size; ++y) {
@@ -414,7 +437,8 @@ namespace deren::engine {
                         total_weight += cos_theta;
                     }
                     glm::vec3 const color = total_weight > 0.0f ? sum / total_weight : glm::vec3(0.0f);
-                    std::size_t const offset = (static_cast<std::size_t>(face) * irr_size * irr_size + static_cast<std::size_t>(y) * irr_size + x) * 4;
+                    std::size_t const offset =
+                        (static_cast<std::size_t>(face) * irr_size * irr_size + static_cast<std::size_t>(y) * irr_size + x) * 4;
                     result[offset + 0] = color.r;
                     result[offset + 1] = color.g;
                     result[offset + 2] = color.b;
@@ -465,24 +489,33 @@ namespace deren::engine {
     // ---- async wrappers (see math.cppm): delegate to the synchronous functions on a
     //      std::async thread; the caller consumes the future when the result is needed ----
 
-    std::future<deren::utility::vessel::vector<float>> generate_environment_cubemap_async(std::int32_t const size, deren::utility::vessel::array<float, 3> const sun_direction) {
+    std::future<deren::utility::vessel::vector<float>>
+    generate_environment_cubemap_async(std::int32_t const size, deren::utility::vessel::array<float, 3> const sun_direction) {
         // The direction is captured BY VALUE: the caller's vector may be gone by the time the async thread runs.
-        return std::async(std::launch::async, [size, sun_direction] { return generate_environment_cubemap(size, sun_direction); });
+        return std::async(std::launch::async,
+                          [size, sun_direction] { return generate_environment_cubemap(size, sun_direction); });
     }
 
-    std::future<deren::utility::vessel::vector<float>> generate_environment_cubemap_from_equirect_async(deren::utility::vessel::vector<float> equirect, std::int32_t const width, std::int32_t const height, std::int32_t const size, float const intensity) {
+    std::future<deren::utility::vessel::vector<float>>
+    generate_environment_cubemap_from_equirect_async(deren::utility::vessel::vector<float> equirect, std::int32_t const width,
+                                                     std::int32_t const height, std::int32_t const size,
+                                                     float const intensity) {
         // The pixels are MOVED in, not viewed: see the declaration's note.
         return std::async(std::launch::async, [equirect = std::move(equirect), width, height, size, intensity] {
             return generate_environment_cubemap_from_equirect(equirect, width, height, size, intensity);
         });
     }
 
-    std::future<deren::utility::vessel::vector<float>> prefilter_environment_async(std::span<float const> const env, std::int32_t const env_size, std::int32_t const mip_count) {
-        return std::async(std::launch::async, [env, env_size, mip_count] { return prefilter_environment(env, env_size, mip_count); });
+    std::future<deren::utility::vessel::vector<float>>
+    prefilter_environment_async(std::span<float const> const env, std::int32_t const env_size, std::int32_t const mip_count) {
+        return std::async(std::launch::async,
+                          [env, env_size, mip_count] { return prefilter_environment(env, env_size, mip_count); });
     }
 
-    std::future<deren::utility::vessel::vector<float>> generate_irradiance_map_async(std::span<float const> const env, std::int32_t const env_size, std::int32_t const irr_size) {
-        return std::async(std::launch::async, [env, env_size, irr_size] { return generate_irradiance_map(env, env_size, irr_size); });
+    std::future<deren::utility::vessel::vector<float>>
+    generate_irradiance_map_async(std::span<float const> const env, std::int32_t const env_size, std::int32_t const irr_size) {
+        return std::async(std::launch::async,
+                          [env, env_size, irr_size] { return generate_irradiance_map(env, env_size, irr_size); });
     }
 
     std::future<deren::utility::vessel::vector<float>> generate_brdf_lut_async(std::int32_t const size) {

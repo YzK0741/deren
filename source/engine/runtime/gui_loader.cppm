@@ -37,15 +37,17 @@ namespace deren::engine {
     /// has to stay valid for the process's life, which is why the loader object is detached below.
     export [[nodiscard]] std::shared_ptr<deren::gui::overlay> load_gui(deren::gui::create_info const& info) {
         if (info.api == deren::gui::api_type::none) {
-            deren::utility::error("gui_loader: the caller asked for no graphics API (gui::api_type::none) - there is no plugin to load");
+            deren::utility::error(
+                "gui_loader: the caller asked for no graphics API (gui::api_type::none) - there is no plugin to load");
             return {};
         }
-        std::filesystem::path const name = deren::utility::vessel::string{deren::gui::gui_dll_prefix} + deren::utility::vessel::string{deren::gui::api_suffix(info.api)} + ".dll";
+        std::filesystem::path const name = deren::utility::vessel::string{deren::gui::gui_dll_prefix} +
+                                           deren::utility::vessel::string{deren::gui::api_suffix(info.api)} + ".dll";
         std::filesystem::path const dll = deren::utility::executable_directory() / name;
         auto loaded = deren::utility::dynamic_link::load(dll.string());
         if (!loaded.has_value()) {
-            deren::utility::error("gui_loader: the {} plugin could not be loaded from {} - {} (code {})", name.string(), dll.string(),
-                                  loaded.error().message, loaded.error().code);
+            deren::utility::error("gui_loader: the {} plugin could not be loaded from {} - {} (code {})", name.string(),
+                                  dll.string(), loaded.error().message, loaded.error().code);
             return {};
         }
         auto const symbol = loaded->symbol(gui_entry_symbol);

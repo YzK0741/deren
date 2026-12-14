@@ -20,7 +20,8 @@ export namespace deren::engine::texture_residency {
             enabled = next;
         }
     };
-    inline bool pin_material_texture(std::size_t slot, bool mask, bool blend, std::uint32_t toon, std::uint32_t overlay) noexcept {
+    inline bool pin_material_texture(std::size_t slot, bool mask, bool blend, std::uint32_t toon,
+                                     std::uint32_t overlay) noexcept {
         return toon != 0 || overlay != 0 || blend || slot >= 5 || (slot == 0 && mask);
     }
     struct feedback {
@@ -44,11 +45,12 @@ export namespace deren::engine::texture_residency {
         return true;
     }
     using material_textures = utility::vessel::vector<utility::vessel::vector<std::uint32_t>>;
-    enum class error { invalid_feedback,
-                       invalid_texture,
+    enum class error {
+        invalid_feedback,
+        invalid_texture,
     };
-    inline std::expected<utility::vessel::vector<std::uint8_t>, error> demand(
-        feedback const& visible, material_textures const& edges, std::span<std::uint8_t const> pinned) {
+    inline std::expected<utility::vessel::vector<std::uint8_t>, error>
+    demand(feedback const& visible, material_textures const& edges, std::span<std::uint8_t const> pinned) {
         if (visible.invalid) {
             return std::unexpected(error::invalid_feedback);
         }

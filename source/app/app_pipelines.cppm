@@ -25,12 +25,9 @@ export namespace deren::app {
      * @param meshlet_file the meshlet entry beside @p mesh_file; an empty name creates the
      *        fragment + mesh form only
      */
-    void load_and_create_pipeline(deren::engine::runtime& runtime,
-                                  std::filesystem::path const& shaders_dir,
-                                  std::string_view const pipeline_name,
-                                  std::string_view const fragment_file,
-                                  std::string_view const mesh_file,
-                                  std::string_view const meshlet_file = {});
+    void load_and_create_pipeline(deren::engine::runtime& runtime, std::filesystem::path const& shaders_dir,
+                                  std::string_view const pipeline_name, std::string_view const fragment_file,
+                                  std::string_view const mesh_file, std::string_view const meshlet_file = {});
 
     /**
      * @ingroup app_pipelines

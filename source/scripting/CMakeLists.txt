@@ -59,25 +59,25 @@ endif()
 list(GET host_packs 0 host_pack)
 set(host_native "${host_pack}/runtimes/${host_rid}/native")
 
-set(bridge_project "${CMAKE_CURRENT_SOURCE_DIR}/managed/Deren.Managed.csproj")
-file(GLOB_RECURSE bridge_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/managed/*.cs")
-list(FILTER bridge_sources EXCLUDE REGEX "[/\\\\](obj|bin)[/\\\\]")
-set(bridge_output "${CMAKE_CURRENT_BINARY_DIR}/bridge")
-set(bridge_files
-    "${bridge_output}/Deren.Managed.dll"
-    "${bridge_output}/Deren.Managed.deps.json"
-    "${bridge_output}/Deren.Managed.runtimeconfig.json"
-    "${bridge_output}/${host_nethost}")
-add_custom_command(OUTPUT ${bridge_files}
-    COMMAND "${DOTNET_EXECUTABLE}" build "${bridge_project}"
+set(base_project "${CMAKE_CURRENT_SOURCE_DIR}/runtime/scripts_base.csproj")
+file(GLOB_RECURSE base_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/managed/*.cs" "${CMAKE_CURRENT_SOURCE_DIR}/runtime/*.cs")
+list(FILTER base_sources EXCLUDE REGEX "[/\\\\](obj|bin)[/\\\\]")
+set(base_output "${CMAKE_BINARY_DIR}/source/runtime")
+set(base_files
+    "${base_output}/scripts_base.dll"
+    "${base_output}/scripts_base.deps.json"
+    "${base_output}/scripts_base.runtimeconfig.json"
+    "${base_output}/${host_nethost}")
+add_custom_command(OUTPUT ${base_files}
+    COMMAND "${DOTNET_EXECUTABLE}" build "${base_project}"
         --configuration Release --artifacts-path "${CMAKE_CURRENT_BINARY_DIR}/dotnet"
-        --output "${bridge_output}"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${host_native}/${host_nethost}" "${bridge_output}/${host_nethost}"
-    DEPENDS "${bridge_project}" ${bridge_sources}
+        --output "${base_output}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${host_native}/${host_nethost}" "${base_output}/${host_nethost}"
+    DEPENDS "${base_project}" ${base_sources}
         "${CMAKE_CURRENT_SOURCE_DIR}/../../.editorconfig" "${host_native}/${host_nethost}"
     VERBATIM)
-add_custom_target(deren_managed_bridge ALL DEPENDS ${bridge_files})
-set_property(TARGET deren_managed_bridge PROPERTY DEREN_MANAGED_RUNTIME_DIR "${bridge_output}")
+add_custom_target(deren_scripts_base ALL DEPENDS ${base_files})
+set_property(TARGET deren_scripts_base PROPERTY DEREN_MANAGED_RUNTIME_FILES "${base_files}")
 
 add_library(deren_managed_host STATIC managed_host.cpp)
 target_sources(deren_managed_host PUBLIC FILE_SET CXX_MODULES FILES managed_host.cppm)
@@ -87,40 +87,6 @@ target_link_libraries(deren_managed_host PUBLIC vstd_lib static_utility deren_sc
 target_include_directories(deren_managed_host SYSTEM PRIVATE "${host_native}")
 
 # ================================================================================================
-# THE EDITOR IS A MANAGED PROJECT, like the demo game: it compiles to Game.dll and is launched with
-# `deren run build/source/editor`. Its project manifest points back at the authored TOML in
-# source/editor, so the build tree holds no copy of it. Unlike the demo it is not a test fixture -
-# it ships with every build - so this block sits before the VR_BUILD_TESTS early return.
-# ================================================================================================
-set(editor_source_dir "${CMAKE_CURRENT_SOURCE_DIR}/../editor")
-set(editor_project "${editor_source_dir}/Editor.csproj")
-set(editor_output "${CMAKE_BINARY_DIR}/source/editor")
-set(editor_assembly "${editor_output}/Game.dll")
-file(GLOB_RECURSE editor_sources CONFIGURE_DEPENDS "${editor_source_dir}/*.cs")
-list(FILTER editor_sources EXCLUDE REGEX "[/\\\\](obj|bin)[/\\\\]")
-set(DEREN_EDITOR_SCENE "${editor_source_dir}/main.toml")
-set(DEREN_EDITOR_ASSEMBLY "${editor_assembly}")
-configure_file("${editor_source_dir}/deren.toml.in" "${editor_output}/deren.toml" @ONLY)
-add_custom_command(OUTPUT "${editor_assembly}"
-    COMMAND "${DOTNET_EXECUTABLE}" build "${editor_project}"
-        --configuration Release --artifacts-path "${CMAKE_CURRENT_BINARY_DIR}/dotnet-editor"
-        --output "${editor_output}"
-    DEPENDS "${editor_project}" ${editor_sources} ${bridge_files}
-    VERBATIM)
-add_custom_target(deren_managed_editor ALL DEPENDS "${editor_assembly}")
-add_dependencies(deren_managed_editor deren_managed_bridge)
-# The RmlUi document and its font are packaged beside Game.dll; the scene TOMLs stay in source.
-add_custom_target(deren_editor_assets ALL
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "${editor_output}/ui"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        "${editor_source_dir}/ui/editor.rml" "${editor_output}/ui/editor.rml"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        "${CMAKE_CURRENT_SOURCE_DIR}/../ui/demo/LatoLatin-Regular.ttf" "${editor_output}/ui/LatoLatin-Regular.ttf"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        "${CMAKE_CURRENT_SOURCE_DIR}/../ui/demo/FONT-LICENSE.txt" "${editor_output}/ui/FONT-LICENSE.txt"
-    VERBATIM)
-add_dependencies(deren_managed_editor deren_editor_assets)
-
 if(NOT VR_BUILD_TESTS)
     return()
 endif()
@@ -143,7 +109,7 @@ add_custom_command(OUTPUT "${game_assembly}"
     COMMAND "${DOTNET_EXECUTABLE}" build "${game_project}"
         --configuration Release --artifacts-path "${CMAKE_CURRENT_BINARY_DIR}/dotnet"
         --output "${game_output}"
-    DEPENDS "${game_project}" ${game_sources} ${bridge_files}
+    DEPENDS "${game_project}" ${game_sources} ${base_files}
     VERBATIM)
 # Package the managed UI assets beside Game.dll; authored scene TOMLs stay in the source tree.
 add_custom_target(deren_managed_ui_assets
@@ -157,17 +123,29 @@ add_custom_target(deren_managed_ui_assets
     VERBATIM)
 add_custom_target(deren_managed_test_game DEPENDS "${game_assembly}")
 add_dependencies(deren_managed_test_game deren_managed_ui_assets)
-add_dependencies(deren_managed_test_game deren_managed_bridge)
+add_dependencies(deren_managed_test_game deren_scripts_base)
 
 enable_testing()
+set(math_project_dir "${CMAKE_CURRENT_SOURCE_DIR}/../tests/managed_math")
+set(math_output "${CMAKE_CURRENT_BINARY_DIR}/managed_math")
+add_custom_command(OUTPUT "${math_output}/managed_math.dll"
+    COMMAND "${DOTNET_EXECUTABLE}" build "${math_project_dir}/managed_math.csproj"
+        --configuration Release --artifacts-path "${CMAKE_CURRENT_BINARY_DIR}/dotnet"
+        --output "${math_output}" "-p:ScriptsBase=${base_output}/scripts_base.dll"
+    DEPENDS "${math_project_dir}/managed_math.csproj" "${math_project_dir}/Program.cs" ${base_files}
+    VERBATIM)
+add_custom_target(deren_managed_math_tests DEPENDS "${math_output}/managed_math.dll")
+add_dependencies(deren_managed_math_tests deren_scripts_base)
+add_test(NAME managed_math COMMAND "${DOTNET_EXECUTABLE}" "${math_output}/managed_math.dll")
+
 add_executable(test_managed_host ../tests/test_managed_host.cpp)
 target_link_libraries(test_managed_host PRIVATE deren_managed_host deren_scripting_audio rmlui_support deren_engine)
 target_compile_definitions(test_managed_host PRIVATE VR_AUDIO_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/audio"
     VR_RMLUI_DEMO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../ui/demo")
-add_dependencies(test_managed_host deren_managed_test_game)
+add_dependencies(test_managed_host deren_managed_test_game deren_managed_math_tests)
 set(managed_host_tests "")
 foreach(scenario IN ITEMS round_trip missing_assembly missing_game_assembly missing_runtime abi_mismatch abi_layout_mismatch scene_module_unavailable scene_module_invalid scene_lifecycle scene_input frame_events toon_rig node_name scene_aspect collision_module audio_lifecycle audio_module_unavailable audio_module_invalid audio_module_incomplete rml_lifecycle rml_module_unavailable rml_module_invalid rml_module_incomplete rml_layout rml_module_optional_absent)
-    add_test(NAME managed_host_${scenario} COMMAND test_managed_host "${bridge_output}" "${scenario}" "${game_assembly}")
+    add_test(NAME managed_host_${scenario} COMMAND test_managed_host "${base_output}" "${scenario}" "${game_assembly}")
     list(APPEND managed_host_tests managed_host_${scenario})
 endforeach()
 

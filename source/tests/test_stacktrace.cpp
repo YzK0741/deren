@@ -363,8 +363,8 @@ int main(int argc, char** argv) {
     {
         auto const exe_directory = std::filesystem::path(argv[0]).parent_path();
         auto const module_dir = exe_directory.empty() ? std::string{"."} : exe_directory.string();
-        vessel::string const inner = vessel::format("\"{}\" \"{}\" \"crash.log.report\" --module-dir \"{}\"",
-                                                    STACKTRACE_PYTHON, STACKTRACE_DECODER, module_dir);
+        vessel::string const inner = vessel::format("\"{}\" \"{}\" \"crash.log.report\" --module-dir \"{}\"", STACKTRACE_PYTHON,
+                                                    STACKTRACE_DECODER, module_dir);
         // cmd.exe strips the FIRST and LAST quote of a `cmd /c <command>` that begins with a quote,
         // and this command both begins and ends with one - so it needs a second pair around the
         // whole thing (measured: without it the child dies with "the filename ... is incorrect").

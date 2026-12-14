@@ -99,7 +99,8 @@ namespace {
 
     // fastgltf does not define bitwise operators for Options, combine flags via the underlying type.
     constexpr fastgltf::Options parser_load_options() {
-        constexpr auto flags = static_cast<std::uint64_t>(fastgltf::Options::LoadExternalBuffers) | static_cast<std::uint64_t>(fastgltf::Options::LoadExternalImages);
+        constexpr auto flags = static_cast<std::uint64_t>(fastgltf::Options::LoadExternalBuffers) |
+                               static_cast<std::uint64_t>(fastgltf::Options::LoadExternalImages);
         return static_cast<fastgltf::Options>(flags);
     }
 
@@ -330,7 +331,8 @@ namespace {
     }
 
     // TRUE WHEN [offset, offset + length) FITS INSIDE `size`, decided by subtraction: `offset + length <= size`
-    // overflows for a hostile pair such as {std::numeric_limits<std::size_t>::max(), 2} and the wrapped sum would then pass as "small".
+    // overflows for a hostile pair such as {std::numeric_limits<std::size_t>::max(), 2} and the wrapped sum would then pass as
+    // "small".
     bool range_within(std::size_t const offset, std::size_t const length, std::size_t const size) noexcept {
         return offset <= size && length <= size - offset;
     }
@@ -433,13 +435,16 @@ namespace {
             sparse.indexComponentType != fastgltf::ComponentType::UnsignedInt) {
             return false;
         }
-        std::size_t const index_stride = fastgltf::getElementByteSize(fastgltf::AccessorType::Scalar, sparse.indexComponentType);
+        std::size_t const index_stride =
+            fastgltf::getElementByteSize(fastgltf::AccessorType::Scalar, sparse.indexComponentType);
         std::size_t const value_stride = fastgltf::getElementByteSize(accessor.type, accessor.componentType);
         if (index_stride == 0 || value_stride == 0) {
             return false;
         }
-        return element_range_within_view(asset.bufferViews[sparse.indicesBufferView], sparse.indicesByteOffset, index_stride, sparse.count) &&
-               element_range_within_view(asset.bufferViews[sparse.valuesBufferView], sparse.valuesByteOffset, value_stride, sparse.count);
+        return element_range_within_view(asset.bufferViews[sparse.indicesBufferView], sparse.indicesByteOffset, index_stride,
+                                         sparse.count) &&
+               element_range_within_view(asset.bufferViews[sparse.valuesBufferView], sparse.valuesByteOffset, value_stride,
+                                         sparse.count);
     }
 
     // fastgltf::validate() checks indices and cross-references but NOT ANY OF THE RANGES BELOW: it never
@@ -510,15 +515,14 @@ namespace {
         std::int32_t width = 0;
         std::int32_t height = 0;
         std::int32_t channels = 0;
-        std::uint8_t* pixels = stbi_load_from_memory(
-            reinterpret_cast<std::uint8_t const*>(bytes.data()),
-            static_cast<std::int32_t>(bytes.size()),
-            &width, &height, &channels, 0);
+        std::uint8_t* pixels = stbi_load_from_memory(reinterpret_cast<std::uint8_t const*>(bytes.data()),
+                                                     static_cast<std::int32_t>(bytes.size()), &width, &height, &channels, 0);
         if (pixels == nullptr) {
             return out;
         }
 
-        out.data.assign(pixels, pixels + static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * static_cast<std::size_t>(channels));
+        out.data.assign(pixels, pixels + static_cast<std::size_t>(width) * static_cast<std::size_t>(height) *
+                                             static_cast<std::size_t>(channels));
         out.width = static_cast<std::uint32_t>(width);
         out.height = static_cast<std::uint32_t>(height);
         out.component = static_cast<std::uint8_t>(channels);
@@ -526,7 +530,8 @@ namespace {
         return out;
     }
 
-    deren::utility::vessel::map<deren::utility::vessel::string, std::uint16_t> get_texture_indices(fastgltf::Material const& material) {
+    deren::utility::vessel::map<deren::utility::vessel::string, std::uint16_t>
+    get_texture_indices(fastgltf::Material const& material) {
         // THE uint16_t CASTS BELOW ARE LOSSLESS FOR EVERY ASSET THAT LOADS: load_model() rejects a texture array
         // larger than 65536 before any material is built, because material::texture_indices exposes uint16_t
         // (a breaking change to widen) and a truncated index would alias the wrong image.
@@ -535,7 +540,8 @@ namespace {
             texture_indices["albedo"] = static_cast<std::uint16_t>(material.pbrData.baseColorTexture->textureIndex);
         }
         if (material.pbrData.metallicRoughnessTexture) {
-            texture_indices["metallic_roughness"] = static_cast<std::uint16_t>(material.pbrData.metallicRoughnessTexture->textureIndex);
+            texture_indices["metallic_roughness"] =
+                static_cast<std::uint16_t>(material.pbrData.metallicRoughnessTexture->textureIndex);
         }
         if (material.occlusionTexture) {
             texture_indices["occlusion"] = static_cast<std::uint16_t>(material.occlusionTexture->textureIndex);
@@ -562,7 +568,8 @@ namespace {
         deren::utility::vessel::vector<deren::utility::vessel::map<deren::utility::vessel::string, float>> floats = {};
     };
 
-    void collect_material_extras(simdjson::dom::object* extras, std::size_t const object_index, fastgltf::Category const object_type, void* user_pointer) { // NOLINT
+    void collect_material_extras(simdjson::dom::object* extras, std::size_t const object_index,
+                                 fastgltf::Category const object_type, void* user_pointer) { // NOLINT
         if (object_type != fastgltf::Category::Materials || extras == nullptr || user_pointer == nullptr) {
             return; // another object's extras: this loader claims material rows and nothing else
         }
@@ -588,17 +595,16 @@ namespace {
         }
     }
 
-    deren::gltf::material load_material(fastgltf::Material const& material, deren::utility::vessel::map<deren::utility::vessel::string, float> const* const extras_floats) {
+    deren::gltf::material
+    load_material(fastgltf::Material const& material,
+                  deren::utility::vessel::map<deren::utility::vessel::string, float> const* const extras_floats) {
         deren::gltf::material result;
-        result.factors.base_color_factor = glm::vec4(material.pbrData.baseColorFactor[0],
-                                                     material.pbrData.baseColorFactor[1],
-                                                     material.pbrData.baseColorFactor[2],
-                                                     material.pbrData.baseColorFactor[3]);
+        result.factors.base_color_factor = glm::vec4(material.pbrData.baseColorFactor[0], material.pbrData.baseColorFactor[1],
+                                                     material.pbrData.baseColorFactor[2], material.pbrData.baseColorFactor[3]);
         result.factors.metallic_factor = material.pbrData.metallicFactor;
         result.factors.roughness_factor = material.pbrData.roughnessFactor;
-        result.factors.emissive_factor = glm::vec3(material.emissiveFactor[0],
-                                                   material.emissiveFactor[1],
-                                                   material.emissiveFactor[2]);
+        result.factors.emissive_factor =
+            glm::vec3(material.emissiveFactor[0], material.emissiveFactor[1], material.emissiveFactor[2]);
         result.factors.normal_scale = material.normalTexture ? material.normalTexture->scale : 1.0f;
         result.factors.occlusion_strength = material.occlusionTexture ? material.occlusionTexture->strength : 1.0f;
         // alphaMode: MASK gets a fragment-discard threshold; BLEND marks a transparent material
@@ -647,8 +653,9 @@ namespace {
                 // is one diagnosis, not a burst.
                 if (attribute.accessorIndex >= asset.accessors.size()) {
                     if (!target_index_reported) {
-                        deren::utility::error("gltf morph target accessor index {} out of range ({} accessors): attribute dropped",
-                                              attribute.accessorIndex, asset.accessors.size());
+                        deren::utility::error(
+                            "gltf morph target accessor index {} out of range ({} accessors): attribute dropped",
+                            attribute.accessorIndex, asset.accessors.size());
                         target_index_reported = true;
                     }
                     continue;
@@ -674,9 +681,8 @@ namespace {
             .targets = std::move(targets),
             .index = std::move(index_data.data),
             .index_component_type = index_data.component_type,
-            .material_index = primitive.materialIndex
-                                  ? static_cast<std::uint32_t>(*primitive.materialIndex)
-                                  : std::numeric_limits<std::uint32_t>::max(),
+            .material_index = primitive.materialIndex ? static_cast<std::uint32_t>(*primitive.materialIndex)
+                                                      : std::numeric_limits<std::uint32_t>::max(),
         };
     }
 
@@ -703,7 +709,8 @@ namespace {
         //
         // Per-node conversion (name/TRS/meshes/weights) is identical to the recursive version.
         // enter_node() appends the converted node to the pool and returns its pool index.
-        auto const enter_node = [&result, &asset, payloads](std::size_t const node_index, fastgltf::math::fmat4x4 const& parent_world) -> std::size_t {
+        auto const enter_node = [&result, &asset, payloads](std::size_t const node_index,
+                                                            fastgltf::math::fmat4x4 const& parent_world) -> std::size_t {
             fastgltf::Node const& fnode = asset.nodes[node_index];
             fastgltf::math::fmat4x4 const world = fastgltf::getTransformMatrix(fnode, parent_world);
 
@@ -755,8 +762,9 @@ namespace {
                     // by the pipeline (the interleaved mesh builder below assumes triangles), so
                     // skip the others with a warning instead of drawing garbage.
                     if (primitive.type != fastgltf::PrimitiveType::Triangles) {
-                        deren::utility::log("gltf: skipping primitive {} of mesh '{}': mode {} is not supported (only TRIANGLES render)",
-                                            prim_index, mesh_name, static_cast<std::int32_t>(primitive.type));
+                        deren::utility::log(
+                            "gltf: skipping primitive {} of mesh '{}': mode {} is not supported (only TRIANGLES render)",
+                            prim_index, mesh_name, static_cast<std::int32_t>(primitive.type));
                         ++prim_index;
                         continue;
                     }
@@ -794,14 +802,17 @@ namespace {
 
         // expand one node: append it (as a pool root or as the parent's next child) and push its
         // frame. Returns the pool index the node occupies.
-        auto const expand = [&](std::size_t const node_index, std::size_t const parent_pool_index, fastgltf::math::fmat4x4 const& parent_world) -> bool {
+        auto const expand = [&](std::size_t const node_index, std::size_t const parent_pool_index,
+                                fastgltf::math::fmat4x4 const& parent_world) -> bool {
             if (node_index >= asset.nodes.size()) {
-                deren::utility::log("gltf: out-of-range node reference {} (asset has {} nodes), skipping", node_index, asset.nodes.size());
+                deren::utility::log("gltf: out-of-range node reference {} (asset has {} nodes), skipping", node_index,
+                                    asset.nodes.size());
                 return false;
             }
             auto const [it, inserted] = node_pool_index.try_emplace(node_index, 0);
             if (!inserted) {
-                deren::utility::log("gltf: node {} referenced more than once (cyclic or shared graph), skipping the repeat", node_index);
+                deren::utility::log("gltf: node {} referenced more than once (cyclic or shared graph), skipping the repeat",
+                                    node_index);
                 return false;
             }
             std::size_t const pool_index = enter_node(node_index, parent_world);
@@ -972,7 +983,8 @@ namespace {
             case fastgltf::AnimationPath::Weights: {
                 // morph weights: one scalar per keyframe per morph target of the node's mesh
                 fastgltf::Node const& fnode = asset.nodes[*f_channel.nodeIndex];
-                if (!fnode.meshIndex || *fnode.meshIndex >= asset.meshes.size() || asset.meshes[*fnode.meshIndex].primitives.empty()) {
+                if (!fnode.meshIndex || *fnode.meshIndex >= asset.meshes.size() ||
+                    asset.meshes[*fnode.meshIndex].primitives.empty()) {
                     ++skipped_weights;
                     continue;
                 }
@@ -997,8 +1009,10 @@ namespace {
             result.channels.push_back(channel);
         }
         if (skipped_weights > 0) {
-            std::string_view const anim_name = result.name.empty() ? std::string_view("<unnamed>") : std::string_view(result.name);
-            deren::utility::log("gltf: animation '{}': {} morph-weight channel(s) skipped (node has no morphable mesh)", anim_name, skipped_weights);
+            std::string_view const anim_name =
+                result.name.empty() ? std::string_view("<unnamed>") : std::string_view(result.name);
+            deren::utility::log("gltf: animation '{}': {} morph-weight channel(s) skipped (node has no morphable mesh)",
+                                anim_name, skipped_weights);
         }
         return result;
     }
@@ -1078,7 +1092,8 @@ namespace {
             result.type = deren::gltf::light_type::spot;
             break;
         }
-        result.color = glm::vec3(static_cast<float>(f_light.color[0]), static_cast<float>(f_light.color[1]), static_cast<float>(f_light.color[2]));
+        result.color = glm::vec3(static_cast<float>(f_light.color[0]), static_cast<float>(f_light.color[1]),
+                                 static_cast<float>(f_light.color[2]));
         result.intensity = static_cast<float>(f_light.intensity);
         if (f_light.range) {
             result.range = static_cast<float>(*f_light.range);
@@ -1157,7 +1172,8 @@ namespace {
         //        maps to [-1, 1] instead of [0, 1] (glTF's signed normalized conversion) - the case
         //        a quantized NORMAL hits. Unnormalized integers are converted as-is, which is the
         //        honest reading of a file whose accessor says so.
-        auto const read_attribute = []<std::size_t N>(deren::gltf::vertex_portion const& portion, std::size_t const index, bool const signed_normalized) -> deren::utility::vessel::array<float, N> {
+        auto const read_attribute = []<std::size_t N>(deren::gltf::vertex_portion const& portion, std::size_t const index,
+                                                      bool const signed_normalized) -> deren::utility::vessel::array<float, N> {
             deren::utility::vessel::array<float, N> out = {};
             std::size_t const component_bytes = deren::gltf::get_component_size(portion.component);
             if (component_bytes == 0) {
@@ -1213,7 +1229,8 @@ namespace {
         //      a non-float POSITION or a short NORMAL/UV/JOINTS/WEIGHTS accessor cannot make the
         //      read paths below run past its end. Clamp to the shortest attribute and log the
         //      mismatch (error-tolerant load). ----
-        auto const portion_elements = [](deren::gltf::vertex_portion const& portion, std::size_t const vec_size) -> std::size_t {
+        auto const portion_elements = [](deren::gltf::vertex_portion const& portion,
+                                         std::size_t const vec_size) -> std::size_t {
             std::size_t component_bytes = 4; // float / int32_t / uint32_t
             switch (portion.component) {
             case deren::gltf::component_type::unsigned_byte_t:
@@ -1233,7 +1250,8 @@ namespace {
         };
         std::size_t const position_count = portion_elements(*position_portion, 3);
         std::size_t vertex_count = position_count;
-        auto const guard_vertex_count = [&vertex_count, &portion_elements](deren::gltf::vertex_portion const* portion, std::size_t const vec_size) {
+        auto const guard_vertex_count = [&vertex_count, &portion_elements](deren::gltf::vertex_portion const* portion,
+                                                                           std::size_t const vec_size) {
             if (portion != nullptr) {
                 vertex_count = std::min(vertex_count, portion_elements(*portion, vec_size));
             }
@@ -1244,7 +1262,9 @@ namespace {
         guard_vertex_count(joints_portion, 4);
         guard_vertex_count(weights_portion, 4);
         if (vertex_count != position_count) {
-            deren::utility::log("gltf: attribute count mismatch (POSITION has {} vertices, another attribute only {}) - rendering the shorter prefix", position_count, vertex_count);
+            deren::utility::log("gltf: attribute count mismatch (POSITION has {} vertices, another attribute only {}) - "
+                                "rendering the shorter prefix",
+                                position_count, vertex_count);
         }
 
         deren::utility::vessel::vector<glm::vec3> positions;
@@ -1316,10 +1336,13 @@ namespace {
                 }
                 return static_cast<std::uint8_t>(2);
             }
-            deren::utility::panic(std::source_location::current(), "unsupported index component type: {}", static_cast<std::int32_t>(prim.index_component_type));
+            deren::utility::panic(std::source_location::current(), "unsupported index component type: {}",
+                                  static_cast<std::int32_t>(prim.index_component_type));
         }();
-        deren::utility::vessel::vector<std::uint8_t> const& fallback_indices = prim.index.empty() ? synthesized_indices : prim.index;
-        deren::utility::vessel::vector<std::uint8_t> const& index_bytes = widened_indices.empty() ? fallback_indices : widened_indices;
+        deren::utility::vessel::vector<std::uint8_t> const& fallback_indices =
+            prim.index.empty() ? synthesized_indices : prim.index;
+        deren::utility::vessel::vector<std::uint8_t> const& index_bytes =
+            widened_indices.empty() ? fallback_indices : widened_indices;
         std::uint32_t const index_count = static_cast<std::uint32_t>(index_bytes.size() / index_width);
 
         // ---- Normals: use the authored NORMAL attribute when the primitive has one; otherwise
@@ -1407,10 +1430,8 @@ namespace {
             }
             if (weights_portion->component == deren::gltf::component_type::unsigned_short_t) { // normalized
                 auto const* p = reinterpret_cast<std::uint16_t const*>(weights_portion->data.data());
-                return glm::vec4(static_cast<float>(p[i * 4 + 0]) / 65535.0f,
-                                 static_cast<float>(p[i * 4 + 1]) / 65535.0f,
-                                 static_cast<float>(p[i * 4 + 2]) / 65535.0f,
-                                 static_cast<float>(p[i * 4 + 3]) / 65535.0f);
+                return glm::vec4(static_cast<float>(p[i * 4 + 0]) / 65535.0f, static_cast<float>(p[i * 4 + 1]) / 65535.0f,
+                                 static_cast<float>(p[i * 4 + 2]) / 65535.0f, static_cast<float>(p[i * 4 + 3]) / 65535.0f);
             }
             return glm::vec4(1.0f, 0.0f, 0.0f, 0.0f);
         };
@@ -1418,7 +1439,12 @@ namespace {
         // interleave into the single-binding layout the mesh stages fetch (stride 80)
         result.vertices.reserve(vertex_count);
         for (std::size_t i = 0; i < vertex_count; ++i) {
-            result.vertices.push_back(vertex{.position = positions[i], .normal = normals[i], .uv = uvs[i], .joints = read_joints(i), .weights = read_weights(i), .tangent = tangents[i]});
+            result.vertices.push_back(vertex{.position = positions[i],
+                                             .normal = normals[i],
+                                             .uv = uvs[i],
+                                             .joints = read_joints(i),
+                                             .weights = read_weights(i),
+                                             .tangent = tangents[i]});
         }
         if (prim.index.empty()) {
             result.index_data = std::move(synthesized_indices); // non-indexed -> synthesized
@@ -1542,8 +1568,10 @@ namespace {
         std::uint32_t mip_levels = 0;
     };
 
-    mip_chain generate_mip_chain(deren::utility::vessel::vector<std::uint8_t> rgba, std::uint32_t const width, std::uint32_t const height, bool const srgb) {
-        std::uint32_t const mip_count = static_cast<std::uint32_t>(std::floor(std::log2(static_cast<float>(std::min(width, height))))) + 1;
+    mip_chain generate_mip_chain(deren::utility::vessel::vector<std::uint8_t> rgba, std::uint32_t const width,
+                                 std::uint32_t const height, bool const srgb) {
+        std::uint32_t const mip_count =
+            static_cast<std::uint32_t>(std::floor(std::log2(static_cast<float>(std::min(width, height))))) + 1;
         mip_chain result;
         result.mip_levels = mip_count;
         std::size_t const base_bytes = static_cast<std::size_t>(width) * height * 4;
@@ -1589,10 +1617,14 @@ namespace {
                     std::size_t const dst = (static_cast<std::size_t>(y) * nw + x) * 4;
                     for (std::int32_t c = 0; c < 4; ++c) {
                         if (srgb && c < 3) {
-                            float const l = (srgb_to_linear(cur[p00 + c]) + srgb_to_linear(cur[p10 + c]) + srgb_to_linear(cur[p01 + c]) + srgb_to_linear(cur[p11 + c])) * 0.25f;
+                            float const l = (srgb_to_linear(cur[p00 + c]) + srgb_to_linear(cur[p10 + c]) +
+                                             srgb_to_linear(cur[p01 + c]) + srgb_to_linear(cur[p11 + c])) *
+                                            0.25f;
                             b[dst + c] = linear_to_srgb(l);
                         } else {
-                            b[dst + c] = static_cast<std::uint8_t>((static_cast<std::uint32_t>(cur[p00 + c]) + cur[p10 + c] + cur[p01 + c] + cur[p11 + c] + 2) / 4);
+                            b[dst + c] = static_cast<std::uint8_t>(
+                                (static_cast<std::uint32_t>(cur[p00 + c]) + cur[p10 + c] + cur[p01 + c] + cur[p11 + c] + 2) /
+                                4);
                         }
                     }
                 }
@@ -1687,7 +1719,8 @@ namespace deren::gltf {
         return false;
     }
 
-    std::optional<std::size_t> head_joint_of(scenes const& scene, std::size_t const scene_index, std::size_t const skin_index) noexcept {
+    std::optional<std::size_t> head_joint_of(scenes const& scene, std::size_t const scene_index,
+                                             std::size_t const skin_index) noexcept {
         if (skin_index >= scene.skins.size() || scene_index >= scene.scene.size()) {
             return std::nullopt;
         }
@@ -1720,9 +1753,8 @@ namespace deren::gltf {
         constexpr std::size_t none = static_cast<std::size_t>(-1);
 
         auto const family_of = [&loaded](primitive const& prim) {
-            return prim.material_index < loaded.materials.size()
-                       ? toon_family_of(loaded.materials[prim.material_index].name)
-                       : toon_family::none;
+            return prim.material_index < loaded.materials.size() ? toon_family_of(loaded.materials[prim.material_index].name)
+                                                                 : toon_family::none;
         };
 
         // THE CAPTURED VIEWER FINDS ITS FACE MESH BY MATERIAL FAMILY TOO: `faceFrame()` is called for the
@@ -1768,9 +1800,10 @@ namespace deren::gltf {
             return true;
         };
 
-        skin const* const skin_object = nodes[mesh_node].skin_index.has_value() && *nodes[mesh_node].skin_index < loaded.skins.size()
-                                            ? &loaded.skins[*nodes[mesh_node].skin_index]
-                                            : nullptr;
+        skin const* const skin_object =
+            nodes[mesh_node].skin_index.has_value() && *nodes[mesh_node].skin_index < loaded.skins.size()
+                ? &loaded.skins[*nodes[mesh_node].skin_index]
+                : nullptr;
 
         // ---- THE CAPTURED MEANS: two UV side bands give the face's left/right, the middle band gives its normal.
         //      The window is the captured vertex filter (`uv.x` in [0.2,0.8], `uv.y` in [0.25,0.7]), and the sides
@@ -1816,7 +1849,8 @@ namespace deren::gltf {
                     if (weights_usable) {
                         std::uint32_t joint_index[4] = {};
                         float weight[4] = {};
-                        if (!read_joint_indices(*joints, v, joint_index) || !read_vertex_floats(*weights, v, 4, false, weight)) {
+                        if (!read_joint_indices(*joints, v, joint_index) ||
+                            !read_vertex_floats(*weights, v, 4, false, weight)) {
                             weights_usable = false;
                         } else {
                             for (std::size_t c = 0; c < 4; ++c) {
@@ -1829,7 +1863,8 @@ namespace deren::gltf {
                     float position_value[3] = {};
                     float normal_value[3] = {};
                     float uv_value[2] = {};
-                    if (!read_vertex_floats(*position, v, 3, true, position_value) || !read_vertex_floats(*normal, v, 3, true, normal_value) ||
+                    if (!read_vertex_floats(*position, v, 3, true, position_value) ||
+                        !read_vertex_floats(*normal, v, 3, true, normal_value) ||
                         !read_vertex_floats(*uv, v, 2, false, uv_value)) {
                         continue;
                     }
@@ -1920,8 +1955,8 @@ namespace deren::gltf {
                 // The captured skinning matrix of the dominant bone at the load/bind pose:
                 // `bone.matrixWorld * boneInverse * bindMatrix` (three.js), whose objects map one-for-one onto
                 // deren's node world matrix, glTF inverse bind matrix and mesh node world matrix.
-                glm::mat4 const skin_matrix = nodes[bone_node].transform_matrix *
-                                              skin_object->inverse_bind_matrices[dominant] * mesh_world;
+                glm::mat4 const skin_matrix =
+                    nodes[bone_node].transform_matrix * skin_object->inverse_bind_matrices[dominant] * mesh_world;
                 glm::mat4 const head_world = nodes[head_node].transform_matrix;
                 glm::vec3 forward;
                 glm::vec3 right;
@@ -1970,7 +2005,9 @@ namespace deren::gltf {
         for (char const c : name) {
             lowered.push_back(static_cast<char>(std::tolower(static_cast<std::uint8_t>(c))));
         }
-        auto const has = [&lowered](std::string_view const needle) { return lowered.find(needle) != deren::utility::vessel::string::npos; };
+        auto const has = [&lowered](std::string_view const needle) {
+            return lowered.find(needle) != deren::utility::vessel::string::npos;
+        };
         // ---- THE TWO OVERLAY MATERIALS ARE NOT TOON MATERIALS, AND THAT COMES BEFORE EVERY GROUP BELOW ----
         //
         // `M_eyeshadow_common_01` and `M_hairshadow_common_01` are the masks the game multiplies over an already
@@ -2038,30 +2075,29 @@ namespace deren::gltf {
             return toon_family::hair;
         }
         // cloth BEFORE skin: the two sets never overlap, and this order is the reference's.
-        if (has("衣") || has("布") || has("服") || has("裙") || has("靴") || has("鞋") || has("裤") || has("褲") ||
-            has("袜") || has("襪") || has("帽") || has("手套") || has("袖") || has("领") || has("領") ||
-            has("cloth") || has("coat") || has("dress") || has("skirt") || has("shoe") || has("boot")) {
+        if (has("衣") || has("布") || has("服") || has("裙") || has("靴") || has("鞋") || has("裤") || has("褲") || has("袜") ||
+            has("襪") || has("帽") || has("手套") || has("袖") || has("领") || has("領") || has("cloth") || has("coat") ||
+            has("dress") || has("skirt") || has("shoe") || has("boot")) {
             return toon_family::cloth;
         }
         // skin: `body` is here because the character models name the skin material `..._body_01`, which is
         // the reference's mapping (its `MaterialRole.Skin` classifier matches `body` too).
-        if (has("皮肤") || has("皮膚") || has("肌") || has("手") || has("脚") || has("腳") || has("足") ||
-            has("腿") || has("臂") || has("耳") || has("指") || has("skin") || has("body")) {
+        if (has("皮肤") || has("皮膚") || has("肌") || has("手") || has("脚") || has("腳") || has("足") || has("腿") ||
+            has("臂") || has("耳") || has("指") || has("skin") || has("body")) {
             return toon_family::skin;
         }
         // face LAST of the named families: `面`/`脸`/`臉`/`顔`/`颜` and `face` are short tokens that appear
         // inside other words, so everything more specific above gets its chance first. The lash/brow/mouth
         // layers belong to the face group and are matched here.
-        if (has("面") || has("脸") || has("臉") || has("顔") || has("颜") || has("face") || has("brow") ||
-            has("lash") || has("mouth") || has("teeth") || has("tongue") || has("睫毛") || has("眉毛") ||
-            has("口内") || has("口內") ||
+        if (has("面") || has("脸") || has("臉") || has("顔") || has("颜") || has("face") || has("brow") || has("lash") ||
+            has("mouth") || has("teeth") || has("tongue") || has("睫毛") || has("眉毛") || has("口内") || has("口內") ||
             // the bare characters, which is how an MMD model names the face and every line drawn on it:
             // `颜`/`脸` the face, then `眉` brow, `睫` lash, `口`/`口线` mouth and its line, `齿` teeth,
             // `舌` tongue, `鼻`/`鼻线` nose and its line, `唇` lips, `二重` the double-eyelid line, `表情`
             // the expression overlay that draws blush and tears over the same geometry. Cloth is what keeps
             // these unambiguous: `袖口`/`领口` are claimed above, so `口` here can only be a mouth.
-            has("眉") || has("睫") || has("口") || has("齿") || has("齒") || has("舌") || has("鼻") ||
-            has("唇") || has("二重") || has("表情")) {
+            has("眉") || has("睫") || has("口") || has("齿") || has("齒") || has("舌") || has("鼻") || has("唇") ||
+            has("二重") || has("表情")) {
             return toon_family::face;
         }
         return toon_family::none;
@@ -2233,7 +2269,8 @@ namespace deren::gltf {
         // be rejected here rather than read by the validator. This pass only reads asset.buffers/bufferViews and
         // guards every index it takes from the file.
         if (!buffer_ranges_valid(asset)) {
-            deren::utility::error("gltf validate err [buffer ranges]: bufferView or accessor range past the separate end buffer");
+            deren::utility::error(
+                "gltf validate err [buffer ranges]: bufferView or accessor range past the separate end buffer");
             return std::unexpected(error_code::file_type_error);
         }
 
@@ -2252,10 +2289,12 @@ namespace deren::gltf {
         // interface change), and get_texture_indices() casts every textureIndex to it, so a file with more
         // textures than a uint16_t can address would silently alias material slots onto the wrong image. Such a
         // file is rejected here, before any material is built, instead of being mis-rendered.
-        constexpr std::size_t max_addressable_textures = static_cast<std::size_t>(std::numeric_limits<std::uint16_t>::max()) + 1;
+        constexpr std::size_t max_addressable_textures =
+            static_cast<std::size_t>(std::numeric_limits<std::uint16_t>::max()) + 1;
         if (asset.textures.size() > max_addressable_textures) {
-            deren::utility::error("gltf validate err [texture count]: {} textures exceed the {} a uint16_t texture index can address",
-                                  asset.textures.size(), max_addressable_textures);
+            deren::utility::error(
+                "gltf validate err [texture count]: {} textures exceed the {} a uint16_t texture index can address",
+                asset.textures.size(), max_addressable_textures);
             return std::unexpected(error_code::file_type_error);
         }
 
@@ -2326,7 +2365,8 @@ namespace deren::gltf {
         for (std::size_t i = 0; i < asset.materials.size(); ++i) {
             // The collector is indexed the way `asset.materials` is (see `collect_material_extras`); a material
             // the callback never saw - impossible today, and cheap to keep honest - states no claimed extras.
-            result.materials.push_back(load_material(asset.materials[i], i < extras.floats.size() ? &extras.floats[i] : nullptr));
+            result.materials.push_back(
+                load_material(asset.materials[i], i < extras.floats.size() ? &extras.floats[i] : nullptr));
         }
 
         return result;
@@ -2528,7 +2568,8 @@ namespace deren::gltf {
     }
 
     namespace {
-        deren::utility::vessel::vector<resolved_material> resolve_materials_impl(deren::gltf::scenes const& scenes, deren::gltf::scenes* const consume_scene) {
+        deren::utility::vessel::vector<resolved_material> resolve_materials_impl(deren::gltf::scenes const& scenes,
+                                                                                 deren::gltf::scenes* const consume_scene) {
 
             if (consume_scene != nullptr) {
                 // Textures no material references will never be decoded; release their decoded bytes
@@ -2556,7 +2597,8 @@ namespace deren::gltf {
                 std::uint32_t height = 0;
                 std::uint32_t mip_levels = 1;
             };
-            deren::utility::vessel::vector<deren::utility::vessel::array<std::optional<decoded_texture>, 2>> cache(scenes.textures.size());
+            deren::utility::vessel::vector<deren::utility::vessel::array<std::optional<decoded_texture>, 2>> cache(
+                scenes.textures.size());
             deren::utility::vessel::vector<std::uint8_t> colour_uses(scenes.textures.size());
             for (auto const& material : scenes.materials) {
                 for (auto const& [slot, index] : material.texture_indices) {
@@ -2567,7 +2609,8 @@ namespace deren::gltf {
                 }
             }
 
-            auto const decode = [&scenes, &cache, &colour_uses, consume_scene](std::uint16_t const texture_index, bool const srgb) -> decoded_texture {
+            auto const decode = [&scenes, &cache, &colour_uses, consume_scene](std::uint16_t const texture_index,
+                                                                               bool const srgb) -> decoded_texture {
                 decoded_texture out = {};
                 auto& entry = cache[texture_index][srgb ? 1 : 0];
                 if (!entry) {
@@ -2575,12 +2618,13 @@ namespace deren::gltf {
                     deren::gltf::texture_data const& tex = scenes.textures[texture_index];
                     // Consuming mode moves the decoded RGBA bytes into mip0. The source is only left untouched when
                     // the caller keeps the ordinary read-only contract (toon sidecars, tests, repeat resolves).
-                    bool const can_consume = consume_scene != nullptr &&
-                                             (colour_uses[texture_index] != 3 || cache[texture_index][srgb ? 0 : 1].has_value());
+                    bool const can_consume = consume_scene != nullptr && (colour_uses[texture_index] != 3 ||
+                                                                          cache[texture_index][srgb ? 0 : 1].has_value());
                     auto rgba = can_consume ? to_rgba(consume_scene->textures[texture_index], true) : to_rgba(tex);
                     if (!rgba.empty() && tex.width > 0 && tex.height > 0) {
                         mip_chain mips = generate_mip_chain(std::move(rgba), tex.width, tex.height, srgb);
-                        entry->data = std::make_shared<deren::utility::vessel::vector<std::uint8_t> const>(std::move(mips.data));
+                        entry->data =
+                            std::make_shared<deren::utility::vessel::vector<std::uint8_t> const>(std::move(mips.data));
                         entry->width = tex.width;
                         entry->height = tex.height;
                         entry->mip_levels = mips.mip_levels;
@@ -2621,7 +2665,8 @@ namespace deren::gltf {
                 // family cannot look up the entry describing THIS material. See resolved_material::name.
                 out.name = mat.name;
                 for (std::int32_t i = 0; i < 5; ++i) {
-                    constexpr deren::utility::vessel::array<std::string_view, 5> slot_names = {"albedo", "metallic_roughness", "normal", "occlusion", "emissive"};
+                    constexpr deren::utility::vessel::array<std::string_view, 5> slot_names = {
+                        "albedo", "metallic_roughness", "normal", "occlusion", "emissive"};
                     auto const it = mat.texture_indices.find(deren::utility::vessel::string(slot_names[i]));
                     if (it == mat.texture_indices.end() || it->second >= scenes.textures.size()) {
                         continue;
@@ -2649,7 +2694,8 @@ namespace deren::gltf {
         return resolve_materials_impl(scenes, nullptr);
     }
 
-    deren::utility::vessel::vector<resolved_material> resolve_materials(deren::gltf::scenes& scenes, bool const consume_texture_pixels) {
+    deren::utility::vessel::vector<resolved_material> resolve_materials(deren::gltf::scenes& scenes,
+                                                                        bool const consume_texture_pixels) {
         return resolve_materials_impl(scenes, consume_texture_pixels ? &scenes : nullptr);
     }
 
@@ -2767,15 +2813,18 @@ namespace deren::gltf {
         return std::async(std::launch::async, [path = deren::utility::vessel::string(file_name)] { return load_model(path); });
     }
     std::future<std::expected<scenes, error_code>> load_model_async(std::string_view file_name, load_options options) {
-        return std::async(std::launch::async, [path = deren::utility::vessel::string(file_name), options] { return load_model(path, options); });
+        return std::async(std::launch::async,
+                          [path = deren::utility::vessel::string(file_name), options] { return load_model(path, options); });
     }
 
     std::future<deren::utility::vessel::vector<resolved_material>> resolve_materials_async(deren::gltf::scenes const& scenes) {
         return std::async(std::launch::async, [&scenes] { return resolve_materials(scenes); });
     }
 
-    std::future<deren::utility::vessel::vector<resolved_material>> resolve_materials_async(deren::gltf::scenes& scenes, bool const consume_texture_pixels) {
-        return std::async(std::launch::async, [&scenes, consume_texture_pixels] { return resolve_materials(scenes, consume_texture_pixels); });
+    std::future<deren::utility::vessel::vector<resolved_material>> resolve_materials_async(deren::gltf::scenes& scenes,
+                                                                                           bool const consume_texture_pixels) {
+        return std::async(std::launch::async,
+                          [&scenes, consume_texture_pixels] { return resolve_materials(scenes, consume_texture_pixels); });
     }
 
     // ---- keyframe sampling (pure CPU; see animation_sampler docs for the values layout) ----
@@ -2801,7 +2850,8 @@ namespace deren::gltf {
 
         // read one key's block: 'offset' selects the value triplet (0 for linear, comps for the
         // middle value triplet of a cubic block) or a tangent (comps / 2 * comps of a cubic block)
-        auto const read_block = [&](std::size_t const key, std::size_t const offset, deren::utility::vessel::vector<float>& block) {
+        auto const read_block = [&](std::size_t const key, std::size_t const offset,
+                                    deren::utility::vessel::vector<float>& block) {
             block.resize(comps);
             std::size_t const base = key * stored_per_key + offset;
             for (std::size_t c = 0; c < comps; ++c) {
@@ -2969,7 +3019,8 @@ namespace deren::gltf {
             for (std::int32_t x = 0; x < 2; ++x) {
                 for (std::int32_t y = 0; y < 2; ++y) {
                     for (std::int32_t z = 0; z < 2; ++z) {
-                        glm::vec3 const corner(x ? local_max.x : local_min.x, y ? local_max.y : local_min.y, z ? local_max.z : local_min.z);
+                        glm::vec3 const corner(x ? local_max.x : local_min.x, y ? local_max.y : local_min.y,
+                                               z ? local_max.z : local_min.z);
                         glm::vec4 const world = drawable.transform_matrix * glm::vec4(corner, 1.0f);
                         glm::vec3 const world_xyz(world);
                         if (!std::isfinite(world_xyz.x) || !std::isfinite(world_xyz.y) || !std::isfinite(world_xyz.z)) {
@@ -3002,10 +3053,12 @@ namespace deren::gltf {
         glm::vec3 const scene_center = bounds.min * 0.5f + bounds.max * 0.5f;
         float const scene_radius = glm::length(bounds.max - bounds.min) * 0.5f;
 
-        deren::utility::log("scene loaded: {} textures, {} materials, {} primitives", scenes.textures.size(), scenes.materials.size(), bounds.primitive_count);
-        deren::utility::log("scene bounds (aabb): min ({:.3f}, {:.3f}, {:.3f}), max ({:.3f}, {:.3f}, {:.3f}), center ({:.3f}, {:.3f}, {:.3f}), radius {:.3f}",
-                            bounds.min.x, bounds.min.y, bounds.min.z, bounds.max.x, bounds.max.y, bounds.max.z,
-                            scene_center.x, scene_center.y, scene_center.z, scene_radius);
+        deren::utility::log("scene loaded: {} textures, {} materials, {} primitives", scenes.textures.size(),
+                            scenes.materials.size(), bounds.primitive_count);
+        deren::utility::log("scene bounds (aabb): min ({:.3f}, {:.3f}, {:.3f}), max ({:.3f}, {:.3f}, {:.3f}), center ({:.3f}, "
+                            "{:.3f}, {:.3f}), radius {:.3f}",
+                            bounds.min.x, bounds.min.y, bounds.min.z, bounds.max.x, bounds.max.y, bounds.max.z, scene_center.x,
+                            scene_center.y, scene_center.z, scene_radius);
 
         // Scene hierarchy summary: report the shape of the scene tree kept in memory (roots / total
         // nodes / max depth / mesh-bearing nodes) for diagnostics. Walks that tree through
@@ -3025,12 +3078,13 @@ namespace deren::gltf {
                 }
                 std::string_view const name = it.get_name();
                 tree_lines.push_back(deren::utility::vessel::format("{}{}{}", deren::utility::vessel::string(depth * 2, ' '),
-                                                                    name.empty() ? deren::utility::vessel::string("<unnamed>") : deren::utility::vessel::string(name),
+                                                                    name.empty() ? deren::utility::vessel::string("<unnamed>")
+                                                                                 : deren::utility::vessel::string(name),
                                                                     has_mesh ? " [mesh]" : ""));
             }
             deren::utility::log("scene hierarchy: {} roots, {} nodes total ({} with meshes), max depth {}",
-                                !scenes.scene.empty() ? scenes.scene.front().root_indices.size() : 0,
-                                total_nodes, mesh_nodes, max_depth);
+                                !scenes.scene.empty() ? scenes.scene.front().root_indices.size() : 0, total_nodes, mesh_nodes,
+                                max_depth);
             for (deren::utility::vessel::string const& line : tree_lines) {
                 deren::utility::log("  {}", line);
             }
@@ -3042,10 +3096,12 @@ namespace deren::gltf {
         if (!scenes.animations.empty()) {
             deren::utility::log("animations: {}", scenes.animations.size());
             for (animation const& anim : scenes.animations) {
-                std::string_view const anim_name = anim.name.empty() ? std::string_view("<unnamed>") : std::string_view(anim.name);
+                std::string_view const anim_name =
+                    anim.name.empty() ? std::string_view("<unnamed>") : std::string_view(anim.name);
                 // a typical animation shares one keyframe count across its samplers; report the first
                 std::size_t const keys = anim.samplers.empty() ? 0 : anim.samplers.front().times.size();
-                deren::utility::log("  animation '{}': {} channels, {} samplers, {} keyframes", anim_name, anim.channels.size(), anim.samplers.size(), keys);
+                deren::utility::log("  animation '{}': {} channels, {} samplers, {} keyframes", anim_name, anim.channels.size(),
+                                    anim.samplers.size(), keys);
             }
         }
 
@@ -3081,7 +3137,9 @@ namespace deren::gltf {
                 }
             }
             if (morph_prims > 0) {
-                deren::utility::log("morph: {} primitive(s) with morph targets ({} total targets, {} mesh(es) with default weights)", morph_prims, morph_targets, weighty_meshes);
+                deren::utility::log(
+                    "morph: {} primitive(s) with morph targets ({} total targets, {} mesh(es) with default weights)",
+                    morph_prims, morph_targets, weighty_meshes);
             }
         }
 
@@ -3096,7 +3154,8 @@ namespace deren::gltf {
                     ++perspective;
                 }
             }
-            deren::utility::log("cameras: {} ({} perspective, {} orthographic)", scenes.cameras.size(), perspective, scenes.cameras.size() - perspective);
+            deren::utility::log("cameras: {} ({} perspective, {} orthographic)", scenes.cameras.size(), perspective,
+                                scenes.cameras.size() - perspective);
         }
         if (!scenes.lights.empty()) {
             std::size_t directional = 0;
@@ -3115,7 +3174,8 @@ namespace deren::gltf {
                     break;
                 }
             }
-            deren::utility::log("lights: {} ({} directional, {} point, {} spot)", scenes.lights.size(), directional, point, spot);
+            deren::utility::log("lights: {} ({} directional, {} point, {} spot)", scenes.lights.size(), directional, point,
+                                spot);
         }
         return bounds;
     }

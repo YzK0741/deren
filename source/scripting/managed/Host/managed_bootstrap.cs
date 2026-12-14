@@ -15,6 +15,7 @@ namespace deren.scripting {
         internal static string assembly_directory = string.Empty;
 
         private static game_entry? game;
+        private static bool check_project;
 
         // Installed by initialize: the project's own stop entry, behind the shutdown wrapper below.
         private static delegate* unmanaged<script_status> project_stop;
@@ -50,8 +51,10 @@ namespace deren.scripting {
                 project_directory = argc > 2 && Marshal.PtrToStringUTF8((IntPtr)argv[1]) == "run" &&
                     Marshal.PtrToStringUTF8((IntPtr)argv[2]) is { Length: > 0 } root
                     ? Path.GetFullPath(root) : assembly_directory;
-                var context = AssemblyLoadContext.GetLoadContext(typeof(managed_bootstrap).Assembly)!;
-                game_assembly = context.LoadFromAssemblyPath(path);
+                var runtime = typeof(managed_bootstrap).Assembly;
+                game_assembly = Path.GetFileName(path).Equals("scripts_base.dll", StringComparison.OrdinalIgnoreCase)
+                    ? runtime
+                    : AssemblyLoadContext.GetLoadContext(runtime)!.LoadFromAssemblyPath(path);
             } catch (Exception error) {
                 host_logger.write(api, $"Managed host: cannot load project assembly: {error.GetBaseException().Message}");
                 return (int)script_status.script_failure;
@@ -59,7 +62,9 @@ namespace deren.scripting {
 
             game_entry? created;
             try {
-                var host_type = find_game_host(game_assembly);
+                var host_type = game_assembly == typeof(managed_bootstrap).Assembly
+                    ? typeof(deren.runtime.game_host)
+                    : find_game_host(game_assembly);
                 if (host_type == null) {
                     host_logger.write(api, "Managed host: project does not define exactly one game_entry.");
                     return (int)script_status.script_failure;
@@ -79,6 +84,7 @@ namespace deren.scripting {
             // runtime side is applied later, once the scene API is bound.
             project_config.load(project_directory);
             var status = game.preinit(options, argc, argv);
+            check_project = options->check_project != 0;
             if (status == script_status.success) {
                 return 0;
             }
@@ -131,13 +137,8 @@ namespace deren.scripting {
             if (collision_status == script_status.module_invalid) {
                 host_logger.write(api, "Managed host: invalid collision module; collision calls will fail.");
             }
-            // ABI 47: the editor's own frontend. The classic shell leaves the module unpublished.
-            var editor_ui_status = editor_ui_api.initialize(api);
-            if (editor_ui_status != script_status.success && editor_ui_status != script_status.module_unavailable) {
-                host_logger.write(api, "Managed host: invalid editor UI module; overlay calls will fail.");
-            }
             // Framework baseline first: the project's initialize can still move anything after.
-            project_config.apply();
+            if (!check_project) { project_config.apply(); }
             var status = game.initialize(api, scripts);
             if (status != script_status.success) {
                 host_logger.write(api, $"Managed host: project initialization failed ({status}).");
@@ -168,7 +169,6 @@ namespace deren.scripting {
             } finally {
                 screen_snapshot.shutdown();
                 rml_ui_api.shutdown();
-                editor_ui_api.shutdown();
                 ui_api.shutdown();
                 audio_api.shutdown();
                 collision_api.shutdown();

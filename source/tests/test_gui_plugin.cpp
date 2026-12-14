@@ -37,8 +37,8 @@ static void stable_panel_addresses_survive_middle_removal() {
             if (id == removed) {
                 continue;
             }
-            auto current = std::find_if(panels.begin(), panels.end(),
-                                        [id](panel_identity const& panel) { return panel.id == id; });
+            auto current =
+                std::find_if(panels.begin(), panels.end(), [id](panel_identity const& panel) { return panel.id == id; });
             CHECK(current != panels.end());
             if (current != panels.end()) {
                 // Never dereference a remembered pointer: the broken storage can

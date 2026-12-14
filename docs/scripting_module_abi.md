@@ -13,7 +13,7 @@ imports nothing from it.
 The host has no fallback scene for a scripted project. Startup is split so the project owns
 every startup decision before the window and the Vulkan runtime exist:
 
-1. Load `Deren.Managed.dll` and the project assembly.
+1. Load `scripts_base.dll` and the project assembly.
 2. Find exactly one concrete `game_entry` in the project assembly.
 3. Call `game_entry.preinit(startup_options*, int argc, byte** argv)` with the original command
    line. The project fills `startup_options`; it must not touch the scene or the renderer.
@@ -821,7 +821,7 @@ code still arrives as its raw value in `input_event.key`.
 holds one flag byte per action declared under `[input.actions]` in the project file, in declaration
 order, and `input_count` is how many there are; the bits are 1 down, 2 pressed this frame, and 4
 released this frame. The name-to-index map is the project's own: `input_state.begin_frame(map, bytes)`
-is internal to Deren.Managed (reachable through `InternalsVisibleTo("Game")`) and is what the
+is internal to scripts_base (reachable through `InternalsVisibleTo("Game")`) and is what the
 project's `update` calls once per frame, with `end_frame` when it returns; the sample game
 hard-codes the map so its indices match its `deren.toml` order. A query made outside that update
 throws `InvalidOperationException`, and one for a name the map does not hold throws
@@ -979,7 +979,7 @@ internal unsafe interface game_entry {
 }
 ```
 
-The interface is internal to `Deren.Managed`; `InternalsVisibleTo("Game")` grants the project
+The interface is internal to `scripts_base`; `InternalsVisibleTo("Game")` grants the project
 assembly access. The project defines exactly one concrete type with a parameterless constructor.
 `preinit` parses the original process command line and fills `startup_options` (capture frames,
 windowed mode, initial orbit camera, target, and frame-indexed sweeps); it runs before the

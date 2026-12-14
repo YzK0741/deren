@@ -16,8 +16,7 @@ export namespace deren::engine::gaussian_splatting {
     // Isolated diagnostic: waits for its submissions before HDR host readback. @param device_root the
     // device root that must outlive the probe's assets and frames; the case preparation refuses an empty one.
     [[nodiscard]] std::expected<raster_probe_report, foundation_error> run_raster_probe(
-        deren::promise::rhi::api_core& core, std::span<std::uint8_t const> vertex,
-        std::span<std::uint8_t const> fragment,
+        deren::promise::rhi::api_core& core, std::span<std::uint8_t const> vertex, std::span<std::uint8_t const> fragment,
         // NOLINTNEXTLINE(readability-trailing-comma): Clang 23 mislocates commas around empty module default arguments.
         deren::utility::vessel::array<std::span<std::uint8_t const>, 3> compute = {}, bool gpu = false,
         deren::promise::rhi::shared_object<deren::promise::rhi::api_core> device_root = {});
