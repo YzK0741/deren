@@ -492,6 +492,7 @@ export namespace deren::scripting {
                                                 std::uint32_t count) = nullptr;
         script_status (*destroy_roots)(std::uint64_t tree, std::uint32_t first, std::uint32_t count) = nullptr;
     };
+    static_assert(sizeof(scene_api) == 80 * sizeof(void*));
     // ONE BOX OF THE COLLISION WORLD (ABI 45). The box is stored in WORLD space: centre, one unit axis
     // per local direction and the world half extents along them. The kernel works in world space on
     // purpose - a rotated or non-uniformly scaled document node would turn a capsule into an ellipsoid
@@ -597,6 +598,7 @@ export namespace deren::scripting {
         script_status (*find_floor)(collision_capsule_desc const* capsule, float max_distance, float walkable_normal_y,
                                     collision_floor_desc* out_floor) = nullptr;
     };
+    static_assert(sizeof(collision_api) == 6 * sizeof(void*));
 
     // ONE FRAME'S PANEL CONTENT (ABI 31). The managed game describes its debug panel every frame and the
     // host turns each call into the overlay plugin's widget. Every pointer is borrowed until the frame is
@@ -620,6 +622,7 @@ export namespace deren::scripting {
         // Whether the overlay currently captures the mouse (a panel is focused or being dragged).
         script_status (*wants_mouse)(std::uint8_t* value) = nullptr;
     };
+    static_assert(sizeof(ui_api) == 9 * sizeof(void*));
 
     // RAW WINDOW INPUT (ABI 31). The managed game owns what the input means; the host only reports what
     // the window received, in the window's own coordinates and key codes.

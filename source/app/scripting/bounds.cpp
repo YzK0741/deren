@@ -5,6 +5,7 @@ module deren.app.scripting;
 
 import deren.vstd;
 import :scene_values;
+import :validation;
 import deren.engine.scene_tree;
 
 namespace deren::app {
@@ -18,12 +19,12 @@ namespace deren::app {
         if (!scene) {
             return scripting::script_status::scene_not_found;
         }
-        auto const finite_vector = [](glm::vec3 const& vector) {
-            return std::isfinite(vector.x) && std::isfinite(vector.y) && std::isfinite(vector.z);
-        };
         glm::vec3 const ray_origin{origin->x, origin->y, origin->z};
         glm::vec3 const ray_direction{direction->x, direction->y, direction->z};
-        if (!finite_vector(ray_origin) || !finite_vector(ray_direction) || glm::dot(ray_direction, ray_direction) == 0.0F) {
+        auto const finite_vector = [](glm::vec3 const& vector) {
+            return is_finite(scripting::vector_3{.x = vector.x, .y = vector.y, .z = vector.z});
+        };
+        if (!is_finite(*origin) || !is_finite(*direction) || glm::dot(ray_direction, ray_direction) == 0.0F) {
             return scripting::script_status::invalid_argument;
         }
 
@@ -33,7 +34,7 @@ namespace deren::app {
                 return;
             }
             glm::mat4 const world = parent * node.local;
-            if (auto const* bound = engine::scene_tree::components().try_get<pipeline_binding>(node.node_id);
+            if (auto const* bound = engine::scene_tree::components().try_get<pipeline_binding>(node.node_id());
                 bound && glm::determinant(world) != 0.0F) {
                 glm::mat4 const inverse = glm::inverse(world);
                 glm::vec3 const local_origin = glm::vec3(inverse * glm::vec4(ray_origin, 1.0F)) - bound->bounds_center;
@@ -58,7 +59,7 @@ namespace deren::app {
                 }
                 if (entry <= exit && entry < nearest && finite_vector(local_origin) && finite_vector(local_direction)) {
                     nearest = entry;
-                    *hit = to_handle(node.node_id);
+                    *hit = to_handle(node.node_id());
                 }
             }
             for (auto const& child : node.children) {
@@ -87,14 +88,14 @@ namespace deren::app {
         auto collect = [&](auto&& self, engine::scene_tree::scene_node const& current, glm::mat4 const& parent, bool selected,
                            bool visible) -> void {
             glm::mat4 const world = parent * current.local;
-            if (current.node_id == id) {
+            if (current.node_id() == id) {
                 pivot = glm::vec3(world[3]);
                 found = true;
                 selected = true;
             }
             visible = visible && current.visible;
             if (selected && visible) {
-                if (auto const* bound = engine::scene_tree::components().try_get<pipeline_binding>(current.node_id);
+                if (auto const* bound = engine::scene_tree::components().try_get<pipeline_binding>(current.node_id());
                     bound && glm::dot(bound->bounds_half_extent, bound->bounds_half_extent) > 0.0F) {
                     glm::vec3 const c = glm::vec3(world * glm::vec4(bound->bounds_center, 1.0F));
                     glm::vec3 const extent = glm::abs(glm::vec3(world[0])) * bound->bounds_half_extent.x +
@@ -119,5 +120,16 @@ namespace deren::app {
         *center = {.x = target.x, .y = target.y, .z = target.z};
         *radius = has_bounds ? glm::length(high - low) * 0.5F : 0.0F;
         return scripting::script_status::success;
+    }
+
+    script_scene::module_table script_scene::get_node_bounds_module() {
+        struct node_bounds_api {
+            decltype(&script_scene::query_node_bounds) query;
+            decltype(&script_scene::pick_node) pick;
+            decltype(&script_scene::query_node_space) space;
+        };
+        static_assert(sizeof(node_bounds_api) == 3 * sizeof(void*));
+        static constexpr node_bounds_api bounds{query_node_bounds, pick_node, query_node_space};
+        return {.address = &bounds, .size = static_cast<std::uint32_t>(sizeof(bounds))};
     }
 } // namespace deren::app

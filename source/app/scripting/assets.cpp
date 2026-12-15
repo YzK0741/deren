@@ -153,7 +153,7 @@ namespace deren::app {
 
     scripting::script_status script_scene::asset_catalog_directory(scripting::utf8_view const id,
                                                                    scripting::utf8_view* result) {
-        if (result == nullptr || id.data == nullptr || id.length == 0) {
+        if (result == nullptr || !is_non_empty_string(id)) {
             return scripting::script_status::invalid_argument;
         }
         *result = {};
@@ -267,7 +267,7 @@ namespace deren::app {
             return scripting::script_status::invalid_argument;
         }
         *asset = {};
-        if (id.data == nullptr || id.length == 0) {
+        if (!is_non_empty_string(id)) {
             return scripting::script_status::invalid_argument;
         }
         auto& state = assets();
@@ -517,9 +517,9 @@ namespace deren::app {
         }
         wrapper->node_name.assign(source->asset_id);
         wrapper->local = to_local_matrix(*offset);
-        auto const wrapper_handle = to_handle(wrapper->node_id);
+        auto const wrapper_handle = to_handle(wrapper->node_id());
         if (engine::scene_tree::components().try_emplace<placement>(to_entity(wrapper_handle), placement{*offset}) == nullptr) {
-            scene->destroy_node(wrapper->node_id);
+            scene->destroy_node(wrapper->node_id());
             return scripting::script_status::invalid_node;
         }
         glm::vec3 center{source->scene_center[0], source->scene_center[1], source->scene_center[2]};
@@ -530,7 +530,7 @@ namespace deren::app {
         if (engine::scene_tree::components().try_emplace<pipeline_binding>(
                 to_entity(wrapper_handle), pipeline_binding{source->pipelines, center, source->bounds_half_extent}) ==
             nullptr) {
-            scene->destroy_node(wrapper->node_id);
+            scene->destroy_node(wrapper->node_id());
             return scripting::script_status::invalid_node;
         }
 
@@ -547,7 +547,7 @@ namespace deren::app {
                                                     .pipelines = source->pipelines};
             if (owner == nullptr || owner->asset_binder.bind == nullptr ||
                 !owner->asset_binder.bind(owner->asset_binder.context, *wrapper, source->asset_id, asset_source)) {
-                scene->destroy_node(wrapper->node_id);
+                scene->destroy_node(wrapper->node_id());
                 return scripting::script_status::asset_invalid;
             }
             *root = wrapper_handle;
@@ -558,14 +558,14 @@ namespace deren::app {
                                                       .rotation_degrees = {.x = 0.0f, .y = 0.0f, .z = 0.0f},
                                                       .scale = {.x = 1.0f, .y = 1.0f, .z = 1.0f}};
         auto add_node_components = [](engine::scene_tree::scene_node const& node, scripting::transform_value const& pose) {
-            return engine::scene_tree::components().try_emplace<placement>(node.node_id, placement{pose}) != nullptr;
+            return engine::scene_tree::components().try_emplace<placement>(node.node_id(), placement{pose}) != nullptr;
         };
 
         for (auto const& source_scene : source->model->scene) {
             auto& scene_root = wrapper->add_child();
             scene_root.node_name.assign(source_scene.name.data(), source_scene.name.size());
             if (!add_node_components(scene_root, identity)) {
-                scene->destroy_node(wrapper->node_id);
+                scene->destroy_node(wrapper->node_id());
                 return scripting::script_status::invalid_node;
             }
             auto append_children = [&](auto&& self, engine::scene_tree::scene_node& target, gltf::scene const& scene_value,
@@ -591,12 +591,21 @@ namespace deren::app {
             };
             for (auto const index : source_scene.root_indices) {
                 if (!append_children(append_children, scene_root, source_scene, index)) {
-                    scene->destroy_node(wrapper->node_id);
+                    scene->destroy_node(wrapper->node_id());
                     return scripting::script_status::invalid_node;
                 }
             }
         }
         *root = wrapper_handle;
         return scripting::script_status::success;
+    }
+
+    script_scene::module_table script_scene::get_asset_catalog_module() {
+        struct catalog_api {
+            decltype(&asset_catalog_directory) directory;
+        };
+        static_assert(sizeof(catalog_api) == sizeof(void*));
+        static constexpr catalog_api catalog{asset_catalog_directory};
+        return {.address = &catalog, .size = static_cast<std::uint32_t>(sizeof(catalog))};
     }
 } // namespace deren::app

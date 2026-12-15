@@ -65,14 +65,12 @@ namespace deren.scripting {
         }
         internal static script_status initialize(native_api* api) {
             shutdown();
-            if (api == null || api->get_module == null) {
-                return script_status.module_unavailable;
-            }
-            void* value = null;
-            uint size = 0;
-            var status = api->get_module((uint)native_module.rml_ui_extended, &value, &size);
+            uint entry = (uint)sizeof(nint);
+            uint required_size = 6 * entry;
+            var status = native_module_resolver.resolve(api, native_module.rml_ui_extended, required_size,
+                                                        out var value, out var size);
             if (status == script_status.module_unavailable) {
-                status = api->get_module((uint)native_module.rml_ui, &value, &size);
+                status = native_module_resolver.resolve(api, native_module.rml_ui, required_size, out value, out size);
             }
             if (status != script_status.success) {
                 return status;
@@ -82,9 +80,7 @@ namespace deren.scripting {
             // the six mandatory entries at least, then whole entries up to what this build knows. A size
             // in between (a host from before an entry was appended, or after one was) is legal; anything
             // shorter than the mandatory prefix or not entry-aligned is not.
-            uint entry = (uint)sizeof(nint);
-            uint required_size = 6 * entry;
-            if (value == null || size < required_size || size > current_size || (size % entry) != 0) {
+            if (size > current_size || (size % entry) != 0) {
                 return script_status.module_invalid;
             }
             rml_ui_api_layout resolved = default;

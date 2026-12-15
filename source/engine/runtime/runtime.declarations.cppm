@@ -5398,7 +5398,7 @@ namespace deren::engine {
                     extra.node_name = node.node_name + "/prim";
                     extra.import_instance = node.import_instance;
                     extra.primitive_leaf = std::move(created);
-                    node.add_child(std::move(extra));
+                    (void)node.add_child(std::move(extra));
                 }
                 return static_cast<primitive*>(node.primitive_leaf ? node.primitive_leaf.get()
                                                                    : node.children.back().primitive_leaf.get());
@@ -5427,10 +5427,10 @@ namespace deren::engine {
                 // attach under the parent (depth-1), the requested destination parent, or as a new scene root
                 if (depth == 0) {
                     if (destination_parent != nullptr) {
-                        destination_parent->add_child(std::move(node));
+                        (void)destination_parent->add_child(std::move(node));
                         ancestors.assign(1, &destination_parent->children.back());
                     } else {
-                        this->bound_scene->add_root(std::move(node));
+                        (void)this->bound_scene->add_root(std::move(node));
                         ancestors.assign(1, &this->bound_scene->roots.back());
                     }
                 } else {
@@ -5439,7 +5439,7 @@ namespace deren::engine {
                                               "internal invariant: node tree stream: broken ancestor stack");
                     }
                     scene_tree::scene_node* const parent = ancestors[depth - 1];
-                    parent->add_child(std::move(node));
+                    (void)parent->add_child(std::move(node));
                     ancestors.resize(depth + 1);
                     ancestors[depth] = &parent->children.back();
                 }

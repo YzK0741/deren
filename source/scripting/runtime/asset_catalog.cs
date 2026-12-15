@@ -10,11 +10,9 @@ namespace deren.runtime {
 
         internal static asset_catalog? open() {
             var core = managed_bootstrap.core;
-            if (core.get_module == null) { return null; }
-            void* address;
-            uint size;
-            var status = core.get_module((uint)native_module.asset_catalog, &address, &size);
-            if (status != script_status.success || address == null || size < sizeof(nint)) { return null; }
+            var status = native_module_resolver.resolve(&core, native_module.asset_catalog, (uint)sizeof(nint),
+                                                         out var address, out _);
+            if (status != script_status.success) { return null; }
             return new asset_catalog(*(delegate* unmanaged<utf8_view, utf8_view*, script_status>*)address);
         }
 

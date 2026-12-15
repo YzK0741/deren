@@ -36,7 +36,7 @@ namespace {
         while (!stack.empty()) {
             scene_node* const current = stack.back();
             stack.pop_back();
-            if (current->node_id == id) {
+            if (current->node_id() == id) {
                 return current;
             }
             for (auto it = current->children.rbegin(); it != current->children.rend(); ++it) {
@@ -97,7 +97,7 @@ int main() {
         for (int i = 0; i < depth; ++i) {
             tail = &tail->add_child();
         }
-        ok &= report_lookup("chain-128", world, tail->node_id, depth + 1, depth, 10000);
+        ok &= report_lookup("chain-128", world, tail->node_id(), depth + 1, depth, 10000);
     }
     {
         scene world;
@@ -106,7 +106,7 @@ int main() {
         for (int i = 0; i < depth; ++i) {
             tail = &tail->add_child();
         }
-        ok &= report_lookup("chain-1024", world, tail->node_id, depth + 1, depth, 1000);
+        ok &= report_lookup("chain-1024", world, tail->node_id(), depth + 1, depth, 1000);
     }
     {
         scene world;
@@ -116,7 +116,7 @@ int main() {
             root.add_child();
         }
         // The last child is the legacy scan's worst case.
-        ok &= report_lookup("wide-10000", world, root.children.back().node_id, children + 1, 1, 1000);
+        ok &= report_lookup("wide-10000", world, root.children.back().node_id(), children + 1, 1, 1000);
     }
     {
         scene world;
@@ -128,7 +128,7 @@ int main() {
             for (int j = 0; j < branching; ++j) {
                 scene_node& middle = branch.add_child();
                 for (int k = 0; k < branching; ++k) {
-                    target = middle.add_child().node_id;
+                    target = middle.add_child().node_id();
                 }
             }
         }
@@ -138,7 +138,7 @@ int main() {
     {
         scene world;
         scene_node& root = world.add_root();
-        entity const stale = root.add_child().node_id;
+        entity const stale = root.add_child().node_id();
         world.destroy_node(stale);
         ok &= report_lookup("stale-handle", world, stale, 1, 1, 20000);
     }
@@ -164,7 +164,7 @@ int main() {
         for (int i = 0; i < depth; ++i) {
             tail = &tail->add_child();
         }
-        report_world("chain-128", world, tail->node_id, depth + 1, depth, 10000);
+        report_world("chain-128", world, tail->node_id(), depth + 1, depth, 10000);
     }
     {
         scene world;
@@ -173,7 +173,20 @@ int main() {
         for (int i = 0; i < depth; ++i) {
             tail = &tail->add_child();
         }
-        report_world("chain-1024", world, tail->node_id, depth + 1, depth, 2000);
+        report_world("chain-1024", world, tail->node_id(), depth + 1, depth, 2000);
+    }
+    // 5D.1: the same depths as the managed query benchmark, so the native composition layer can be
+    // compared with the full C# ABI query without a resolver or module-lookup term.
+    for (int const depth : {1, 8, 32}) {
+        scene world;
+        scene_node* tail = &world.add_root();
+        for (int i = 0; i < depth; ++i) {
+            tail = &tail->add_child();
+        }
+        char name[32];
+        std::snprintf(name, sizeof(name), "chain-%d", depth);
+        int const iterations = depth == 1 ? 100000 : depth == 8 ? 20000 : 4000;
+        report_world(name, world, tail->node_id(), depth + 1, depth, iterations);
     }
     {
         scene world;
@@ -185,7 +198,7 @@ int main() {
             for (int j = 0; j < branching; ++j) {
                 scene_node& middle = branch.add_child();
                 for (int k = 0; k < branching; ++k) {
-                    target = middle.add_child().node_id;
+                    target = middle.add_child().node_id();
                 }
             }
         }
@@ -196,14 +209,14 @@ int main() {
     std::printf("\nstructural operations on a 4096-sibling tree (indexed path only)\n");
     {
         scene world;
-        entity const first = world.add_root().node_id;
-        entity const second = world.add_root().node_id;
+        entity const first = world.add_root().node_id();
+        entity const second = world.add_root().node_id();
         constexpr int siblings = 4096;
         for (int i = 0; i < siblings; ++i) {
             world.find_node(first)->add_child();
             world.find_node(second)->add_child();
         }
-        entity const moving = world.find_node(first)->children.front().node_id;
+        entity const moving = world.find_node(first)->children.front().node_id();
         double const same_ns =
             best_nanoseconds([&]() -> std::uintptr_t { return world.reparent_node(moving, first) ? 1u : 0u; }, 2000);
         bool moved = true;
@@ -231,7 +244,7 @@ int main() {
                 }
                 auto const start = std::chrono::steady_clock::now();
                 for (int i = 0; i < children; ++i) {
-                    entity const id = from_front ? root.children.front().node_id : root.children.back().node_id;
+                    entity const id = from_front ? root.children.front().node_id() : root.children.back().node_id();
                     if (!world.destroy_node(id)) {
                         ok = false;
                     }
@@ -270,13 +283,13 @@ int main() {
             return best;
         };
         double const all = timed([&](scene& world, scene_node& root) {
-            if (!world.destroy_children(root.node_id)) {
+            if (!world.destroy_children(root.node_id())) {
                 ok = false;
             }
         });
         std::printf("%-28s %9.3f ms %9.1f ns/node\n", "destroy_children all", all * 1.0e3, all * 1.0e9 / children);
         double const half = timed([&](scene& world, scene_node& root) {
-            if (!world.destroy_children(root.node_id, 0, children / 2)) {
+            if (!world.destroy_children(root.node_id(), 0, children / 2)) {
                 ok = false;
             }
         });

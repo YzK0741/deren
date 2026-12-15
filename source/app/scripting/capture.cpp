@@ -1,6 +1,7 @@
 module deren.app.scripting;
 
 import deren.vstd;
+import :validation;
 
 namespace deren::app {
     scripting::script_status script_scene::request_screenshot() {
@@ -21,9 +22,8 @@ namespace deren::app {
         if (enabled != 0) {
             // The cube faces are the engine's, and a camera with a broken frustum or a non-finite eye
             // would render six useless images rather than fail loudly.
-            if (position == nullptr || face > 5 || !std::isfinite(position[0]) || !std::isfinite(position[1]) ||
-                !std::isfinite(position[2]) || !std::isfinite(near_plane) || !std::isfinite(far_plane) || near_plane <= 0.0F ||
-                far_plane <= near_plane) {
+            if (position == nullptr || face > 5 || !is_finite(position, 3) || !std::isfinite(near_plane) ||
+                !std::isfinite(far_plane) || near_plane <= 0.0F || far_plane <= near_plane) {
                 return scripting::script_status::invalid_argument;
             }
         }
@@ -71,7 +71,7 @@ namespace deren::app {
         // The byte count is the caller's contract with the file format: six faces of size*size RGBA
         // floats. A mismatch would write a probe that decodes as garbage, so it is rejected here.
         std::uint64_t const expected = static_cast<std::uint64_t>(6) * size * size * 4;
-        if (path.length == 0 || path.data == nullptr || pixels == nullptr || expected != float_count) {
+        if (!is_non_empty_string(path) || pixels == nullptr || expected != float_count) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();

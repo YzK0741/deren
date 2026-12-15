@@ -82,16 +82,22 @@ namespace deren.scripting {
             // Read the manifest from the directory passed to the launcher. Parse the
             // lighting profile before preinit so the project can read it during startup; the
             // runtime side is applied later, once the scene API is bound.
-            project_config.load(project_directory);
-            var status = game.preinit(options, argc, argv);
-            check_project = options->check_project != 0;
-            if (status == script_status.success) {
-                return 0;
-            }
+            try {
+                project_config.load(project_directory);
+                var status = game.preinit(options, argc, argv);
+                check_project = options->check_project != 0;
+                if (status == script_status.success) {
+                    return 0;
+                }
 
-            host_logger.write(api, $"Managed host: project preinit failed ({status}).");
-            game = null;
-            return (int)status;
+                host_logger.write(api, $"Managed host: project preinit failed ({status}).");
+                game = null;
+                return (int)status;
+            } catch (Exception error) {
+                host_logger.write(api, $"Managed host: project preinit failed: {error.GetBaseException().Message}");
+                game = null;
+                return (int)script_status.script_failure;
+            }
         }
 
         [UnmanagedCallersOnly]
@@ -114,47 +120,50 @@ namespace deren.scripting {
             if (!abi_manifest.verify(api)) {
                 return invalid_api;
             }
-            screen_snapshot.bind(api);
-            scene_api.initialize(api);
-            // THE PANEL TABLE IS OPTIONAL: a host without the GUI plugin still publishes it, but an
-            // older host does not publish the ui module at all - that is a session without a panel, not
-            // an initialization failure, so the status is only logged when the module is missing.
-            var ui_status = ui_api.initialize(api);
-            if (ui_status != script_status.success) {
-                host_logger.write(api, $"Managed host: no panel module ({ui_status}); ui calls will fail.");
-            }
-            var audio_status = audio_api.initialize(api);
-            if (audio_status == script_status.module_invalid) {
-                host_logger.write(api, "Managed host: invalid audio module; audio calls will fail.");
-            }
-            var rml_status = rml_ui_api.initialize(api);
-            if (rml_status == script_status.module_invalid) {
-                host_logger.write(api, "Managed host: invalid RmlUi module; document calls will fail.");
-            }
-            // ABI 45: the collision world. A pre-ABI-45 host has no kernel at all, which is a session
-            // without collision rather than a failure, so a missing module is not logged as an error.
-            var collision_status = collision_api.initialize(api);
-            if (collision_status == script_status.module_invalid) {
-                host_logger.write(api, "Managed host: invalid collision module; collision calls will fail.");
-            }
-            // Framework baseline first: the project's initialize can still move anything after.
-            if (!check_project) { project_config.apply(); }
-            var status = game.initialize(api, scripts);
-            if (status != script_status.success) {
-                host_logger.write(api, $"Managed host: project initialization failed ({status}).");
-                return (int)status;
-            }
-            scripts->before_frame = &before_frame_from_engine;
-            scripts->after_frame = &after_frame_from_engine;
-            if (scripts->update == null || scripts->stop == null) {
-                host_logger.write(api, "Managed host: project did not register update/stop.");
+            try {
+                screen_snapshot.bind(api);
+                var scene_status = scene_api.initialize(api);
+                if (scene_status != script_status.success) {
+                    host_logger.write(api, $"Managed host: scene module resolution failed ({scene_status}).");
+                    return (int)scene_status;
+                }
+                // THE PANEL TABLE IS OPTIONAL: a host without the GUI plugin still publishes it, but an
+                // older host does not publish the ui module at all - that is a session without a panel,
+                // not an initialization failure, so the status is only logged when the module is missing.
+                var ui_status = ui_api.initialize(api);
+                if (ui_status != script_status.success) {
+                    host_logger.write(api, $"Managed host: no panel module ({ui_status}); ui calls will fail.");
+                }
+                var audio_status = audio_api.initialize(api);
+                log_optional_module_failure(api, "audio", audio_status);
+                var rml_status = rml_ui_api.initialize(api);
+                log_optional_module_failure(api, "RmlUi", rml_status);
+                // ABI 45: the collision world. A pre-ABI-45 host has no kernel at all, which is a session
+                // without collision rather than a failure, so a missing module is not logged as an error.
+                var collision_status = collision_api.initialize(api);
+                log_optional_module_failure(api, "collision", collision_status);
+                // Framework baseline first: the project's initialize can still move anything after.
+                if (!check_project) { project_config.apply(); }
+                var status = game.initialize(api, scripts);
+                if (status != script_status.success) {
+                    host_logger.write(api, $"Managed host: project initialization failed ({status}).");
+                    return (int)status;
+                }
+                scripts->before_frame = &before_frame_from_engine;
+                scripts->after_frame = &after_frame_from_engine;
+                if (scripts->update == null || scripts->stop == null) {
+                    host_logger.write(api, "Managed host: project did not register update/stop.");
+                    return (int)script_status.script_failure;
+                }
+                // Wrap the project's stop so the frame worker ends before the native side tears down.
+                project_stop = scripts->stop;
+                scripts->stop = &stop_from_engine;
+                host_logger.write(api, "deren managed host ready");
+                return 0;
+            } catch (Exception error) {
+                host_logger.write(api, $"Managed host: initialization failed: {error.GetBaseException().Message}");
                 return (int)script_status.script_failure;
             }
-            // Wrap the project's stop so the frame worker ends before the native side tears down.
-            project_stop = scripts->stop;
-            scripts->stop = &stop_from_engine;
-            host_logger.write(api, "deren managed host ready");
-            return 0;
         }
 
         /// <summary>
@@ -166,6 +175,9 @@ namespace deren.scripting {
             frame_event_processor.shutdown();
             try {
                 return project_stop == null ? script_status.script_failure : project_stop();
+            } catch (Exception error) {
+                host_logger.write($"Managed host: project stop failed: {error.GetBaseException().Message}");
+                return script_status.script_failure;
             } finally {
                 screen_snapshot.shutdown();
                 rml_ui_api.shutdown();
@@ -173,6 +185,15 @@ namespace deren.scripting {
                 audio_api.shutdown();
                 collision_api.shutdown();
             }
+        }
+
+        // Optional modules may be absent on an older host; anything else is a real failure and is
+        // logged once at startup rather than being folded into "module unavailable" at every call.
+        private static void log_optional_module_failure(native_api* api, string name, script_status status) {
+            if (status == script_status.success || status == script_status.module_unavailable) {
+                return;
+            }
+            host_logger.write(api, $"Managed host: {name} module failed ({status}); its calls will fail.");
         }
 
         /// <summary>

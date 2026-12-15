@@ -296,17 +296,13 @@ namespace deren.scripting {
             destroy_children_range = null;
             destroy_roots = null;
 
-            void* table = null;
-            uint byte_size = 0;
-            var status = api->get_module((uint)native_module.scene, &table, &byte_size);
+            var status = native_module_resolver.resolve(api, native_module.scene, (uint)sizeof(scene_api_layout),
+                                                        out var table, out var byte_size);
             if (status != script_status.success) {
                 return status;
             }
-            if (table == null) {
-                return script_status.module_invalid;
-            }
-            // ABI 33: the host reports the table size, so a field count that drifted between the two
-            // sides is a refused binding instead of a call through a pointer read past the table.
+            // ABI 33: the resolver already rejects a table shorter than this layout. A longer table is
+            // still refused here: these entries are positional and have no extension contract.
             if (byte_size != sizeof(scene_api_layout)) {
                 host_logger.write(api, 
                     $"Managed host: the scene module table is {byte_size} bytes, this build expects " +

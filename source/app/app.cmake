@@ -120,6 +120,7 @@ target_sources(app_support PRIVATE FILE_SET app_scripting_modules TYPE CXX_MODUL
 target_sources(app_support PRIVATE
     source/app/app_scripting.cpp
     source/app/scripting/animation.cpp
+    source/app/scripting/audio.cpp
     source/app/scripting/assets.cpp
     source/app/scripting/bounds.cpp
     source/app/scripting/camera.cpp
@@ -128,6 +129,7 @@ target_sources(app_support PRIVATE
     source/app/scripting/diagnostics.cpp
     source/app/scripting/lighting.cpp
     source/app/scripting/material.cpp
+    source/app/scripting/modules.cpp
     source/app/scripting/rendering.cpp
     source/app/scripting/scene.cpp
     source/app/scripting/transform.cpp

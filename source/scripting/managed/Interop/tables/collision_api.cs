@@ -39,16 +39,12 @@ namespace deren.scripting {
 
         internal static script_status initialize(native_api* api) {
             shutdown();
-            if (api == null || api->get_module == null) {
-                return script_status.module_unavailable;
-            }
-            void* value = null;
-            uint size = 0;
-            var status = api->get_module((uint)native_module.collision, &value, &size);
+            var status = native_module_resolver.resolve(api, native_module.collision, (uint)sizeof(collision_api_layout),
+                                                        out var value, out var size);
             if (status != script_status.success) {
                 return status;
             }
-            if (value == null || size != (uint)sizeof(collision_api_layout)) {
+            if (size != (uint)sizeof(collision_api_layout)) {
                 return script_status.module_invalid;
             }
             var resolved = *(collision_api_layout*)value;

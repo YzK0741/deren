@@ -23,7 +23,7 @@ namespace deren::app::bindings {
                     }
                     auto const world = parent_world * node.local;
                     if (auto const* cloud =
-                            deren::engine::scene_tree::components().try_get<managed_cloud_binding>(node.node_id)) {
+                            deren::engine::scene_tree::components().try_get<managed_cloud_binding>(node.node_id())) {
                         runtime.add_gaussian_asset(cloud->asset, world, cloud->stable_id);
                     }
                     for (auto const& child : node.children) {

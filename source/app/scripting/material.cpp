@@ -5,6 +5,7 @@ module deren.app.scripting;
 
 import deren.vstd;
 import :scene_values;
+import :validation;
 import deren.engine.scene_tree;
 
 namespace deren::app {
@@ -38,7 +39,7 @@ namespace deren::app {
 
     scripting::script_status script_scene::set_pipeline(std::uint64_t const tree, scripting::node_handle const node,
                                                         scripting::utf8_view const pipeline) {
-        if (pipeline.data == nullptr || pipeline.length == 0) {
+        if (!is_non_empty_string(pipeline)) {
             return scripting::script_status::invalid_argument;
         }
         auto* scene = find_managed_tree(tree);
