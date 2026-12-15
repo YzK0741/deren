@@ -25,7 +25,7 @@ namespace deren::app::bindings {
         using scene_node = engine::scene_tree::scene_node;
 
         std::uint64_t packed_id(scene_node const& node) {
-            return (static_cast<std::uint64_t>(node.node_id.generation) << 32) | node.node_id.index;
+            return (static_cast<std::uint64_t>(node.node_id().generation) << 32) | node.node_id().index;
         }
 
         // Each placement shares the library asset's static tables and owns a distinct instance ID.
@@ -53,7 +53,7 @@ namespace deren::app::bindings {
             }
             // Tie the placement to the ECS node so undo/delete cannot leave a ghost cloud.
             if (!deren::engine::scene_tree::components().try_emplace<managed_cloud_binding>(
-                    parent.node_id, managed_cloud_binding{uploaded, context.assets.next_cloud_id++})) {
+                    parent.node_id(), managed_cloud_binding{uploaded, context.assets.next_cloud_id++})) {
                 return false;
             }
             runtime.scene_changed();

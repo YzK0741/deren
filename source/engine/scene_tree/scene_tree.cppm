@@ -1,8 +1,11 @@
 // ============================================================================
 // module: deren.engine.scene_tree  (peer of deren.engine.runtime - the scene tree the
-//         frame facade renders; versioned in lock-step with deren.engine.runtime,
-//         see that module's banner: they share the scene / draw interface)
-// module version: 2.1.0  (independent of the app version in CMakeLists project(VERSION))
+//         frame facade renders)
+// module version: 3.0.0  (independent of the app version in CMakeLists project(VERSION))
+//
+// 3.0.0: node identity/ownership are read-only accessors, node and sibling-list moves are
+//        private, node lists expose controlled iterators, and adoption overloads accept only
+//        detached nodes. Existing attached-node moves go through scene::reparent_node().
 //
 // Scene storage + the abstract leaf interface the GPU primitives implement
 // (pure CPU - glm + vstd + the generation-checked ECS handles):
@@ -19,7 +22,7 @@
 // material / camera / light UBO records live in the peer module vulkan.primitive.
 //
 // evolve: bump MAJOR on breaking interface changes, MINOR on additive features,
-//         PATCH on internal fixes - in lock-step with vulkan.runtime.
+//         PATCH on internal fixes.
 // ============================================================================
 module;
 
@@ -37,8 +40,9 @@ export import deren.vstd;
  *        scene_tree::primitive interface (set_world).
  *
  * @details
- *   - storage: scene / scene_node { name, local, children, primitive_leaf, node_id };
- *     scene owns the ECS registry keyed by scene_node::node_id, while structural
+ *   - storage: scene / scene_node { name, local, children, primitive_leaf; node_id() and
+ *     owner_scene() are read-only accessors }; scene owns the ECS registry keyed by
+ *     scene_node::node_id(), while structural
  *     state stays inline on the node
  *   - the CPU-side walkers update_world() / visit_primitives() accumulate
  *     world transforms every frame
@@ -116,20 +120,18 @@ namespace deren::engine::scene_tree {
      */
     export class scene_node_list {
     public:
-        using iterator = deren::utility::vessel::vector<scene_node>::iterator;
-        using const_iterator = deren::utility::vessel::vector<scene_node>::const_iterator;
-        using reverse_iterator = deren::utility::vessel::vector<scene_node>::reverse_iterator;
-        using const_reverse_iterator = deren::utility::vessel::vector<scene_node>::const_reverse_iterator;
+        template <bool Const> class basic_iterator;
+        template <bool Const> class basic_reverse_iterator;
+        using iterator = basic_iterator<false>;
+        using const_iterator = basic_iterator<true>;
+        using reverse_iterator = basic_reverse_iterator<false>;
+        using const_reverse_iterator = basic_reverse_iterator<true>;
 
         scene_node_list() noexcept;
         ~scene_node_list() noexcept;
-        scene_node_list(scene_node_list&&) noexcept;
-        scene_node_list& operator=(scene_node_list&&) noexcept;
         scene_node_list(scene_node_list const&) = delete;
         scene_node_list& operator=(scene_node_list const&) = delete;
 
-        [[nodiscard]] scene_node* data() noexcept;
-        [[nodiscard]] scene_node const* data() const noexcept;
         [[nodiscard]] std::size_t size() const noexcept;
         [[nodiscard]] bool empty() const noexcept;
         [[nodiscard]] scene_node& operator[](std::size_t index) noexcept;
@@ -155,14 +157,20 @@ namespace deren::engine::scene_tree {
         friend struct scene;
         friend struct scene_node;
 
+        struct slot;
         scene_node& emplace_back();
         void push_back(scene_node&& node);
-        void erase(iterator position);
-        void erase(iterator first, iterator last);
+        void erase(std::size_t index);
+        void erase(std::size_t first, std::size_t count);
         void clear() noexcept;
         void reserve(std::size_t capacity);
+        [[nodiscard]] slot const* slot_data() const noexcept;
+        [[nodiscard]] slot* slot_data() noexcept;
 
-        deren::utility::vessel::vector<scene_node> nodes = {};
+        scene_node_list(scene_node_list&&) noexcept;
+        scene_node_list& operator=(scene_node_list&&) noexcept;
+
+        deren::utility::vessel::vector<slot> nodes = {};
     };
 
     /**
@@ -182,13 +190,17 @@ namespace deren::engine::scene_tree {
         std::size_t source_index = no_source_index;
         // Zero is reserved for manually assembled scenes; each import has a distinct identity.
         std::uint64_t import_instance = 0;
+
+    private:
         // Stable gameplay handle for this node. It is assigned when the node is attached to a
         // scene and is the key of the process-wide component registry. The node keeps its
         // structural data (transform, children, leaf) inline; components hold only extension state.
-        deren::utility::ecs::entity node_id = deren::utility::ecs::null_entity;
+        deren::utility::ecs::entity node_id_ = deren::utility::ecs::null_entity;
         // Back-pointer used to register a child that is added after this node is already attached.
         // Null for a detached subtree; scene::add_root()/add_child() adopt the whole subtree.
-        scene* owner_scene = nullptr;
+        scene* owner_scene_ = nullptr;
+
+    public:
         // runtime draw filter: a hidden node's primitive leaf and its whole subtree are skipped by
         // visit_primitives(), so it disappears from both the visible pass and shadow-caster collection.
         bool visible = true;
@@ -201,10 +213,28 @@ namespace deren::engine::scene_tree {
         scene_node_list children = {};
         std::unique_ptr<primitive> primitive_leaf = {}; // null for transform-only nodes
 
+        [[nodiscard]] deren::utility::ecs::entity node_id() const noexcept {
+            return node_id_;
+        }
+        [[nodiscard]] scene* owner_scene() const noexcept {
+            return owner_scene_;
+        }
+        [[nodiscard]] bool is_attached() const noexcept {
+            return owner_scene_ != nullptr;
+        }
+
         scene_node() = default;
         // unique_ptr makes the node non-copyable; define an explicit clone for subtree copies
+    private:
+        friend struct scene;
+        friend class scene_node_list;
+        friend struct scene_node_list::slot;
         scene_node(scene_node&&) noexcept = default;
         scene_node& operator=(scene_node&&) noexcept = default;
+        scene_node& attach_child(scene_node&& child) noexcept;
+        [[nodiscard]] bool contains_node(scene_node const* target) const noexcept;
+
+    public:
         scene_node(scene_node const&) = delete ("scene_node is non-copyable: pass it by reference or construct a new instance");
         scene_node& operator=(scene_node const&) = delete ("scene_node is non-copyable: modify the existing instance instead");
 
@@ -222,10 +252,10 @@ namespace deren::engine::scene_tree {
 
         /**
          * @ingroup engine_scene_tree
-         * @brief move @p child (and its whole subtree) into this node's children
-         * @return the appended child (reference valid until the next structural mutation)
+         * @brief move a detached @p child (and its whole subtree) into this node's children
+         * @return the appended child, or nullptr when @p child is already attached to a scene
          */
-        scene_node& add_child(scene_node child);
+        [[nodiscard]] scene_node* add_child(scene_node&& child) noexcept;
 
         /**
          * @ingroup engine_scene_tree
@@ -250,6 +280,211 @@ namespace deren::engine::scene_tree {
          */
         [[nodiscard]] scene_node* find_node(std::string_view name) noexcept;
         [[nodiscard]] scene_node const* find_node(std::string_view name) const noexcept;
+    };
+
+    struct scene_node_list::slot {
+        scene_node node;
+
+        slot() noexcept = default;
+        explicit slot(scene_node&& value) noexcept
+            : node(std::move(value)) {
+        }
+        slot(slot&&) noexcept = default;
+        slot& operator=(slot&&) noexcept = default;
+        slot(slot const&) = delete;
+        slot& operator=(slot const&) = delete;
+    };
+
+    template <bool Const> class scene_node_list::basic_iterator {
+        friend class scene_node_list;
+        template <bool> friend class basic_iterator;
+        using slot_pointer = std::conditional_t<Const, slot const*, slot*>;
+        slot_pointer current = nullptr;
+
+        explicit basic_iterator(slot_pointer const value) noexcept
+            : current(value) {
+        }
+
+    public:
+        using value_type = scene_node;
+        using difference_type = std::ptrdiff_t;
+        using pointer = std::conditional_t<Const, scene_node const*, scene_node*>;
+        using reference = std::conditional_t<Const, scene_node const&, scene_node&>;
+        using iterator_category = std::random_access_iterator_tag;
+
+        basic_iterator() noexcept = default;
+
+        template <bool Other>
+            requires(Const && !Other)
+        basic_iterator(basic_iterator<Other> const& other) noexcept
+            : current(other.current) {
+        }
+
+        [[nodiscard]] reference operator*() const noexcept {
+            return current->node;
+        }
+        [[nodiscard]] pointer operator->() const noexcept {
+            return &current->node;
+        }
+        [[nodiscard]] reference operator[](difference_type const offset) const noexcept {
+            return (current + offset)->node;
+        }
+
+        basic_iterator& operator++() noexcept {
+            ++current;
+            return *this;
+        }
+        basic_iterator operator++(int) noexcept {
+            auto copy = *this;
+            ++*this;
+            return copy;
+        }
+        basic_iterator& operator--() noexcept {
+            --current;
+            return *this;
+        }
+        basic_iterator operator--(int) noexcept {
+            auto copy = *this;
+            --*this;
+            return copy;
+        }
+        basic_iterator& operator+=(difference_type const offset) noexcept {
+            current += offset;
+            return *this;
+        }
+        basic_iterator& operator-=(difference_type const offset) noexcept {
+            current -= offset;
+            return *this;
+        }
+
+        friend basic_iterator operator+(basic_iterator value, difference_type const offset) noexcept {
+            return value += offset;
+        }
+        friend basic_iterator operator+(difference_type const offset, basic_iterator value) noexcept {
+            return value += offset;
+        }
+        friend basic_iterator operator-(basic_iterator value, difference_type const offset) noexcept {
+            return value -= offset;
+        }
+        friend difference_type operator-(basic_iterator const& left, basic_iterator const& right) noexcept {
+            return left.current - right.current;
+        }
+        friend bool operator==(basic_iterator const& left, basic_iterator const& right) noexcept {
+            return left.current == right.current;
+        }
+        friend bool operator!=(basic_iterator const& left, basic_iterator const& right) noexcept {
+            return !(left == right);
+        }
+        friend bool operator<(basic_iterator const& left, basic_iterator const& right) noexcept {
+            return left.current < right.current;
+        }
+        friend bool operator<=(basic_iterator const& left, basic_iterator const& right) noexcept {
+            return !(right < left);
+        }
+        friend bool operator>(basic_iterator const& left, basic_iterator const& right) noexcept {
+            return right < left;
+        }
+        friend bool operator>=(basic_iterator const& left, basic_iterator const& right) noexcept {
+            return !(left < right);
+        }
+    };
+
+    template <bool Const> class scene_node_list::basic_reverse_iterator {
+        template <bool> friend class basic_reverse_iterator;
+        using iterator_type = basic_iterator<Const>;
+        iterator_type current{};
+
+    public:
+        using value_type = scene_node;
+        using difference_type = std::ptrdiff_t;
+        using pointer = std::conditional_t<Const, scene_node const*, scene_node*>;
+        using reference = std::conditional_t<Const, scene_node const&, scene_node&>;
+        using iterator_category = std::random_access_iterator_tag;
+
+        basic_reverse_iterator() noexcept = default;
+        explicit basic_reverse_iterator(iterator_type const value) noexcept
+            : current(value) {
+        }
+        template <bool Other>
+            requires(Const && !Other)
+        basic_reverse_iterator(basic_reverse_iterator<Other> const& other) noexcept
+            : current(other.current) {
+        }
+
+        [[nodiscard]] iterator_type base() const noexcept {
+            return current;
+        }
+        [[nodiscard]] reference operator*() const noexcept {
+            auto copy = current;
+            --copy;
+            return *copy;
+        }
+        [[nodiscard]] pointer operator->() const noexcept {
+            auto copy = current;
+            --copy;
+            return &*copy;
+        }
+        [[nodiscard]] reference operator[](difference_type const offset) const noexcept {
+            return *(*this + offset);
+        }
+
+        basic_reverse_iterator& operator++() noexcept {
+            --current;
+            return *this;
+        }
+        basic_reverse_iterator operator++(int) noexcept {
+            auto copy = *this;
+            ++*this;
+            return copy;
+        }
+        basic_reverse_iterator& operator--() noexcept {
+            ++current;
+            return *this;
+        }
+        basic_reverse_iterator operator--(int) noexcept {
+            auto copy = *this;
+            --*this;
+            return copy;
+        }
+        basic_reverse_iterator& operator+=(difference_type const offset) noexcept {
+            current -= offset;
+            return *this;
+        }
+        basic_reverse_iterator& operator-=(difference_type const offset) noexcept {
+            current += offset;
+            return *this;
+        }
+
+        friend basic_reverse_iterator operator+(basic_reverse_iterator value, difference_type const offset) noexcept {
+            return value += offset;
+        }
+        friend basic_reverse_iterator operator+(difference_type const offset, basic_reverse_iterator value) noexcept {
+            return value += offset;
+        }
+        friend basic_reverse_iterator operator-(basic_reverse_iterator value, difference_type const offset) noexcept {
+            return value -= offset;
+        }
+        friend difference_type operator-(basic_reverse_iterator const& left, basic_reverse_iterator const& right) noexcept {
+            return right.current - left.current;
+        }
+        friend bool operator==(basic_reverse_iterator const& left, basic_reverse_iterator const& right) noexcept {
+            return left.current == right.current;
+        }
+        friend bool operator!=(basic_reverse_iterator const& left, basic_reverse_iterator const& right) noexcept {
+            return !(left == right);
+        }
+        friend bool operator<(basic_reverse_iterator const& left, basic_reverse_iterator const& right) noexcept {
+            return right.current < left.current;
+        }
+        friend bool operator<=(basic_reverse_iterator const& left, basic_reverse_iterator const& right) noexcept {
+            return !(right < left);
+        }
+        friend bool operator>(basic_reverse_iterator const& left, basic_reverse_iterator const& right) noexcept {
+            return right < left;
+        }
+        friend bool operator>=(basic_reverse_iterator const& left, basic_reverse_iterator const& right) noexcept {
+            return !(left < right);
+        }
     };
 
     /**
@@ -283,10 +518,10 @@ namespace deren::engine::scene_tree {
 
         /**
          * @ingroup engine_scene_tree
-         * @brief move @p root (and its whole subtree) in as a new root
-         * @return the appended root (reference valid until the next structural mutation)
+         * @brief move a detached @p root (and its whole subtree) in as a new root
+         * @return the appended root, or nullptr when @p root is already attached to a scene
          */
-        scene_node& add_root(scene_node root);
+        [[nodiscard]] scene_node* add_root(scene_node&& root) noexcept;
 
         /**
          * @ingroup engine_scene_tree
@@ -361,9 +596,11 @@ namespace deren::engine::scene_tree {
         friend struct scene_node;
 
         /** @brief assign owner_scene, node_id and location recursively to a node moved into this scene */
-        void register_subtree(scene_node& node, deren::utility::ecs::entity parent);
+        void register_subtree(scene_node& node, deren::utility::ecs::entity parent, std::size_t index);
+        static void destroy_node_components(scene_node& node) noexcept;
+        scene_node& attach_root(scene_node&& root) noexcept;
         bool remove_from_parent(deren::utility::ecs::entity id, deren::utility::ecs::entity parent, scene_node* where_node,
-                                scene_node* moved);
+                                std::size_t where_index, scene_node* moved);
         void destroy_range(scene_node_list& siblings, std::size_t first, std::size_t count);
     };
 

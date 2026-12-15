@@ -291,8 +291,8 @@ namespace deren {
             if (!is_valid || !node.is_valid || !host_call_guard.host_calls_allowed) {
                 return false;
             }
-            var table = get_node_bounds_api((uint)sizeof(nint));
-            if (table == null) {
+            var status = resolve_node_bounds_api((uint)sizeof(nint), out var table);
+            if (status != script_status.success || table == null) {
                 return false;
             }
             var query = table->query;
@@ -312,9 +312,9 @@ namespace deren {
             if (!is_valid || !host_call_guard.host_calls_allowed) {
                 return false;
             }
-            var table = get_node_bounds_api(2u * (uint)sizeof(nint));
+            var status = resolve_node_bounds_api(2u * (uint)sizeof(nint), out var table);
             node_handle hit = default;
-            if (table == null || table->pick == null ||
+            if (status != script_status.success || table == null || table->pick == null ||
                 table->pick(handle, &origin, &direction, &hit) != script_status.success) {
                 return false;
             }
@@ -325,26 +325,41 @@ namespace deren {
         // Optional third entry. Older hosts still support the shorter bounds and picking prefixes.
         internal unsafe script_status query_node_space(node_id node, out Matrix4x4 world, out Matrix4x4 parent) {
             world = parent = default;
-            if (!is_valid || !node.is_valid) { return script_status.invalid_node; }
+            if (!is_valid) { return script_status.invalid_argument; }
+            if (!node.is_valid) { return script_status.invalid_node; }
             if (!host_call_guard.host_calls_allowed) { return script_status.script_failure; }
-            var table = get_node_bounds_api((uint)sizeof(node_bounds_api));
+            var status = resolve_node_bounds_api((uint)sizeof(node_bounds_api), out var table);
+            if (status != script_status.success) { return status; }
             if (table == null || table->space == null) { return script_status.module_unavailable; }
             Matrix4x4 w, p;
-            var status = table->space(handle, node.handle, (float*)&w, (float*)&p);
-            if (status == script_status.success) {
+            var space_status = table->space(handle, node.handle, (float*)&w, (float*)&p);
+            if (space_status == script_status.success) {
                 world = w;
                 parent = p;
             }
-            return status;
+            return space_status;
         }
 
-        private static unsafe node_bounds_api* get_node_bounds_api(uint required_size) {
+        private static unsafe script_status resolve_node_bounds_api(uint required_size, out node_bounds_api* table) {
+            table = null;
             var api = managed_bootstrap.core;
-            void* table = null;
-            uint size = 0;
-            return api.get_module != null &&
-                api.get_module((uint)native_module.node_bounds, &table, &size) == script_status.success &&
-                size >= required_size ? (node_bounds_api*)table : null;
+            var status = native_module_resolver.resolve(&api, native_module.node_bounds, (uint)sizeof(nint),
+                                                        out var raw, out var size);
+            if (status != script_status.success) {
+                return status;
+            }
+            // A host table is an array of pointers. An entry count is the only valid shape; a partial
+            // entry is a broken table, not an older prefix.
+            if ((size % (uint)sizeof(nint)) != 0) {
+                return script_status.module_invalid;
+            }
+            // A valid prefix may simply predate the entry this call needs. That is the one size case
+            // the query wrappers still answer with module_unavailable so callers keep their fallback.
+            if (size < required_size) {
+                return script_status.module_unavailable;
+            }
+            table = (node_bounds_api*)raw;
+            return script_status.success;
         }
 
 #pragma warning disable CS0649 // The native host populates the table.

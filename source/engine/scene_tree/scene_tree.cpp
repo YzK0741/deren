@@ -14,14 +14,6 @@ namespace deren::engine::scene_tree {
     scene_node_list::scene_node_list(scene_node_list&&) noexcept = default;
     scene_node_list& scene_node_list::operator=(scene_node_list&&) noexcept = default;
 
-    scene_node* scene_node_list::data() noexcept {
-        return nodes.data();
-    }
-
-    scene_node const* scene_node_list::data() const noexcept {
-        return nodes.data();
-    }
-
     std::size_t scene_node_list::size() const noexcept {
         return nodes.size();
     }
@@ -31,92 +23,93 @@ namespace deren::engine::scene_tree {
     }
 
     scene_node& scene_node_list::operator[](std::size_t const index) noexcept {
-        return nodes[index];
+        return nodes[index].node;
     }
 
     scene_node const& scene_node_list::operator[](std::size_t const index) const noexcept {
-        return nodes[index];
+        return nodes[index].node;
     }
 
     scene_node& scene_node_list::front() noexcept {
-        return nodes.front();
+        return nodes.front().node;
     }
 
     scene_node const& scene_node_list::front() const noexcept {
-        return nodes.front();
+        return nodes.front().node;
     }
 
     scene_node& scene_node_list::back() noexcept {
-        return nodes.back();
+        return nodes.back().node;
     }
 
     scene_node const& scene_node_list::back() const noexcept {
-        return nodes.back();
+        return nodes.back().node;
     }
 
     scene_node_list::iterator scene_node_list::begin() noexcept {
-        return nodes.begin();
+        return iterator{nodes.data()};
     }
 
     scene_node_list::iterator scene_node_list::end() noexcept {
-        return nodes.end();
+        return iterator{nodes.data() + nodes.size()};
     }
 
     scene_node_list::const_iterator scene_node_list::begin() const noexcept {
-        return nodes.begin();
+        return const_iterator{nodes.data()};
     }
 
     scene_node_list::const_iterator scene_node_list::end() const noexcept {
-        return nodes.end();
+        return const_iterator{nodes.data() + nodes.size()};
     }
 
     scene_node_list::const_iterator scene_node_list::cbegin() const noexcept {
-        return nodes.cbegin();
+        return begin();
     }
 
     scene_node_list::const_iterator scene_node_list::cend() const noexcept {
-        return nodes.cend();
+        return end();
     }
 
     scene_node_list::reverse_iterator scene_node_list::rbegin() noexcept {
-        return nodes.rbegin();
+        return reverse_iterator{end()};
     }
 
     scene_node_list::reverse_iterator scene_node_list::rend() noexcept {
-        return nodes.rend();
+        return reverse_iterator{begin()};
     }
 
     scene_node_list::const_reverse_iterator scene_node_list::rbegin() const noexcept {
-        return nodes.rbegin();
+        return const_reverse_iterator{end()};
     }
 
     scene_node_list::const_reverse_iterator scene_node_list::rend() const noexcept {
-        return nodes.rend();
+        return const_reverse_iterator{begin()};
     }
 
     scene_node_list::const_reverse_iterator scene_node_list::crbegin() const noexcept {
-        return nodes.crbegin();
+        return rbegin();
     }
 
     scene_node_list::const_reverse_iterator scene_node_list::crend() const noexcept {
-        return nodes.crend();
+        return rend();
     }
 
     scene_node& scene_node_list::emplace_back() {
         nodes.emplace_back();
-        return nodes.back();
+        return nodes.back().node;
     }
 
     void scene_node_list::push_back(scene_node&& node) {
-        nodes.push_back(std::move(node));
+        nodes.push_back(slot{std::move(node)});
     }
 
-    void scene_node_list::erase(iterator const position) {
-        nodes.erase(position);
+    void scene_node_list::erase(std::size_t const index) {
+        nodes.erase(nodes.begin() + static_cast<std::ptrdiff_t>(index));
     }
 
-    void scene_node_list::erase(iterator const first, iterator const last) {
-        nodes.erase(first, last);
+    void scene_node_list::erase(std::size_t const first, std::size_t const count) {
+        nodes.erase(nodes.begin() + static_cast<std::ptrdiff_t>(first),
+                    nodes.begin() + static_cast<std::ptrdiff_t>(first + count));
     }
 
     void scene_node_list::clear() noexcept {
@@ -127,18 +120,15 @@ namespace deren::engine::scene_tree {
         nodes.reserve(capacity);
     }
 
-    namespace {
-        void destroy_node_components(scene_node& node) {
-            for (scene_node& child : node.children) {
-                destroy_node_components(child);
-            }
-            if (node.node_id.valid()) {
-                (void)components().destroy(node.node_id);
-            }
-            node.node_id = deren::utility::ecs::null_entity;
-            node.owner_scene = nullptr;
-        }
+    scene_node_list::slot const* scene_node_list::slot_data() const noexcept {
+        return nodes.data();
+    }
 
+    scene_node_list::slot* scene_node_list::slot_data() noexcept {
+        return nodes.data();
+    }
+
+    namespace {
         using deren::utility::ecs::entity;
 
         // One record per attached node. The node pointer moves with its sibling vector and is
@@ -148,6 +138,7 @@ namespace deren::engine::scene_tree {
             scene const* owner;
             entity parent;
             scene_node* node;
+            std::size_t index;
         };
 
         node_location const* location(scene const& tree, entity id) noexcept {
@@ -168,9 +159,10 @@ namespace deren::engine::scene_tree {
             }
             for (std::size_t i = first; i < siblings.size(); ++i) {
                 scene_node& node = siblings[i];
-                if (auto* item = locations->try_get(node.node_id)) {
+                if (auto* item = locations->try_get(node.node_id())) {
                     if (item->owner == &tree) {
                         item->node = &node;
+                        item->index = i;
                     }
                 }
             }
@@ -202,9 +194,20 @@ namespace deren::engine::scene_tree {
         return registry;
     }
 
+    void scene::destroy_node_components(scene_node& node) noexcept {
+        for (scene_node& child : node.children) {
+            destroy_node_components(child);
+        }
+        if (node.node_id_.valid()) {
+            (void)components().destroy(node.node_id_);
+        }
+        node.node_id_ = deren::utility::ecs::null_entity;
+        node.owner_scene_ = nullptr;
+    }
+
     // Erasing shifts only the following siblings. Their descendants retain the same parent IDs.
     bool scene::remove_from_parent(entity const id, entity const parent_handle, scene_node* const where_node,
-                                   scene_node* const moved) {
+                                   std::size_t const where_index, scene_node* const moved) {
         auto* siblings = &this->roots;
         if (parent_handle.valid()) {
             auto* parent = this->find_node(parent_handle);
@@ -213,24 +216,20 @@ namespace deren::engine::scene_tree {
             }
             siblings = &parent->children;
         }
-        auto const* const first = siblings->data();
-        auto const* const last = first + siblings->size();
-        if (where_node == nullptr || std::less<scene_node const*>{}(where_node, first) ||
-            !std::less<scene_node const*>{}(where_node, last)) {
+        if (where_index >= siblings->size() || where_node != &(*siblings)[where_index]) {
             return false;
         }
-        auto const index = static_cast<std::size_t>(where_node - first);
-        if ((*siblings)[index].node_id != id) {
+        if ((*siblings)[where_index].node_id() != id) {
             return false;
         }
-        auto& node = (*siblings)[index];
+        auto& node = (*siblings)[where_index];
         if (moved != nullptr) {
             *moved = std::move(node);
         } else {
             destroy_node_components(node);
         }
-        siblings->erase(siblings->begin() + index);
-        refresh_node_pointers(*this, *siblings, index);
+        siblings->erase(where_index);
+        refresh_node_pointers(*this, *siblings, where_index);
         return true;
     }
 
@@ -239,7 +238,7 @@ namespace deren::engine::scene_tree {
         for (std::size_t i = first; i < first + count; ++i) {
             destroy_node_components(siblings[i]);
         }
-        siblings.erase(siblings.begin() + first, siblings.begin() + first + count);
+        siblings.erase(first, count);
         refresh_node_pointers(*this, siblings, first);
     }
 
@@ -295,8 +294,8 @@ namespace deren::engine::scene_tree {
         copy.visible = this->visible;
         copy.flags = this->flags;
         // A clone is a detached subtree: it gets fresh identities when a scene adopts it.
-        copy.node_id = deren::utility::ecs::null_entity;
-        copy.owner_scene = nullptr;
+        copy.node_id_ = deren::utility::ecs::null_entity;
+        copy.owner_scene_ = nullptr;
         copy.children.reserve(this->children.size());
         for (scene_node const& child : this->children) {
             copy.children.push_back(child.clone());
@@ -307,29 +306,56 @@ namespace deren::engine::scene_tree {
     }
 
     scene_node& scene_node::add_child() {
-        auto const* const before = this->children.data();
+        auto const* const before = this->children.slot_data();
         this->children.emplace_back();
         scene_node& child = this->children.back();
-        if (this->owner_scene != nullptr) {
-            if (this->children.data() != before) {
-                refresh_node_pointers(*this->owner_scene, this->children, 0);
+        if (this->owner_scene_ != nullptr) {
+            if (this->children.slot_data() != before) {
+                refresh_node_pointers(*this->owner_scene_, this->children, 0);
             }
-            this->owner_scene->register_subtree(child, this->node_id);
+            this->owner_scene_->register_subtree(child, this->node_id_, this->children.size() - 1);
         }
         return child;
     }
 
-    scene_node& scene_node::add_child(scene_node child) {
-        auto const* const before = this->children.data();
+    scene_node& scene_node::attach_child(scene_node&& child) noexcept {
+        auto const* const before = this->children.slot_data();
         this->children.push_back(std::move(child));
         scene_node& added = this->children.back();
-        if (this->owner_scene != nullptr) {
-            if (this->children.data() != before) {
-                refresh_node_pointers(*this->owner_scene, this->children, 0);
+        if (this->owner_scene_ != nullptr) {
+            if (this->children.slot_data() != before) {
+                refresh_node_pointers(*this->owner_scene_, this->children, 0);
             }
-            this->owner_scene->register_subtree(added, this->node_id);
+            this->owner_scene_->register_subtree(added, this->node_id_, this->children.size() - 1);
         }
         return added;
+    }
+
+    scene_node* scene_node::add_child(scene_node&& child) noexcept {
+        if (child.owner_scene_ != nullptr || child.node_id_.valid() || this->contains_node(&child) ||
+            child.contains_node(this)) {
+            return nullptr;
+        }
+        return &this->attach_child(std::move(child));
+    }
+
+    bool scene_node::contains_node(scene_node const* const target) const noexcept {
+        if (target == nullptr) {
+            return false;
+        }
+        deren::utility::vessel::vector<scene_node const*> stack;
+        stack.push_back(this);
+        while (!stack.empty()) {
+            scene_node const* const current = stack.back();
+            stack.pop_back();
+            if (current == target) {
+                return true;
+            }
+            for (scene_node const& child : current->children) {
+                stack.push_back(&child);
+            }
+        }
+        return false;
     }
 
     primitive* scene_node::attach(std::unique_ptr<primitive> leaf) {
@@ -382,43 +408,50 @@ namespace deren::engine::scene_tree {
         return nullptr;
     }
 
-    void scene::register_subtree(scene_node& node, entity parent) {
-        if (node.owner_scene == this) {
+    void scene::register_subtree(scene_node& node, entity parent, std::size_t const index) {
+        if (node.owner_scene_ == this) {
             // A reparent changes only the moved node's location. Children refer to it by stable ID.
-            components().get<node_location>(node.node_id) = {this, parent, &node};
+            components().get<node_location>(node.node_id_) = {this, parent, &node, index};
             return;
         }
-        if (node.node_id.valid()) {
-            (void)components().destroy(node.node_id);
+        if (node.node_id_.valid()) {
+            (void)components().destroy(node.node_id_);
         }
-        node.owner_scene = this;
-        node.node_id = components().create();
-        components().try_emplace<node_location>(node.node_id, node_location{this, parent, &node});
+        node.owner_scene_ = this;
+        node.node_id_ = components().create();
+        components().try_emplace<node_location>(node.node_id_, node_location{this, parent, &node, index});
         for (std::size_t i = 0; i < node.children.size(); ++i) {
-            register_subtree(node.children[i], node.node_id);
+            register_subtree(node.children[i], node.node_id_, i);
         }
     }
 
     scene_node& scene::add_root() {
-        auto const* const before = this->roots.data();
+        auto const* const before = this->roots.slot_data();
         this->roots.emplace_back();
         scene_node& root = this->roots.back();
-        if (this->roots.data() != before) {
+        if (this->roots.slot_data() != before) {
             refresh_node_pointers(*this, this->roots, 0);
         }
-        this->register_subtree(root, {});
+        this->register_subtree(root, {}, this->roots.size() - 1);
         return root;
     }
 
-    scene_node& scene::add_root(scene_node root) {
-        auto const* const before = this->roots.data();
+    scene_node& scene::attach_root(scene_node&& root) noexcept {
+        auto const* const before = this->roots.slot_data();
         this->roots.push_back(std::move(root));
         scene_node& added = this->roots.back();
-        if (this->roots.data() != before) {
+        if (this->roots.slot_data() != before) {
             refresh_node_pointers(*this, this->roots, 0);
         }
-        this->register_subtree(added, {});
+        this->register_subtree(added, {}, this->roots.size() - 1);
         return added;
+    }
+
+    scene_node* scene::add_root(scene_node&& root) noexcept {
+        if (root.owner_scene_ != nullptr || root.node_id_.valid()) {
+            return nullptr;
+        }
+        return &this->attach_root(std::move(root));
     }
 
     scene_node* scene::find_node(std::string_view const name) noexcept {
@@ -441,7 +474,7 @@ namespace deren::engine::scene_tree {
 
     scene_node* scene::find_node(entity const id) noexcept {
         auto* item = location(*this, id);
-        if (item == nullptr || item->node == nullptr || item->node->node_id != id) {
+        if (item == nullptr || item->node == nullptr || item->node->node_id() != id) {
             return nullptr;
         }
         return item->node;
@@ -449,7 +482,7 @@ namespace deren::engine::scene_tree {
 
     scene_node const* scene::find_node(entity const id) const noexcept {
         auto const* item = location(*this, id);
-        if (item == nullptr || item->node == nullptr || item->node->node_id != id) {
+        if (item == nullptr || item->node == nullptr || item->node->node_id() != id) {
             return nullptr;
         }
         return item->node;
@@ -465,7 +498,7 @@ namespace deren::engine::scene_tree {
         bool first = true;
         for (auto current = id; current.valid();) {
             auto const* item = pool->try_get(current);
-            if (item == nullptr || item->owner != this || item->node == nullptr || item->node->node_id != current) {
+            if (item == nullptr || item->owner != this || item->node == nullptr || item->node->node_id() != current) {
                 return false;
             }
             glm::mat4 const& local = item->node->local;
@@ -490,7 +523,7 @@ namespace deren::engine::scene_tree {
 
     bool scene::destroy_node(entity const id) {
         auto const* where = location(*this, id);
-        return where != nullptr && remove_from_parent(id, where->parent, where->node, nullptr);
+        return where != nullptr && remove_from_parent(id, where->parent, where->node, where->index, nullptr);
     }
 
     bool scene::destroy_children(entity const parent) {
@@ -555,7 +588,7 @@ namespace deren::engine::scene_tree {
             replacement = *new_local;
         }
         scene_node moved;
-        if (!remove_from_parent(id, where->parent, where->node, &moved)) {
+        if (!remove_from_parent(id, where->parent, where->node, where->index, &moved)) {
             return false;
         }
         if (new_local != nullptr) {
@@ -563,9 +596,9 @@ namespace deren::engine::scene_tree {
         }
         if (new_parent.valid()) {
             // The destination may have shifted during detach. Its path is now up to date.
-            find_node(new_parent)->add_child(std::move(moved));
+            find_node(new_parent)->attach_child(std::move(moved));
         } else {
-            add_root(std::move(moved));
+            attach_root(std::move(moved));
         }
         return true;
     }

@@ -388,7 +388,20 @@ export namespace deren::app {
         static script_scene* find_scene(std::uint64_t scene);
         static scripting::native_api native_callbacks();
         static void log(char const* text, std::uint32_t length);
+        /** One module table returned by get_module; the dispatcher validates and clears the outputs once. */
+        struct module_table {
+            void const* address = nullptr;
+            std::uint32_t size = 0;
+            scripting::script_status status = scripting::script_status::success;
+        };
         static scripting::script_status get_module(std::uint32_t module, void const** table, std::uint32_t* byte_size);
+        static module_table get_scene_module();
+        static module_table get_ui_module();
+        static module_table get_audio_module();
+        static module_table get_rml_ui_module(std::uint32_t module);
+        static module_table get_node_bounds_module();
+        static module_table get_collision_module();
+        static module_table get_asset_catalog_module();
         static scripting::script_status pick_node(std::uint64_t tree, scripting::vector_3 const* origin,
                                                   scripting::vector_3 const* direction, scripting::node_handle* hit);
         static scripting::script_status query_node_space(std::uint64_t tree, scripting::node_handle node, float* world,

@@ -124,6 +124,10 @@ namespace game {
                     scene_world_bench.output_path = args[++i];
                     continue;
                 }
+                if (argument == "--abi-contract-selftest" && i + 1 < args.Length) {
+                    abi_contract_selftest.mode = args[++i];
+                    continue;
+                }
                 if (argument == "--rml-layout-selftest" && i + 1 < args.Length) {
                     rml_layout_selftest.path = args[++i];
                     continue;
@@ -256,6 +260,9 @@ namespace game {
             }
             if (scene_world_bench.output_path != null) {
                 return scene_world_bench.initialize(scripts);
+            }
+            if (abi_contract_selftest.mode != null) {
+                return abi_contract_selftest.initialize(scripts);
             }
             // ABI 35: every run exercises the settable boundary wait, so the host test can assert
             // the value arrived and the demo keeps a wait that is still generous for its batches.

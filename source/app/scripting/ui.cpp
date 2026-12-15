@@ -1,6 +1,7 @@
 module deren.app.scripting;
 
 import deren.vstd;
+import :validation;
 
 namespace deren::app {
     void script_scene::install_ui(managed_ui_host const& host) {
@@ -15,7 +16,7 @@ namespace deren::app {
 
     scripting::script_status script_scene::ui_begin_panel(scripting::utf8_view const title, float const default_width,
                                                           float const default_height) {
-        if (title.length == 0 || (title.length != 0 && title.data == nullptr)) {
+        if (!is_non_empty_string(title)) {
             return scripting::script_status::invalid_argument;
         }
         if (!std::isfinite(default_width) || !std::isfinite(default_height) || default_width < 0.0F || default_height < 0.0F) {
@@ -47,7 +48,7 @@ namespace deren::app {
     }
 
     scripting::script_status script_scene::ui_text(scripting::utf8_view const text) {
-        if (text.length != 0 && text.data == nullptr) {
+        if (!is_valid_string(text)) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
@@ -66,7 +67,7 @@ namespace deren::app {
         if (value == nullptr) {
             return scripting::script_status::invalid_argument;
         }
-        if (label.length != 0 && label.data == nullptr) {
+        if (!is_valid_string(label)) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
@@ -86,7 +87,7 @@ namespace deren::app {
         if (value == nullptr || !std::isfinite(minimum) || !std::isfinite(maximum) || minimum > maximum) {
             return scripting::script_status::invalid_argument;
         }
-        if (label.length != 0 && label.data == nullptr) {
+        if (!is_valid_string(label)) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
@@ -106,7 +107,7 @@ namespace deren::app {
         if (value == nullptr || !std::isfinite(speed) || speed <= 0.0F) {
             return scripting::script_status::invalid_argument;
         }
-        if (label.length != 0 && label.data == nullptr) {
+        if (!is_valid_string(label)) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
@@ -126,7 +127,7 @@ namespace deren::app {
         if (items == nullptr || count == 0 || selected == nullptr) {
             return scripting::script_status::invalid_argument;
         }
-        if (label.length != 0 && label.data == nullptr) {
+        if (!is_valid_string(label)) {
             return scripting::script_status::invalid_argument;
         }
         if (count > combo_item_capacity) {
@@ -134,7 +135,7 @@ namespace deren::app {
         }
         std::array<std::string_view, combo_item_capacity> labels{};
         for (std::uint32_t index = 0; index < count; ++index) {
-            if (items[index].length != 0 && items[index].data == nullptr) {
+            if (!is_valid_string(items[index])) {
                 return scripting::script_status::invalid_argument;
             }
             labels[index] = std::string_view{items[index].data, items[index].length};
@@ -156,7 +157,7 @@ namespace deren::app {
         if (pressed == nullptr) {
             return scripting::script_status::invalid_argument;
         }
-        if (label.length != 0 && label.data == nullptr) {
+        if (!is_valid_string(label)) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
@@ -184,5 +185,22 @@ namespace deren::app {
         }
         return owner->ui_host.wants_mouse(owner->ui_host.context, value) ? scripting::script_status::success
                                                                          : scripting::script_status::script_failure;
+    }
+
+    script_scene::module_table script_scene::get_ui_module() {
+        // The panel table exists even when no overlay is installed: the managed side then gets
+        // module_unavailable from the first widget instead of a silently empty frame.
+        static constexpr scripting::ui_api ui_api{
+            .begin_panel = ui_begin_panel,
+            .end_panel = ui_end_panel,
+            .text = ui_text,
+            .checkbox = ui_checkbox,
+            .slider = ui_slider,
+            .vec3 = ui_vec3,
+            .combo = ui_combo,
+            .button = ui_button,
+            .wants_mouse = ui_wants_mouse,
+        };
+        return {.address = &ui_api, .size = static_cast<std::uint32_t>(sizeof(ui_api))};
     }
 } // namespace deren::app

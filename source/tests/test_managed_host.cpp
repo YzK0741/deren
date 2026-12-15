@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -17,6 +18,23 @@ extern "C" bool deren_audio_test_read_frames(float* output, std::uint64_t sample
 namespace {
 
     using namespace deren::scripting;
+
+    // 5D-3: mirror the cross-language layout contract in the host test too. The managed side checks
+    // the same offsets in abi_contract_selftest, so a reorder with an unchanged total size fails on
+    // both sides instead of only changing a call's meaning.
+    static_assert(sizeof(utf8_view) == 2 * sizeof(void*));
+    static_assert(offsetof(utf8_view, length) == sizeof(void*));
+    static_assert(sizeof(node_handle) == sizeof(std::uint64_t));
+    static_assert(sizeof(vector_3) == 12);
+    static_assert(offsetof(transform_value, rotation_degrees) == 12);
+    static_assert(offsetof(transform_value, scale) == 24);
+    static_assert(sizeof(transform_value) == 36);
+    static_assert(sizeof(native_api) == 8 * sizeof(void*));
+    static_assert(offsetof(native_api, get_module) == sizeof(void*));
+    static_assert(offsetof(scene_api, set_transform) == sizeof(void*));
+    static_assert(offsetof(scene_api, destroy_roots) == 79 * sizeof(void*));
+    static_assert(offsetof(ui_api, wants_mouse) == 8 * sizeof(void*));
+    static_assert(offsetof(collision_api, find_floor) == 5 * sizeof(void*));
 
     struct scene_fixture {
         enum class module_mode { ok, unavailable, invalid };
@@ -68,6 +86,8 @@ namespace {
     scene_fixture* module_context = nullptr;
     int audio_module_mode = 0;
     int rml_module_mode = 0;
+    int node_bounds_module_mode = 0;
+    int asset_catalog_module_mode = 0;
 
     bool* log_target = nullptr;
     std::uint32_t screenshot_requests = 0;
@@ -1354,12 +1374,103 @@ namespace {
         return script_status::success;
     }
 
+    script_status node_bounds_query_fake(std::uint64_t const tree, node_handle const node, vector_3* const center,
+                                         float* const radius) {
+        if (tree == 0) {
+            return script_status::scene_not_found;
+        }
+        if (node.value == 0) {
+            return script_status::invalid_node;
+        }
+        if (center == nullptr || radius == nullptr) {
+            return script_status::invalid_argument;
+        }
+        *center = {.x = 1.5F, .y = 2.5F, .z = 3.5F};
+        *radius = 4.5F;
+        return script_status::success;
+    }
+
+    script_status node_bounds_pick_fake(std::uint64_t const tree, vector_3 const* const origin, vector_3 const* const direction,
+                                        node_handle* const hit) {
+        if (tree == 0) {
+            return script_status::scene_not_found;
+        }
+        if (origin == nullptr || direction == nullptr || hit == nullptr) {
+            return script_status::invalid_argument;
+        }
+        *hit = {.value = (std::uint64_t{1} << 32) | 2u};
+        return script_status::success;
+    }
+
+    script_status node_bounds_space_fake(std::uint64_t const tree, node_handle const node, float* const world,
+                                         float* const parent_world) {
+        if (tree == 0) {
+            return script_status::scene_not_found;
+        }
+        if (node.value == 0) {
+            return script_status::invalid_node;
+        }
+        if (world == nullptr || parent_world == nullptr) {
+            return script_status::invalid_argument;
+        }
+        if (node_bounds_module_mode == 7) {
+            return script_status::script_failure;
+        }
+        for (int index = 0; index != 16; ++index) {
+            world[index] = index % 5 == 0 ? 1.0F : 0.0F;
+            parent_world[index] = index % 5 == 0 ? 1.0F : 0.0F;
+        }
+        return script_status::success;
+    }
+
+    script_status asset_catalog_directory_fake(utf8_view, utf8_view* const result) {
+        if (result == nullptr) {
+            return script_status::invalid_argument;
+        }
+        static constexpr char directory[] = "test-assets";
+        *result = {.data = directory, .length = static_cast<std::uint32_t>(sizeof(directory) - 1)};
+        return script_status::success;
+    }
+
     script_status get_scene_module(std::uint32_t module, void const** table, std::uint32_t* byte_size) {
         if (table == nullptr || byte_size == nullptr) {
             return script_status::invalid_argument;
         }
         *table = nullptr;
         *byte_size = 0;
+        if (module == static_cast<std::uint32_t>(native_module::node_bounds)) {
+            struct node_bounds_api {
+                decltype(&node_bounds_query_fake) query;
+                decltype(&node_bounds_pick_fake) pick;
+                decltype(&node_bounds_space_fake) space;
+            };
+            static constexpr node_bounds_api bounds{node_bounds_query_fake, node_bounds_pick_fake, node_bounds_space_fake};
+            static constexpr node_bounds_api no_space{node_bounds_query_fake, node_bounds_pick_fake, nullptr};
+            if (node_bounds_module_mode == 0) {
+                return script_status::module_unavailable;
+            }
+            if (node_bounds_module_mode == 4) {
+                return script_status::success;
+            }
+            *table = node_bounds_module_mode == 6 ? &no_space : &bounds;
+            *byte_size = node_bounds_module_mode == 1   ? sizeof(void*)
+                         : node_bounds_module_mode == 2 ? 2 * sizeof(void*)
+                         : node_bounds_module_mode == 5 ? 17u
+                                                        : sizeof(bounds);
+            return script_status::success;
+        }
+        if (module == static_cast<std::uint32_t>(native_module::asset_catalog)) {
+            struct catalog_api {
+                decltype(&asset_catalog_directory_fake) directory;
+            };
+            static constexpr catalog_api catalog{asset_catalog_directory_fake};
+            if (asset_catalog_module_mode == 0) {
+                return script_status::module_unavailable;
+            }
+            *table = &catalog;
+            *byte_size = sizeof(catalog);
+            return script_status::success;
+        }
         if (module == static_cast<std::uint32_t>(native_module::rml_ui)) {
             if (rml_module_mode == 0) {
                 return script_status::module_unavailable;
@@ -2086,6 +2197,58 @@ namespace {
         return true;
     }
 
+    // 5D-3: exercises native_module_resolver directly plus the optional node_bounds and asset_catalog
+    // modules. The direct cases cover null api, null get_module, unavailable/empty/short/valid tables,
+    // and an unknown module id through the real fake host. The optional module cases run the same
+    // check under three host modes: absent, legacy (node_bounds query prefix only), and full.
+    bool run_abi_contract(host_paths const& paths, char const* const mode) {
+        char const* selftest_argv[]{"test_managed_host", "--abi-contract-selftest", mode};
+        auto selftest_paths = paths;
+        selftest_paths.argc = 3;
+        selftest_paths.argv = const_cast<char**>(selftest_argv);
+        scene_fixture scene;
+        module_context = &scene;
+        bool const absent = std::strcmp(mode, "absent") == 0;
+        bool const legacy = std::strcmp(mode, "legacy") == 0;
+        node_bounds_module_mode = 3;
+        if (absent) {
+            node_bounds_module_mode = 0;
+        } else if (legacy) {
+            node_bounds_module_mode = 1;
+        } else if (std::strcmp(mode, "invalid_table") == 0) {
+            node_bounds_module_mode = 4;
+        } else if (std::strcmp(mode, "bad_size") == 0) {
+            node_bounds_module_mode = 5;
+        } else if (std::strcmp(mode, "space_absent") == 0) {
+            node_bounds_module_mode = 6;
+        } else if (std::strcmp(mode, "space_failure") == 0) {
+            node_bounds_module_mode = 7;
+        }
+        asset_catalog_module_mode = absent ? 0 : 1;
+        native_api const api{.log = scene_log,
+                             .get_module = get_scene_module,
+                             .request_screenshot = request_screenshot,
+                             .set_input_event_callback = set_input_callback,
+                             .abi_layout = publish_abi_layout,
+                             .notify_rendering = record_notify,
+                             .set_frame_boundary_timeout = record_timeout,
+                             .panic = record_panic};
+        managed_api scripts;
+        if (initialize_managed_host(selftest_paths, api, scripts).status != host_status::success) {
+            std::fputs("abi contract: managed host initialization failed\n", stderr);
+            return false;
+        }
+        if (update_scene(scripts, 7, 0.5F) != script_status::success) {
+            std::fputs("abi contract: the managed self check failed\n", stderr);
+            return false;
+        }
+        if (scripts.stop() != script_status::success) {
+            std::fputs("abi contract: managed stop failed\n", stderr);
+            return false;
+        }
+        return true;
+    }
+
     // ABI 41: the projection aspect. The demo turns itself into a self check when it sees
     // `--scene-aspect-selftest`: it activates a tree and then names the shape of an editor viewport,
     // resets to the window aspect with zero, and has a negative aspect and NaN refused. This case owns
@@ -2382,6 +2545,22 @@ int main(int argc, char** argv) {
     if (scenario == "collision_module") {
         if (!run_collision_module(paths)) {
             std::fputs("Managed collision module failed\n", stderr);
+            return 1;
+        }
+        return 0;
+    }
+    if (scenario == "abi_contract_absent" || scenario == "abi_contract_legacy" || scenario == "abi_contract_full" ||
+        scenario == "abi_contract_space_absent" || scenario == "abi_contract_invalid_table" ||
+        scenario == "abi_contract_bad_size" || scenario == "abi_contract_space_failure") {
+        char const* mode = scenario == "abi_contract_absent"          ? "absent"
+                           : scenario == "abi_contract_legacy"        ? "legacy"
+                           : scenario == "abi_contract_full"          ? "full"
+                           : scenario == "abi_contract_space_absent"  ? "space_absent"
+                           : scenario == "abi_contract_invalid_table" ? "invalid_table"
+                           : scenario == "abi_contract_bad_size"      ? "bad_size"
+                                                                      : "space_failure";
+        if (!run_abi_contract(paths, mode)) {
+            std::fputs("Managed ABI contract failed\n", stderr);
             return 1;
         }
         return 0;

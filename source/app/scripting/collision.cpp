@@ -1,6 +1,7 @@
 module deren.app.scripting;
 
 import deren.vstd;
+import :validation;
 import deren.engine.collision;
 
 namespace deren::app {
@@ -9,17 +10,13 @@ namespace deren::app {
         // a large level and small enough that a runaway caller is an error instead of unbounded memory.
         inline constexpr std::size_t collision_box_capacity = 65536;
 
-        bool is_finite3(float const* value) {
-            return std::isfinite(value[0]) && std::isfinite(value[1]) && std::isfinite(value[2]);
-        }
-
         bool is_unit(float const* axis) {
             auto const length = std::sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
             return std::isfinite(length) && std::abs(length - 1.0F) <= 1.0e-3F;
         }
 
         bool is_valid_capsule(scripting::collision_capsule_desc const& capsule) {
-            return is_finite3(capsule.lower) && is_finite3(capsule.upper) && std::isfinite(capsule.radius) &&
+            return is_finite(capsule.lower, 3) && is_finite(capsule.upper, 3) && std::isfinite(capsule.radius) &&
                    capsule.radius > 0.0F;
         }
 
@@ -54,7 +51,7 @@ namespace deren::app {
     }
 
     scripting::script_status script_scene::collision_add_box(scripting::collision_box_desc const* const descriptor) {
-        if (descriptor == nullptr || !is_finite3(descriptor->center) || !is_finite3(descriptor->half) ||
+        if (descriptor == nullptr || !is_finite(descriptor->center, 3) || !is_finite(descriptor->half, 3) ||
             descriptor->enabled > 1U || !is_unit(descriptor->axis) || !is_unit(descriptor->axis + 3) ||
             !is_unit(descriptor->axis + 6)) {
             return scripting::script_status::invalid_argument;
@@ -96,7 +93,7 @@ namespace deren::app {
                                                                    float const* const displacement,
                                                                    scripting::collision_hit_desc* const out_hit) {
         if (capsule == nullptr || displacement == nullptr || out_hit == nullptr || !is_valid_capsule(*capsule) ||
-            !is_finite3(displacement)) {
+            !is_finite(displacement, 3)) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
@@ -121,7 +118,7 @@ namespace deren::app {
                                                                   float const walkable_normal_y,
                                                                   scripting::collision_move_desc* const out_move) {
         if (capsule == nullptr || displacement == nullptr || out_move == nullptr || !is_valid_capsule(*capsule) ||
-            !is_finite3(displacement) || !is_walkable_threshold(walkable_normal_y)) {
+            !is_finite(displacement, 3) || !is_walkable_threshold(walkable_normal_y)) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
@@ -162,5 +159,17 @@ namespace deren::app {
                       .normal = {floor.normal.x, floor.normal.y, floor.normal.z},
                       .id = floor.id};
         return scripting::script_status::success;
+    }
+
+    script_scene::module_table script_scene::get_collision_module() {
+        // ABI 45: the whole table, or nothing. The entries are positional, so a partial table would
+        // bind a caller to the wrong function; a host without the kernel answers module_unavailable.
+        static constexpr scripting::collision_api collision_api{.world_reset = collision_world_reset,
+                                                                .add_box = collision_add_box,
+                                                                .remove_box = collision_remove_box,
+                                                                .sweep_capsule = collision_sweep_capsule,
+                                                                .move_capsule = collision_move_capsule,
+                                                                .find_floor = collision_find_floor};
+        return {.address = &collision_api, .size = static_cast<std::uint32_t>(sizeof(collision_api))};
     }
 } // namespace deren::app

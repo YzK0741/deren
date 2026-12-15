@@ -9,7 +9,7 @@ namespace deren::app {
     scripting::script_status script_scene::set_environment_hdr(scripting::utf8_view const path,
                                                                std::uint32_t const environment_slot) {
         constexpr std::uint32_t max_path_bytes = 4096;
-        if (path.length > max_path_bytes || (path.length != 0 && path.data == nullptr)) {
+        if (path.length > max_path_bytes || !is_valid_string(path)) {
             return scripting::script_status::invalid_argument;
         }
         // The slot index is the engine's, not this module's: 0 is the scene-wide lane and 1..3 are the
@@ -186,17 +186,14 @@ namespace deren::app {
         if (value == nullptr || index >= deren::engine::max_game_toon_characters) {
             return scripting::script_status::invalid_argument;
         }
-        auto const finite = [](float const(&vector)[3]) {
-            return std::isfinite(vector[0]) && std::isfinite(vector[1]) && std::isfinite(vector[2]);
-        };
         auto const length_squared = [](float const(&vector)[3]) {
             return vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2];
         };
         // A frame with a null or a degenerate axis cannot be normalised, and the shader would divide by its
         // length: that is a caller error, not a value to clamp.
-        if (!finite(value->front) || !finite(value->right) || !finite(value->up) || !finite(value->center) ||
-            length_squared(value->front) < 1.0e-12F || length_squared(value->right) < 1.0e-12F || value->captured > 1 ||
-            value->has_center > 1) {
+        if (!is_finite(value->front, 3) || !is_finite(value->right, 3) || !is_finite(value->up, 3) ||
+            !is_finite(value->center, 3) || length_squared(value->front) < 1.0e-12F ||
+            length_squared(value->right) < 1.0e-12F || value->captured > 1 || value->has_center > 1) {
             return scripting::script_status::invalid_argument;
         }
         script_scene* const owner = current_owner();
@@ -216,12 +213,10 @@ namespace deren::app {
         // clamp: it would ride the block into every character's shading and cannot be reasoned about
         // afterwards. The two RESERVED lanes are refused for the same reason - a caller that writes
         // them believes they do something.
-        auto const finite = [](float const(&lane)[4]) {
-            return std::isfinite(lane[0]) && std::isfinite(lane[1]) && std::isfinite(lane[2]) && std::isfinite(lane[3]);
-        };
-        auto const finite_lanes = finite(rig.day) && finite(rig.other_light) && finite(rig.other_colour) &&
-                                  finite(rig.main_dark) && finite(rig.rim) && finite(rig.sss) && finite(rig.env) &&
-                                  finite(rig.misc) && finite(rig.shadow_softness) && finite(rig.reference_modes);
+        auto const finite_lanes = is_finite(rig.day, 4) && is_finite(rig.other_light, 4) && is_finite(rig.other_colour, 4) &&
+                                  is_finite(rig.main_dark, 4) && is_finite(rig.rim, 4) && is_finite(rig.sss, 4) &&
+                                  is_finite(rig.env, 4) && is_finite(rig.misc, 4) && is_finite(rig.shadow_softness, 4) &&
+                                  is_finite(rig.reference_modes, 4);
         if (!finite_lanes || rig.reference_modes[2] != 0.0F || rig.reference_modes[3] != 0.0F) {
             return scripting::script_status::invalid_argument;
         }

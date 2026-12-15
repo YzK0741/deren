@@ -86,7 +86,7 @@ namespace deren::app {
     scripting::script_status script_scene::create_node(std::uint64_t const tree, scripting::node_handle const parent,
                                                        scripting::utf8_view const name, scripting::transform_value const* local,
                                                        scripting::node_handle* node) {
-        if (node == nullptr || local == nullptr || (name.data == nullptr && name.length != 0) || !is_valid_pose(*local)) {
+        if (node == nullptr || local == nullptr || !is_valid_string(name) || !is_valid_pose(*local)) {
             return scripting::script_status::invalid_argument;
         }
         *node = {};
@@ -106,9 +106,9 @@ namespace deren::app {
         }
         added->node_name.assign(name.data == nullptr ? "" : name.data, name.length);
         added->local = to_local_matrix(*local);
-        auto const handle = to_handle(added->node_id);
+        auto const handle = to_handle(added->node_id());
         if (engine::scene_tree::components().try_emplace<placement>(to_entity(handle), placement{*local}) == nullptr) {
-            scene->destroy_node(added->node_id);
+            scene->destroy_node(added->node_id());
             return scripting::script_status::invalid_node;
         }
         *node = handle;
@@ -154,7 +154,7 @@ namespace deren::app {
             return scripting::script_status::invalid_node;
         }
         for (auto const& child : parent_node->children) {
-            notify_node_removal(tree, to_handle(child.node_id));
+            notify_node_removal(tree, to_handle(child.node_id()));
         }
         return scene->destroy_children(id) ? scripting::script_status::success : scripting::script_status::invalid_node;
     }
@@ -178,7 +178,7 @@ namespace deren::app {
             return scripting::script_status::invalid_argument;
         }
         for (std::uint32_t i = 0; i < count; ++i) {
-            notify_node_removal(tree, to_handle(parent_node->children[first + i].node_id));
+            notify_node_removal(tree, to_handle(parent_node->children[first + i].node_id()));
         }
         return scene->destroy_children(id, first, count) ? scripting::script_status::success
                                                          : scripting::script_status::invalid_argument;
@@ -195,7 +195,7 @@ namespace deren::app {
             return scripting::script_status::invalid_argument;
         }
         for (std::uint32_t i = 0; i < count; ++i) {
-            notify_node_removal(tree, to_handle(scene->roots[first + i].node_id));
+            notify_node_removal(tree, to_handle(scene->roots[first + i].node_id()));
         }
         return scene->destroy_roots(first, count) ? scripting::script_status::success
                                                   : scripting::script_status::invalid_argument;
@@ -265,7 +265,7 @@ namespace deren::app {
         if (found == nullptr) {
             return scripting::script_status::invalid_argument;
         }
-        *child = to_handle(found->node_id);
+        *child = to_handle(found->node_id());
         return scripting::script_status::success;
     }
 
@@ -296,7 +296,7 @@ namespace deren::app {
         // A name is a non-empty UTF-8 byte run without a NUL, capped at the size of the copy that would
         // be made. Renaming only assigns node_name: name lookups walk the children, so nothing else has
         // to be refreshed.
-        if (name.data == nullptr || name.length == 0 || name.length > 256u) {
+        if (!is_non_empty_string(name) || name.length > 256u) {
             return scripting::script_status::invalid_argument;
         }
         std::string_view const text{name.data, name.length};
@@ -351,7 +351,7 @@ namespace deren::app {
                                                      scripting::transform_value const* value,
                                                      scripting::node_handle* node) { // NOLINT
         static_cast<void>(scene);
-        if (asset.data == nullptr || asset.length == 0 || value == nullptr || node == nullptr || !is_valid_pose(*value)) {
+        if (!is_non_empty_string(asset) || value == nullptr || node == nullptr || !is_valid_pose(*value)) {
             return scripting::script_status::invalid_argument;
         }
         // Spawn slots belong to the managed scene. The game creates and destroys those nodes through

@@ -85,16 +85,12 @@ namespace deren.scripting {
             // Clear first: a re-initialization after a failed one must not keep half a table.
             shutdown();
 
-            void* table = null;
-            uint byte_size = 0;
-            var status = api->get_module((uint)native_module.ui, &table, &byte_size);
+            var status = native_module_resolver.resolve(api, native_module.ui, (uint)sizeof(ui_api_layout),
+                                                        out var table, out var byte_size);
             if (status != script_status.success) {
                 return status;
             }
-            if (table == null) {
-                return script_status.module_invalid;
-            }
-            // ABI 33: same table-size check as the scene module (see scene_api.initialize).
+            // ABI 33: a longer table is still refused; the ui entries have no extension contract.
             if (byte_size != sizeof(ui_api_layout)) {
                 host_logger.write(api, 
                     $"Managed host: the ui module table is {byte_size} bytes, this build expects " +
