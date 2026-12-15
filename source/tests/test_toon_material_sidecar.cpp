@@ -27,6 +27,20 @@ import deren.toon_material_sidecar;
 
 namespace {
 
+    bool contains_text_ignoring_whitespace(deren::utility::vessel::string const& haystack, std::string_view needle) {
+        auto const compact = [](auto const& text) {
+            deren::utility::vessel::string out;
+            out.reserve(text.size());
+            for (char const character : text) {
+                if (character != ' ' && character != '\n' && character != '\r' && character != '\t') {
+                    out.push_back(character);
+                }
+            }
+            return out;
+        };
+        return compact(haystack).find(compact(needle)) != deren::utility::vessel::string::npos;
+    }
+
     /// a well-formed sidecar, inline so the parser's cases need no file on disk
     constexpr std::string_view good_text = "material\tkind\tname\tvalue\n"
                                            "M_body\tslot\t_DiffRampMap\tT_body_RD\n"
@@ -423,8 +437,8 @@ namespace {
         deren::utility::vessel::string const key_type =
             "deren::utility::data_block<sizeof(deren::engine::material_record) + deren::engine::toon_lane_blocks * "
             "sizeof(glm::uvec4) + static_cast<std::size_t>(deren::engine::toon_colour_lane::count) * sizeof(glm::vec4)>";
-        CHECK(declarations.find(key_type) != deren::utility::vessel::string::npos);
-        CHECK(runtime.find(key_type) != deren::utility::vessel::string::npos);
+        CHECK(contains_text_ignoring_whitespace(declarations, key_type));
+        CHECK(contains_text_ignoring_whitespace(runtime, key_type));
         // ... AND IT IS THE ENUM RATHER THAN A NUMBER, which is the drift this repository has already paid for
         // once: `count = 10` today, and a hand-written 4 or 5 would leave the NEWEST lanes - the two the asset's
         // its `extras` block speaks for, the rewritten chain's iris brightnesses, its two rim lanes, its
@@ -560,7 +574,7 @@ namespace {
                   "the lane is staged UNORM (its r/g are multipliers, not colour)");
         CHECK_MSG(constructor.find("toon_lanes_extra4(") != deren::utility::vessel::string::npos,
                   "the host packs the fourth block");
-        CHECK_MSG(constructor.find("+ 3u] = toon_lanes_extra4;") != deren::utility::vessel::string::npos,
+        CHECK_MSG(contains_text_ignoring_whitespace(constructor, "+ 3u] = toon_lanes_extra4;"),
                   "at block 3 of a 4-block stride");
         CHECK_MSG(constructor.find("toon_lanes_extra4.x") != deren::utility::vessel::string::npos,
                   "and reports the lane in the registration log");

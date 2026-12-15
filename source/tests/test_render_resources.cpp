@@ -871,8 +871,10 @@ int32_t main() {
         deren::utility::vessel::map<deren::utility::vessel::string, uint64_t> host_slots; // the members of core::heap_slots
         std::size_t parsed_declarations = 0; // the tooth on the braced-initializer skip (see below)
         bool in_slots = false;
-        for (deren::utility::vessel::string const& line : read_lines(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) +
-                                                                     "/source/engine/render_layout/render_layout.cppm")) {
+        auto const layout_lines =
+            read_lines(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/engine/render_layout/render_layout.cppm");
+        for (std::size_t line_index = 0; line_index < layout_lines.size(); ++line_index) {
+            deren::utility::vessel::string line = layout_lines[line_index];
             if (line.find("struct heap_slots {") != deren::utility::vessel::string::npos) {
                 in_slots = true;
                 continue;
@@ -900,7 +902,7 @@ int32_t main() {
             std::size_t const name_begin = lhs.rfind(' ');
             deren::utility::vessel::string const name =
                 lhs.substr(name_begin == deren::utility::vessel::string::npos ? 0u : name_begin + 1u);
-            std::optional<deren::utility::vessel::string> const rhs = rhs_after_eq(line, eq);
+            std::optional<deren::utility::vessel::string> rhs = rhs_after_eq(line, eq);
             // A BRACED INITIALIZER IS NOT A SCALAR, and since A1.0 this file carries more than the grid:
             // `deren.engine.render_layout` also declares the render chain's formats (`gbuffer_formats` is
             // an `deren::utility::vessel::array`).
@@ -920,6 +922,20 @@ int32_t main() {
                 std::size_t const first = after_eq.find_first_not_of(' ');
                 if (first != deren::utility::vessel::string::npos && after_eq[first] == '{') {
                     continue;
+                }
+            }
+            if (!rhs.has_value() && line.find(';', eq) == deren::utility::vessel::string::npos) {
+                // clang-format may wrap a long scalar declaration over several lines; join the
+                // continuation lines before reading the right-hand side.
+                for (std::size_t next = line_index + 1; next < layout_lines.size() && next <= line_index + 4; ++next) {
+                    deren::utility::vessel::string continuation = layout_lines[next];
+                    continuation.erase(0, std::min(continuation.find_first_not_of(" \t"), continuation.size()));
+                    line += ' ';
+                    line += continuation;
+                    rhs = rhs_after_eq(line, eq);
+                    if (rhs.has_value() || line.find(';', eq) != deren::utility::vessel::string::npos) {
+                        break;
+                    }
                 }
             }
             CHECK_MSG(rhs.has_value(), line.c_str());
