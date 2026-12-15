@@ -130,16 +130,15 @@ int main() {
     document.close();
     CHECK(second.open(demo / "hud.rml", demo / "LatoLatin-Regular.ttf"));
     second.close();
-    // Exercise the editor's actual Rml rather than a copy of the styles.
-    auto const editor = demo.parent_path().parent_path() / "editor" / "ui" / "editor.rml";
-    CHECK(document.open(editor, demo / "LatoLatin-Regular.ttf"));
+    // Exercise the menu, select and markup paths on a fixture rather than on the styles of a shell.
+    CHECK(document.open(demo / "widgets.rml", demo / "LatoLatin-Regular.ttf"));
     CHECK(document.set_visible("menu_file_items", true));
     document.paint(1600, 900);
     float first_x = 0, first_y = 0, first_width = 0, first_height = 0;
     CHECK(document.element_rect("menu_file_new", first_x, first_y, first_width, first_height));
     float previous_y = first_y;
-    for (auto const* id : {"menu_file_open", "menu_file_open_path", "menu_file_save",
-                           "menu_file_save_as", "menu_file_project_settings"}) {
+    for (auto const* id :
+         {"menu_file_open", "menu_file_open_path", "menu_file_save", "menu_file_save_as", "menu_file_project_settings"}) {
         float x = 0, y = 0, width = 0, height = 0;
         CHECK(document.element_rect(id, x, y, width, height));
         CHECK(std::abs(x - first_x) < 0.5f && std::abs(width - first_width) < 0.5f);
@@ -163,8 +162,8 @@ int main() {
         for (auto const& vertex : draw.vertices) {
             float const x = vertex.x + draw.offset_x;
             float const y = vertex.y + draw.offset_y;
-            if (vertex.r == 0x25 && vertex.g == 0x25 && vertex.b == 0x25 && vertex.a == 255 &&
-                x >= select_x - 2 && x <= select_x + select_width + 2 && y >= select_y + select_height) {
+            if (vertex.r == 0x25 && vertex.g == 0x25 && vertex.b == 0x25 && vertex.a == 255 && x >= select_x - 2 &&
+                x <= select_x + select_width + 2 && y >= select_y + select_height) {
                 popup_top = std::min(popup_top, y);
             }
         }

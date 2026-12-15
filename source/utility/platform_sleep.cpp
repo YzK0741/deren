@@ -9,7 +9,8 @@
  * plain TU contains them to this file, and the module side only sees the C entry point below.
  */
 
-#include "platform_functions.hpp" // the one declaration of utility_platform_sleep_ns; the definition below is checked against it
+// the one declaration of utility_platform_sleep_ns; the definition below is checked against it
+#include "platform_functions.hpp"
 
 #include <cstdint>
 
@@ -39,7 +40,8 @@ extern "C" void utility_platform_sleep_ns(std::int64_t const nanoseconds) {
     // A high-resolution waitable timer (Windows 10 1803+) waits to within microseconds without calling
     // timeBeginPeriod, which would change the timer resolution for every process on the machine. One
     // timer per process, created on first use.
-    static HANDLE const timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    static HANDLE const timer =
+        CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     if (timer == nullptr) {
         Sleep(static_cast<DWORD>(nanoseconds / 1000000));
         return;

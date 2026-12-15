@@ -110,7 +110,12 @@
 
 # To minimize the number of cmake_policy() workarounds,
 # CMake >= 3 is requested.
-cmake_minimum_required(VERSION 3.0...3.5)
+#
+# deren: raised from upstream's `3.0...3.5` to `3.10`. This is the ONLY line our vendored copy
+# changes. CMake >= 4 warns that compatibility with < 3.10 is going away, and that warning can no
+# longer be silenced from the parent directory (CMAKE_WARN_DEPRECATED is ignored as of CMP0218),
+# so the floor is declared here instead. Keep the diff to this one line for the next vendor drop.
+cmake_minimum_required(VERSION 3.10)
 
 if (NOT CMAKE_VERSION VERSION_LESS 3.3)
   # Allow symbol visibility settings also on static libraries. CMake < 3.3

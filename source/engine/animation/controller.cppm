@@ -259,7 +259,8 @@ namespace deren::engine::animation {
         requires skin_source<std::ranges::range_value_t<decltype(s.skins)>>;
         requires std::ranges::range<decltype(s.node_by_source)>;                                  // asset node index -> node*
         typename std::tuple_element_t<1, std::ranges::range_value_t<decltype(s.node_by_source)>>; // node const*
-        requires node_source<std::remove_pointer_t<std::tuple_element_t<1, std::ranges::range_value_t<decltype(s.node_by_source)>>>>;
+        requires node_source<
+            std::remove_pointer_t<std::tuple_element_t<1, std::ranges::range_value_t<decltype(s.node_by_source)>>>>;
     };
 
     /**
@@ -276,11 +277,12 @@ namespace deren::engine::animation {
         deren::engine::scene_tree::scene* scene = nullptr; // tree to animate (nullptr = not bound)
 
         // ---- per-frame (active slot) access, used by update() ----
-        std::function<float*()> morph_scratch_active;                                            // host-visible morph scratch of the paced slot
-        std::function<void(std::span<glm::mat4 const>, std::uint32_t)> set_skin_matrices_active; // upload skin matrices at a block offset into the paced slot
+        std::function<float*()> morph_scratch_active; // host-visible morph scratch of the paced slot
+        std::function<void(std::span<glm::mat4 const>, std::uint32_t)>
+            set_skin_matrices_active; // upload skin matrices at a block offset into the paced slot
 
         // ---- setup-time (explicit slot) access, used by init() ----
-        std::function<float*(std::uint32_t)> morph_scratch_slot;                               // morph scratch of one frame slot
+        std::function<float*(std::uint32_t)> morph_scratch_slot; // morph scratch of one frame slot
         std::function<void(std::span<glm::mat4 const>, std::uint32_t)> set_skin_matrices_slot; // upload to one frame slot
 
         // ---- frame-loop cooperation ----
@@ -327,7 +329,8 @@ namespace deren::engine::animation {
          *       module can instantiate it at the call site with a concrete source type.
          */
         template <source S>
-        void init(S const& scenes, backend const& host, glm::vec3 const& import_shift, std::uint64_t const import_instance = std::numeric_limits<std::uint64_t>::max(),
+        void init(S const& scenes, backend const& host, glm::vec3 const& import_shift,
+                  std::uint64_t const import_instance = std::numeric_limits<std::uint64_t>::max(),
                   std::uint32_t const skin_region_base = 4, std::uint32_t const morph_region_base = 0) {
             this->host = host;
             this->import_shift = import_shift;
@@ -340,8 +343,10 @@ namespace deren::engine::animation {
             if (import_instance == std::numeric_limits<std::uint64_t>::max()) {
                 std::optional<std::uint64_t> inferred;
                 bool ambiguous = false;
-                for (auto it = deren::engine::scene_tree::begin(*this->host.scene); it != deren::engine::scene_tree::end(*this->host.scene); ++it) {
-                    if (it->source_index == deren::engine::scene_tree::no_source_index || scenes.node_by_source.find(it->source_index) == scenes.node_by_source.end()) {
+                for (auto it = deren::engine::scene_tree::begin(*this->host.scene);
+                     it != deren::engine::scene_tree::end(*this->host.scene); ++it) {
+                    if (it->source_index == deren::engine::scene_tree::no_source_index ||
+                        scenes.node_by_source.find(it->source_index) == scenes.node_by_source.end()) {
                         continue;
                     }
                     if (inferred && *inferred != it->import_instance) {
@@ -364,9 +369,11 @@ namespace deren::engine::animation {
             // the imported subtree usually hangs one or more levels below the scene root, and a
             // depth test would tag both the right node and its children (or, when the tree is
             // wrapped, none of them).
-            auto index_tree = [this](auto&& self, deren::engine::scene_tree::scene_node& node, bool parent_outside_import) -> void {
+            auto index_tree = [this](auto&& self, deren::engine::scene_tree::scene_node& node,
+                                     bool parent_outside_import) -> void {
                 bool const top_of_import = parent_outside_import && node.import_instance == this->import_id;
-                if (node.import_instance == this->import_id && node.source_index != deren::engine::scene_tree::no_source_index) {
+                if (node.import_instance == this->import_id &&
+                    node.source_index != deren::engine::scene_tree::no_source_index) {
                     this->source_nodes[node.source_index].push_back(node_target{&node, /*scene_root=*/top_of_import});
                 }
                 for (deren::engine::scene_tree::scene_node& child : node.children) {
@@ -434,7 +441,8 @@ namespace deren::engine::animation {
                 this->duration = clip_duration(*this->active);
                 this->debug_source = this->pick_debug_source(*this->active);
                 this->refresh_debug_name();
-                deren::utility::log("animation: playing '{}' ({} channels, {:.2f}s loop)", display_name(this->active->name), this->active->channels.size(), this->duration);
+                deren::utility::log("animation: playing '{}' ({} channels, {:.2f}s loop)", display_name(this->active->name),
+                                    this->active->channels.size(), this->duration);
             }
 
             // Parallel sampling decision ("lite" fan-out, not full core count): only when the
@@ -456,7 +464,8 @@ namespace deren::engine::animation {
                     for (auto const& source : this->source_nodes | std::views::keys) {
                         this->sample_keys.push_back(source);
                     }
-                    deren::utility::log("animation: parallel sampling enabled ({} channels / {} sources, runtime task pool)", max_channels, this->sample_keys.size());
+                    deren::utility::log("animation: parallel sampling enabled ({} channels / {} sources, runtime task pool)",
+                                        max_channels, this->sample_keys.size());
                 }
             }
 
@@ -470,16 +479,19 @@ namespace deren::engine::animation {
                     // one: see skin_rig::mesh_sources.
                     deren::utility::vessel::vector<std::size_t> mesh_sources = {};
                     for (auto const& [source, loader_node] : scenes.node_by_source) {
-                        if (loader_node->skin_index && *loader_node->skin_index == skin_id && this->source_nodes.contains(source)) {
+                        if (loader_node->skin_index && *loader_node->skin_index == skin_id &&
+                            this->source_nodes.contains(source)) {
                             mesh_sources.push_back(source);
                         }
                     }
                     if (mesh_sources.empty()) {
                         continue; // the skin is not used by the imported scene
                     }
-                    bool const all_joints_present = std::ranges::all_of(loader_skin.joints, [this](std::size_t const joint) { return this->source_nodes.contains(joint); });
+                    bool const all_joints_present = std::ranges::all_of(
+                        loader_skin.joints, [this](std::size_t const joint) { return this->source_nodes.contains(joint); });
                     if (!all_joints_present) {
-                        deren::utility::log("skinning: skin '{}' skipped (joint(s) missing from the imported scene)", display_name(loader_skin.name));
+                        deren::utility::log("skinning: skin '{}' skipped (joint(s) missing from the imported scene)",
+                                            display_name(loader_skin.name));
                         continue;
                     }
                     std::size_t const first_mesh_rig = this->skin_rigs.size();
@@ -488,13 +500,16 @@ namespace deren::engine::animation {
                     for (std::size_t const source : mesh_sources) {
                         for (auto const& entry : this->source_nodes.at(source)) {
                             if (loader_skin.joints.size() > deren::engine::scene_skin_capacity - next_block) {
-                                deren::utility::log("skinning: mesh of skin '{}' skipped (skin matrix buffer capacity {} exceeded)", display_name(loader_skin.name), deren::engine::scene_skin_capacity);
+                                deren::utility::log(
+                                    "skinning: mesh of skin '{}' skipped (skin matrix buffer capacity {} exceeded)",
+                                    display_name(loader_skin.name), deren::engine::scene_skin_capacity);
                                 continue;
                             }
                             std::uint32_t const block_base = next_block;
                             std::uint32_t const joint_count = static_cast<std::uint32_t>(loader_skin.joints.size());
                             next_block += joint_count;
-                            auto const assign_block = [block_base, joint_count](auto&& self, deren::engine::scene_tree::scene_node& node) -> void {
+                            auto const assign_block =
+                                [block_base, joint_count](auto&& self, deren::engine::scene_tree::scene_node& node) -> void {
                                 if (node.primitive_leaf != nullptr) {
                                     auto* const leaf = static_cast<deren::engine::primitive*>(node.primitive_leaf.get());
                                     leaf->push.skin_base = block_base;
@@ -510,7 +525,8 @@ namespace deren::engine::animation {
                             skin s = {};
                             s.name = loader_skin.name;
                             s.joints.assign(loader_skin.joints.begin(), loader_skin.joints.end());
-                            s.inverse_bind.assign(loader_skin.inverse_bind_matrices.begin(), loader_skin.inverse_bind_matrices.end());
+                            s.inverse_bind.assign(loader_skin.inverse_bind_matrices.begin(),
+                                                  loader_skin.inverse_bind_matrices.end());
                             this->skin_rigs.push_back(skin_rig{std::move(s), {source}, block_base, entry.node});
                         }
                     }
@@ -534,18 +550,22 @@ namespace deren::engine::animation {
                 // unordered_map every frame
                 this->skin_world_index.reserve(this->skin_sources.size());
                 this->skin_world_cache.reserve(this->skin_sources.size());
+                this->skin_relative_cache.reserve(this->skin_sources.size());
                 for (std::size_t const wanted : this->skin_sources) {
                     this->skin_world_index.emplace(wanted, static_cast<std::uint32_t>(this->skin_world_cache.size()));
                     this->skin_world_cache.emplace_back(); // placeholder; rewritten every frame
+                    this->skin_relative_cache.emplace_back();
                 }
                 if (!skin_rigs.empty()) {
-                    deren::utility::log("skinning: {} skin rig(s) active ({} joint matrix block(s) + identity block)", this->skin_rigs.size(), next_block - this->skin_region_base);
+                    deren::utility::log("skinning: {} skin rig(s) active ({} joint matrix block(s) + identity block)",
+                                        this->skin_rigs.size(), next_block - this->skin_region_base);
                     this->skin_debug_name = deren::utility::vessel::string(display_name(this->skin_rigs.front().s.name));
                 }
             }
             // identity block for unskinned draws: upload once into EVERY slot's skin buffer
             {
-                constexpr deren::utility::vessel::array<glm::mat4, 4> identity_block = {glm::mat4(1.0f), glm::mat4(1.0f), glm::mat4(1.0f), glm::mat4(1.0f)};
+                constexpr deren::utility::vessel::array<glm::mat4, 4> identity_block = {glm::mat4(1.0f), glm::mat4(1.0f),
+                                                                                        glm::mat4(1.0f), glm::mat4(1.0f)};
                 for (std::uint32_t slot = 0; slot < deren::promise::rhi::max_frames_in_flight; ++slot) {
                     this->host.set_skin_matrices_slot(identity_block, slot);
                 }
@@ -557,7 +577,8 @@ namespace deren::engine::animation {
                 // read one float delta attribute of a morph target. The source only keeps FLOAT
                 // morph deltas (glTF loader drops non-float target attributes), so the data can
                 // be read directly as glm::vec3 without a component-type check.
-                auto const read_delta_vec3 = []<typename T0>(T0 const& attrs, std::string_view const name, std::size_t const i) -> glm::vec3 {
+                auto const read_delta_vec3 = []<typename T0>(T0 const& attrs, std::string_view const name,
+                                                             std::size_t const i) -> glm::vec3 {
                     auto const it = attrs.find(typename std::remove_cvref_t<T0>::key_type(name));
                     if (it == attrs.end()) {
                         return glm::vec3(0.0f); // missing delta -> no displacement
@@ -565,11 +586,14 @@ namespace deren::engine::animation {
                     return reinterpret_cast<glm::vec3 const*>(it->second.data.data())[i];
                 };
                 // collect leaves per effective source (a "/prim" extra leaf inherits its parent's source)
-                deren::utility::vessel::unordered_map<std::size_t, deren::utility::vessel::vector<deren::engine::primitive*>> source_leaves;
-                auto const collect_leaves = [this, &source_leaves](auto&& self, deren::engine::scene_tree::scene_node& node, std::size_t const parent_source) -> void {
+                deren::utility::vessel::unordered_map<std::size_t, deren::utility::vessel::vector<deren::engine::primitive*>>
+                    source_leaves;
+                auto const collect_leaves = [this, &source_leaves](auto&& self, deren::engine::scene_tree::scene_node& node,
+                                                                   std::size_t const parent_source) -> void {
                     bool const is_extra = node.source_index == deren::engine::scene_tree::no_source_index;
                     std::size_t const source = is_extra ? parent_source : node.source_index;
-                    if (node.import_instance == this->import_id && this->source_nodes.contains(source) && node.primitive_leaf != nullptr) {
+                    if (node.import_instance == this->import_id && this->source_nodes.contains(source) &&
+                        node.primitive_leaf != nullptr) {
                         source_leaves[source].push_back(static_cast<deren::engine::primitive*>(node.primitive_leaf.get()));
                     }
                     for (deren::engine::scene_tree::scene_node& child : node.children) {
@@ -652,7 +676,8 @@ namespace deren::engine::animation {
                         }
                         sparse_offsets[verts] = entries;
                         std::size_t const entry_floats = static_cast<std::size_t>(entries) * 7u;
-                        if (this->morph_region_base + total_floats + weight_floats + offset_floats + entry_floats > deren::engine::scene_morph_capacity) {
+                        if (this->morph_region_base + total_floats + weight_floats + offset_floats + entry_floats >
+                            deren::engine::scene_morph_capacity) {
                             deren::utility::log("morph: scene morph buffer capacity exceeded, remaining primitives skipped");
                             break;
                         }
@@ -695,7 +720,9 @@ namespace deren::engine::animation {
                                 *dst++ = dnrm.z;
                             }
                         }
-                        this->morph_rigs.push_back(morph_rig{leaves[i], verts, target_count, static_cast<std::uint32_t>(this->morph_region_base + total_floats), source, rig_defaults, rig_defaults});
+                        this->morph_rigs.push_back(morph_rig{leaves[i], verts, target_count,
+                                                             static_cast<std::uint32_t>(this->morph_region_base + total_floats),
+                                                             source, rig_defaults, rig_defaults});
                         leaves[i]->push.morph_base = static_cast<std::uint32_t>(this->morph_region_base + total_floats);
                         leaves[i]->push.morph_targets = target_count;
                         leaves[i]->push.morph_vertices = verts;
@@ -703,7 +730,8 @@ namespace deren::engine::animation {
                     }
                 }
                 if (!this->morph_rigs.empty()) {
-                    deren::utility::log("morph: baked {} morphable primitive(s) into the scene morph buffer ({} floats)", this->morph_rigs.size(), total_floats);
+                    deren::utility::log("morph: baked {} morphable primitive(s) into the scene morph buffer ({} floats)",
+                                        this->morph_rigs.size(), total_floats);
                     this->morph_floats_used = total_floats;
                     // duplicate the baked blocks (contiguous [region_base, region_base + total_floats))
                     // into every other frame slot's morph buffer: deltas are static, only the
@@ -711,7 +739,8 @@ namespace deren::engine::animation {
                     for (std::uint32_t slot = 1; slot < deren::promise::rhi::max_frames_in_flight; ++slot) {
                         float* const other = this->host.morph_scratch_slot(slot);
                         if (other != nullptr) {
-                            std::memcpy(other + this->morph_region_base, morph_scratch_mem + this->morph_region_base, total_floats * sizeof(float));
+                            std::memcpy(other + this->morph_region_base, morph_scratch_mem + this->morph_region_base,
+                                        total_floats * sizeof(float));
                         }
                     }
                 }
@@ -781,6 +810,8 @@ namespace deren::engine::animation {
          *         time to zero. Keeps the playing flag as-is.
          */
         void select(std::size_t index);
+        /// Blend the current sampled pose into an advancing destination clip.
+        void cross_fade(std::size_t index, float seconds);
         /** @brief pause/resume the clock (sampling keeps running while paused) */
         void set_playing(bool playing) noexcept;
         /** @brief playback-rate multiplier applied to the clock (1 = real time, 0 = frozen) */
@@ -877,6 +908,10 @@ namespace deren::engine::animation {
         clip const* active = nullptr; // == &playable_clips[current_index] when has_active()
         std::size_t current_index = 0;
         float time = 0.0f;
+        clip const* fade_source = nullptr;
+        float fade_source_time = 0.0f;
+        float fade_duration = 0.0f;
+        float fade_elapsed = 0.0f;
         float duration = 1.0f;
         float max_duration = 1.0f;
         /// Deliberately NOT called `playing`: set_playing()'s parameter of that name would hide it and
@@ -889,7 +924,8 @@ namespace deren::engine::animation {
         glm::vec3 debug_translation{};
         deren::utility::vessel::string debug_node_name = {};
         deren::utility::vessel::vector<skin_rig> skin_rigs = {};
-        deren::utility::vessel::vector<std::size_t> skin_readers = {}; // original asset skin index -> first mesh rig, or no_source_index
+        deren::utility::vessel::vector<std::size_t> skin_readers =
+            {}; // original asset skin index -> first mesh rig, or no_source_index
         deren::utility::vessel::vector<morph_rig> morph_rigs = {};
         // ---- per-frame scratch, reused across update() calls to keep the hot path
         //      allocation-free; only touched on the caller's frame thread ----
@@ -899,7 +935,9 @@ namespace deren::engine::animation {
         // a reused per-frame world cache, so update() never allocates a per-frame map
         deren::utility::vessel::unordered_map<std::size_t, std::uint32_t> skin_world_index = {};
         deren::utility::vessel::vector<glm::mat4> skin_world_cache = {};
-        // inverse of every joint's world at the bind pose, in skin_rigs order (rig x joint): the
+        // Same slots, with transforms relative to the parent of the imported skeleton.
+        deren::utility::vessel::vector<glm::mat4> skin_relative_cache = {};
+        // Inverse of each joint's bind product, in skin_rigs order (rig x joint): the
         // reference update() measures each skin matrix against (see the note at the skin upload).
         // Captured by the first update(), after the host tree holds its rest pose.
         deren::utility::vessel::vector<glm::mat4> bind_inverse = {};
@@ -931,5 +969,6 @@ namespace deren::engine::animation {
         /// anything: init() may run before the importer published the tree's locals, while the
         /// first update() is guaranteed to see exactly the pose the skin matrices refer to.
         void capture_bind_pose();
+        void collect_skin_poses();
     };
 } // namespace deren::engine::animation

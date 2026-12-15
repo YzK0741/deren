@@ -1,5 +1,8 @@
 # Editor UI library reference
 
+> Historical document: the in-repo editor described here has been removed; paths under `source/editor/`
+> no longer exist in this repository.
+
 What the two mature editor codebases in this workspace do, what deren should copy from them,
 and what deren should deliberately not copy. Read this before touching the editor UI layer.
 

@@ -15,7 +15,7 @@ NATIVE_FILES = (
     "deren.exe", "deren_assets.dll", "deren_audio.dll", "deren_vulkan.dll",
     "deren_gui_vulkan.dll", "shared_utility.dll", "libc++.dll",
 )
-BRIDGE_FILES = ("Deren.Managed.dll", "Deren.Managed.deps.json", "Deren.Managed.runtimeconfig.json", "nethost.dll")
+RUNTIME_FILES = ("scripts_base.dll", "scripts_base.deps.json", "scripts_base.runtimeconfig.json", "nethost.dll")
 
 
 def read_toml(path: Path) -> dict:
@@ -65,10 +65,10 @@ def bundle_runtime(build: Path, output: Path, dotnet_root: Path) -> None:
     for directory in ("shaders", "environments"):
         if directory == "shaders" or (build / directory).exists():
             copy_path(build / directory, output / directory)
-    for filename in BRIDGE_FILES:
+    for filename in RUNTIME_FILES:
         copy_path(build / "managed" / filename, output / "managed" / filename)
 
-    config = json.loads((build / "managed" / "Deren.Managed.runtimeconfig.json").read_text(encoding="utf-8"))
+    config = json.loads((build / "managed" / "scripts_base.runtimeconfig.json").read_text(encoding="utf-8"))
     framework = config["runtimeOptions"]["framework"]
     minimum = tuple(map(int, framework["version"].split(".")))
     shared = dotnet_root / "shared" / framework["name"]
@@ -248,11 +248,16 @@ def copy_project(root: Path, output: Path, extra_data: list[str], extra_assets: 
     library = (root / library_setting).resolve()
     copy_assets(library, data_root / "asset", collect_scene_assets(root / "scenes"),
                 extra_assets, shared=not library.is_relative_to(root))
-    relative_assembly = Path("app") / assembly.name
-    copy_path(assembly, data_root / relative_assembly)
-    deps = assembly.with_suffix(".deps.json")
-    if deps.is_file():
-        copy_path(deps, (data_root / relative_assembly).with_suffix(".deps.json"))
+    if assembly.name == "scripts_base.dll":
+        relative_assembly = Path("../managed/scripts_base.dll")
+        if assembly.read_bytes() != (output / "managed/scripts_base.dll").read_bytes():
+            raise ValueError("The project and export build use different versions of scripts_base.dll.")
+    else:
+        relative_assembly = Path("app") / assembly.name
+        copy_path(assembly, data_root / relative_assembly)
+        deps = assembly.with_suffix(".deps.json")
+        if deps.is_file():
+            copy_path(deps, (data_root / relative_assembly).with_suffix(".deps.json"))
 
     actions = manifest.get("input", {}).get("actions", {})
     lines = [
@@ -270,19 +275,17 @@ def copy_project(root: Path, output: Path, extra_data: list[str], extra_assets: 
 
 
 def check_project(build: Path, root: Path) -> None:
-    """Run the editor's project check so the package is built from a project that can be packaged."""
+    """Run the runtime's project check so the package is built from a project that can be packaged."""
     executable = build / "deren.exe"
     if not executable.is_file():
         raise ValueError(f"The build is missing deren.exe: {build}")
-    log = root / "deren-debug.log"
-    offset = log.stat().st_size if log.is_file() else 0
-    result = subprocess.run([str(executable), "run", str(root), "--check-project"], cwd=root,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     problems = []
-    if log.is_file():
-        with log.open("rb") as handle:
-            handle.seek(offset)
-            for line in handle.read().decode("utf-8", "replace").splitlines():
+    with tempfile.TemporaryDirectory(prefix="deren-project-check-") as check_dir:
+        result = subprocess.run([str(executable), "run", str(root), "--check-project"], cwd=check_dir,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        log = Path(check_dir) / "deren-debug.log"
+        if log.is_file():
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
                 marker = "Project check:"
                 if marker in line:
                     problems.append(line.split(marker, 1)[1].strip())

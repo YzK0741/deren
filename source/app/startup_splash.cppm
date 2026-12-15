@@ -1,7 +1,5 @@
 module;
 
-struct GLFWwindow;
-
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -23,7 +21,7 @@ namespace deren::app {
         startup_splash(startup_splash const&) = delete ("startup_splash is non-copyable: pass it by reference or construct a new instance");
         startup_splash& operator=(startup_splash const&) = delete ("startup_splash is non-copyable: modify the existing instance instead");
 
-        void attach_window(GLFWwindow* window) noexcept;
+        void attach_window(GLFWwindow* window) const noexcept;
         void close() noexcept;
 
     private:
@@ -46,20 +44,19 @@ namespace {
 
     LRESULT CALLBACK splash_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
         if (message == WM_NCCREATE) {
-            auto const* creation = reinterpret_cast<CREATESTRUCTW const*>(lparam);
+            auto const* creation = reinterpret_cast<CREATESTRUCTW const*>(lparam);  // NOLINT
             SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(creation->lpCreateParams));
         } else if (message == WM_ERASEBKGND || message == WM_CLOSE) {
             return 1; // Lifetime belongs to startup_splash, not an independent user-close action.
         } else if (message == WM_PAINT) {
             PAINTSTRUCT paint{};
             HDC const dc = BeginPaint(window, &paint);
-            auto const bitmap = reinterpret_cast<HBITMAP>(GetWindowLongPtrW(window, GWLP_USERDATA));
+            auto *const bitmap = reinterpret_cast<HBITMAP>(GetWindowLongPtrW(window, GWLP_USERDATA));  // NOLINT
             BITMAP dimensions{};
             RECT area{};
             GetClientRect(window, &area);
             GetObjectW(bitmap, sizeof(dimensions), &dimensions);
-            HDC const source = CreateCompatibleDC(dc);
-            if (source) {
+            if (HDC const source = CreateCompatibleDC(dc)) {
                 HGDIOBJ const previous = SelectObject(source, bitmap);
                 SetStretchBltMode(dc, HALFTONE);
                 SetBrushOrgEx(dc, 0, 0, nullptr);
@@ -96,7 +93,7 @@ namespace deren::app {
     unsigned long __stdcall startup_splash::run(void* const context) noexcept {
         auto& self = *static_cast<startup_splash*>(context);
         HINSTANCE const instance = GetModuleHandleW(nullptr);
-        auto const bitmap = static_cast<HBITMAP>(LoadImageW(instance, MAKEINTRESOURCEW(102), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
+        auto *const bitmap = static_cast<HBITMAP>(LoadImageW(instance, MAKEINTRESOURCEW(102), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
         WNDCLASSEXW description{};
         description.cbSize = sizeof(description);
         description.hInstance = instance;
@@ -153,7 +150,7 @@ namespace deren::app {
         return 0;
     }
 
-    void startup_splash::attach_window(GLFWwindow* const window) noexcept {
+    void startup_splash::attach_window(GLFWwindow* const window) const noexcept {
         if (thread_ && window) {
             PostThreadMessageW(thread_id_, attach_window_message, reinterpret_cast<WPARAM>(glfwGetWin32Window(window)), 0);
         }

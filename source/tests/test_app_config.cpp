@@ -46,8 +46,9 @@ namespace {
         fs::create_directories(root / "scenes");
         auto const manifest = root / "deren.toml";
         auto const scene = root / "scenes" / "main.toml";
-        auto const valid_scene = std::string("[paths]\nasset_library = \"unused\"\nscreenshot_dir = \"captures\"\n"
-                                             "[gui]\nrml_document = \"ui/main.rml\"\nrml_font = \"fonts/ui.ttf\"\nrml_fallback_font = \"fonts/fallback.ttf\"\n");
+        auto const valid_scene = std::string(
+            "[paths]\nasset_library = \"unused\"\nscreenshot_dir = \"captures\"\n"
+            "[gui]\nrml_document = \"ui/main.rml\"\nrml_font = \"fonts/ui.ttf\"\nrml_fallback_font = \"fonts/fallback.ttf\"\n");
         auto const valid_manifest = std::string("[project]\nname = \"Test Game\"\nmain_scene = \"scenes/main.toml\"\n"
                                                 "[paths]\nasset_library = \"assets\"\n"
                                                 "[scripts]\nassembly = \"Game.dll\"\n"
@@ -153,8 +154,8 @@ namespace {
         CHECK(deren::app_config::validate_project_arguments(3, valid).has_value());
         // THE TAIL BELONGS TO THE PROJECT. Capture flags and selftest switches are forwarded to the
         // managed preinit, so the engine-side check has to let them through - rejecting them would
-        // break every automated editor/test_game launch.
-        char const* const with_flags[] = {"deren", "run", "project", "--capture-frames=3", "--editor-selftest"};
+        // break every automated managed game launch.
+        char const* const with_flags[] = {"deren", "run", "project", "--capture-frames=3", "--check-project"};
         CHECK(deren::app_config::validate_project_arguments(5, with_flags).has_value());
         char const* const missing[] = {"deren", "run"};
         CHECK(!deren::app_config::validate_project_arguments(2, missing));
@@ -171,9 +172,14 @@ namespace {
         CHECK(!deren::app_config::validate_project_arguments(0, nullptr));
     }
 
-    template <typename Settings>
-    void check_environment_controls(Settings const& s) {
-        if constexpr (requires { s.lighting.environment_rotation; s.lighting.environment_strength; s.lighting.environment_background; s.render.tone_mapping; s.render.exposure; }) {
+    template <typename Settings> void check_environment_controls(Settings const& s) {
+        if constexpr (requires {
+                          s.lighting.environment_rotation;
+                          s.lighting.environment_strength;
+                          s.lighting.environment_background;
+                          s.render.tone_mapping;
+                          s.render.exposure;
+                      }) {
             CHECK(s.lighting.environment_rotation == 90.0f);
             CHECK(s.lighting.environment_strength == 2.0f);
             CHECK(s.lighting.environment_background == 1);
@@ -188,7 +194,8 @@ namespace {
     // their calibration lanes there, so the profile cases below write the numbers into a
     // profile beside the config and points one key at it. A relative profile path resolves against the config
     // file's directory, which for these temporary files is the test's working directory.
-    std::filesystem::path write_profile(char const* config_name, char const* section, char const* suffix, std::string_view keys) {
+    std::filesystem::path write_profile(char const* config_name, char const* section, char const* suffix,
+                                        std::string_view keys) {
         std::filesystem::path const profile(std::string(config_name) + suffix);
         std::ofstream(profile) << keys;
         std::ofstream(config_name) << "[" << section << "]\nprofile = \"" << profile.filename().string() << "\"\n";
@@ -231,9 +238,11 @@ namespace {
         std::filesystem::remove("environment-invalid.toml");
         std::filesystem::remove(profile);
     }
-    template <typename Settings>
-    void check_presentation_settings(Settings const& settings, bool expected) {
-        if constexpr (requires { settings.render.async_present; settings.render.offscreen; }) {
+    template <typename Settings> void check_presentation_settings(Settings const& settings, bool expected) {
+        if constexpr (requires {
+                          settings.render.async_present;
+                          settings.render.offscreen;
+                      }) {
             CHECK(settings.render.async_present == expected);
             CHECK(settings.render.offscreen == expected);
         } else {
@@ -241,7 +250,8 @@ namespace {
         }
     }
     void test_load_settings_applies_toml() {
-        deren::app_config::app_settings const settings = deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/config_full.toml");
+        deren::app_config::app_settings const settings =
+            deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/config_full.toml");
         CHECK(settings.model == "Models/tri.gltf");
         CHECK(settings.render.vsync);
         check_presentation_settings(settings, true);
@@ -262,9 +272,10 @@ namespace {
         CHECK(settings.render.furnace);       // fixture: the analytic verification mode
         CHECK(settings.render.unlit);         // fixture: the flat render mode
         CHECK(settings.render.fxaa);
-        CHECK(!settings.render.bloom);                                                       // fixture turns the bright-pass bloom chain off
-        CHECK(settings.render.render_scale > 0.49f && settings.render.render_scale < 0.51f); // fixture: a half-scale render chain
-        CHECK(settings.render.upscale == "linear");                                          // fixture: the bilinear reference the FSR filter is measured against
+        CHECK(!settings.render.bloom); // fixture turns the bright-pass bloom chain off
+        CHECK(settings.render.render_scale > 0.49f &&
+              settings.render.render_scale < 0.51f); // fixture: a half-scale render chain
+        CHECK(settings.render.upscale == "linear");  // fixture: the bilinear reference the FSR filter is measured against
         CHECK(!settings.render.gpu_timings);
         CHECK(settings.render.gbuffer_debug);
         CHECK(settings.render.gbuffer_channel == 5);
@@ -292,7 +303,8 @@ namespace {
         CHECK(settings.lighting.area_light_position[0] > -3.01f && settings.lighting.area_light_position[0] < -2.99f);
         CHECK(settings.lighting.area_light_position[1] > 14.99f && settings.lighting.area_light_position[1] < 15.01f);
         CHECK(settings.lighting.area_light_position[2] > 3.99f && settings.lighting.area_light_position[2] < 4.01f);
-        CHECK(settings.lighting.area_light_target[0] == 0.0f && settings.lighting.area_light_target[1] == 0.0f && settings.lighting.area_light_target[2] == 0.0f);
+        CHECK(settings.lighting.area_light_target[0] == 0.0f && settings.lighting.area_light_target[1] == 0.0f &&
+              settings.lighting.area_light_target[2] == 0.0f);
         CHECK(settings.lighting.area_light_intensity > 0.99f && settings.lighting.area_light_intensity < 1.01f);
         CHECK(!settings.lighting.area_light_irradiance);
         CHECK(!settings.lighting.area_light_shadow);
@@ -302,7 +314,8 @@ namespace {
     }
 
     void test_load_settings_missing_file_keeps_defaults() {
-        deren::app_config::app_settings const settings = deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/does_not_exist.toml");
+        deren::app_config::app_settings const settings =
+            deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/does_not_exist.toml");
         check_presentation_settings(settings, false);
         CHECK(settings.model.empty());
         CHECK(!settings.render.fxaa);
@@ -331,9 +344,9 @@ namespace {
         CHECK(settings.lighting.demo_lights == 0);
         CHECK(settings.render.ssao); // default: screen-space AO runs
         CHECK(settings.render.ssao_samples == 8);
-        CHECK(!settings.render.rt_shadows);             // default: the cascaded shadow maps, not traced rays
-        CHECK(!settings.render.rt_mask_bake);           // default: OFF - the per-triangle rule measured worse than the raster path
-        CHECK(!settings.render.rt_skin_bake);           // default: OFF - the bind-pose shadow is what the L2.2b baseline measures
+        CHECK(!settings.render.rt_shadows);   // default: the cascaded shadow maps, not traced rays
+        CHECK(!settings.render.rt_mask_bake); // default: OFF - the per-triangle rule measured worse than the raster path
+        CHECK(!settings.render.rt_skin_bake); // default: OFF - the bind-pose shadow is what the L2.2b baseline measures
         CHECK(settings.render.shadow_map_size == 2048); // default: 2048^2 per cascade layer
         CHECK(settings.gui.show);
     }
@@ -341,7 +354,8 @@ namespace {
     // The documented example is what users copy: parsing it must succeed and must produce the
     // values its comments claim, or the docs and the parser have drifted apart (M7 collation).
     void test_example_config_matches_documentation() {
-        deren::app_config::app_settings const settings = deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/config.example.toml");
+        deren::app_config::app_settings const settings =
+            deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/config.example.toml");
         CHECK(!settings.config_file.empty()); // parsed, not rejected
         CHECK(!settings.model.empty());
         CHECK(settings.render.window_width == 1080);
@@ -367,7 +381,8 @@ namespace {
         // renders what the repository rendered before the keys existed, and the block is one edit away.
         CHECK(settings.lighting.area_light_size == 0.0f);
         CHECK(settings.lighting.area_light_power == 0.0f);
-        CHECK(settings.lighting.area_light_position[0] == 0.0f && settings.lighting.area_light_position[1] == 0.0f && settings.lighting.area_light_position[2] == 0.0f);
+        CHECK(settings.lighting.area_light_position[0] == 0.0f && settings.lighting.area_light_position[1] == 0.0f &&
+              settings.lighting.area_light_position[2] == 0.0f);
         CHECK(settings.lighting.area_light_intensity > 0.99f && settings.lighting.area_light_intensity < 1.01f);
         CHECK(settings.lighting.area_light_irradiance);
         CHECK(settings.lighting.area_light_shadow);
@@ -383,7 +398,8 @@ namespace {
     }
 
     void test_rt_reflection_whitelist_parses_and_clamps() {
-        std::ofstream("rt-reflection-whitelist.toml") << "[render]\nrt_reflection_cloth=false\nrt_reflection_strength=0.1\nrt_reflection_materials=[\"Leather\", \"m_actor_laevat\"]\n";
+        std::ofstream("rt-reflection-whitelist.toml") << "[render]\nrt_reflection_cloth=false\nrt_reflection_strength=0.1\nrt_"
+                                                         "reflection_materials=[\"Leather\", \"m_actor_laevat\"]\n";
         auto s = deren::app_config::load_settings("rt-reflection-whitelist.toml");
         CHECK(!s.render.rt_reflection_cloth);
         CHECK(s.render.rt_reflection_strength > 0.099f && s.render.rt_reflection_strength < 0.101f);
@@ -428,7 +444,8 @@ namespace {
     }
 
     void test_software_raster_threshold_rejects_nonpositive_and_nonfinite() {
-        for (std::string_view const file : {"config_software_raster_negative.toml", "config_software_raster_zero.toml", "config_software_raster_nan.toml"}) {
+        for (std::string_view const file :
+             {"config_software_raster_negative.toml", "config_software_raster_zero.toml", "config_software_raster_nan.toml"}) {
             auto const path = std::filesystem::path{VR_TEST_SOURCE_DIR} / "source" / "tests" / "fixtures" / file;
             auto const settings = deren::app_config::load_settings(path.string());
             CHECK(settings.render.software_raster_threshold_px == 1.f);
@@ -438,7 +455,8 @@ namespace {
     // The IBL resolutions are compile-time constants (environment_loader.cppm), so this fixture's
     // env_size/irr_size lines are inert; what is still clamped here is the lighting calibration.
     void test_lighting_values_are_clamped() {
-        deren::app_config::app_settings const settings = deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/config_bad_lighting.toml");
+        deren::app_config::app_settings const settings =
+            deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/config_bad_lighting.toml");
         // The area light's numbers: a negative size/power means "no such emitter" rather than a negative
         // one, `nan` on the multiplier would ride the light UBO into every pixel (clamp cannot catch a NaN),
         // and a negative softness would ask the shading for a negative penumbra radius.
@@ -456,7 +474,8 @@ namespace {
     // A key added to the generator without a parser (or a clamp added without the generator) shows
     // up here as a wrong value rather than as a user's surprise.
     void test_generated_config_parses() {
-        deren::app_config::app_settings const settings = deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/config_generated_defaults.toml");
+        deren::app_config::app_settings const settings =
+            deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/config_generated_defaults.toml");
         CHECK(!settings.config_file.empty()); // parsed, not rejected
         CHECK(settings.model == "asset/DamagedHelmet/DamagedHelmet.gltf");
         CHECK(settings.grid_side == 0);
@@ -484,7 +503,7 @@ namespace {
         CHECK(settings.render.taa_blend_min > 0.49f && settings.render.taa_blend_min < 0.51f);
         CHECK(!settings.render.fxaa);
         CHECK(settings.render.render_scale > 0.99f && settings.render.render_scale < 1.01f); // generator default: unscaled
-        CHECK(settings.render.upscale == "easu");                                            // generator default: FSR 1's upsampler
+        CHECK(settings.render.upscale == "easu"); // generator default: FSR 1's upsampler
         CHECK(!settings.render.gbuffer_debug);
         CHECK(settings.render.gbuffer_channel == 1);
         CHECK(settings.render.gpu_timings);
@@ -511,8 +530,10 @@ namespace {
         // also the check that the two files (generator + fixture) have not drifted apart.
         CHECK(settings.lighting.area_light_size == 0.0f);
         CHECK(settings.lighting.area_light_power == 0.0f);
-        CHECK(settings.lighting.area_light_position[0] == 0.0f && settings.lighting.area_light_position[1] == 0.0f && settings.lighting.area_light_position[2] == 0.0f);
-        CHECK(settings.lighting.area_light_target[0] == 0.0f && settings.lighting.area_light_target[1] == 0.0f && settings.lighting.area_light_target[2] == 0.0f);
+        CHECK(settings.lighting.area_light_position[0] == 0.0f && settings.lighting.area_light_position[1] == 0.0f &&
+              settings.lighting.area_light_position[2] == 0.0f);
+        CHECK(settings.lighting.area_light_target[0] == 0.0f && settings.lighting.area_light_target[1] == 0.0f &&
+              settings.lighting.area_light_target[2] == 0.0f);
         CHECK(settings.lighting.area_light_intensity > 0.99f && settings.lighting.area_light_intensity < 1.01f);
         CHECK(settings.lighting.area_light_irradiance);
         CHECK(settings.lighting.area_light_shadow);
@@ -524,11 +545,13 @@ namespace {
         // may read it that way is deren::app_config::wants_model_dialog - every other caller has to see the string
         // as the path it looks like. The near misses below are why that comparison is exact and
         // case-sensitive: a build that opened a file named "ask" instead of asking is the bug this guards.
-        deren::app_config::app_settings const asking = deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/config_ask_model.toml");
+        deren::app_config::app_settings const asking =
+            deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/config_ask_model.toml");
         CHECK(asking.model == "ask"); // the parser keeps the sentinel verbatim
         CHECK(deren::app_config::wants_model_dialog(asking));
 
-        deren::app_config::app_settings const named = deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/config_full.toml");
+        deren::app_config::app_settings const named =
+            deren::app_config::load_settings(VR_TEST_SOURCE_DIR "/source/tests/fixtures/config_full.toml");
         CHECK(!deren::app_config::wants_model_dialog(named)); // a real path is a real path
 
         deren::app_config::app_settings near = {};
@@ -647,7 +670,8 @@ namespace {
         deren::app_config::lighting_settings degenerate = {};
         degenerate.area_light_size = 30.0f;
         degenerate.area_light_power = 4000.0f;
-        deren::app_config::area_light_derived const no_direction = deren::app_config::derive_area_light(degenerate, scene_origin);
+        deren::app_config::area_light_derived const no_direction =
+            deren::app_config::derive_area_light(degenerate, scene_origin);
         CHECK(!no_direction.enabled);
         CHECK(no_direction.to_light_dir[0] == 0.0f && no_direction.axis[0] == 0.0f);
 
@@ -875,8 +899,9 @@ namespace {
     // now keeps the compiled default; the blend weight is clamped in double space, before the narrowing; and
     // the expression index is held to its documented 0..3.
     void test_toon_rig_rejects_nonfinite_and_clamps() {
-        auto const profile = write_profile("toon-rig.toml", "toon", ".rig.toml",
-                                           "day_strength = nan\nhead_light_day0 = inf\nenv_strength = -inf\nemotion_type = nan\n");
+        auto const profile =
+            write_profile("toon-rig.toml", "toon", ".rig.toml",
+                          "day_strength = nan\nhead_light_day0 = inf\nenv_strength = -inf\nemotion_type = nan\n");
         auto const nonfinite = deren::app_config::load_settings("toon-rig.toml").toon;
         CHECK(nonfinite.day_strength == 1.0f);
         CHECK(nonfinite.head_light_day0 == 0.7f);
@@ -931,7 +956,8 @@ namespace {
         auto const full = deren::app_config::load_settings("vec3-full.toml");
         CHECK(full.toon.head_light_colour[0] == 0.1f && full.toon.head_light_colour[2] == 0.3f);
         CHECK(full.toon.sun_dark_colour[1] == 0.5f);
-        CHECK(full.lighting.sun_direction[0] == -1.0f && full.lighting.sun_direction[1] == 0.5f && full.lighting.sun_direction[2] == 0.25f);
+        CHECK(full.lighting.sun_direction[0] == -1.0f && full.lighting.sun_direction[1] == 0.5f &&
+              full.lighting.sun_direction[2] == 0.25f);
         std::filesystem::remove("vec3-full.toml");
         std::filesystem::remove(full_profile);
     }
@@ -1054,10 +1080,9 @@ namespace {
     // outside the documented 0..1 range is clamped into it instead of going through untouched.
     void test_clear_color_needs_three_channels_and_clamps_the_range() {
         auto const defaults = deren::app_config::load_settings("clear-color-missing.toml").render.clear_color;
-        for (char const* const body : {"clear_color = [0.5]\n", "clear_color = [0.5, 0.25]\n",
-                                       "clear_color = [0.5, 0.25, 0.75, 1.0]\n"}) {
-            std::ofstream("clear-color-shape.toml") << "[render]\n"
-                                                    << body;
+        for (char const* const body :
+             {"clear_color = [0.5]\n", "clear_color = [0.5, 0.25]\n", "clear_color = [0.5, 0.25, 0.75, 1.0]\n"}) {
+            std::ofstream("clear-color-shape.toml") << "[render]\n" << body;
             auto const color = deren::app_config::load_settings("clear-color-shape.toml").render.clear_color;
             CHECK(color[0] == defaults[0]);
             CHECK(color[1] == defaults[1]);
@@ -1124,7 +1149,8 @@ namespace {
         std::ofstream("probe-inf.toml") << "[reflection_probe]\nenabled = true\nposition = [inf, 0.0, 0.0]\n"
                                            "box_min = [0.0, -inf, 0.0]\nbox_max = [0.0, 0.0, nan]\n";
         auto const inf_vec = deren::app_config::load_settings("probe-inf.toml").reflection_probe;
-        CHECK(!std::isfinite(inf_vec.position[0]) && !std::isfinite(inf_vec.position[1]) && !std::isfinite(inf_vec.position[2]));
+        CHECK(!std::isfinite(inf_vec.position[0]) && !std::isfinite(inf_vec.position[1]) &&
+              !std::isfinite(inf_vec.position[2]));
         CHECK(!std::isfinite(inf_vec.minimum[0]) && !std::isfinite(inf_vec.minimum[1]) && !std::isfinite(inf_vec.minimum[2]));
         CHECK(!std::isfinite(inf_vec.maximum[0]) && !std::isfinite(inf_vec.maximum[1]) && !std::isfinite(inf_vec.maximum[2]));
         std::filesystem::remove("probe-inf.toml");
@@ -1160,8 +1186,9 @@ std::int32_t main() {
     CHECK(!std::isfinite(invalid_probe.position[0]));
     CHECK(!std::isfinite(invalid_probe.fade));
     std::filesystem::remove("probe-invalid.toml");
-    auto const shape_profile = write_profile("toon-shape.toml", "toon", ".rig.toml",
-                                             "nose_shadow_reduction=0.8\nhair_highlight_width=0.3\nhair_highlight_shift=-0.2\n");
+    auto const shape_profile =
+        write_profile("toon-shape.toml", "toon", ".rig.toml",
+                      "nose_shadow_reduction=0.8\nhair_highlight_width=0.3\nhair_highlight_shift=-0.2\n");
     auto shape = deren::app_config::load_settings("toon-shape.toml").toon;
     CHECK(shape.nose_shadow_reduction == .8f);
     CHECK(shape.hair_highlight_width == .3f);
@@ -1175,8 +1202,8 @@ std::int32_t main() {
     std::filesystem::remove(shape_profile);
     CHECK(!deren::app_config::app_settings{}.toon.hair_masked_highlights);
     CHECK(!deren::app_config::app_settings{}.toon.face_angular_sdf);
-    auto const modes_profile = write_profile("toon-modes.toml", "toon", ".rig.toml",
-                                             "hair_masked_highlights=true\nface_angular_sdf=true\n");
+    auto const modes_profile =
+        write_profile("toon-modes.toml", "toon", ".rig.toml", "hair_masked_highlights=true\nface_angular_sdf=true\n");
     auto modes = deren::app_config::load_settings("toon-modes.toml").toon;
     CHECK(modes.hair_masked_highlights && modes.face_angular_sdf);
     std::ofstream(modes_profile) << "hair_masked_highlights=1\nface_angular_sdf=\"true\"\n";

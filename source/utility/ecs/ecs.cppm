@@ -35,8 +35,7 @@ export namespace deren::utility::ecs {
 
     struct entity_hash {
         [[nodiscard]] std::size_t operator()(entity value) const noexcept {
-            std::uint64_t packed =
-                (static_cast<std::uint64_t>(value.generation) << 32) | value.index;
+            std::uint64_t packed = (static_cast<std::uint64_t>(value.generation) << 32) | value.index;
             packed ^= packed >> 33;
             packed *= 0xff51afd7ed558ccdULL;
             packed ^= packed >> 33;
@@ -54,8 +53,7 @@ export namespace deren::utility::ecs {
             return hash;
         }
 
-        template <typename T>
-        [[nodiscard]] consteval std::string_view type_name() noexcept {
+        template <typename T> [[nodiscard]] consteval std::string_view type_name() noexcept {
 #if defined(_MSC_VER)
             return __FUNCSIG__;
 #else
@@ -63,8 +61,7 @@ export namespace deren::utility::ecs {
 #endif
         }
 
-        template <typename T>
-        [[nodiscard]] consteval std::uint64_t type_hash() noexcept {
+        template <typename T> [[nodiscard]] consteval std::uint64_t type_hash() noexcept {
             return fnv1a(type_name<T>());
         }
 
@@ -92,12 +89,9 @@ export namespace deren::utility::ecs {
             std::string_view name_;
         };
 
-        [[noreturn]] inline void report_type_collision(std::string_view registered,
-                                                       std::string_view requested) {
-            std::string const message = std::format(
-                "ecs: component type id collision between '{}' and '{}'",
-                registered,
-                requested);
+        [[noreturn]] inline void report_type_collision(std::string_view registered, std::string_view requested) {
+            std::string const message =
+                std::format("ecs: component type id collision between '{}' and '{}'", registered, requested);
             deren::utility::panic(message);
         }
     } // namespace detail
@@ -110,8 +104,7 @@ export namespace deren::utility::ecs {
      * compiler families or versions. Specialize this struct with an explicit `id` for components that
      * cross those boundaries.
      */
-    template <typename T>
-    struct component_traits {
+    template <typename T> struct component_traits {
         static constexpr std::uint64_t id = detail::type_hash<T>();
     };
 
@@ -122,8 +115,7 @@ export namespace deren::utility::ecs {
      * swap-and-pop, so iteration order is not stable. `T` must be movable because swap-and-pop moves
      * the last value into the erased slot.
      */
-    template <typename T>
-    class component_pool final : public detail::component_pool_base {
+    template <typename T> class component_pool final : public detail::component_pool_base {
         static_assert(std::is_move_constructible_v<T>);
         static_assert(std::is_move_assignable_v<T>);
 
@@ -164,8 +156,7 @@ export namespace deren::utility::ecs {
          * @brief constructs a component only when the entity does not already own one
          * @return the new component, or nullptr for an invalid entity / an existing component
          */
-        template <typename... Args>
-        T* try_emplace(entity value, Args&&... args) {
+        template <typename... Args> T* try_emplace(entity value, Args&&... args) {
             if (!value.valid() || try_get(value) != nullptr) {
                 return nullptr;
             }
@@ -176,8 +167,7 @@ export namespace deren::utility::ecs {
          * @brief constructs or replaces the component
          * @return the component, or nullptr for an invalid entity
          */
-        template <typename... Args>
-        T* emplace_or_replace(entity value, Args&&... args) {
+        template <typename... Args> T* emplace_or_replace(entity value, Args&&... args) {
             if (!value.valid()) {
                 return nullptr;
             }
@@ -224,23 +214,20 @@ export namespace deren::utility::ecs {
             return values.empty();
         }
 
-        template <typename F>
-        void each(F&& function) {
+        template <typename F> void each(F&& function) {
             for (std::size_t i = 0; i < values.size(); ++i) {
                 function(entities[i], values[i]);
             }
         }
 
-        template <typename F>
-        void each(F&& function) const {
+        template <typename F> void each(F&& function) const {
             for (std::size_t i = 0; i < values.size(); ++i) {
                 function(entities[i], values[i]);
             }
         }
 
     private:
-        template <typename... Args>
-        T* insert(entity value, Args&&... args) {
+        template <typename... Args> T* insert(entity value, Args&&... args) {
             values.emplace_back(std::forward<Args>(args)...);
             entities.push_back(value);
             if (sparse.size() <= value.index) {
@@ -315,17 +302,14 @@ export namespace deren::utility::ecs {
         }
 
         [[nodiscard]] bool alive(entity value) const noexcept {
-            return value.index < slots.size() &&
-                   slots[value.index].alive &&
-                   slots[value.index].generation == value.generation;
+            return value.index < slots.size() && slots[value.index].alive && slots[value.index].generation == value.generation;
         }
 
         /**
          * @brief adds a component only when the entity does not already own one
          * @return nullptr for an invalid entity or an existing component
          */
-        template <typename T, typename... Args>
-        T* try_emplace(entity value, Args&&... args) {
+        template <typename T, typename... Args> T* try_emplace(entity value, Args&&... args) {
             if (!alive(value)) {
                 return nullptr;
             }
@@ -336,16 +320,14 @@ export namespace deren::utility::ecs {
          * @brief adds or replaces a component
          * @return nullptr for an invalid entity
          */
-        template <typename T, typename... Args>
-        T* emplace_or_replace(entity value, Args&&... args) {
+        template <typename T, typename... Args> T* emplace_or_replace(entity value, Args&&... args) {
             if (!alive(value)) {
                 return nullptr;
             }
             return pool<T>().emplace_or_replace(value, std::forward<Args>(args)...);
         }
 
-        template <typename T>
-        [[nodiscard]] T* try_get(entity value) noexcept {
+        template <typename T> [[nodiscard]] T* try_get(entity value) noexcept {
             if (!alive(value)) {
                 return nullptr;
             }
@@ -353,8 +335,7 @@ export namespace deren::utility::ecs {
             return found == nullptr ? nullptr : found->try_get(value);
         }
 
-        template <typename T>
-        [[nodiscard]] T const* try_get(entity value) const noexcept {
+        template <typename T> [[nodiscard]] T const* try_get(entity value) const noexcept {
             if (!alive(value)) {
                 return nullptr;
             }
@@ -368,8 +349,7 @@ export namespace deren::utility::ecs {
          * A missing component is an invariant violation, not a query result. Code that handles
          * arbitrary entities (tools, serializers, scripting bindings) must use `try_get` instead.
          */
-        template <typename T>
-        [[nodiscard]] T& get(entity value) {
+        template <typename T> [[nodiscard]] T& get(entity value) {
             T* found = try_get<T>(value);
             if (found == nullptr) {
                 deren::utility::panic("ecs::get: entity does not have the requested component");
@@ -377,8 +357,7 @@ export namespace deren::utility::ecs {
             return *found;
         }
 
-        template <typename T>
-        bool remove(entity value) noexcept {
+        template <typename T> bool remove(entity value) noexcept {
             if (!alive(value)) {
                 return false;
             }
@@ -386,27 +365,23 @@ export namespace deren::utility::ecs {
             return found != nullptr && found->erase(value.index);
         }
 
-        template <typename T>
-        [[nodiscard]] bool has(entity value) const noexcept {
+        template <typename T> [[nodiscard]] bool has(entity value) const noexcept {
             return try_get<T>(value) != nullptr;
         }
 
-        template <typename T, typename F>
-        void each(F&& function) {
+        template <typename T, typename F> void each(F&& function) {
             if (component_pool<T>* found = try_pool<T>()) {
                 found->each(std::forward<F>(function));
             }
         }
 
-        template <typename T, typename F>
-        void each(F&& function) const {
+        template <typename T, typename F> void each(F&& function) const {
             if (component_pool<T> const* found = try_pool<T>()) {
                 found->each(std::forward<F>(function));
             }
         }
 
-        template <typename F>
-        void each_entity(F&& function) const {
+        template <typename F> void each_entity(F&& function) const {
             for (std::uint32_t index = 0; index < slots.size(); ++index) {
                 if (slots[index].alive) {
                     function(entity{index, slots[index].generation});
@@ -443,30 +418,30 @@ export namespace deren::utility::ecs {
             live_count = 0;
         }
 
+        /**
+         * @brief returns the existing component pool for @p T without creating it
+         *
+         * Callers that perform repeated component lookups can hold the returned pointer and use the
+         * pool's own `try_get` instead of paying the per-call type lookup in the registry. The pool
+         * lives until `clear()` removes every pool; do not keep the pointer across that call.
+         */
+        template <typename T> [[nodiscard]] component_pool<T>* try_pool() noexcept {
+            auto const found = pools.find(component_traits<T>::id);
+            return found == pools.end() ? nullptr : static_cast<component_pool<T>*>(found->second.get());
+        }
+
+        template <typename T> [[nodiscard]] component_pool<T> const* try_pool() const noexcept {
+            auto const found = pools.find(component_traits<T>::id);
+            return found == pools.end() ? nullptr : static_cast<component_pool<T> const*>(found->second.get());
+        }
+
     private:
         struct slot {
             std::uint32_t generation = 1;
             bool alive = false;
         };
 
-        template <typename T>
-        [[nodiscard]] component_pool<T>* try_pool() noexcept {
-            auto const found = pools.find(component_traits<T>::id);
-            return found == pools.end()
-                       ? nullptr
-                       : static_cast<component_pool<T>*>(found->second.get());
-        }
-
-        template <typename T>
-        [[nodiscard]] component_pool<T> const* try_pool() const noexcept {
-            auto const found = pools.find(component_traits<T>::id);
-            return found == pools.end()
-                       ? nullptr
-                       : static_cast<component_pool<T> const*>(found->second.get());
-        }
-
-        template <typename T>
-        component_pool<T>& pool() {
+        template <typename T> component_pool<T>& pool() {
             if (component_pool<T>* found = try_pool<T>()) {
                 return *found;
             }
@@ -474,9 +449,7 @@ export namespace deren::utility::ecs {
             auto const id = component_traits<T>::id;
             auto const collision = pools.find(id);
             if (collision != pools.end()) {
-                detail::report_type_collision(
-                    collision->second->type_name(),
-                    detail::type_name<T>());
+                detail::report_type_collision(collision->second->type_name(), detail::type_name<T>());
             }
 
             auto created = std::make_unique<component_pool<T>>();
@@ -487,10 +460,7 @@ export namespace deren::utility::ecs {
 
         vessel::vector<slot> slots;
         vessel::vector<std::uint32_t> free_indices;
-        vessel::unordered_map<
-            std::uint64_t,
-            std::unique_ptr<detail::component_pool_base>>
-            pools;
+        vessel::unordered_map<std::uint64_t, std::unique_ptr<detail::component_pool_base>> pools;
         std::size_t live_count = 0;
     };
 } // namespace deren::utility::ecs

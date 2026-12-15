@@ -27,10 +27,11 @@
 
 import deren.utility.shared;
 import deren.engine.render_resource;
-import deren.engine.render_layout;             // the slot grid: its texture run IS the bindless array's capacity, checked below
-import deren.engine.pass.upscale;              // make_easu_constants: the ported FsrEasuCon, checked as arithmetic below
-import deren.engine.pass.output_targets;       // the software raster's surface: its two image declarations and the CSR tile-list buffer
-import deren.promise.rhi;                      // the image/buffer request vocabulary the software surface's requests are checked against
+import deren.engine.render_layout; // the slot grid: its texture run IS the bindless array's capacity, checked below
+import deren.engine.pass.upscale;  // make_easu_constants: the ported FsrEasuCon, checked as arithmetic below
+// the software raster's surface: its two image declarations and the CSR tile-list buffer
+import deren.engine.pass.output_targets;
+import deren.promise.rhi; // the image/buffer request vocabulary the software surface's requests are checked against
 import deren.engine.render_resource.instances; // the request/lifetime vocabulary the software surface's declarations use
 import deren.engine.visibility.software;       // the CSR tile-list layout the buffer size is derived from
 
@@ -107,7 +108,8 @@ namespace {
             CHECK(families[i].heap_slot == otp::software_heap_slots[i]);
             CHECK(families[i].storage_heap_slot == otp::software_storage_heap_slots[i]);
             CHECK(families[i].heap_slot == (i == 0 ? layout::heap_slots::software_depth : layout::heap_slots::software_id));
-            CHECK(families[i].storage_heap_slot == (i == 0 ? layout::heap_slots::software_depth_storage : layout::heap_slots::software_id_storage));
+            CHECK(families[i].storage_heap_slot ==
+                  (i == 0 ? layout::heap_slots::software_depth_storage : layout::heap_slots::software_id_storage));
             CHECK(families[i].format == rhi::image_format::r32_uint);
             CHECK(families[i].flags == flags);
             CHECK(families[i].scope == rr::resource_scope::per_swapchain_image);
@@ -123,7 +125,8 @@ namespace {
         CHECK(layout::heap_slots::software_atomic == layout::heap_slots::software_id_storage + layout::heap_image_capacity);
         CHECK(layout::heap_slots::software_tiles - layout::heap_slots::software_id == layout::heap_image_capacity);
         CHECK(layout::heap_slots::software_depth_storage == layout::heap_slots::software_tiles + 2u);
-        CHECK(layout::heap_slots::software_id_storage == layout::heap_slots::software_depth_storage + layout::heap_image_capacity);
+        CHECK(layout::heap_slots::software_id_storage ==
+              layout::heap_slots::software_depth_storage + layout::heap_image_capacity);
 
         // ---- the schema: the families themselves, and the buffer ----
         auto const* const depth = rr::find(resource_id::software_depth);
@@ -144,7 +147,8 @@ namespace {
         }
 
         // ---- the requests Task 4 will hand the table: one image per swapchain image, at the render extent ----
-        rr::instances::resource_context const context{.frame_slots = 2u, .output_images = 3u, .render_extent = {.width = 1280u, .height = 720u, .depth = 1u}};
+        rr::instances::resource_context const context{
+            .frame_slots = 2u, .output_images = 3u, .render_extent = {.width = 1280u, .height = 720u, .depth = 1u}};
         auto const requests = otp::software_descriptions(context);
         CHECK(requests.size() == otp::software_resource_count);
         for (std::size_t i = 0; i < requests.size(); ++i) {
@@ -159,7 +163,8 @@ namespace {
         otp provider;
         deren::utility::vessel::vector<rr::instances::request> selected;
         provider.describe_resources(context, selected);
-        CHECK(selected.size() == 29u); // software targets stay unrequested; the reflection lane + denoiser images are always present
+        CHECK(selected.size() ==
+              29u); // software targets stay unrequested; the reflection lane + denoiser images are always present
         provider.select_software_resources(true);
         selected.clear();
         provider.describe_resources(context, selected);
@@ -177,7 +182,8 @@ namespace {
         CHECK(tile_request.scope == rr::resource_scope::device_wide);
         CHECK(tile_request.life == rr::instances::lifetime::frame_slot);
         CHECK(tile_request.buffer.usage == rhi::buffer_usage::storage_coherent);
-        CHECK(tile_request.buffer.flags == (rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source)));
+        CHECK(tile_request.buffer.flags ==
+              (rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::transfer_source)));
         CHECK(tile_request.zero_on_create);
         // THE LAYOUT ITSELF, pinned at 720p: header 6 words + counts 3600 + offsets 3601 + active tiles 3600 =
         // 10,807 words (43,228 B), then the GLOBAL budget of 65,536 8-byte entries (524,288 B) = 567,516 B per lane;
@@ -199,13 +205,15 @@ int32_t main() {
     // ---- the schema describes itself, completely ----
     auto const schema = rr::validate_schema();
     CHECK_MSG(schema.has_value(), schema.has_value() ? "" : schema.error().c_str());
-    CHECK(rr::resource_schema.size() == 101);                    // 80 + the ray-traced reflection target + the denoiser set + the four subtilis cut buffers + the three page-streaming buffers
+    CHECK(rr::resource_schema.size() == 101); // 80 + the ray-traced reflection target + the denoiser set + the four subtilis
+                                              // cut buffers + the three page-streaming buffers
     CHECK(static_cast<uint32_t>(rr::resource_id::count) == 102); // 101 families plus `none`
     CHECK(rr::find(rr::resource_id::material_table)->scope == rr::resource_scope::device_wide);
     CHECK(rr::find(rr::resource_id::instance_table)->scope == rr::resource_scope::device_wide);
     CHECK(rr::find(rr::resource_id::skin_matrices_previous)->scope == rr::resource_scope::per_frame_slot);
     CHECK(rr::find(rr::resource_id::none) == nullptr);
-    CHECK(rr::find(rr::resource_id::head_ubo) != nullptr && rr::find(rr::resource_id::head_ubo)->scope == rr::resource_scope::per_frame_slot);
+    CHECK(rr::find(rr::resource_id::head_ubo) != nullptr &&
+          rr::find(rr::resource_id::head_ubo)->scope == rr::resource_scope::per_frame_slot);
     CHECK(rr::find(rr::resource_id::furnace_cube) != nullptr);
     CHECK(rr::find(rr::resource_id::shadow_map)->count == 4);      // one layer per cascade, as core indexes it
     CHECK(rr::find(rr::resource_id::gbuffer_targets)->count == 3); // albedo, normal+roughness, material+AO
@@ -214,10 +222,12 @@ int32_t main() {
     // declarations are written against, asserted where it lives rather than assumed by them
     CHECK(rr::find(rr::resource_id::bloom)->count == 4);
     {
-        deren::utility::vessel::array<rr::render_target, 1> const last_level = {rr::render_target{.resource = rr::resource_id::bloom, .element = 3, .kind = rr::target_kind::color}};
+        deren::utility::vessel::array<rr::render_target, 1> const last_level = {
+            rr::render_target{.resource = rr::resource_id::bloom, .element = 3, .kind = rr::target_kind::color}};
         rr::pass_io const io = {.name = "bloom", .bindings = {}, .targets = last_level, .push = std::nullopt};
         CHECK(rr::validate(io).has_value()); // the deepest level a pass may render into
-        deren::utility::vessel::array<rr::render_target, 1> const past_the_end = {rr::render_target{.resource = rr::resource_id::bloom, .element = 4, .kind = rr::target_kind::color}};
+        deren::utility::vessel::array<rr::render_target, 1> const past_the_end = {
+            rr::render_target{.resource = rr::resource_id::bloom, .element = 4, .kind = rr::target_kind::color}};
         rr::pass_io const bad = {.name = "bloom", .bindings = {}, .targets = past_the_end, .push = std::nullopt};
         CHECK(!rr::validate(bad).has_value()); // ... and the one past it, which names no image at all
     }
@@ -229,9 +239,9 @@ int32_t main() {
     CHECK(rr::find(rr::resource_id::taa_history)->scope == rr::resource_scope::per_swapchain_image);
     CHECK(rr::find(rr::resource_id::furnace_cube)->scope == rr::resource_scope::device_wide);
 
-    // Whether a binding is `separate` or `shared` decides which rules apply: the pass's bindings must be numbered contiguously from
-    // zero, while a `shared` binding only USES a resource the frame's heap provides and carries no such
-    // requirement - which is the distinction the resolver and this declaration layer key on.
+    // Whether a binding is `separate` or `shared` decides which rules apply: the pass's bindings must be numbered contiguously
+    // from zero, while a `shared` binding only USES a resource the frame's heap provides and carries no such requirement -
+    // which is the distinction the resolver and this declaration layer key on.
     {
         deren::utility::vessel::array<rr::pass_binding, 2> const mixed = {
             good_binding, // the pass's binding 0
@@ -254,7 +264,13 @@ int32_t main() {
         };
         CHECK(rr::validate(io).has_value());
         // ... and the SAME pair with the shared binding marked `separate` is refused, because 0,4 is not contiguous
-        deren::utility::vessel::array<rr::pass_binding, 2> const not_contiguous = {good_binding, {.binding = 4, .parent = rr::binding_scope::local, .kind = rr::binding_kind::sampled_image, .resource = rr::resource_id::scene_textures, .access = rr::binding_access::read, .sampler = rr::sampler_hint::post}};
+        deren::utility::vessel::array<rr::pass_binding, 2> const not_contiguous = {good_binding,
+                                                                                   {.binding = 4,
+                                                                                    .parent = rr::binding_scope::local,
+                                                                                    .kind = rr::binding_kind::sampled_image,
+                                                                                    .resource = rr::resource_id::scene_textures,
+                                                                                    .access = rr::binding_access::read,
+                                                                                    .sampler = rr::sampler_hint::post}};
         rr::pass_io const gap = {.name = "shared-like", .bindings = not_contiguous, .targets = {}, .push = std::nullopt};
         CHECK(!rr::validate(gap).has_value());
     }
@@ -339,11 +355,14 @@ int32_t main() {
         CHECK(!rr::validate(io).has_value()); // an unnamed pass
     }
     {
-        rr::pass_io const io = {.name = "probe", .bindings = {}, .push = rr::push_block{.offset = 0, .size = 132, .stages = rr::stage_flag::compute}};
+        rr::pass_io const io = {.name = "probe",
+                                .bindings = {},
+                                .push = rr::push_block{.offset = 0, .size = 132, .stages = rr::stage_flag::compute}};
         CHECK(!rr::validate(io).has_value()); // past the 128-byte guaranteed minimum
     }
     {
-        rr::pass_io const io = {.name = "probe", .bindings = {}, .push = rr::push_block{.offset = 0, .size = 6, .stages = rr::stage_flag::compute}};
+        rr::pass_io const io = {
+            .name = "probe", .bindings = {}, .push = rr::push_block{.offset = 0, .size = 6, .stages = rr::stage_flag::compute}};
         CHECK(!rr::validate(io).has_value()); // not a whole number of 4-byte lanes
     }
 
@@ -379,14 +398,17 @@ int32_t main() {
     }
     {
         // a DEPTH target: the scene pass declares one, and an instance has exactly one
-        rr::render_target const depth_target = {.resource = rr::resource_id::gbuffer_depth, .element = 0, .kind = rr::target_kind::depth};
+        rr::render_target const depth_target = {
+            .resource = rr::resource_id::gbuffer_depth, .element = 0, .kind = rr::target_kind::depth};
         deren::utility::vessel::array<rr::render_target, 2> const one_depth = {hdr_target, depth_target};
         rr::pass_io const io = {.name = "scene", .bindings = {}, .targets = one_depth, .push = std::nullopt};
         CHECK(rr::validate(io).has_value()); // one colour plus one depth is what a scene instance is
     }
     {
-        rr::render_target const depth_a = {.resource = rr::resource_id::gbuffer_depth, .element = 0, .kind = rr::target_kind::depth};
-        rr::render_target const depth_b = {.resource = rr::resource_id::shadow_map, .element = 0, .kind = rr::target_kind::depth};
+        rr::render_target const depth_a = {
+            .resource = rr::resource_id::gbuffer_depth, .element = 0, .kind = rr::target_kind::depth};
+        rr::render_target const depth_b = {
+            .resource = rr::resource_id::shadow_map, .element = 0, .kind = rr::target_kind::depth};
         deren::utility::vessel::array<rr::render_target, 2> const two_depths = {depth_a, depth_b};
         rr::pass_io const io = {.name = "scene", .bindings = {}, .targets = two_depths, .push = std::nullopt};
         CHECK(!rr::validate(io).has_value()); // two depth attachments cannot be recorded
@@ -419,7 +441,8 @@ int32_t main() {
         }
         CHECK(descriptors == 4);
         // nothing is shared: the resolve's four inputs are all its
-        CHECK(std::none_of(rr::taa_io.bindings.begin(), rr::taa_io.bindings.end(), [](rr::pass_binding const& b) { return b.parent != rr::binding_scope::local; }));
+        CHECK(std::none_of(rr::taa_io.bindings.begin(), rr::taa_io.bindings.end(),
+                           [](rr::pass_binding const& b) { return b.parent != rr::binding_scope::local; }));
     }
 
     // ---- the THIRD declaration: the scene pass, the first one with NO dedicated bindings (everything it reads is a
@@ -450,8 +473,16 @@ int32_t main() {
         // set declared twice - went with the set vocabulary. Their surviving subject is covered: `binding_scope`
         // exemption from contiguity above, and duplicate binding numbers just below.
         deren::utility::vessel::array<rr::pass_binding, 2> const twice = {
-            rr::pass_binding{.binding = 2, .parent = rr::binding_scope::shared, .kind = rr::binding_kind::storage_buffer, .resource = rr::resource_id::cluster_counts, .access = rr::binding_access::write},
-            rr::pass_binding{.binding = 2, .parent = rr::binding_scope::shared, .kind = rr::binding_kind::storage_buffer, .resource = rr::resource_id::cluster_indices, .access = rr::binding_access::write},
+            rr::pass_binding{.binding = 2,
+                             .parent = rr::binding_scope::shared,
+                             .kind = rr::binding_kind::storage_buffer,
+                             .resource = rr::resource_id::cluster_counts,
+                             .access = rr::binding_access::write},
+            rr::pass_binding{.binding = 2,
+                             .parent = rr::binding_scope::shared,
+                             .kind = rr::binding_kind::storage_buffer,
+                             .resource = rr::resource_id::cluster_indices,
+                             .access = rr::binding_access::write},
         };
         rr::pass_io const io = {.name = "scene", .bindings = twice, .targets = {}, .push = std::nullopt};
         CHECK(!rr::validate(io).has_value()); // two bindings may not share a number, whatever their parent
@@ -462,14 +493,20 @@ int32_t main() {
     {
         // the barrier-image rule the validator enforces: they must be images the schema declares, and a pass
         // indexes them by POSITION, so the same one twice is a declaration that cannot be read
-        deren::utility::vessel::array<rr::barrier_image, 1> const barrier_not_an_image = {rr::barrier_image{.resource = rr::resource_id::camera_ubo, .element = 0}};
-        rr::pass_io const io = {.name = "barrier-like", .bindings = {}, .targets = {}, .barrier_images = barrier_not_an_image, .push = std::nullopt};
+        deren::utility::vessel::array<rr::barrier_image, 1> const barrier_not_an_image = {
+            rr::barrier_image{.resource = rr::resource_id::camera_ubo, .element = 0}};
+        rr::pass_io const io = {.name = "barrier-like",
+                                .bindings = {},
+                                .targets = {},
+                                .barrier_images = barrier_not_an_image,
+                                .push = std::nullopt};
         CHECK(!rr::validate(io).has_value());
         deren::utility::vessel::array<rr::barrier_image, 2> const twice = {
             rr::barrier_image{.resource = rr::resource_id::hdr, .element = 0},
             rr::barrier_image{.resource = rr::resource_id::hdr, .element = 0},
         };
-        rr::pass_io const dup = {.name = "barrier-like", .bindings = {}, .targets = {}, .barrier_images = twice, .push = std::nullopt};
+        rr::pass_io const dup = {
+            .name = "barrier-like", .bindings = {}, .targets = {}, .barrier_images = twice, .push = std::nullopt};
         CHECK(!rr::validate(dup).has_value());
     }
 
@@ -520,18 +557,23 @@ int32_t main() {
     {
         // the barrier-BUFFER rule, the same three checks one resource class over: it must be a buffer the
         // schema declares, and a pass indexes these by position so the same one twice cannot be read
-        deren::utility::vessel::array<rr::barrier_buffer, 1> const not_a_buffer = {rr::barrier_buffer{.resource = rr::resource_id::hdr, .element = 0}};
-        rr::pass_io const io = {.name = "cluster", .bindings = {}, .targets = {}, .barrier_buffers = not_a_buffer, .push = std::nullopt};
+        deren::utility::vessel::array<rr::barrier_buffer, 1> const not_a_buffer = {
+            rr::barrier_buffer{.resource = rr::resource_id::hdr, .element = 0}};
+        rr::pass_io const io = {
+            .name = "cluster", .bindings = {}, .targets = {}, .barrier_buffers = not_a_buffer, .push = std::nullopt};
         CHECK(!rr::validate(io).has_value());
         deren::utility::vessel::array<rr::barrier_buffer, 2> const twice = {
             rr::barrier_buffer{.resource = rr::resource_id::cluster_counts, .element = 0},
             rr::barrier_buffer{.resource = rr::resource_id::cluster_counts, .element = 0},
         };
-        rr::pass_io const dup = {.name = "cluster", .bindings = {}, .targets = {}, .barrier_buffers = twice, .push = std::nullopt};
+        rr::pass_io const dup = {
+            .name = "cluster", .bindings = {}, .targets = {}, .barrier_buffers = twice, .push = std::nullopt};
         CHECK(!rr::validate(dup).has_value());
         // ... and an element the family does not hold is rejected too (the schema's count is the contract)
-        deren::utility::vessel::array<rr::barrier_buffer, 1> const out_of_range = {rr::barrier_buffer{.resource = rr::resource_id::cluster_counts, .element = 9}};
-        rr::pass_io const bad_element = {.name = "cluster", .bindings = {}, .targets = {}, .barrier_buffers = out_of_range, .push = std::nullopt};
+        deren::utility::vessel::array<rr::barrier_buffer, 1> const out_of_range = {
+            rr::barrier_buffer{.resource = rr::resource_id::cluster_counts, .element = 9}};
+        rr::pass_io const bad_element = {
+            .name = "cluster", .bindings = {}, .targets = {}, .barrier_buffers = out_of_range, .push = std::nullopt};
         CHECK(!rr::validate(bad_element).has_value());
     }
 
@@ -632,7 +674,8 @@ int32_t main() {
     // ---- the SIXTEENTH declaration: the shadow pass, one cascade at a time into a layer of the map array ----
     {
         auto const shadow = rr::validate(rr::shadow_io);
-        auto const shadow_error = shadow.has_value() ? deren::utility::vessel::string{} : shadow.error(); // a temporary`s c_str() would dangle
+        auto const shadow_error =
+            shadow.has_value() ? deren::utility::vessel::string{} : shadow.error(); // a temporary`s c_str() would dangle
         CHECK_MSG(shadow.has_value(), shadow_error.c_str());
         CHECK(rr::shadow_io.bindings.empty()); // the shared scene resources carry everything the depth-only draw reads
         // ONE TARGET ENTRY, N ELEMENTS - the RUN of cascade layers, and this is what replaced "one target by
@@ -660,11 +703,13 @@ int32_t main() {
         CHECK(rr::shadow_io.push->stages == (rr::stage_flag::vertex | rr::stage_flag::fragment));
 
         // THE RUN'S CHECKS: a run that reaches past its family is a declaration error ...
-        deren::utility::vessel::array<rr::render_target, 1> const run_past_the_family = {rr::render_target{.resource = rr::resource_id::shadow_map, .element = 2, .kind = rr::target_kind::depth, .count = 4}};
+        deren::utility::vessel::array<rr::render_target, 1> const run_past_the_family = {rr::render_target{
+            .resource = rr::resource_id::shadow_map, .element = 2, .kind = rr::target_kind::depth, .count = 4}};
         rr::pass_io const bad_run = {.name = "shadow", .bindings = {}, .targets = run_past_the_family, .push = std::nullopt};
         CHECK(!rr::validate(bad_run).has_value());
         // ... and so is claiming NO element, which would be a target that renders nothing ...
-        deren::utility::vessel::array<rr::render_target, 1> const empty_run = {rr::render_target{.resource = rr::resource_id::shadow_map, .element = 0, .kind = rr::target_kind::depth, .count = 0}};
+        deren::utility::vessel::array<rr::render_target, 1> const empty_run = {rr::render_target{
+            .resource = rr::resource_id::shadow_map, .element = 0, .kind = rr::target_kind::depth, .count = 0}};
         rr::pass_io const no_run = {.name = "shadow", .bindings = {}, .targets = empty_run, .push = std::nullopt};
         CHECK(!rr::validate(no_run).has_value());
         // ... and two runs of ONE resource may not overlap, which is "rendering into one image twice" one layer
@@ -745,8 +790,8 @@ int32_t main() {
     }
 
     // ---- the SLOT GRID's two sources of truth, compared: the host reserves it in core::heap_slots and the
-    //      shaders BAKE the same numbers out of source/shaders/common/heap_slot_constants.slang. Both are text, neither is generated from
-    //      the other, and a drift between them is invisible to validation - it shows up only as a wrong picture,
+    //      shaders BAKE the same numbers out of source/shaders/common/heap_slot_constants.slang. Both are text, neither is
+    //      generated from the other, and a drift between them is invisible to validation - it shows up only as a wrong picture,
     //      because a heap-native shader indexes the heap by the number it was compiled with. The capture gate
     //      cannot run in CI at all (its references are tied to one machine's driver) and this can, so the two
     //      files are parsed and compared here: the scalars a shader bakes (base, stride, counts), the NAME SET of
@@ -763,7 +808,9 @@ int32_t main() {
             return lines;
         };
         /// `name = <base> + <N>u` or `name = <N>u` or `name = <N>` -> the value, resolving `base` from `known`
-        auto const value_of = [](deren::utility::vessel::string const& rhs, deren::utility::vessel::map<deren::utility::vessel::string, uint64_t> const& known) -> std::optional<uint64_t> {
+        auto const value_of =
+            [](deren::utility::vessel::string const& rhs,
+               deren::utility::vessel::map<deren::utility::vessel::string, uint64_t> const& known) -> std::optional<uint64_t> {
             std::size_t const plus = rhs.find(" + ");
             if (plus == deren::utility::vessel::string::npos) {
                 return std::strtoull(rhs.c_str(), nullptr, 10);
@@ -781,7 +828,8 @@ int32_t main() {
         /// abort. This file died with 0xc0000409 exactly once - when a source file it parses had moved and the
         /// parse stopped matching - and a THROWN length was how. A malformed line must be a reported failure,
         /// not a crash.
-        auto const rhs_after_eq = [](deren::utility::vessel::string const& line, std::size_t const eq) -> std::optional<deren::utility::vessel::string> {
+        auto const rhs_after_eq = [](deren::utility::vessel::string const& line,
+                                     std::size_t const eq) -> std::optional<deren::utility::vessel::string> {
             std::size_t const semi = line.find(';', eq);
             if (eq == deren::utility::vessel::string::npos || semi == deren::utility::vessel::string::npos || semi <= eq + 2u) {
                 return std::nullopt;
@@ -791,7 +839,8 @@ int32_t main() {
 
         deren::utility::vessel::map<deren::utility::vessel::string, uint64_t> shader_scalars;
         deren::utility::vessel::map<deren::utility::vessel::string, uint64_t> shader_slots; // the `heap_slots_<name>` arrays
-        for (deren::utility::vessel::string const& line : read_lines(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/common/heap_slot_constants.slang")) {
+        for (deren::utility::vessel::string const& line : read_lines(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) +
+                                                                     "/source/shaders/common/heap_slot_constants.slang")) {
             if (line.rfind("static const uint ", 0) != 0) {
                 continue;
             }
@@ -820,9 +869,10 @@ int32_t main() {
 
         deren::utility::vessel::map<deren::utility::vessel::string, uint64_t> host_scalars;
         deren::utility::vessel::map<deren::utility::vessel::string, uint64_t> host_slots; // the members of core::heap_slots
-        std::size_t parsed_declarations = 0;                                              // the tooth on the braced-initializer skip (see below)
+        std::size_t parsed_declarations = 0; // the tooth on the braced-initializer skip (see below)
         bool in_slots = false;
-        for (deren::utility::vessel::string const& line : read_lines(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/engine/render_layout/render_layout.cppm")) {
+        for (deren::utility::vessel::string const& line : read_lines(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) +
+                                                                     "/source/engine/render_layout/render_layout.cppm")) {
             if (line.find("struct heap_slots {") != deren::utility::vessel::string::npos) {
                 in_slots = true;
                 continue;
@@ -835,7 +885,8 @@ int32_t main() {
             // with internal linkage, and namespace-scope `static constexpr` has exactly that linkage -
             // while the struct's members stay `static constexpr` (implicitly inline). Both spellings are
             // the grid's declarations, so both are read.
-            if (line.find("static constexpr") == deren::utility::vessel::string::npos && line.find("inline constexpr") == deren::utility::vessel::string::npos) {
+            if (line.find("static constexpr") == deren::utility::vessel::string::npos &&
+                line.find("inline constexpr") == deren::utility::vessel::string::npos) {
                 continue;
             }
             std::size_t const eq = line.find('=');
@@ -847,7 +898,8 @@ int32_t main() {
                 lhs.pop_back();
             }
             std::size_t const name_begin = lhs.rfind(' ');
-            deren::utility::vessel::string const name = lhs.substr(name_begin == deren::utility::vessel::string::npos ? 0u : name_begin + 1u);
+            deren::utility::vessel::string const name =
+                lhs.substr(name_begin == deren::utility::vessel::string::npos ? 0u : name_begin + 1u);
             std::optional<deren::utility::vessel::string> const rhs = rhs_after_eq(line, eq);
             // A BRACED INITIALIZER IS NOT A SCALAR, and since A1.0 this file carries more than the grid:
             // `deren.engine.render_layout` also declares the render chain's formats (`gbuffer_formats` is
@@ -894,25 +946,32 @@ int32_t main() {
         // (core::shared_sampler_infos, written from core::create_samplers). So they are checked against the sampler
         // base rather than against a host constant - which is exactly the order contract both files state, and the
         // one thing a rename there could silently break.
-        deren::utility::vessel::array<std::string_view, 6> const sampler_slots = {"heap_sampler_texture", "heap_sampler_post", "heap_sampler_gbuffer", "heap_sampler_post_nearest", "heap_sampler_taa", "heap_sampler_shadow"};
+        deren::utility::vessel::array<std::string_view, 6> const sampler_slots = {
+            "heap_sampler_texture",      "heap_sampler_post", "heap_sampler_gbuffer",
+            "heap_sampler_post_nearest", "heap_sampler_taa",  "heap_sampler_shadow"};
         for (std::size_t i = 0; i < sampler_slots.size(); ++i) {
             auto const found = shader_scalars.find(deren::utility::vessel::string(sampler_slots[i]));
             auto const base = shader_scalars.find("heap_sampler_base");
             CHECK_MSG(found != shader_scalars.end(), sampler_slots[i].data());
-            CHECK_MSG(base != shader_scalars.end(), "heap_sampler_base is not declared in source/shaders/common/heap_slot_constants.slang");
+            CHECK_MSG(base != shader_scalars.end(),
+                      "heap_sampler_base is not declared in source/shaders/common/heap_slot_constants.slang");
             if (found == shader_scalars.end() || base == shader_scalars.end()) {
                 continue; // a reported failure, not a thrown std::out_of_range from map::at
             }
-            CHECK_MSG(found->second == base->second + i, "a sampler slot is out of order in source/shaders/common/heap_slot_constants.slang");
+            CHECK_MSG(found->second == base->second + i,
+                      "a sampler slot is out of order in source/shaders/common/heap_slot_constants.slang");
             shader_scalars.erase(found);
         }
 
         // the scalars a shader bakes: the grid's base, its stride, how many slots it holds, and the sampler grid's
         CHECK(!shader_scalars.empty());
         CHECK(!host_scalars.empty());
-        CHECK_MSG(shader_scalars == host_scalars, "the grid's scalar constants differ between source/shaders/common/heap_slot_constants.slang and core.declarations.cppm");
+        CHECK_MSG(shader_scalars == host_scalars, "the grid's scalar constants differ between "
+                                                  "source/shaders/common/heap_slot_constants.slang and core.declarations.cppm");
         CHECK_MSG(shader_slots.size() == host_slots.size(), "the grid has a different number of arrays on the two sides");
-        CHECK_MSG(shader_slots == host_slots, "a grid array's slot differs between source/shaders/common/heap_slot_constants.slang and core.declarations.cppm");
+        CHECK_MSG(
+            shader_slots == host_slots,
+            "a grid array's slot differs between source/shaders/common/heap_slot_constants.slang and core.declarations.cppm");
 
         // ---- THE TEXTURE RUN IS THE BINDLESS ARRAY'S CAPACITY ----
         //
@@ -926,17 +985,23 @@ int32_t main() {
             auto const materials = host_slots.find("materials");
             auto const shader_textures = shader_slots.find("textures");
             auto const shader_materials = shader_slots.find("materials");
-            CHECK_MSG(textures != host_slots.end() && materials != host_slots.end() && shader_textures != shader_slots.end() && shader_materials != shader_slots.end(),
+            CHECK_MSG(textures != host_slots.end() && materials != host_slots.end() && shader_textures != shader_slots.end() &&
+                          shader_materials != shader_slots.end(),
                       "the grid's texture or material slot is not declared");
-            if (textures != host_slots.end() && materials != host_slots.end() && shader_textures != shader_slots.end() && shader_materials != shader_slots.end()) {
-                CHECK_MSG(materials->second - textures->second == deren::engine::render_layout::scene_texture_capacity, "the host grid's texture run is not the bindless array's capacity");
-                CHECK_MSG(shader_materials->second - shader_textures->second == deren::engine::render_layout::scene_texture_capacity, "the shader grid's texture run is not the bindless array's capacity");
+            if (textures != host_slots.end() && materials != host_slots.end() && shader_textures != shader_slots.end() &&
+                shader_materials != shader_slots.end()) {
+                CHECK_MSG(materials->second - textures->second == deren::engine::render_layout::scene_texture_capacity,
+                          "the host grid's texture run is not the bindless array's capacity");
+                CHECK_MSG(shader_materials->second - shader_textures->second ==
+                              deren::engine::render_layout::scene_texture_capacity,
+                          "the shader grid's texture run is not the bindless array's capacity");
             }
         }
         // ... AND THE CAPACITY IS AT LEAST WHAT THE ACCEPTANCE SCENE MEASURED: the textured Bistro asset
         // needs the white fallback plus 516 distinct runtime texture slots (597 image files collapsed by the
         // runtime's content+format dedup). A capacity below that silently paints the surplus textures white.
-        static_assert(deren::engine::render_layout::scene_texture_capacity >= 517u, "the bindless texture array cannot hold the textured Bistro acceptance scene");
+        static_assert(deren::engine::render_layout::scene_texture_capacity >= 517u,
+                      "the bindless texture array cannot hold the textured Bistro acceptance scene");
         // ---- ... and every slot the header names must be one the HOST actually WRITES ----
         //
         // The comparison above keeps the two tables equal; this keeps them MEANINGFUL. A slot no host code ever
@@ -980,11 +1045,7 @@ int32_t main() {
             }
         }
         constexpr deren::utility::vessel::array<std::string_view, 5> not_written_by_name = {
-            "bloom_l1",
-            "bloom_l2",
-            "bloom_l3",
-            "subtilis_page_table",
-            "subtilis_page_arena",
+            "bloom_l1", "bloom_l2", "bloom_l3", "subtilis_page_table", "subtilis_page_arena",
         };
         uint32_t covered = 0;
         for (auto const& [name, value] : shader_slots) {

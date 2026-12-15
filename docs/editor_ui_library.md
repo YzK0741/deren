@@ -1,5 +1,8 @@
 # Editor UI library
 
+> Historical document: the in-repo editor described here has been removed; paths under `source/editor/`
+> no longer exist in this repository.
+
 Status: design ready for an initial implementation. The first deliverable is
 M0 below. This document defines the architecture and milestone order for the
 new UI. [The migration plan](editor_ui_plan.md) provides background and a
@@ -12,10 +15,10 @@ record prior art.
 
 Build an editor-owned C# UI for dense surfaces such as the Dope Sheet, curve
 editor, Outliner, Details, and dialogs. Share editor models, commands, and file
-formats between both editor frontends. Select one frontend at startup with
-`--editor-ui=classic|next`. Keep the classic editor as the default until the
-migration passes its parity checks. The existing game HUD continues to use
-RmlUi.
+formats between both editor frontends. The frontend was selected at startup with
+`--editor-ui=classic|next` until the migration passed its parity checks; the
+classic side has since been deleted and `--editor-ui` now only picks the scene
+screen or the Dope Sheet. The existing game HUD continues to use RmlUi.
 
 C# owns element identity, layout, input routing, focus, and the paint list.
 Native code owns the window integration, GPU resources, and command recording.
@@ -180,7 +183,7 @@ editing boundaries, and screen positions.
 - Acceptance: open an asset with an existing clip, move selected keys, see the
   preview update during the gesture, cancel a second move, undo and redo the
   first move, save, then reopen and confirm the same keys and pose. Repeat at
-  100% and 150% scale and after resizing. Verify the classic launch path.
+  100% and 150% scale and after resizing. Verify the default launch path.
 - Produce a real Windows IME prototype report. Its results guide M1 and do
   not require introducing an editable text field in the M0 timeline.
 
@@ -202,37 +205,14 @@ editing boundaries, and screen positions.
 - Acceptance: both frontends pass the relevant editing, save/reopen, and Play
   checks. The new frontend also passes keyboard, clipping, and scale checks.
   Switch the default after parity. Remove classic editor code in a separate
-  change after verifying that game HUD scripts still work.
-- Status: the scene screen in `source/editor/ui/scene_screen.cs` is the editor's
-  default frontend now (`--editor`), with `--editor-ui=classic` keeping the
-  RmlUi shell reachable and `--editor-ui=animation` keeping the Dope Sheet. It
-  has folding and multi-select, the filtered outliner with visibility marks and
-  double-click add, a searchable project browser, draggable row reparenting,
-  editable details lanes for every classic component, real scrolling for the
-  inspector, draggable dividers whose sizes live in `editor-areas.json`,
-  viewport click picking, Play, Save/reopen, the status footer, the output tab,
-  the environment rows with their map lists, and the behaviour rows (a script
-  binding, its parameters and the overrides of an expanded instance). It also
-  reproduces the classic shell's arrangement and metrics: the caption row with
-  the minimize, maximize and close cells (the window is borderless, so the UI
-  draws them), the action and tool strips inside the preview area's own header,
-  the preview over the dock beside the outliner over the details, the status
-  line, panel headers and dock tabs sized from Blender's `PNL_HEADER` grid and
-  Slate's `FDockTabStyle`, four-pixel splitters that keep their grab offset, and
-  the inspector's scroll strip. The layout itself is a tree (`source/editor/ui/
-  area_layout.cs`): each leaf names its editor type, its header cell switches
-  that type through the shared list overlay, its maximize cell fills the window
-  with that one area, and its Split and Join cells divide or merge leaves (a
-  Dope Sheet leaf runs the sheet's rows and transport inside the area). The
-  tree is stored per workspace: the strip above the areas adds, renames and
-  closes arrangements, and `editor-areas.json` records all of them, accepting a
-  version 1 single-tree file. The content browser is a 120x150 tile grid with
-  its own tool row (Search assets, Import, Refresh, Edit Asset, Build
-  Thumbnail), a Root/Up breadcrumb and the paging arrows, and the inspector's
-  sections are drawn as group boxes.
-  `--editor-ui-scene-selftest` covers all nineteen of those paths at 100% and 150%.
-  Removing the classic editor code is a separate change, after the game HUD
-  scripts are checked against the RmlUi overlay the game still uses.
+  change after verifying that game HUD scripts still work (done; see status).
+- Current implementation: the scene screen starts with `--editor` and the
+  Dope Sheet with `--editor-ui=animation`. The scene workspace puts the Outliner
+  above Details in a shared right sidebar, with Assets and Output below the
+  viewport. Three splitters resize the sidebar, Outliner, and dock. Panel
+  headers offer Max and Restore.
+  The active layout file is `.deren/editor-shell.json`. See the removed editor README for the
+  current workflows.
 
 ### Later - Profiling-driven work
 

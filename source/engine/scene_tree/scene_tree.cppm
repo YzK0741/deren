@@ -2,7 +2,7 @@
 // module: deren.engine.scene_tree  (peer of deren.engine.runtime - the scene tree the
 //         frame facade renders; versioned in lock-step with deren.engine.runtime,
 //         see that module's banner: they share the scene / draw interface)
-// module version: 2.0.0  (independent of the app version in CMakeLists project(VERSION))
+// module version: 2.1.0  (independent of the app version in CMakeLists project(VERSION))
 //
 // Scene storage + the abstract leaf interface the GPU primitives implement
 // (pure CPU - glm + vstd + the generation-checked ECS handles):
@@ -135,6 +135,7 @@ namespace deren::engine::scene_tree {
         // managed module can tag subtrees (e.g. "is a trigger volume") without a side table that
         // would have to be kept in sync with node creation and destruction.
         std::uint32_t flags = 0;
+        // For attached nodes, mutate the hierarchy through add_child, destroy_node or reparent_node.
         deren::utility::vessel::vector<scene_node> children = {};
         std::unique_ptr<primitive> primitive_leaf = {}; // null for transform-only nodes
 
@@ -197,6 +198,7 @@ namespace deren::engine::scene_tree {
         // NOT `name`: find_node takes a parameter of that name, and a parameter would hide the
         // member - MSVC /W4 reports C4458, which /WX turns into an error (clang's -Wshadow is off).
         deren::utility::vessel::string scene_name = {};
+        // Structural edits must go through scene methods to keep ECS locations in sync.
         deren::utility::vessel::vector<scene_node> roots = {};
         std::uint64_t next_import_instance = 1;
 
@@ -232,11 +234,15 @@ namespace deren::engine::scene_tree {
         [[nodiscard]] scene_node const* find_node(std::string_view name) const noexcept;
 
         /**
-         * @brief find the attached node whose stable node_id is @p id (pre-order)
+         * @brief resolve a stable node_id along its parent chain in O(depth)
          * @return nullptr when the handle is null, stale, or belongs to another scene
          */
         [[nodiscard]] scene_node* find_node(deren::utility::ecs::entity id) noexcept;
         [[nodiscard]] scene_node const* find_node(deren::utility::ecs::entity id) const noexcept;
+
+        /** @brief Compose local matrices from the root to id. Leaves output unchanged on failure. */
+        [[nodiscard]] bool find_world(deren::utility::ecs::entity id, glm::mat4& output,
+                                      glm::mat4* parent_world = nullptr) const noexcept;
 
         /**
          * @brief remove the node with @p id and its whole subtree, destroying every node entity
@@ -246,6 +252,28 @@ namespace deren::engine::scene_tree {
          *       children vector, exactly like add_child()
          */
         bool destroy_node(deren::utility::ecs::entity id);
+
+        /**
+         * @brief destroy every child of @p parent and its subtree; @p parent itself stays in the tree
+         * @return false when @p parent is null, stale, or not in this scene
+         * @note removing all children needs no sibling reindexing; the parent's children vector is
+         *       cleared after every subtree's components are destroyed
+         */
+        bool destroy_children(deren::utility::ecs::entity parent);
+
+        /**
+         * @brief destroy the children of @p parent in the index range [first, first + count)
+         * @return false when @p parent is invalid or the range is out of bounds
+         * @note survivors keep their order; erasing the range invalidates references and iterators
+         *       into the affected parent's children vector, exactly like destroy_node()
+         */
+        bool destroy_children(deren::utility::ecs::entity parent, std::size_t first, std::size_t count);
+
+        /**
+         * @brief destroy the roots in the index range [first, first + count); the rest keep their order
+         * @return false when the range is out of bounds
+         */
+        bool destroy_roots(std::size_t first, std::size_t count);
 
         /**
          * @ingroup engine_scene_tree
@@ -269,8 +297,8 @@ namespace deren::engine::scene_tree {
     private:
         friend struct scene_node;
 
-        /** @brief assign owner_scene and node_id recursively to a node moved into this scene */
-        void register_subtree(scene_node& node);
+        /** @brief assign owner_scene, node_id and location recursively to a node moved into this scene */
+        void register_subtree(scene_node& node, deren::utility::ecs::entity parent);
     };
 
     /**
@@ -283,15 +311,15 @@ namespace deren::engine::scene_tree {
     export void update_world(scene_node& node, glm::mat4 const& parent_world);
 
     /** @brief find an imported node's accumulated world transform; leave output unchanged when absent. */
-    export [[nodiscard]] bool find_world(scene const& parent, std::uint64_t import_instance, std::size_t source_index, glm::mat4& output);
+    export [[nodiscard]] bool find_world(scene const& parent, std::uint64_t import_instance, std::size_t source_index,
+                                         glm::mat4& output);
 
     /**
      * @ingroup engine_scene_tree
      * @brief walk the subtree and call @p visit on every primitive leaf
      * @tparam F invocable(scene_node const&, glm::mat4 const& world)
      */
-    export template <class F>
-    void visit_primitives(scene_node const& node, glm::mat4 const& parent_world, F&& visit) {
+    export template <class F> void visit_primitives(scene_node const& node, glm::mat4 const& parent_world, F&& visit) {
         if (!node.visible) {
             return; // hidden nodes hide their whole subtree, including shadow-caster collection
         }

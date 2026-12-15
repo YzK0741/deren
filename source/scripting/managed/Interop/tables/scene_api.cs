@@ -193,6 +193,12 @@ namespace deren.scripting {
         private static delegate* unmanaged<byte*, script_status> window_is_maximized;
         private static delegate* unmanaged<script_status> window_close;
         private static delegate* unmanaged<script_status> window_begin_drag;
+        private static delegate* unmanaged<ulong, node_handle, uint, float, script_status> cross_fade_animation;
+        // ABI 48: batch removal of children and roots. Optional like the entries above: a host that
+        // predates them leaves the pointers null and the wrappers report module_unavailable.
+        private static delegate* unmanaged<ulong, node_handle, script_status> destroy_children;
+        private static delegate* unmanaged<ulong, node_handle, uint, uint, script_status> destroy_children_range;
+        private static delegate* unmanaged<ulong, uint, uint, script_status> destroy_roots;
 
         internal static bool is_ready() {
             if (!host_call_guard.host_calls_allowed) {
@@ -285,6 +291,10 @@ namespace deren.scripting {
             window_is_maximized = null;
             window_close = null;
             window_begin_drag = null;
+            cross_fade_animation = null;
+            destroy_children = null;
+            destroy_children_range = null;
+            destroy_roots = null;
 
             void* table = null;
             uint byte_size = 0;
@@ -383,6 +393,10 @@ namespace deren.scripting {
             window_is_maximized = resolved.window_is_maximized;
             window_close = resolved.window_close;
             window_begin_drag = resolved.window_begin_drag;
+            cross_fade_animation = resolved.cross_fade_animation;
+            destroy_children = resolved.destroy_children;
+            destroy_children_range = resolved.destroy_children_range;
+            destroy_roots = resolved.destroy_roots;
             return script_status.success;
         }
 
@@ -429,6 +443,24 @@ namespace deren.scripting {
 
         internal static script_status destroy_tree_node(ulong tree, node_handle node) {
             return is_ready() ? destroy_node(tree, node) : script_status.module_unavailable;
+        }
+
+        internal static script_status destroy_tree_children(ulong tree, node_handle parent) {
+            return is_ready() && destroy_children != null
+                ? destroy_children(tree, parent)
+                : script_status.module_unavailable;
+        }
+
+        internal static script_status destroy_tree_children_range(ulong tree, node_handle parent, uint first, uint count) {
+            return is_ready() && destroy_children_range != null
+                ? destroy_children_range(tree, parent, first, count)
+                : script_status.module_unavailable;
+        }
+
+        internal static script_status destroy_tree_roots(ulong tree, uint first, uint count) {
+            return is_ready() && destroy_roots != null
+                ? destroy_roots(tree, first, count)
+                : script_status.module_unavailable;
         }
 
         internal static script_status query_tree_transform(ulong tree, node_handle node, transform_value* value) {
@@ -657,6 +689,12 @@ namespace deren.scripting {
             utf8_view* name) {
             return is_ready() && animation_playable_name != null
                 ? animation_playable_name(tree, node, index, name)
+                : script_status.module_unavailable;
+        }
+
+        internal static script_status assign_animation_cross_fade(ulong tree, node_handle node, uint index, float seconds) {
+            return is_ready() && cross_fade_animation != null
+                ? cross_fade_animation(tree, node, index, seconds)
                 : script_status.module_unavailable;
         }
 
@@ -914,6 +952,11 @@ namespace deren.scripting {
         public delegate* unmanaged<byte*, script_status> window_is_maximized;
         public delegate* unmanaged<script_status> window_close;
         public delegate* unmanaged<script_status> window_begin_drag;
+        public delegate* unmanaged<ulong, node_handle, uint, float, script_status> cross_fade_animation;
+        // ABI 48: batch removal; optional like the entries above.
+        public delegate* unmanaged<ulong, node_handle, script_status> destroy_children;
+        public delegate* unmanaged<ulong, node_handle, uint, uint, script_status> destroy_children_range;
+        public delegate* unmanaged<ulong, uint, uint, script_status> destroy_roots;
 
         public readonly bool is_valid() {
             return get_transform != null && set_transform != null && try_spawn != null && try_despawn != null &&

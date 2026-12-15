@@ -1,0 +1,20 @@
+[render]
+window_title = "Deren Training Arena | WASD Move | Ctrl Walk/Run | Shift Sprint | Right Drag Orbit | Left Click / F Attack"
+window_width = 1600
+window_height = 900
+exposure = 0.95
+tone_mapping = 2
+bloom_intensity = 0.12
+sun_intensity = 0.78
+fxaa = true
+taa = true
+
+[gui]
+show = false
+
+[lighting]
+sun_direction = [0.35, 0.8, 0.5]
+environment_hdr = "environments/neutral.hdr"
+
+[toon]
+profile = "asset/laevatain/toon-rig-character.toml"

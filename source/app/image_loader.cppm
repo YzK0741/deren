@@ -40,7 +40,9 @@ namespace deren::app::image_loader {
             error = "not a Radiance .hdr image";
             return false;
         }
-        int width = 0, height = 0, channels = 0;
+        int width = 0;
+        int height = 0;
+        int channels = 0;
         if (!stbi_info(path_text.c_str(), &width, &height, &channels)) {
             error = stbi_failure_reason();
             return false;
@@ -54,7 +56,7 @@ namespace deren::app::image_loader {
             error = stbi_failure_reason();
             return false;
         }
-        auto const count = std::size_t(width) * std::size_t(height) * 4;
+        auto const count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
         image.width = width;
         image.height = height;
         image.rgba.assign(decoded, decoded + count);
@@ -72,7 +74,9 @@ namespace deren::app::image_loader {
             error = "PNG data is too large";
             return false;
         }
-        int width = 0, height = 0, channels = 0;
+        int width = 0;
+        int height = 0;
+        int channels = 0;
         stbi_uc* const decoded = stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &width, &height, &channels, 4);
         if (decoded == nullptr) {
             error = stbi_failure_reason();
@@ -83,7 +87,7 @@ namespace deren::app::image_loader {
             error = "PNG dimensions exceed 16384 x 8192";
             return false;
         }
-        auto const count = std::size_t(width) * std::size_t(height) * 4;
+        auto const count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
         image.width = width;
         image.height = height;
         image.rgba.assign(decoded, decoded + count);

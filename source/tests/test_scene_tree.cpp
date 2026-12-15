@@ -5,6 +5,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <utility>
+#include <vector>
 
 import deren.engine.scene_tree;
 
@@ -222,6 +223,219 @@ int main() {
         scene_node copy = root.clone();
         CHECK(copy.flags == 0xDEADBEEFu);
         CHECK(!world.reparent_node(entity{}, entity{}));
+    }
+
+    // Indexed paths survive root/child relocation, suffix shifts and reparenting into a shifted sibling.
+    {
+        scene world;
+        scene other;
+        auto const first = world.add_root().node_id;
+        auto const middle = world.add_root().node_id;
+        auto const target = world.add_root().node_id;
+        auto const branch = world.find_node(first)->add_child().node_id;
+        auto const leaf = world.find_node(branch)->add_child().node_id;
+        auto const sibling = world.find_node(first)->add_child().node_id;
+        for (int i = 0; i < 100; ++i) {
+            world.add_root();
+            world.find_node(first)->add_child();
+        }
+        scene const& view = world;
+        CHECK(view.find_node(leaf) == &world.roots[0].children[0].children[0]);
+        CHECK(other.find_node(leaf) == nullptr);
+        CHECK(!other.destroy_node(leaf));
+        CHECK(!world.reparent_node(branch, other.add_root().node_id));
+        CHECK(world.destroy_node(middle));
+        CHECK(world.find_node(target) == &world.roots[1]);
+        auto const recycled = world.add_root().node_id;
+        CHECK(recycled.index == middle.index && recycled.generation != middle.generation);
+        CHECK(!world.find_node(middle));
+        CHECK(world.reparent_node(branch, sibling));
+        CHECK(world.find_node(sibling) == &world.roots[0].children[0]);
+        CHECK(world.find_node(leaf) == &world.roots[0].children[0].children[0].children[0]);
+        CHECK(world.reparent_node(first, target));
+        CHECK(world.find_node(target) == &world.roots[0]);
+        CHECK(!world.reparent_node(target, leaf));
+        CHECK(world.find_node(leaf)->node_id == leaf);
+        CHECK(world.destroy_node(branch));
+        CHECK(!world.find_node(leaf));
+        CHECK(world.find_node(sibling) != nullptr);
+        world.clear();
+        CHECK(!world.find_node(recycled));
+        CHECK(!world.find_node(target));
+    }
+
+    // Longer than the inline path. Read current matrices, including direct local edits.
+    {
+        scene world;
+        auto& root = world.add_root();
+        root.local = glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 3.0f, 4.0f));
+        auto* tail = &root;
+        for (int i = 0; i < 96; ++i) {
+            tail = &tail->add_child();
+            tail->local = glm::translate(glm::mat4(1.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+        }
+        auto const id = tail->node_id;
+        glm::mat4 result(0.0f);
+        CHECK(world.find_node(id) == tail);
+        glm::mat4 parent(0.0f);
+        CHECK(world.find_world(id, result, &parent));
+        CHECK(result[3].x == 192.0f);
+        CHECK(parent[3].x == 190.0f);
+        root.local = glm::mat4(1.0f);
+        CHECK(world.find_world(id, result));
+        CHECK(result[3].x == 96.0f);
+        CHECK(world.reparent_node(id, entity{}));
+        CHECK(world.find_world(id, result, &parent));
+        CHECK(parent == glm::mat4(1.0f));
+        CHECK(result[3].x == 1.0f);
+        CHECK(world.destroy_node(id));
+        CHECK(!world.find_world(id, result));
+        CHECK(result[3].x == 1.0f);
+    }
+
+    // Indexed node pointers survive root/child vector reallocation and erase shifts.
+    {
+        scene world;
+        std::vector<entity> roots;
+        for (int i = 0; i < 80; ++i) {
+            roots.push_back(world.add_root().node_id);
+        }
+        for (int i = 0; i < 80; ++i) {
+            CHECK(world.find_node(roots[i]) == &world.roots[i]);
+        }
+        CHECK(world.destroy_node(roots[0]));
+        roots.erase(roots.begin());
+        for (std::size_t i = 0; i < roots.size(); ++i) {
+            CHECK(world.find_node(roots[i]) == &world.roots[i]);
+        }
+        scene_node detached;
+        auto& detached_child = detached.add_child();
+        detached_child.local = glm::translate(glm::mat4(1.0f), glm::vec3(5.0f, 0.0f, 0.0f));
+        auto& added = world.add_root(std::move(detached));
+        for (std::size_t i = 0; i < roots.size(); ++i) {
+            CHECK(world.find_node(roots[i]) == &world.roots[i]);
+        }
+        CHECK(world.find_node(added.node_id) == &world.roots.back());
+        CHECK(world.find_node(added.children[0].node_id) == &added.children[0]);
+        glm::mat4 added_world(0.0f);
+        CHECK(world.find_world(added.children[0].node_id, added_world));
+        CHECK(added_world[3].x == 5.0f);
+    }
+
+    // Children moved by reallocation, erasing one sibling and reparenting another.
+    {
+        scene world;
+        scene_node& root = world.add_root();
+        std::vector<entity> children;
+        for (int i = 0; i < 100; ++i) {
+            children.push_back(root.add_child().node_id);
+        }
+        for (int i = 0; i < 100; ++i) {
+            CHECK(world.find_node(children[i]) == &root.children[i]);
+        }
+        entity const destination = root.add_child().node_id;
+        for (int i = 0; i < 100; ++i) {
+            CHECK(world.find_node(children[i]) == &root.children[i]);
+        }
+        CHECK(world.find_node(destination) == &root.children[100]);
+        entity const moved = children[40];
+        entity const moved_child = world.find_node(moved)->add_child().node_id;
+        CHECK(world.find_node(moved_child) == &root.children[40].children[0]);
+        CHECK(world.reparent_node(moved, destination));
+        for (int i = 0; i < 40; ++i) {
+            CHECK(world.find_node(children[i]) == &root.children[i]);
+        }
+        for (int i = 41; i < 100; ++i) {
+            CHECK(world.find_node(children[i]) == &root.children[i - 1]);
+        }
+        CHECK(world.find_node(destination) == &root.children[99]);
+        CHECK(world.find_node(moved) == &root.children[99].children[0]);
+        CHECK(world.find_node(moved_child) == &root.children[99].children[0].children[0]);
+        CHECK(world.destroy_node(children[0]));
+        for (int i = 1; i < 40; ++i) {
+            CHECK(world.find_node(children[i]) == &root.children[i - 1]);
+        }
+        for (int i = 41; i < 100; ++i) {
+            CHECK(world.find_node(children[i]) == &root.children[i - 2]);
+        }
+        CHECK(world.find_node(destination) == &root.children[98]);
+        CHECK(!world.find_node(children[0]));
+    }
+
+    // Moving a child in through add_child(scene_node) refreshes existing siblings and adopts the subtree.
+    {
+        scene world;
+        scene_node& root = world.add_root();
+        std::vector<entity> children;
+        for (int i = 0; i < 64; ++i) {
+            children.push_back(root.add_child().node_id);
+        }
+        scene_node detached;
+        detached.local = glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f));
+        auto& nested = detached.add_child();
+        nested.local = glm::translate(glm::mat4(1.0f), glm::vec3(3.0f, 0.0f, 0.0f));
+        auto& added = root.add_child(std::move(detached));
+        for (int i = 0; i < 64; ++i) {
+            CHECK(world.find_node(children[i]) == &root.children[i]);
+        }
+        CHECK(world.find_node(added.node_id) == &root.children[64]);
+        CHECK(added.children.size() == 1);
+        CHECK(world.find_node(added.children[0].node_id) == &added.children[0]);
+        glm::mat4 added_world(0.0f);
+        CHECK(world.find_world(added.children[0].node_id, added_world));
+        CHECK(added_world[3].x == 5.0f);
+    }
+
+    // Batch removal: all children, a child range and a root range keep the survivors indexed.
+    {
+        scene world;
+        entity const keep = world.add_root().node_id;
+        scene_node* const parent = world.find_node(keep);
+        std::vector<entity> children;
+        for (int i = 0; i < 20; ++i) {
+            children.push_back(parent->add_child().node_id);
+        }
+        entity const grandchild = world.find_node(children[5])->add_child().node_id;
+        CHECK(world.destroy_children(keep, 0, 0));
+        CHECK(!world.destroy_children(keep, 21, 0));
+        CHECK(!world.destroy_children(keep, 0, 21));
+        CHECK(world.destroy_children(keep, 4, 3));
+        for (int i = 0; i < 4; ++i) {
+            CHECK(world.find_node(children[i]) == &parent->children[i]);
+        }
+        for (int i = 7; i < 20; ++i) {
+            CHECK(world.find_node(children[i]) == &parent->children[i - 3]);
+        }
+        CHECK(!world.find_node(children[4]));
+        CHECK(!world.find_node(children[6]));
+        CHECK(!world.find_node(grandchild));
+        CHECK(!components().alive(grandchild));
+        CHECK(world.find_node(keep) == parent);
+        CHECK(world.destroy_children(keep));
+        CHECK(parent->children.empty());
+        CHECK(world.find_node(keep) == parent);
+        CHECK(!world.destroy_children(entity{}));
+        CHECK(world.destroy_children(keep));
+    }
+    {
+        scene world;
+        std::vector<entity> roots;
+        for (int i = 0; i < 10; ++i) {
+            roots.push_back(world.add_root().node_id);
+        }
+        CHECK(world.destroy_roots(0, 0));
+        CHECK(!world.destroy_roots(11, 0));
+        CHECK(!world.destroy_roots(0, 11));
+        CHECK(world.destroy_roots(2, 3));
+        CHECK(world.roots.size() == 7);
+        CHECK(world.find_node(roots[0]) == &world.roots[0]);
+        CHECK(world.find_node(roots[1]) == &world.roots[1]);
+        CHECK(world.find_node(roots[5]) == &world.roots[2]);
+        CHECK(world.find_node(roots[9]) == &world.roots[6]);
+        CHECK(!world.find_node(roots[2]));
+        CHECK(!world.find_node(roots[4]));
+        CHECK(world.destroy_roots(0, world.roots.size()));
+        CHECK(world.roots.empty());
     }
 
     return deren::vk_test::finish("test_scene_tree");

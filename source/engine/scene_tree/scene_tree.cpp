@@ -1,5 +1,6 @@
 module;
 
+#include <functional>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -20,61 +21,102 @@ namespace deren::engine::scene_tree {
             node.owner_scene = nullptr;
         }
 
-        template <class Nodes>
-        bool erase_node_by_id(Nodes& nodes, deren::utility::ecs::entity id) {
-            for (auto it = nodes.begin(); it != nodes.end(); ++it) {
-                if (it->node_id == id) {
-                    destroy_node_components(*it);
-                    nodes.erase(it);
+        using deren::utility::ecs::entity;
+
+        // One record per attached node. The node pointer moves with its sibling vector and is
+        // refreshed wherever that vector reallocates or shifts elements; owner, parent and slot
+        // describe the placement.
+        struct node_location {
+            scene const* owner;
+            entity parent;
+            scene_node* node;
+        };
+
+        node_location const* location(scene const& tree, entity id) noexcept {
+            auto const* item = components().try_get<node_location>(id);
+            return item != nullptr && item->owner == &tree ? item : nullptr;
+        }
+
+        node_location* location(scene& tree, entity id) noexcept {
+            auto* item = components().try_get<node_location>(id);
+            return item != nullptr && item->owner == &tree ? item : nullptr;
+        }
+
+        // Refresh the stored node pointers of siblings[first..] after the vector moves elements.
+        void refresh_node_pointers(scene& tree, utility::vessel::vector<scene_node>& siblings,
+                                   std::size_t const first) noexcept {
+            auto* locations = components().try_pool<node_location>();
+            if (locations == nullptr) {
+                return;
+            }
+            for (std::size_t i = first; i < siblings.size(); ++i) {
+                scene_node& node = siblings[i];
+                if (auto* item = locations->try_get(node.node_id)) {
+                    if (item->owner == &tree) {
+                        item->node = &node;
+                    }
+                }
+            }
+        }
+
+        // true when @p ancestor is @p node itself or sits above it in the same scene
+        bool ancestor_of(scene const& tree, entity ancestor, entity node) noexcept {
+            auto const* pool = components().try_pool<node_location>();
+            if (pool == nullptr) {
+                return false;
+            }
+            for (auto current = node; current.valid();) {
+                if (current == ancestor) {
                     return true;
                 }
-                if (erase_node_by_id(it->children, id)) {
-                    return true;
+                auto const* item = pool->try_get(current);
+                if (item == nullptr || item->owner != &tree) {
+                    return false;
                 }
+                current = item->parent;
             }
             return false;
         }
 
-        // Cut the node named by @p id out of @p nodes (searching the whole subtree) and hand it
-        // back WITHOUT destroying its components: a node that only changes parent must keep the
-        // process-wide handle every managed reference and every component is keyed by.
-        template <class Nodes>
-        bool detach_node_by_id(Nodes& nodes, deren::utility::ecs::entity const id, scene_node& out) {
-            for (auto it = nodes.begin(); it != nodes.end(); ++it) {
-                if (it->node_id == id) {
-                    out = std::move(*it);
-                    nodes.erase(it);
-                    return true;
+        // Erasing shifts only the following siblings. Their descendants retain the same parent IDs.
+        bool remove_from_parent(scene& tree, entity id, node_location where, scene_node* moved) {
+            auto* siblings = &tree.roots;
+            if (where.parent.valid()) {
+                auto* parent = tree.find_node(where.parent);
+                if (parent == nullptr) {
+                    return false;
                 }
-                if (detach_node_by_id(it->children, id, out)) {
-                    return true;
-                }
+                siblings = &parent->children;
             }
-            return false;
+            auto const* const first = siblings->data();
+            auto const* const last = first + siblings->size();
+            if (where.node == nullptr || std::less<scene_node const*>{}(where.node, first) ||
+                !std::less<scene_node const*>{}(where.node, last)) {
+                return false;
+            }
+            auto const index = static_cast<std::size_t>(where.node - first);
+            if ((*siblings)[index].node_id != id) {
+                return false;
+            }
+            auto& node = (*siblings)[index];
+            if (moved != nullptr) {
+                *moved = std::move(node);
+            } else {
+                destroy_node_components(node);
+            }
+            siblings->erase(siblings->begin() + index);
+            refresh_node_pointers(tree, *siblings, index);
+            return true;
         }
 
-        // true when @p nodes holds the node named by @p id directly (not below it)
-        template <class Nodes>
-        bool holds_child(Nodes const& nodes, deren::utility::ecs::entity const id) {
-            for (auto const& child : nodes) {
-                if (child.node_id == id) {
-                    return true;
-                }
+        // Destroy a contiguous sibling range and refresh the survivors in one pass.
+        void destroy_range(scene& tree, utility::vessel::vector<scene_node>& siblings, std::size_t const first,
+                           std::size_t const count) {
+            for (std::size_t i = first; i < first + count; ++i) {
+                destroy_node_components(siblings[i]);
             }
-            return false;
-        }
-
-        // true when @p candidate is @p node itself or sits somewhere below it
-        bool subtree_contains(scene_node const& node, deren::utility::ecs::entity const candidate) {
-            if (node.node_id == candidate) {
-                return true;
-            }
-            for (scene_node const& child : node.children) {
-                if (subtree_contains(child, candidate)) {
-                    return true;
-                }
-            }
-            return false;
+            siblings.erase(siblings.begin() + first, siblings.begin() + first + count);
+            refresh_node_pointers(tree, siblings, first);
         }
     } // namespace
 
@@ -147,19 +189,27 @@ namespace deren::engine::scene_tree {
     }
 
     scene_node& scene_node::add_child() {
+        auto const* const before = this->children.data();
         this->children.emplace_back();
         scene_node& child = this->children.back();
         if (this->owner_scene != nullptr) {
-            this->owner_scene->register_subtree(child);
+            if (this->children.data() != before) {
+                refresh_node_pointers(*this->owner_scene, this->children, 0);
+            }
+            this->owner_scene->register_subtree(child, this->node_id);
         }
         return child;
     }
 
     scene_node& scene_node::add_child(scene_node child) {
+        auto const* const before = this->children.data();
         this->children.push_back(std::move(child));
         scene_node& added = this->children.back();
         if (this->owner_scene != nullptr) {
-            this->owner_scene->register_subtree(added);
+            if (this->children.data() != before) {
+                refresh_node_pointers(*this->owner_scene, this->children, 0);
+            }
+            this->owner_scene->register_subtree(added, this->node_id);
         }
         return added;
     }
@@ -214,33 +264,42 @@ namespace deren::engine::scene_tree {
         return nullptr;
     }
 
-    void scene::register_subtree(scene_node& node) {
-        scene* const previous = node.owner_scene;
-        node.owner_scene = this;
-        if (previous != this) {
-            // Adopting a detached subtree (or moving one between scenes) releases any previous
-            // component entity and gives every node a fresh process-wide handle.
-            if (node.node_id.valid()) {
-                (void)components().destroy(node.node_id);
-            }
-            node.node_id = components().create();
+    void scene::register_subtree(scene_node& node, entity parent) {
+        if (node.owner_scene == this) {
+            // A reparent changes only the moved node's location. Children refer to it by stable ID.
+            components().get<node_location>(node.node_id) = {this, parent, &node};
+            return;
         }
-        for (scene_node& child : node.children) {
-            this->register_subtree(child);
+        if (node.node_id.valid()) {
+            (void)components().destroy(node.node_id);
+        }
+        node.owner_scene = this;
+        node.node_id = components().create();
+        components().try_emplace<node_location>(node.node_id, node_location{this, parent, &node});
+        for (std::size_t i = 0; i < node.children.size(); ++i) {
+            register_subtree(node.children[i], node.node_id);
         }
     }
 
     scene_node& scene::add_root() {
+        auto const* const before = this->roots.data();
         this->roots.emplace_back();
         scene_node& root = this->roots.back();
-        this->register_subtree(root);
+        if (this->roots.data() != before) {
+            refresh_node_pointers(*this, this->roots, 0);
+        }
+        this->register_subtree(root, {});
         return root;
     }
 
     scene_node& scene::add_root(scene_node root) {
+        auto const* const before = this->roots.data();
         this->roots.push_back(std::move(root));
         scene_node& added = this->roots.back();
-        this->register_subtree(added);
+        if (this->roots.data() != before) {
+            refresh_node_pointers(*this, this->roots, 0);
+        }
+        this->register_subtree(added, {});
         return added;
     }
 
@@ -262,103 +321,133 @@ namespace deren::engine::scene_tree {
         return nullptr;
     }
 
-    scene_node* scene::find_node(deren::utility::ecs::entity const id) noexcept {
-        if (!id.valid()) {
+    scene_node* scene::find_node(entity const id) noexcept {
+        auto* item = location(*this, id);
+        if (item == nullptr || item->node == nullptr || item->node->node_id != id) {
             return nullptr;
         }
-        deren::utility::vessel::vector<scene_node*> stack;
-        for (auto it = this->roots.rbegin(); it != this->roots.rend(); ++it) {
-            stack.push_back(&*it);
-        }
-        while (!stack.empty()) {
-            scene_node* const current = stack.back();
-            stack.pop_back();
-            if (current->node_id == id) {
-                return current;
-            }
-            for (auto it = current->children.rbegin(); it != current->children.rend(); ++it) {
-                stack.push_back(&*it);
-            }
-        }
-        return nullptr;
+        return item->node;
     }
 
-    scene_node const* scene::find_node(deren::utility::ecs::entity const id) const noexcept {
-        if (!id.valid()) {
+    scene_node const* scene::find_node(entity const id) const noexcept {
+        auto const* item = location(*this, id);
+        if (item == nullptr || item->node == nullptr || item->node->node_id != id) {
             return nullptr;
         }
-        deren::utility::vessel::vector<scene_node const*> stack;
-        for (auto it = this->roots.rbegin(); it != this->roots.rend(); ++it) {
-            stack.push_back(&*it);
+        return item->node;
+    }
+
+    bool scene::find_world(entity const id, glm::mat4& output, glm::mat4* parent_world) const noexcept {
+        auto const* pool = components().try_pool<node_location>();
+        if (pool == nullptr || !id.valid()) {
+            return false;
         }
-        while (!stack.empty()) {
-            scene_node const* const current = stack.back();
-            stack.pop_back();
-            if (current->node_id == id) {
-                return current;
+        glm::mat4 world{1.0f};
+        glm::mat4 parent{1.0f};
+        bool first = true;
+        for (auto current = id; current.valid();) {
+            auto const* item = pool->try_get(current);
+            if (item == nullptr || item->owner != this || item->node == nullptr || item->node->node_id != current) {
+                return false;
             }
-            for (auto it = current->children.rbegin(); it != current->children.rend(); ++it) {
-                stack.push_back(&*it);
+            glm::mat4 const& local = item->node->local;
+            world = local * world;
+            if (first) {
+                first = false;
+            } else if (parent_world != nullptr) {
+                parent = local * parent;
             }
+            current = item->parent;
         }
-        return nullptr;
+        output = world;
+        if (parent_world != nullptr) {
+            *parent_world = parent;
+        }
+        return true;
     }
 
     scene::~scene() {
         this->clear();
     }
 
-    bool scene::destroy_node(deren::utility::ecs::entity const id) {
-        if (!id.valid()) {
-            return false;
-        }
-        return erase_node_by_id(this->roots, id);
+    bool scene::destroy_node(entity const id) {
+        auto const* where = location(*this, id);
+        return where != nullptr && remove_from_parent(*this, id, *where, nullptr);
     }
 
-    bool scene::reparent_node(deren::utility::ecs::entity const id, deren::utility::ecs::entity const new_parent,
-                              glm::mat4 const* const new_local) {
-        if (!id.valid()) {
+    bool scene::destroy_children(entity const parent) {
+        auto* parent_node = find_node(parent);
+        if (parent_node == nullptr) {
             return false;
         }
-        scene_node* const node = this->find_node(id);
-        if (node == nullptr) {
+        for (scene_node& child : parent_node->children) {
+            destroy_node_components(child);
+        }
+        parent_node->children.clear();
+        return true;
+    }
+
+    bool scene::destroy_children(entity const parent, std::size_t const first, std::size_t const count) {
+        auto* parent_node = find_node(parent);
+        if (parent_node == nullptr) {
             return false;
         }
-        scene_node* parent = nullptr;
-        if (new_parent.valid()) {
-            if (new_parent == id) {
-                return false; // a node cannot become its own parent
-            }
-            if (subtree_contains(*node, new_parent)) {
-                return false; // the new parent lives inside the moved subtree: it would travel with it
-            }
-            parent = this->find_node(new_parent);
-            if (parent == nullptr) {
-                return false;
-            }
+        auto const size = parent_node->children.size();
+        if (first > size || count > size - first) {
+            return false;
         }
+        if (count != 0) {
+            destroy_range(*this, parent_node->children, first, count);
+        }
+        return true;
+    }
+
+    bool scene::destroy_roots(std::size_t const first, std::size_t const count) {
+        auto const size = this->roots.size();
+        if (first > size || count > size - first) {
+            return false;
+        }
+        if (count != 0) {
+            destroy_range(*this, this->roots, first, count);
+        }
+        return true;
+    }
+
+    bool scene::reparent_node(entity const id, entity const new_parent, glm::mat4 const* const new_local) {
+        auto* where = location(*this, id);
+        if (where == nullptr) {
+            return false;
+        }
+        if (where->parent == new_parent) {
+            // Repeating the same parent must not reorder siblings.
+            auto* node = find_node(id);
+            if (node != nullptr && new_local != nullptr) {
+                node->local = *new_local;
+            }
+            return node != nullptr;
+        }
+        // Reject a missing parent and self/descendant moves before changing either the hierarchy or
+        // the local matrix.
+        if (new_parent.valid() && (find_node(new_parent) == nullptr || ancestor_of(*this, id, new_parent))) {
+            return false;
+        }
+        // The replacement matrix may alias a sibling that is about to move.
+        glm::mat4 replacement;
         if (new_local != nullptr) {
-            node->local = *new_local;
-        }
-        // Already there: report success without re-sorting the siblings (a repeated reparent must
-        // not shuffle draw order, and the transform is the only observable of that call).
-        if (parent != nullptr ? holds_child(parent->children, id) : holds_child(this->roots, id)) {
-            return true;
+            replacement = *new_local;
         }
         scene_node moved;
-        if (!detach_node_by_id(this->roots, id, moved)) {
-            return false; // unreachable while find_node above found it; kept so a null move never happens
+        if (!remove_from_parent(*this, id, *where, &moved)) {
+            return false;
         }
-        if (parent != nullptr) {
-            // Re-resolve after the detach: the pointer taken before it belongs to a vector that
-            // just had an element erased.
-            scene_node* const destination = this->find_node(new_parent);
-            if (destination == nullptr) {
-                return false; // unreachable for the same reason as above
-            }
-            destination->add_child(std::move(moved));
+        if (new_local != nullptr) {
+            moved.local = replacement;
+        }
+        if (new_parent.valid()) {
+            // The destination may have shifted during detach. Its path is now up to date.
+            find_node(new_parent)->add_child(std::move(moved));
         } else {
-            this->add_root(std::move(moved));
+            add_root(std::move(moved));
         }
         return true;
     }
@@ -370,7 +459,8 @@ namespace deren::engine::scene_tree {
         this->roots.clear();
     }
 
-    bool find_world(scene const& parent, std::uint64_t const import_instance, std::size_t const source_index, glm::mat4& output) {
+    bool find_world(scene const& parent, std::uint64_t const import_instance, std::size_t const source_index,
+                    glm::mat4& output) {
         auto const visit = [&](auto&& self, scene_node const& node, glm::mat4 const& parent_world) -> bool {
             glm::mat4 const world = parent_world * node.local;
             if (node.import_instance == import_instance && node.source_index == source_index) {

@@ -63,7 +63,7 @@ into a `.ibl`, and the bake is no longer part of the app, so nothing read the va
 still carries the key parses without error - the key is ignored. Use `environment_strength` to turn
 the environment up or down at sampling time.
 
-In a scripted project, `Deren.Managed` reads the same `[lighting] profile` before the project's
+In a scripted project, `scripts_base` reads the same `[lighting] profile` before the project's
 `initialize` (exposed as `project_config.lighting`) and applies it through the runtime setters, so
 one profile drives both the native startup pass and the project's own lighting.
 

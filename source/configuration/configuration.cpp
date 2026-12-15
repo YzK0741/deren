@@ -17,8 +17,8 @@ namespace deren::app_config {
         /// the 64-bit value at the call site instead of saturating into a value nobody asked for (see
         /// `[render] window_width`).
         constexpr std::int32_t saturating_int32(std::int64_t const value) noexcept {
-            return static_cast<std::int32_t>(
-                std::clamp<std::int64_t>(value, std::numeric_limits<std::int32_t>::min(), std::numeric_limits<std::int32_t>::max()));
+            return static_cast<std::int32_t>(std::clamp<std::int64_t>(value, std::numeric_limits<std::int32_t>::min(),
+                                                                      std::numeric_limits<std::int32_t>::max()));
         }
 
         // The Subtilis page arena uses 64 KiB slots and 32-bit byte offsets in its page table.
@@ -34,10 +34,8 @@ namespace deren::app_config {
         /// Append every key in @p table that is not in @p allowed. The prefix makes a nested report
         /// (`render.window_widht`) usable on its own, rather than forcing the reader back into the file to
         /// discover which table the key belonged to.
-        void append_unknown_keys(toml::table const& table,
-                                 std::string_view prefix,
-                                 std::initializer_list<std::string_view> allowed,
-                                 std::vector<std::string>& unknown) {
+        void append_unknown_keys(toml::table const& table, std::string_view prefix,
+                                 std::initializer_list<std::string_view> allowed, std::vector<std::string>& unknown) {
             for (auto const& [key, value] : table) {
                 std::string_view const name = key.str();
                 bool known = false;
@@ -69,7 +67,10 @@ namespace deren::app_config {
         /// key this build knows". Keeping the list here means a new setting cannot be parsed and forgotten
         /// by the validator without both appearing in the same review.
         void collect_unknown_scene_keys(toml::table const& table, std::vector<std::string>& unknown) {
-            append_unknown_keys(table, "", {"model", "asset", "paths", "render", "toon", "reflection_probe", "lighting", "gui", "scene", "debug", "experimental"}, unknown);
+            append_unknown_keys(table, "",
+                                {"model", "asset", "paths", "render", "toon", "reflection_probe", "lighting", "gui", "scene",
+                                 "debug", "experimental"},
+                                unknown);
 
             if (auto const* paths = table.get_as<toml::table>("paths")) {
                 append_unknown_keys(*paths, "paths", {"shaders_dir", "model_dir", "asset_library", "screenshot_dir"}, unknown);
@@ -80,28 +81,65 @@ namespace deren::app_config {
                 // used to select, so this module only keeps them legal in the schema (the same rule as
                 // `[lighting] environment_hdr`). An old file therefore loads without an unknown-key warning.
                 append_unknown_keys(*render, "render",
-                                    {"window_width", "window_height", "window_title", "dark_window_frame", "borderless_window", "vsync", "max_fps", "clear_color",
-                                     "exposure", "tone_mapping", "sun_intensity", "shadow", "rt_shadows", "rt_reflections",
-                                     "rt_reflection_cloth", "rt_reflection_strength", "rt_reflection_samples", "rt_reflection_materials",
-                                     "animation_time", "camera_fit",
-                                     "shadow_cascades", "shadow_cascade_blend", "toon_shadow_softness", "shadow_bias_constant",
-                                     "shadow_bias_slope", "clustered_lights", "shadow_map_size", "ssao", "ssao_radius", "ssao_intensity",
-                                     "ssao_samples", "fxaa", "bloom", "render_scale", "upscale", "taa", "taa_blend_static",
-                                     "taa_blend_min", "character_forward",
-                                     "game_toon", "game_toon_copies", "background_glb", "offscreen"},
+                                    {"window_width",
+                                     "window_height",
+                                     "window_title",
+                                     "dark_window_frame",
+                                     "borderless_window",
+                                     "vsync",
+                                     "max_fps",
+                                     "clear_color",
+                                     "exposure",
+                                     "tone_mapping",
+                                     "sun_intensity",
+                                     "shadow",
+                                     "rt_shadows",
+                                     "rt_reflections",
+                                     "rt_reflection_cloth",
+                                     "rt_reflection_strength",
+                                     "rt_reflection_samples",
+                                     "rt_reflection_materials",
+                                     "animation_time",
+                                     "camera_fit",
+                                     "shadow_cascades",
+                                     "shadow_cascade_blend",
+                                     "toon_shadow_softness",
+                                     "shadow_bias_constant",
+                                     "shadow_bias_slope",
+                                     "clustered_lights",
+                                     "shadow_map_size",
+                                     "ssao",
+                                     "ssao_radius",
+                                     "ssao_intensity",
+                                     "ssao_samples",
+                                     "fxaa",
+                                     "bloom",
+                                     "render_scale",
+                                     "upscale",
+                                     "taa",
+                                     "taa_blend_static",
+                                     "taa_blend_min",
+                                     "character_forward",
+                                     "game_toon",
+                                     "game_toon_copies",
+                                     "background_glb",
+                                     "offscreen"},
                                     unknown);
             }
             if (auto const* toon = table.get_as<toml::table>("toon")) {
                 append_unknown_keys(*toon, "toon", {"profile"}, unknown);
             }
             if (auto const* probe = table.get_as<toml::table>("reflection_probe")) {
-                append_unknown_keys(*probe, "reflection_probe", {"enabled", "asset", "position", "box_min", "box_max", "fade", "gain"}, unknown);
+                append_unknown_keys(*probe, "reflection_probe",
+                                    {"enabled", "asset", "position", "box_min", "box_max", "fade", "gain"}, unknown);
             }
             if (auto const* lighting = table.get_as<toml::table>("lighting")) {
                 // `environment_hdr` is accepted but NOT parsed here: its value belongs to the managed host
                 // (`source/scripting/managed/Api/project_config.cs` reads it and calls
                 // `global_environment.try_set_hdr`), so this module only keeps the key legal in the schema.
-                append_unknown_keys(*lighting, "lighting", {"sun_direction", "environment_hdr", "profile", "environment_background", "environment_color"}, unknown);
+                append_unknown_keys(
+                    *lighting, "lighting",
+                    {"sun_direction", "environment_hdr", "profile", "environment_background", "environment_color"}, unknown);
             }
             if (auto const* debug = table.get_as<toml::table>("debug")) {
                 append_unknown_keys(*debug, "debug",
@@ -118,7 +156,9 @@ namespace deren::app_config {
                                     unknown);
             }
             if (auto const* gui = table.get_as<toml::table>("gui")) {
-                append_unknown_keys(*gui, "gui", {"show", "panel_width", "panel_height", "rml_document", "rml_font", "rml_fallback_font"}, unknown);
+                append_unknown_keys(*gui, "gui",
+                                    {"show", "panel_width", "panel_height", "rml_document", "rml_font", "rml_fallback_font"},
+                                    unknown);
             }
             if (auto const* scene = table.get_as<toml::table>("scene")) {
                 append_unknown_keys(*scene, "scene", {"objects"}, unknown);
@@ -126,10 +166,28 @@ namespace deren::app_config {
                     for (auto const& element : *objects) {
                         if (auto const* object = element.as_table()) {
                             append_unknown_keys(*object, "scene.objects[]",
-                                                {"name", "model", "asset", "script", "spawn_slot", "position", "rotation", "scale",
-                                                 "visible", "cast_shadow", "ray_tracing_shadow", "ray_tracing_reflection", "pipeline",
-                                                 "environment", "material_override", "tint", "metallic_scale", "roughness_scale",
-                                                 "emissive_scale", "animation", "animation_speed", "animation_playing"},
+                                                {"name",
+                                                 "model",
+                                                 "asset",
+                                                 "script",
+                                                 "spawn_slot",
+                                                 "position",
+                                                 "rotation",
+                                                 "scale",
+                                                 "visible",
+                                                 "cast_shadow",
+                                                 "ray_tracing_shadow",
+                                                 "ray_tracing_reflection",
+                                                 "pipeline",
+                                                 "environment",
+                                                 "material_override",
+                                                 "tint",
+                                                 "metallic_scale",
+                                                 "roughness_scale",
+                                                 "emissive_scale",
+                                                 "animation",
+                                                 "animation_speed",
+                                                 "animation_playing"},
                                                 unknown);
                         }
                     }
@@ -138,15 +196,12 @@ namespace deren::app_config {
         }
 
         void collect_unknown_project_keys(toml::table const& manifest, std::vector<std::string>& unknown) {
-            append_unknown_keys(manifest, "", {"project", "paths", "scripts", "input", "editor", "game", "export"}, unknown);
+            append_unknown_keys(manifest, "", {"project", "paths", "scripts", "input", "game", "export"}, unknown);
             if (auto const* exported = manifest.get_as<toml::table>("export")) {
                 append_unknown_keys(*exported, "export", {"include"}, unknown);
             }
             if (auto const* game = manifest.get_as<toml::table>("game")) {
                 append_unknown_keys(*game, "game", {"scene"}, unknown);
-            }
-            if (auto const* editor = manifest.get_as<toml::table>("editor")) {
-                append_unknown_keys(*editor, "editor", {"scene"}, unknown);
             }
             if (auto const* project = manifest.get_as<toml::table>("project")) {
                 append_unknown_keys(*project, "project", {"name", "main_scene"}, unknown);
@@ -247,8 +302,9 @@ namespace deren::app_config {
             std::vector<std::string> unknown;
             collect_unknown_scene_keys(table, unknown);
             if (!unknown.empty()) {
-                deren::utility::log("app_config: '{}' has unknown key(s): {} (ignored; use the project command for strict validation)",
-                                    path, join_keys(unknown));
+                deren::utility::log(
+                    "app_config: '{}' has unknown key(s): {} (ignored; use the project command for strict validation)", path,
+                    join_keys(unknown));
             }
         }
 
@@ -341,7 +397,9 @@ namespace deren::app_config {
                     // wrong length now leaves the whole default, with one line saying why (the same rule
                     // `read_finite_vec3` applies to every other vector in this file).
                     if (color->size() != settings.render.clear_color.size()) {
-                        deren::utility::log("app_config: clear_color needs exactly 3 channels (RGB), got {}; keeping the default", color->size());
+                        deren::utility::log(
+                            "app_config: clear_color needs exactly 3 channels (RGB), got {}; keeping the default",
+                            color->size());
                     } else {
                         for (std::size_t i = 0; i < color->size(); ++i) {
                             // finite_clamped, not finite_scalar: the contract is "RGB in 0..1", so a value
@@ -405,8 +463,7 @@ namespace deren::app_config {
                             static_cast<std::uint32_t>(std::lround(std::clamp(*value, 1.0, 4.0)));
                     }
                 } else if (std::optional<std::int64_t> const value = node->value<std::int64_t>()) {
-                    settings.render.rt_reflection_samples =
-                        static_cast<std::uint32_t>(std::clamp<std::int64_t>(*value, 1, 4));
+                    settings.render.rt_reflection_samples = static_cast<std::uint32_t>(std::clamp<std::int64_t>(*value, 1, 4));
                 }
             }
             if (toml::node const* node = render->get("rt_reflection_materials")) {
@@ -642,13 +699,16 @@ namespace deren::app_config {
             read_bool("subtilis_gpu_cut", settings.render.subtilis_gpu_cut);
             read_bool("software_raster", settings.render.software_raster);
             if (auto const* node = experimental_source("subtilis_error_px")) {
-                if (auto value = node->value<double>(); value && std::isfinite(*value) && *value > 0 && *value <= std::numeric_limits<float>::max() && static_cast<float>(*value) > 0) {
+                if (auto value = node->value<double>(); value && std::isfinite(*value) && *value > 0 &&
+                                                        *value <= std::numeric_limits<float>::max() &&
+                                                        static_cast<float>(*value) > 0) {
                     settings.render.subtilis_error_px = static_cast<float>(*value);
                 }
             }
             if (auto const* node = experimental_source("software_raster_threshold_px")) {
                 if (auto value = node->value<double>(); value && std::isfinite(*value) && *value > 0 &&
-                                                        *value <= std::numeric_limits<float>::max() && static_cast<float>(*value) > 0) {
+                                                        *value <= std::numeric_limits<float>::max() &&
+                                                        static_cast<float>(*value) > 0) {
                     settings.render.software_raster_threshold_px = static_cast<float>(*value);
                 }
             }
@@ -663,8 +723,8 @@ namespace deren::app_config {
                 }
                 auto const clamped = std::clamp(*value, subtilis_page_slot_bytes, subtilis_page_arena_max_bytes);
                 if (clamped != *value) {
-                    deren::utility::log("app_config: {} {} is outside the Subtilis page arena range [{}, {}], clamping",
-                                        key, *value, subtilis_page_slot_bytes, subtilis_page_arena_max_bytes);
+                    deren::utility::log("app_config: {} {} is outside the Subtilis page arena range [{}, {}], clamping", key,
+                                        *value, subtilis_page_slot_bytes, subtilis_page_arena_max_bytes);
                 }
                 target = static_cast<std::uint64_t>(clamped);
             };
@@ -686,7 +746,8 @@ namespace deren::app_config {
                 std::filesystem::path const profile_path = resolve_profile_path(path, *profile);
                 toml::parse_result parsed_profile = toml::parse_file(profile_path.string());
                 if (!parsed_profile) {
-                    deren::utility::log("app_config: cannot load the toon profile '{}': {}", profile_path.string(), parsed_profile.error().description());
+                    deren::utility::log("app_config: cannot load the toon profile '{}': {}", profile_path.string(),
+                                        parsed_profile.error().description());
                 } else {
                     toon_table.emplace(std::move(parsed_profile.table()));
                 }
@@ -719,25 +780,27 @@ namespace deren::app_config {
             // whose useful range is the artist's. The clamp runs in double space, BEFORE the narrowing, so a
             // finite number larger than float can hold arrives as 1 instead of as the +inf a float clamp would
             // then have to rescue; a non-finite one is not a weight at all and keeps the compiled default.
-            if (std::optional<double> const value = (*toon)["day_strength"].value<double>();
-                value && std::isfinite(*value)) {
+            if (std::optional<double> const value = (*toon)["day_strength"].value<double>(); value && std::isfinite(*value)) {
                 settings.toon.day_strength = static_cast<float>(std::clamp(*value, 0.0, 1.0));
             }
             auto shape_control = [&](char const* key, float lo, float hi) {
                 auto value = (*toon)[key].value<double>();
-                return value && std::isfinite(*value) ? static_cast<float>(std::clamp(*value, static_cast<double>(lo), static_cast<double>(hi))) : 0.f;
+                return value && std::isfinite(*value)
+                           ? static_cast<float>(std::clamp(*value, static_cast<double>(lo), static_cast<double>(hi)))
+                           : 0.f;
             };
             settings.toon.nose_shadow_reduction = shape_control("nose_shadow_reduction", 0, 1);
             settings.toon.hair_highlight_width = shape_control("hair_highlight_width", 0, 1);
             settings.toon.hair_highlight_shift = shape_control("hair_highlight_shift", -1, 1);
-            settings.toon.hair_masked_highlights = (*toon)["hair_masked_highlights"].is_boolean() && (*toon)["hair_masked_highlights"].value<bool>().value_or(false);
-            settings.toon.face_angular_sdf = (*toon)["face_angular_sdf"].is_boolean() && (*toon)["face_angular_sdf"].value<bool>().value_or(false);
+            settings.toon.hair_masked_highlights = (*toon)["hair_masked_highlights"].is_boolean() &&
+                                                   (*toon)["hair_masked_highlights"].value<bool>().value_or(false);
+            settings.toon.face_angular_sdf =
+                (*toon)["face_angular_sdf"].is_boolean() && (*toon)["face_angular_sdf"].value<bool>().value_or(false);
             // THE EMOTION TYPE IS AN ATLAS CELL INDEX, not a scale: 0 keeps the face's albedo and 1..3 pick
             // one of the other three `_EmotionMap` cells. The shader turns the number into a uv cell through
             // `frac`/`floor`, so a value outside 0..3 would sample outside the atlas instead of reading back as a
             // bad number; the documented range is enforced here, and a non-finite one keeps the default 0.
-            if (std::optional<double> const value = (*toon)["emotion_type"].value<double>();
-                value && std::isfinite(*value)) {
+            if (std::optional<double> const value = (*toon)["emotion_type"].value<double>(); value && std::isfinite(*value)) {
                 settings.toon.emotion_type = static_cast<float>(std::clamp(*value, 0.0, 3.0));
             }
             // THREE NUMBERS OR NOTHING, the rule the sun's direction already follows: a partly-specified colour
@@ -771,10 +834,12 @@ namespace deren::app_config {
                 // A component list that parses part way must not leave the good prefix behind (a file that
                 // said [1.0, inf, 2.0] is not "1.0, NaN, NaN"): one failure discards the whole array below.
                 bool complete = true;
-                if (toml::array const* values = probe->get_as<toml::array>(key); values != nullptr && values->size() == parsed.size()) {
+                if (toml::array const* values = probe->get_as<toml::array>(key);
+                    values != nullptr && values->size() == parsed.size()) {
                     for (std::size_t i = 0; i < parsed.size(); ++i) {
                         std::optional<double> const component = (*values)[i].value<double>();
-                        if (!component || !std::isfinite(*component) || std::abs(*component) > std::numeric_limits<float>::max()) {
+                        if (!component || !std::isfinite(*component) ||
+                            std::abs(*component) > std::numeric_limits<float>::max()) {
                             complete = false;
                             break;
                         }
@@ -824,7 +889,8 @@ namespace deren::app_config {
                 std::filesystem::path const profile_path = resolve_profile_path(path, *profile);
                 toml::parse_result parsed_profile = toml::parse_file(profile_path.string());
                 if (!parsed_profile) {
-                    deren::utility::log("app_config: cannot load the lighting profile '{}': {}", profile_path.string(), parsed_profile.error().description());
+                    deren::utility::log("app_config: cannot load the lighting profile '{}': {}", profile_path.string(),
+                                        parsed_profile.error().description());
                 } else {
                     lighting_table.emplace(std::move(parsed_profile.table()));
                 }
@@ -835,10 +901,12 @@ namespace deren::app_config {
             // equirectangular `.hdr`, the bake left the app, and nothing consumed the value afterwards.
             // A profile that still carries the key parses fine - the key is simply ignored.
             if (auto v = (*lighting)["environment_rotation"].value<double>()) {
-                settings.lighting.environment_rotation = std::isfinite(*v) ? static_cast<float>(std::remainder(*v, 360.0)) : 0.0f;
+                settings.lighting.environment_rotation =
+                    std::isfinite(*v) ? static_cast<float>(std::remainder(*v, 360.0)) : 0.0f;
             }
             if (auto v = (*lighting)["environment_strength"].value<double>()) {
-                settings.lighting.environment_strength = std::isfinite(*v) ? static_cast<float>(std::clamp(*v, 0.0, 64.0)) : 1.0f;
+                settings.lighting.environment_strength =
+                    std::isfinite(*v) ? static_cast<float>(std::clamp(*v, 0.0, 64.0)) : 1.0f;
             }
             if (auto v = (*lighting)["environment_blur"].value<double>()) {
                 settings.lighting.environment_blur = std::isfinite(*v) ? static_cast<float>(std::clamp(*v, 0.0, 1.0)) : 0.5f;
@@ -850,7 +918,8 @@ namespace deren::app_config {
             // exactly the shape sun_direction takes, and for the same reason: three numbers or nothing, because a
             // partly-specified vector would mix this config's components with the default's and put a light
             // somewhere nobody asked for.
-            auto const read_vec3 = [](toml::table const& source, char const* key, deren::utility::vessel::array<float, 3>& target) {
+            auto const read_vec3 = [](toml::table const& source, char const* key,
+                                      deren::utility::vessel::array<float, 3>& target) {
                 if (toml::node const* node = source.get(key)) {
                     if (toml::array const* values = node->as_array(); values != nullptr && values->size() == target.size()) {
                         for (std::size_t i = 0; i < values->size(); ++i) {
@@ -892,7 +961,8 @@ namespace deren::app_config {
         }
 
         if (lighting_section != nullptr) {
-            if (auto const mode = (*lighting_section)["environment_background"].value<std::int64_t>(); mode && *mode >= 0 && *mode <= 3) {
+            if (auto const mode = (*lighting_section)["environment_background"].value<std::int64_t>();
+                mode && *mode >= 0 && *mode <= 3) {
                 settings.lighting.environment_background = static_cast<std::int32_t>(*mode);
             }
             read_finite_vec3(*lighting_section, "environment_color", settings.lighting.environment_color);
@@ -938,9 +1008,11 @@ namespace deren::app_config {
             // keeps the historic single-object import; the list is capped because each entry builds a full
             // hierarchy in memory and draws its submeshes.
             if (toml::array const* objects = scene->get_as<toml::array>("objects")) {
-                auto const read_vec3 = [](toml::table const& source, char const* key, deren::utility::vessel::array<float, 3>& target) {
+                auto const read_vec3 = [](toml::table const& source, char const* key,
+                                          deren::utility::vessel::array<float, 3>& target) {
                     if (toml::node const* node = source.get(key)) {
-                        if (toml::array const* values = node->as_array(); values != nullptr && values->size() == target.size()) {
+                        if (toml::array const* values = node->as_array();
+                            values != nullptr && values->size() == target.size()) {
                             deren::utility::vessel::array<float, 3> parsed = target;
                             for (std::size_t i = 0; i < values->size(); ++i) {
                                 std::optional<double> const component = (*values)[i].value<double>();
@@ -955,12 +1027,14 @@ namespace deren::app_config {
                 };
                 for (toml::node const& element : *objects) {
                     if (static_cast<std::size_t>(settings.scene.objects.size()) >= max_scene_objects) {
-                        deren::utility::log("app_config: more than {} [[scene.objects]] entries, ignoring the rest", max_scene_objects);
+                        deren::utility::log("app_config: more than {} [[scene.objects]] entries, ignoring the rest",
+                                            max_scene_objects);
                         break;
                     }
                     toml::table const* source = element.as_table();
                     if (source == nullptr) {
-                        deren::utility::log("app_config: [[scene.objects]] entry {} is not a table, ignored", settings.scene.objects.size());
+                        deren::utility::log("app_config: [[scene.objects]] entry {} is not a table, ignored",
+                                            settings.scene.objects.size());
                         continue;
                     }
                     scene_object_settings object = {};
@@ -1026,7 +1100,8 @@ namespace deren::app_config {
                             } else if (*value == "gaussian") {
                                 object.pipeline = 4;
                             } else {
-                                deren::utility::log("app_config: [[scene.objects]] entry {} has unknown pipeline '{}' (default | pbr | unlit | game_toon | gaussian), using default",
+                                deren::utility::log("app_config: [[scene.objects]] entry {} has unknown pipeline '{}' (default "
+                                                    "| pbr | unlit | game_toon | gaussian), using default",
                                                     settings.scene.objects.size(), *value);
                             }
                         }
@@ -1135,16 +1210,20 @@ namespace deren::app_config {
                         object.ray_tracing_reflection = false;
                     }
                     if (sanitised) {
-                        deren::utility::log("app_config: [[scene.objects]] entry {} had non-finite/out-of-range transform components, sanitised", settings.scene.objects.size());
+                        deren::utility::log("app_config: [[scene.objects]] entry {} had non-finite/out-of-range transform "
+                                            "components, sanitised",
+                                            settings.scene.objects.size());
                     }
-                    deren::utility::log("app_config: scene object {} '{}' model '{}' asset '{}' position [{:.3f}, {:.3f}, {:.3f}], rotation [{:.1f}, {:.1f}, {:.1f}] deg, scale [{:.3f}, {:.3f}, {:.3f}], visible {}, cast_shadow {}, ray_tracing_shadow {}, ray_tracing_reflection {}, pipeline {}, environment '{}', material_override {}, animation {}, speed {:.2f}, playing {}",
-                                        settings.scene.objects.size(), object.name, object.model, object.asset,
-                                        object.position[0], object.position[1], object.position[2],
-                                        object.rotation[0], object.rotation[1], object.rotation[2],
-                                        object.scale[0], object.scale[1], object.scale[2],
-                                        object.visible, object.cast_shadow, object.ray_tracing_shadow, object.ray_tracing_reflection,
-                                        object.pipeline, object.environment, object.material_override,
-                                        object.animation, object.animation_speed, object.animation_playing);
+                    deren::utility::log(
+                        "app_config: scene object {} '{}' model '{}' asset '{}' position [{:.3f}, {:.3f}, {:.3f}], rotation "
+                        "[{:.1f}, {:.1f}, {:.1f}] deg, scale [{:.3f}, {:.3f}, {:.3f}], visible {}, cast_shadow {}, "
+                        "ray_tracing_shadow {}, ray_tracing_reflection {}, pipeline {}, environment '{}', material_override "
+                        "{}, animation {}, speed {:.2f}, playing {}",
+                        settings.scene.objects.size(), object.name, object.model, object.asset, object.position[0],
+                        object.position[1], object.position[2], object.rotation[0], object.rotation[1], object.rotation[2],
+                        object.scale[0], object.scale[1], object.scale[2], object.visible, object.cast_shadow,
+                        object.ray_tracing_shadow, object.ray_tracing_reflection, object.pipeline, object.environment,
+                        object.material_override, object.animation, object.animation_speed, object.animation_playing);
                     settings.scene.objects.push_back(object);
                 }
             }
@@ -1163,11 +1242,13 @@ namespace deren::app_config {
         settings.gui.panel_height = std::max(settings.gui.panel_height, 0.0f);
         settings.grid_side = std::clamp(settings.grid_side, 0, 90);
         if (settings.render.shadow_cascades < 1 || settings.render.shadow_cascades > 4) {
-            deren::utility::log("app_config: invalid shadow_cascades {} (use 1..4), falling back to 3", settings.render.shadow_cascades);
+            deren::utility::log("app_config: invalid shadow_cascades {} (use 1..4), falling back to 3",
+                                settings.render.shadow_cascades);
             settings.render.shadow_cascades = 3;
         }
         if (settings.render.shadow_map_size < 256 || settings.render.shadow_map_size > 8192) {
-            deren::utility::log("app_config: invalid shadow_map_size {} (use 256..8192), falling back to 2048", settings.render.shadow_map_size);
+            deren::utility::log("app_config: invalid shadow_map_size {} (use 256..8192), falling back to 2048",
+                                settings.render.shadow_map_size);
             settings.render.shadow_map_size = 2048;
         }
         // THE TOON SHADOW SOFTNESS LADDER ([render] toon_shadow_softness, 0..4): rounded to the nearest level
@@ -1193,14 +1274,15 @@ namespace deren::app_config {
             if (not_a_number) {
                 deren::utility::log("app_config: toon_shadow_softness is not a number (nan), using 0 (0 = shipped 3x3 PCF)");
             } else if (clamped != requested) {
-                deren::utility::log("app_config: toon_shadow_softness {} -> {} (0 = shipped 3x3 PCF, 1..4 = wider soft kernels)",
-                                    requested,
-                                    clamped);
+                deren::utility::log(
+                    "app_config: toon_shadow_softness {} -> {} (0 = shipped 3x3 PCF, 1..4 = wider soft kernels)", requested,
+                    clamped);
             }
             settings.render.toon_shadow_softness = clamped;
         }
         if (settings.render.ssao_samples < 1 || settings.render.ssao_samples > 16) {
-            deren::utility::log("app_config: invalid ssao_samples {} (use 1..16), falling back to 8", settings.render.ssao_samples);
+            deren::utility::log("app_config: invalid ssao_samples {} (use 1..16), falling back to 8",
+                                settings.render.ssao_samples);
             settings.render.ssao_samples = 8;
         }
         settings.render.ssao_radius = std::clamp(settings.render.ssao_radius, 0.0f, 100.0f);
@@ -1210,19 +1292,25 @@ namespace deren::app_config {
         // frame), and a NaN or infinity in ANY of them travels straight into the light UBO and then into every
         // pixel - the same failure mode task-91 found for `toon_shadow_softness`. `!(x >= 0)` is the NaN test.
         if (!(settings.lighting.area_light_size >= 0.0f)) {
-            deren::utility::log("app_config: invalid area_light_size {} (use a finite value >= 0), falling back to 0 (no area light)", settings.lighting.area_light_size);
+            deren::utility::log(
+                "app_config: invalid area_light_size {} (use a finite value >= 0), falling back to 0 (no area light)",
+                settings.lighting.area_light_size);
             settings.lighting.area_light_size = 0.0f;
         }
         if (!(settings.lighting.area_light_power >= 0.0f)) {
-            deren::utility::log("app_config: invalid area_light_power {} (use a finite value >= 0), falling back to 0", settings.lighting.area_light_power);
+            deren::utility::log("app_config: invalid area_light_power {} (use a finite value >= 0), falling back to 0",
+                                settings.lighting.area_light_power);
             settings.lighting.area_light_power = 0.0f;
         }
         if (!(settings.lighting.area_light_intensity >= 0.0f)) {
-            deren::utility::log("app_config: invalid area_light_intensity {} (use a finite value >= 0), falling back to 1", settings.lighting.area_light_intensity);
+            deren::utility::log("app_config: invalid area_light_intensity {} (use a finite value >= 0), falling back to 1",
+                                settings.lighting.area_light_intensity);
             settings.lighting.area_light_intensity = 1.0f;
         }
         if (!(settings.lighting.area_light_softness >= 0.0f)) {
-            deren::utility::log("app_config: invalid area_light_softness {} (use a finite value >= 0), falling back to 0 (automatic penumbra)", settings.lighting.area_light_softness);
+            deren::utility::log(
+                "app_config: invalid area_light_softness {} (use a finite value >= 0), falling back to 0 (automatic penumbra)",
+                settings.lighting.area_light_softness);
             settings.lighting.area_light_softness = 0.0f;
         }
         for (auto const& [key, target] : {
@@ -1240,16 +1328,20 @@ namespace deren::app_config {
             // Not an error (the user may be stripping the key light without deleting its geometry), but it is
             // never what someone means, and the symptom - a frame lit only by the environment - looks like a
             // broken area light rather than a zero power.
-            deren::utility::log("app_config: area_light_size {} with area_light_power {}: the main light contributes nothing", settings.lighting.area_light_size, settings.lighting.area_light_power);
+            deren::utility::log("app_config: area_light_size {} with area_light_power {}: the main light contributes nothing",
+                                settings.lighting.area_light_size, settings.lighting.area_light_power);
         }
         if (settings.lighting.demo_lights < 0 || settings.lighting.demo_lights > static_cast<std::int32_t>(max_demo_lights)) {
-            deren::utility::log("app_config: invalid demo_lights {} (use 0..{}), clamping", settings.lighting.demo_lights, max_demo_lights);
-            settings.lighting.demo_lights = std::clamp(settings.lighting.demo_lights, 0, static_cast<std::int32_t>(max_demo_lights));
+            deren::utility::log("app_config: invalid demo_lights {} (use 0..{}), clamping", settings.lighting.demo_lights,
+                                max_demo_lights);
+            settings.lighting.demo_lights =
+                std::clamp(settings.lighting.demo_lights, 0, static_cast<std::int32_t>(max_demo_lights));
         }
         return settings;
     }
 
-    area_light_derived derive_area_light(lighting_settings const& lighting, deren::utility::vessel::array<float, 3> const& scene_origin) {
+    area_light_derived derive_area_light(lighting_settings const& lighting,
+                                         deren::utility::vessel::array<float, 3> const& scene_origin) {
         constexpr float pi = 3.14159265358979323846f;
         area_light_derived derived = {};
 
@@ -1278,7 +1370,8 @@ namespace deren::app_config {
                 return deren::utility::vessel::array<float, 3>{0.0f, 0.0f, 0.0f};
             }
             float const inverse_length = 1.0f / std::sqrt(length_sq);
-            return deren::utility::vessel::array<float, 3>{direction[0] * inverse_length, direction[1] * inverse_length, direction[2] * inverse_length};
+            return deren::utility::vessel::array<float, 3>{direction[0] * inverse_length, direction[1] * inverse_length,
+                                                           direction[2] * inverse_length};
         };
 
         // The direction the frame's ONE light gets: from the author's origin towards the emitter. This is what
@@ -1303,9 +1396,10 @@ namespace deren::app_config {
             // An emitter AT the author's origin (no direction to light) or aimed at itself (no emitting side).
             // There is no honest direction to hand the sun, so the area light stays off: a zero light_ubo pair
             // is the only answer that cannot invent a frame.
-            deren::utility::log("app_config: area light at [{}, {}, {}] with target [{}, {}, {}] has no usable direction, ignoring it",
-                                lighting.area_light_position[0], lighting.area_light_position[1], lighting.area_light_position[2],
-                                lighting.area_light_target[0], lighting.area_light_target[1], lighting.area_light_target[2]);
+            deren::utility::log(
+                "app_config: area light at [{}, {}, {}] with target [{}, {}, {}] has no usable direction, ignoring it",
+                lighting.area_light_position[0], lighting.area_light_position[1], lighting.area_light_position[2],
+                lighting.area_light_target[0], lighting.area_light_target[1], lighting.area_light_target[2]);
             return derived;
         }
 
@@ -1325,8 +1419,8 @@ namespace deren::app_config {
         // the heuristic is about how far the light travels to what it is AIMED at. The two agree for the
         // shipping keys, whose target is the origin itself (|[-3, 15, 4]| = 15.811388 => 0.094868 m), and part
         // company as soon as the emitter aims somewhere else.
-        float const distance_to_target = std::sqrt(to_target[0] * to_target[0] + to_target[1] * to_target[1] +
-                                                   to_target[2] * to_target[2]);
+        float const distance_to_target =
+            std::sqrt(to_target[0] * to_target[0] + to_target[1] * to_target[1] + to_target[2] * to_target[2]);
         // An if/else rather than one nested conditional: `shadow ? (softness > 0 ? softness : heuristic) : 0`
         // is the same expression, but clang-tidy's readability-avoid-nested-conditional-operator rejects a
         // conditional used as a sub-expression of another under --warnings-as-errors. Found on the merge
@@ -1370,19 +1464,22 @@ namespace deren::app_config {
         auto const manifest_path = (root / "deren.toml").string();
         auto const manifest = toml::parse_file(manifest_path);
         if (!manifest) {
-            return std::unexpected(std::format("cannot load project manifest '{}': {}", manifest_path, manifest.error().description()));
+            return std::unexpected(
+                std::format("cannot load project manifest '{}': {}", manifest_path, manifest.error().description()));
         }
         {
             std::vector<std::string> unknown;
             collect_unknown_project_keys(manifest.table(), unknown);
             if (!unknown.empty()) {
-                return std::unexpected(std::format("project manifest '{}' has unknown key(s): {}", manifest_path, join_keys(unknown)));
+                return std::unexpected(
+                    std::format("project manifest '{}' has unknown key(s): {}", manifest_path, join_keys(unknown)));
             }
         }
         if (auto const game = manifest.table()["game"]; game) {
             auto const startup_scene = game["scene"].value<std::string_view>();
             if (!startup_scene || startup_scene->empty()) {
-                return std::unexpected(std::format("project manifest '{}' needs a non-empty [game] scene string", manifest_path));
+                return std::unexpected(
+                    std::format("project manifest '{}' needs a non-empty [game] scene string", manifest_path));
             }
         }
         auto const project = manifest.table()["project"];
@@ -1406,19 +1503,23 @@ namespace deren::app_config {
         if (auto const library = manifest.table()["paths"]["asset_library"]; library) {
             auto const path = library.value<std::string_view>();
             if (!path || path->empty()) {
-                return std::unexpected(std::format("project manifest '{}' needs a non-empty [paths] asset_library string", manifest_path));
+                return std::unexpected(
+                    std::format("project manifest '{}' needs a non-empty [paths] asset_library string", manifest_path));
             }
             settings.paths.asset_library = *path;
         }
         if (settings.gui.rml_document.empty() != settings.gui.rml_font.empty() ||
             (settings.gui.rml_document.empty() && !settings.gui.rml_fallback_font.empty())) {
-            return std::unexpected(std::format("project '{}' requires gui.rml_document and gui.rml_font together; a fallback needs a document", manifest_path));
+            return std::unexpected(
+                std::format("project '{}' requires gui.rml_document and gui.rml_font together; a fallback needs a document",
+                            manifest_path));
         }
         fs::path script_assembly;
         if (auto const scripts = manifest.table()["scripts"]; scripts) {
             auto const assembly = scripts["assembly"].value<std::string_view>();
             if (!assembly || assembly->empty()) {
-                return std::unexpected(std::format("project manifest '{}' needs a non-empty [scripts] assembly string", manifest_path));
+                return std::unexpected(
+                    std::format("project manifest '{}' needs a non-empty [scripts] assembly string", manifest_path));
             }
             script_assembly = (root / fs::path(*assembly)).lexically_normal();
             if (!fs::is_regular_file(script_assembly, error)) {
@@ -1426,11 +1527,13 @@ namespace deren::app_config {
             }
         }
         if (script_assembly.empty()) {
-            return std::unexpected(std::format("project manifest '{}' needs [scripts] assembly; the C# game owns scene objects", manifest_path));
+            return std::unexpected(
+                std::format("project manifest '{}' needs [scripts] assembly; the C# game owns scene objects", manifest_path));
         }
         if (!settings.scene.objects.empty()) {
-            return std::unexpected(std::format("project entry scene '{}' must not define [[scene.objects]]; the C# game owns scene objects",
-                                               scene_path.string()));
+            return std::unexpected(
+                std::format("project entry scene '{}' must not define [[scene.objects]]; the C# game owns scene objects",
+                            scene_path.string()));
         }
 
         auto const resolve = [&](deren::utility::vessel::string& path) {
@@ -1474,7 +1577,8 @@ namespace deren::app_config {
                 }
             }
         }
-        return project_launch_settings{std::string(*name), std::move(settings), std::move(script_assembly), std::move(input_actions)};
+        return project_launch_settings{std::string(*name), std::move(settings), std::move(script_assembly),
+                                       std::move(input_actions)};
     }
 
     std::expected<void, std::string> validate_project_arguments(std::int32_t const argc, char const* const* const argv) {
@@ -1482,7 +1586,7 @@ namespace deren::app_config {
         // whole engine-side contract; every argument after the directory is forwarded untouched to the
         // project's managed preinit, which is where the capture flags and selftest switches live. This
         // function used to reject all of them, which is exactly why it was never called from the launch
-        // path: the shipped projects pass `--capture-frames`, `--editor-selftest` and friends.
+        // path: the shipped projects pass `--capture-frames`, `--check-project` and friends.
         if (argc < 3 || argv == nullptr || argv[0] == nullptr || argv[1] == nullptr || std::string_view(argv[1]) != "run") {
             return std::unexpected("usage: deren run <project-directory>");
         }
@@ -1492,7 +1596,8 @@ namespace deren::app_config {
         return {};
     }
 
-    app_settings resolve_from_argv(std::int32_t const argc, char const* const* const argv, deren::utility::vessel::string const& default_config_path) {
+    app_settings resolve_from_argv(std::int32_t const argc, char const* const* const argv,
+                                   deren::utility::vessel::string const& default_config_path) {
         // 1. Collect the non-option positional arguments (--config <path> / --config=<path>,
         //    --asset-library <dir> / --asset-library=<dir> and --asset <id> / --asset=<id> are
         //    consumed as options, not positionals), so model/grid positions stay stable regardless
@@ -1579,7 +1684,8 @@ namespace deren::app_config {
                 // otherwise make the instancing stress reserve enormous buffers
                 settings.grid_side = saturating_int32(std::clamp<std::int64_t>(side, 0, 90));
             } else {
-                deren::utility::log("app_config: ignoring unrecognized positional argument '{}' (expected a numeric grid side)", arg);
+                deren::utility::log("app_config: ignoring unrecognized positional argument '{}' (expected a numeric grid side)",
+                                    arg);
             }
         }
         return settings;

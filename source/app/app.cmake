@@ -84,6 +84,19 @@ target_sources(app_support
         source/app/app_renderer.cpp
         source/app/app_toon.cpp
         source/app/run.cpp
+        source/app/bindings/registry.cpp
+        source/app/bindings/frame.cpp
+        source/app/bindings/environment.cpp
+        source/app/bindings/animation.cpp
+        source/app/bindings/scene.cpp
+        source/app/bindings/assets.cpp
+        source/app/bindings/window.cpp
+        source/app/bindings/camera.cpp
+        source/app/bindings/diagnostics.cpp
+        source/app/bindings/lighting.cpp
+        source/app/bindings/rendering.cpp
+        source/app/bindings/toon.cpp
+        source/app/bindings/capture.cpp
         source/app/window_ime.cpp
     )
 target_link_libraries(app_support
@@ -97,19 +110,42 @@ target_link_libraries(app_support
         backend_loader   # deren.app.application calls load_api_core(): the app holds the acquisition (batch ⑥)
 )
 
-target_sources(app_support PRIVATE FILE_SET app_scripting_modules TYPE CXX_MODULES FILES source/app/app_scripting.cppm)
-target_sources(app_support PRIVATE source/app/app_scripting.cpp)
+target_sources(app_support PRIVATE FILE_SET app_scripting_modules TYPE CXX_MODULES FILES
+    source/app/app_scripting.cppm
+    source/app/scripting/scene_values.cppm
+    source/app/scripting/validation.cppm
+    source/app/bindings/animation_buffers.cppm
+    source/app/bindings/animation_state.cppm
+    source/app/bindings/context.cppm)
+target_sources(app_support PRIVATE
+    source/app/app_scripting.cpp
+    source/app/scripting/animation.cpp
+    source/app/scripting/assets.cpp
+    source/app/scripting/bounds.cpp
+    source/app/scripting/camera.cpp
+    source/app/scripting/capture.cpp
+    source/app/scripting/collision.cpp
+    source/app/scripting/diagnostics.cpp
+    source/app/scripting/lighting.cpp
+    source/app/scripting/material.cpp
+    source/app/scripting/rendering.cpp
+    source/app/scripting/scene.cpp
+    source/app/scripting/transform.cpp
+    source/app/scripting/ui.cpp
+    source/app/scripting/window.cpp
+)
 target_link_libraries(app_support deren_managed_host)
 if(WIN32)
     # dwmapi: the dark caption attributes of the system frame. imm32: the IME seam's
     # ImmGetCompositionStringW / ImmSetCandidateWindow (see source/app/window_ime.cppm).
     target_link_libraries(app_support dwmapi imm32)
 endif()
-get_property(managed_runtime_dir TARGET deren_managed_bridge PROPERTY DEREN_MANAGED_RUNTIME_DIR)
+get_property(managed_runtime_files TARGET deren_scripts_base PROPERTY DEREN_MANAGED_RUNTIME_FILES)
 add_custom_target(deren_managed_runtime
-    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
-        "${managed_runtime_dir}" "$<TARGET_FILE_DIR:deren>/managed"
-    DEPENDS deren_managed_bridge
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:deren>/managed"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${managed_runtime_files} "$<TARGET_FILE_DIR:deren>/managed"
+    DEPENDS deren_scripts_base
     VERBATIM)
 add_dependencies(deren deren_managed_runtime)
 # The sample's baked environment is part of the build tree, like the managed assemblies: a
@@ -153,14 +189,17 @@ target_link_libraries(rmlui_support PUBLIC promise vstd_lib static_utility deren
     PRIVATE RmlUi::Core stb_vendored)
 target_link_libraries(app_support rmlui_support)
 
-# The editor's own immediate-mode frontend: it shares nothing with RmlUi but the UI shader pair.
-add_library(ui_support STATIC)
-target_sources(ui_support PUBLIC FILE_SET CXX_MODULES FILES
-    source/ui/ui_overlay.cppm source/ui/ui_scripting.cppm)
-target_sources(ui_support PRIVATE source/ui/ui_overlay.cpp)
-target_link_libraries(ui_support PUBLIC promise vstd_lib static_utility deren_script_api
-    PRIVATE Freetype::Freetype HarfBuzz::HarfBuzz)
-target_link_libraries(app_support ui_support)
+if(VR_BUILD_TESTS AND WIN32)
+    add_executable(test_ime_text source/tests/test_ime_text.cpp)
+    target_link_libraries(test_ime_text PRIVATE vstd_lib)
+    add_test(NAME test_ime_text COMMAND test_ime_text)
+    add_executable(test_glfw_input source/tests/test_glfw_input.cpp)
+    target_sources(test_glfw_input PRIVATE FILE_SET CXX_MODULES FILES source/app/glfw.cppm)
+    target_link_libraries(test_glfw_input PRIVATE app_config static_utility glfw vstd_lib dwmapi)
+    add_test(NAME test_glfw_input COMMAND test_glfw_input)
+    list(APPEND DEREN_OPTIONAL_TEST_TARGETS test_ime_text test_glfw_input)
+endif()
+
 if(VR_BUILD_TESTS)
     add_executable(test_rml_document source/tests/test_rml_document.cpp)
     target_link_libraries(test_rml_document PRIVATE rmlui_support vstd_lib static_utility)

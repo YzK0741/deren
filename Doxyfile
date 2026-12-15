@@ -602,13 +602,13 @@ EXTRACT_PRIV_VIRTUAL   = NO
 # scope will be included in the documentation.
 # The default value is: NO.
 
-EXTRACT_PACKAGE        = NO
+EXTRACT_PACKAGE        = YES
 
 # If the EXTRACT_STATIC tag is set to YES, all static members of a file will be
 # included in the documentation.
 # The default value is: NO.
 
-EXTRACT_STATIC         = NO
+EXTRACT_STATIC         = YES
 
 # If the EXTRACT_LOCAL_CLASSES tag is set to YES, classes (and structs) defined
 # locally in source files will be included in the documentation. If set to NO,
@@ -1128,13 +1128,10 @@ INPUT                  = ./docs/managed_resources.md \
 				./docs/scripting_ui_plan.md \
 				./docs/scripting_module_abi.md \
 				./docs/csharp_api_enhancement_plan.md \
-				./docs/editor_roadmap.md \
-				./docs/editor_progress.md \
-				./docs/editor_ui_library.md \
-				./docs/editor_ui_plan.md \
-				./docs/ui_library_reference.md \
-				./docs/editor_ui_ime_report.md \
-				./docs/cpp26_features.md
+				./docs/cpp26_features.md \
+				./source/scripting \
+				./scripts/tools/game_demo_behaviour.cs \
+				./examples/third_person/player_controller.cs
 
 # This tag can be used to specify the character encoding of the source files
 # that Doxygen parses. Internally Doxygen uses the UTF-8 encoding. Doxygen uses
@@ -1259,7 +1256,9 @@ EXCLUDE_SYMLINKS       = NO
 # exclude all test directories for example use the pattern */test/*
 
 EXCLUDE_PATTERNS       = */source/vstd/std/* \
-                         */source/reference/shaders/official/*
+                         */source/reference/shaders/official/* \
+                         */obj/* \
+                         */bin/*
 
 # The EXCLUDE_SYMBOLS tag can be used to specify one or more symbol names
 # (namespaces, classes, functions, etc.) that should be excluded from the

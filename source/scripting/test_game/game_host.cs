@@ -45,7 +45,6 @@ namespace game {
         private demo_debug_windows? debug_windows;
         private demo_audio_panel? audio_panel;
         private static string? requested_audio;
-        private static bool ui_demo_requested;
         private node_id initially_hidden;
         private bool input_registered;
         private bool left_down;
@@ -84,13 +83,6 @@ namespace game {
                     options->capture_windowed = 1;
                     continue;
                 }
-                if (argument == "--ui-demo") {
-                    // ABI 47: the host must know the frontend before it creates the renderer, and
-                    // only the project's preinit knows its own flags.
-                    options->editor_ui = 1;
-                    ui_demo_requested = true;
-                    continue;
-                }
                 if (argument == "--audio-panel") {
                     requested_audio = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal)
                         ? args[++i] : string.Empty;
@@ -122,6 +114,10 @@ namespace game {
                 }
                 if (argument == "--collision-selftest") {
                     collision_selftest.requested = true;
+                    continue;
+                }
+                if (argument == "--batch-destroy-selftest") {
+                    batch_destroy_selftest.requested = true;
                     continue;
                 }
                 if (argument == "--rml-layout-selftest" && i + 1 < args.Length) {
@@ -250,6 +246,9 @@ namespace game {
             }
             if (collision_selftest.requested) {
                 return collision_selftest.initialize(scripts);
+            }
+            if (batch_destroy_selftest.requested) {
+                return batch_destroy_selftest.initialize(scripts);
             }
             // ABI 35: every run exercises the settable boundary wait, so the host test can assert
             // the value arrived and the demo keeps a wait that is still generous for its batches.
@@ -714,9 +713,6 @@ namespace game {
                 return script_status.invalid_argument;
             }
             instance.audio_panel?.update(frame->delta_time);
-            if (ui_demo_requested && camera_projection.try_get_viewport_size(out var ui_width, out var ui_height)) {
-                ui_demo.draw(ui_width, ui_height);
-            }
             if (instance.frame_events_selftest) {
                 return instance.frame_events_check();
             }
