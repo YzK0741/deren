@@ -84,12 +84,14 @@ namespace deren::vulkan {
             return rhi::error::invalid_argument;
         }
         reference_lazy(*concrete);
-        operations.append<rec::operation_kind::vertex>({reinterpret_cast<std::uintptr_t>(concrete), concrete->identity, offset});
+        operations.append<rec::operation_kind::vertex>(
+            {reinterpret_cast<std::uintptr_t>(concrete), concrete->identity, offset});
         ++parent->deferred_requested;
         return rhi::error::ok;
     }
 
-    rhi::error core::frame_commands::bind_index_buffer(rhi::buffer const& handle, std::uint64_t const offset, rhi::index_type const type) {
+    rhi::error core::frame_commands::bind_index_buffer(rhi::buffer const& handle, std::uint64_t const offset,
+                                                       rhi::index_type const type) {
         if (parent) {
             ++parent->operation_requests[9]; // bind_index_buffer
         }
@@ -121,12 +123,14 @@ namespace deren::vulkan {
             return rhi::error::invalid_argument;
         }
         reference_lazy(*concrete);
-        operations.append<rec::operation_kind::index>({reinterpret_cast<std::uintptr_t>(concrete), concrete->identity, offset, static_cast<std::uint64_t>(type)});
+        operations.append<rec::operation_kind::index>(
+            {reinterpret_cast<std::uintptr_t>(concrete), concrete->identity, offset, static_cast<std::uint64_t>(type)});
         ++parent->deferred_requested;
         return rhi::error::ok;
     }
 
-    void core::frame_commands::draw(std::uint32_t const vertex_count, std::uint32_t const instance_count, std::uint32_t const first_vertex, std::uint32_t const first_instance) noexcept {
+    void core::frame_commands::draw(std::uint32_t const vertex_count, std::uint32_t const instance_count,
+                                    std::uint32_t const first_vertex, std::uint32_t const first_instance) noexcept {
         if (parent) {
             ++parent->operation_requests[10]; // draw
         }
@@ -141,7 +145,9 @@ namespace deren::vulkan {
         ++parent->deferred_requested;
     }
 
-    void core::frame_commands::draw_indexed(std::uint32_t const index_count, std::uint32_t const instance_count, std::uint32_t const first_index, std::int32_t const vertex_offset, std::uint32_t const first_instance) noexcept {
+    void core::frame_commands::draw_indexed(std::uint32_t const index_count, std::uint32_t const instance_count,
+                                            std::uint32_t const first_index, std::int32_t const vertex_offset,
+                                            std::uint32_t const first_instance) noexcept {
         if (parent) {
             ++parent->operation_requests[11]; // draw_indexed
         }
@@ -152,7 +158,8 @@ namespace deren::vulkan {
             recording_error = rhi::error::invalid_argument;
             return;
         }
-        operations.append<rec::operation_kind::draw_indexed>({index_count, instance_count, first_index, static_cast<std::uint32_t>(vertex_offset), first_instance});
+        operations.append<rec::operation_kind::draw_indexed>(
+            {index_count, instance_count, first_index, static_cast<std::uint32_t>(vertex_offset), first_instance});
         ++parent->deferred_requested;
     }
 
@@ -188,12 +195,14 @@ namespace deren::vulkan {
         if (rendering_active) {
             return rhi::error::invalid_argument;
         }
-        operations.append<rec::operation_kind::dispatch_indirect>({reinterpret_cast<std::uintptr_t>(concrete), concrete->identity, offset, 1, 0});
+        operations.append<rec::operation_kind::dispatch_indirect>(
+            {reinterpret_cast<std::uintptr_t>(concrete), concrete->identity, offset, 1, 0});
         ++parent->deferred_requested;
         return rhi::error::ok;
     }
 
-    void core::frame_commands::dispatch(std::uint32_t const groups_x, std::uint32_t const groups_y, std::uint32_t const groups_z) noexcept {
+    void core::frame_commands::dispatch(std::uint32_t const groups_x, std::uint32_t const groups_y,
+                                        std::uint32_t const groups_z) noexcept {
         if (parent) {
             ++parent->operation_requests[13]; // dispatch
         }
@@ -208,7 +217,8 @@ namespace deren::vulkan {
         ++parent->deferred_requested;
     }
 
-    void core::frame_commands::draw_mesh_tasks(std::uint32_t const groups_x, std::uint32_t const groups_y, std::uint32_t const groups_z) noexcept {
+    void core::frame_commands::draw_mesh_tasks(std::uint32_t const groups_x, std::uint32_t const groups_y,
+                                               std::uint32_t const groups_z) noexcept {
         if (parent) {
             ++parent->operation_requests[14]; // draw_mesh_tasks
         }
@@ -227,9 +237,11 @@ namespace deren::vulkan {
         ++parent->deferred_requested;
     }
 
-    void core::frame_commands::trace_rays(rhi::shader_binding_table_region const& raygen, rhi::shader_binding_table_region const& miss,
-                                          rhi::shader_binding_table_region const& hit, rhi::shader_binding_table_region const& callable,
-                                          std::uint32_t const width, std::uint32_t const height, std::uint32_t const depth) noexcept {
+    void core::frame_commands::trace_rays(rhi::shader_binding_table_region const& raygen,
+                                          rhi::shader_binding_table_region const& miss,
+                                          rhi::shader_binding_table_region const& hit,
+                                          rhi::shader_binding_table_region const& callable, std::uint32_t const width,
+                                          std::uint32_t const height, std::uint32_t const depth) noexcept {
         if (parent) {
             ++parent->operation_requests[15]; // trace_rays
         }
@@ -271,7 +283,8 @@ namespace deren::vulkan {
         if (!recording || native() == VK_NULL_HANDLE || recording_error != rhi::error::ok) {
             return;
         }
-        operations.append<rec::operation_kind::viewport>(rec::pack(deren::utility::vessel::array<float, 6>{vp.x, vp.y, vp.width, vp.height, vp.min_depth, vp.max_depth}));
+        operations.append<rec::operation_kind::viewport>(
+            rec::pack(deren::utility::vessel::array<float, 6>{vp.x, vp.y, vp.width, vp.height, vp.min_depth, vp.max_depth}));
         ++parent->deferred_requested;
     }
 
@@ -282,7 +295,9 @@ namespace deren::vulkan {
         if (!recording || native() == VK_NULL_HANDLE || recording_error != rhi::error::ok) {
             return;
         }
-        operations.append<rec::operation_kind::scissor>(rec::pack(deren::utility::vessel::array<std::uint32_t, 4>{static_cast<std::uint32_t>(scissor.offset_x), static_cast<std::uint32_t>(scissor.offset_y), scissor.width, scissor.height}));
+        operations.append<rec::operation_kind::scissor>(rec::pack(deren::utility::vessel::array<std::uint32_t, 4>{
+            static_cast<std::uint32_t>(scissor.offset_x), static_cast<std::uint32_t>(scissor.offset_y), scissor.width,
+            scissor.height}));
         ++parent->deferred_requested;
     }
 
@@ -308,14 +323,16 @@ namespace deren::vulkan {
         ++parent->deferred_requested;
     }
 
-    void core::frame_commands::set_depth_bias(float const constant_factor, float const slope_factor, float const clamp) noexcept {
+    void core::frame_commands::set_depth_bias(float const constant_factor, float const slope_factor,
+                                              float const clamp) noexcept {
         if (parent) {
             ++parent->operation_requests[25]; // set_depth_bias
         }
         if (!recording || native() == VK_NULL_HANDLE || recording_error != rhi::error::ok) {
             return;
         }
-        operations.append<rec::operation_kind::depth_bias>(rec::pack(deren::utility::vessel::array<float, 3>{constant_factor, slope_factor, clamp}));
+        operations.append<rec::operation_kind::depth_bias>(
+            rec::pack(deren::utility::vessel::array<float, 3>{constant_factor, slope_factor, clamp}));
         ++parent->deferred_requested;
     }
 

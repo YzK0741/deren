@@ -57,7 +57,8 @@ export namespace deren::engine::visibility {
     inline constexpr std::uint32_t id_item_shift = id_meshlet_shift + id_meshlet_bits;
     inline constexpr std::uint32_t id_valid_shift = id_item_shift + id_item_bits;
 
-    static_assert(id_valid_shift + id_valid_bits == 32u, "the packed id must fill exactly one 32-bit word, no spare bits and no overflow");
+    static_assert(id_valid_shift + id_valid_bits == 32u,
+                  "the packed id must fill exactly one 32-bit word, no spare bits and no overflow");
 
     /// how many values each field can store (the LAST value is capacity - 1)
     inline constexpr std::uint32_t id_item_capacity = 1u << id_item_bits;
@@ -103,11 +104,13 @@ export namespace deren::engine::visibility {
      *         WHOLE frame rather than packing a truncated id (an id that decodes to a different triangle is
      *         a wrong picture, not a clamp)
      */
-    [[nodiscard]] constexpr std::optional<id> pack_id(std::uint32_t const item, std::uint32_t const meshlet_in_item, std::uint32_t const triangle) noexcept {
+    [[nodiscard]] constexpr std::optional<id> pack_id(std::uint32_t const item, std::uint32_t const meshlet_in_item,
+                                                      std::uint32_t const triangle) noexcept {
         if (item >= id_item_capacity || meshlet_in_item >= id_meshlet_capacity || triangle >= id_triangle_capacity) {
             return std::nullopt;
         }
-        return id{.value = (1u << id_valid_shift) | (item << id_item_shift) | (meshlet_in_item << id_meshlet_shift) | (triangle << id_triangle_shift)};
+        return id{.value = (1u << id_valid_shift) | (item << id_item_shift) | (meshlet_in_item << id_meshlet_shift) |
+                           (triangle << id_triangle_shift)};
     }
 
     // =============================================================================================
@@ -122,9 +125,10 @@ export namespace deren::engine::visibility {
     //    Twelve 32-bit lanes, the 64-byte matrix, and two 64-bit page addresses form a 128-byte row.
     // =============================================================================================
     /// where the item's meshlet records come from: the import-time table or this frame's host-culled lane
-    enum class meshlet_source : std::uint32_t { table = 0u,
-                                                culled = 1u,
-                                                hzb = 2u,
+    enum class meshlet_source : std::uint32_t {
+        table = 0u,
+        culled = 1u,
+        hzb = 2u,
     };
 
     /// the number of 32-bit lanes before the model matrix
@@ -231,14 +235,10 @@ export namespace deren::engine::visibility {
      * @param motion_index previous_transform index (the velocity half)
      * @param model the item's model matrix, row-major
      */
-    [[nodiscard]] constexpr draw_item make_draw_item(std::uint64_t const vertex_address,
-                                                     std::uint64_t const index_address,
-                                                     std::uint32_t const first_index,
-                                                     std::int32_t const base_vertex,
-                                                     std::uint32_t const index_width,
-                                                     std::uint32_t const meshlet_base,
-                                                     std::uint32_t const material_index,
-                                                     std::uint32_t const motion_index,
+    [[nodiscard]] constexpr draw_item make_draw_item(std::uint64_t const vertex_address, std::uint64_t const index_address,
+                                                     std::uint32_t const first_index, std::int32_t const base_vertex,
+                                                     std::uint32_t const index_width, std::uint32_t const meshlet_base,
+                                                     std::uint32_t const material_index, std::uint32_t const motion_index,
                                                      std::array<float, 16> const& model) noexcept {
         return draw_item{
             .vertex_address_low = static_cast<std::uint32_t>(vertex_address & 0xFFFFFFFFu),
@@ -313,8 +313,7 @@ export namespace deren::engine::visibility {
         std::uint32_t first_index = 0;
     };
 
-    [[nodiscard]] constexpr resolved_index resolve_indices(draw_item const& item,
-                                                           std::uint32_t const packed,
+    [[nodiscard]] constexpr resolved_index resolve_indices(draw_item const& item, std::uint32_t const packed,
                                                            std::uint32_t const meshlet_first_index) noexcept {
         id const record{packed};
         return resolved_index{item.meshlet_base + record.meshlet_in_item(), meshlet_first_index + record.triangle() * 3u};
@@ -331,8 +330,7 @@ export namespace deren::engine::visibility {
      *       note records. Getting this sign wrong mirrors every reconstructed triangle about the screen centre.
      */
     [[nodiscard]] constexpr std::optional<std::array<float, 2>> clip_to_screen(std::array<float, 4> const& clip,
-                                                                               float const width,
-                                                                               float const height) noexcept {
+                                                                               float const width, float const height) noexcept {
         if (clip[3] <= 0.0f) {
             return std::nullopt;
         }
@@ -349,7 +347,8 @@ export namespace deren::engine::visibility {
      *       counter-clockwise sign around) - see @ref is_front_face, which pins it with a test rather than leaving
      *       it to a comment.
      */
-    [[nodiscard]] constexpr float triangle_twice_area(std::array<float, 2> const& a, std::array<float, 2> const& b, std::array<float, 2> const& c) noexcept {
+    [[nodiscard]] constexpr float triangle_twice_area(std::array<float, 2> const& a, std::array<float, 2> const& b,
+                                                      std::array<float, 2> const& c) noexcept {
         return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     }
 
@@ -362,7 +361,8 @@ export namespace deren::engine::visibility {
      *       thread has to rebuild the same decision from the triangle it projected. A sign error is a silently
      *       inverted normal - a lighting difference, not an error.
      */
-    [[nodiscard]] constexpr bool is_front_face(std::array<float, 2> const& a, std::array<float, 2> const& b, std::array<float, 2> const& c) noexcept {
+    [[nodiscard]] constexpr bool is_front_face(std::array<float, 2> const& a, std::array<float, 2> const& b,
+                                               std::array<float, 2> const& c) noexcept {
         return triangle_twice_area(a, b, c) < 0.0f;
     }
 
@@ -374,8 +374,7 @@ export namespace deren::engine::visibility {
      *       whether a point outside is a bug via the depth/id reconstruction (it should not happen for a
      *       pixel the rasterizer covered)
      */
-    [[nodiscard]] constexpr barycentrics screen_barycentrics(std::array<float, 2> const& p,
-                                                             std::array<float, 2> const& pa,
+    [[nodiscard]] constexpr barycentrics screen_barycentrics(std::array<float, 2> const& p, std::array<float, 2> const& pa,
                                                              std::array<float, 2> const& pb,
                                                              std::array<float, 2> const& pc) noexcept {
         float const twice_area = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
@@ -395,7 +394,8 @@ export namespace deren::engine::visibility {
      * @param w_c
      * @return the weights normalized to one; all zero when the denominator collapses (degenerate input)
      */
-    [[nodiscard]] constexpr barycentrics perspective_correct(barycentrics const& weights, float const w_a, float const w_b, float const w_c) noexcept {
+    [[nodiscard]] constexpr barycentrics perspective_correct(barycentrics const& weights, float const w_a, float const w_b,
+                                                             float const w_c) noexcept {
         if (w_a == 0.0f || w_b == 0.0f || w_c == 0.0f) {
             return {};
         }
@@ -410,12 +410,16 @@ export namespace deren::engine::visibility {
     }
 
     /// @brief interpolate a float2 attribute at @p weights
-    [[nodiscard]] constexpr std::array<float, 2> interpolate2(barycentrics const& weights, std::array<float, 2> const& a, std::array<float, 2> const& b, std::array<float, 2> const& c) noexcept {
+    [[nodiscard]] constexpr std::array<float, 2> interpolate2(barycentrics const& weights, std::array<float, 2> const& a,
+                                                              std::array<float, 2> const& b,
+                                                              std::array<float, 2> const& c) noexcept {
         return {weights.a * a[0] + weights.b * b[0] + weights.c * c[0], weights.a * a[1] + weights.b * b[1] + weights.c * c[1]};
     }
 
     /// @brief interpolate a float3 attribute at @p weights
-    [[nodiscard]] constexpr std::array<float, 3> interpolate3(barycentrics const& weights, std::array<float, 3> const& a, std::array<float, 3> const& b, std::array<float, 3> const& c) noexcept {
+    [[nodiscard]] constexpr std::array<float, 3> interpolate3(barycentrics const& weights, std::array<float, 3> const& a,
+                                                              std::array<float, 3> const& b,
+                                                              std::array<float, 3> const& c) noexcept {
         return {
             weights.a * a[0] + weights.b * b[0] + weights.c * c[0],
             weights.a * a[1] + weights.b * b[1] + weights.c * c[1],
@@ -564,8 +568,9 @@ export namespace deren::engine::visibility {
     /// WHICH opaque lane a frame records through. The whole point of folding both inputs into one function is
     /// that "off" and "cannot be carried" must have the SAME answer: the old geometry lane, recorded for every
     /// leaf. There is no third lane and no partial frame.
-    enum class opaque_lane : std::uint8_t { geometry = 0,
-                                            visibility = 1,
+    enum class opaque_lane : std::uint8_t {
+        geometry = 0,
+        visibility = 1,
     };
 
     [[nodiscard]] constexpr opaque_lane choose_opaque_lane(bool const enabled, admission const verdict) noexcept {

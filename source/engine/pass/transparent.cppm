@@ -87,7 +87,8 @@ export namespace deren::engine::pass {
         void set_frame(transparent_frame const& frame) noexcept;
 
     private:
-        static constexpr deren::utility::vessel::array<std::string_view, 0> pipeline_names = {}; // the leaves name their pipelines
+        static constexpr deren::utility::vessel::array<std::string_view, 0> pipeline_names =
+            {}; // the leaves name their pipelines
         // called pass_behaviour, not behaviour: the class declares behaviour() and a member of that name
         // would duplicate it and hide the override.
         static constexpr deren::engine::pass::behaviour pass_behaviour = {

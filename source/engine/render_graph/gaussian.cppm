@@ -25,7 +25,8 @@ export namespace deren::engine::render_graph::gaussian {
     };
     [[nodiscard]] inline std::expected<outputs, graph_error> append(builder& graph, inputs const& in) noexcept {
         if (in.target == in.depth) {
-            return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "gaussian", .resource_name = "gaussian alias"});
+            return std::unexpected(graph_error{
+                .code = error_code::conflicting_import, .pass_name = "gaussian", .resource_name = "gaussian alias"});
         }
         parameters params{
             {in.target, {}, {resource_usage::color_attachment, pipeline_stage::color_output}},

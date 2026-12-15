@@ -63,8 +63,8 @@ namespace deren::ui {
             auto geometry = std::make_unique<compiled_geometry>();
             geometry->vertices.reserve(vertices.size());
             for (auto const& v : vertices) {
-                geometry->vertices.push_back({v.position.x, v.position.y, v.tex_coord.x, v.tex_coord.y,
-                                              v.colour.red, v.colour.green, v.colour.blue, v.colour.alpha});
+                geometry->vertices.push_back({v.position.x, v.position.y, v.tex_coord.x, v.tex_coord.y, v.colour.red,
+                                              v.colour.green, v.colour.blue, v.colour.alpha});
             }
             geometry->indices.reserve(indices.size());
             for (int index : indices) {
@@ -78,9 +78,9 @@ namespace deren::ui {
             auto const& geometry = *reinterpret_cast<compiled_geometry const*>(handle);
             auto const viewport = Rml::Rectanglei::FromSize({this->document->viewport_width, this->document->viewport_height});
             auto const& scissor = this->document->scissor;
-            auto const clip = this->document->scissor_enabled
-                                  ? viewport.IntersectIfValid(Rml::Rectanglei::FromPositionSize({scissor.x, scissor.y}, {scissor.width, scissor.height}))
-                                  : viewport;
+            auto const clip = this->document->scissor_enabled ? viewport.IntersectIfValid(Rml::Rectanglei::FromPositionSize(
+                                                                    {scissor.x, scissor.y}, {scissor.width, scissor.height}))
+                                                              : viewport;
             if (geometry.indices.empty() || clip.Width() <= 0 || clip.Height() <= 0) {
                 return;
             }
@@ -96,7 +96,8 @@ namespace deren::ui {
                 auto transformed = std::make_unique<compiled_geometry>();
                 transformed->vertices.reserve(geometry.vertices.size());
                 for (auto vertex : geometry.vertices) {
-                    auto const position = *this->transform * Rml::Vector4f{vertex.x + offset.x, vertex.y + offset.y, 0.0F, 1.0F};
+                    auto const position =
+                        *this->transform * Rml::Vector4f{vertex.x + offset.x, vertex.y + offset.y, 0.0F, 1.0F};
                     if (std::abs(position.w) < 1.0e-6F) {
                         return;
                     }
@@ -108,8 +109,8 @@ namespace deren::ui {
                 this->document->retired_geometry.push_back(std::move(transformed));
                 offset = {};
             }
-            this->document->draws.push_back({*vertices, geometry.indices, texture, offset.x, offset.y, clip.Left(),
-                                             clip.Top(), clip.Width(), clip.Height()});
+            this->document->draws.push_back({*vertices, geometry.indices, texture, offset.x, offset.y, clip.Left(), clip.Top(),
+                                             clip.Width(), clip.Height()});
         }
 
         void ReleaseGeometry(Rml::CompiledGeometryHandle handle) override {
@@ -198,9 +199,10 @@ namespace deren::ui {
             if (!target || target->GetId().empty() || !render_interface.document) {
                 return;
             }
-            auto* control = target->GetTagName() == "input" || target->GetTagName() == "textarea" || target->GetTagName() == "select"
-                                ? static_cast<Rml::ElementFormControl*>(target)
-                                : nullptr;
+            auto* control =
+                target->GetTagName() == "input" || target->GetTagName() == "textarea" || target->GetTagName() == "select"
+                    ? static_cast<Rml::ElementFormControl*>(target)
+                    : nullptr;
             if (render_interface.document->suppress_events) {
                 return;
             }
@@ -445,7 +447,8 @@ namespace deren::ui {
     utility::vessel::string rml_document::value(std::string_view id) const {
         auto* context = render_interface.document == this ? Rml::GetContext(context_name) : nullptr;
         auto* element = context ? context->GetDocument(0)->GetElementById(Rml::String(id)) : nullptr;
-        if (!element || (element->GetTagName() != "input" && element->GetTagName() != "textarea" && element->GetTagName() != "select")) {
+        if (!element ||
+            (element->GetTagName() != "input" && element->GetTagName() != "textarea" && element->GetTagName() != "select")) {
             return {};
         }
         auto const value = static_cast<Rml::ElementFormControl*>(element)->GetValue();
@@ -461,7 +464,8 @@ namespace deren::ui {
         result.swap(this->pointer_events);
         return result;
     }
-    void rml_document::push_pointer(pointer_type type, int x, int y, int button, unsigned modifiers, std::string_view id, float wheel) {
+    void rml_document::push_pointer(pointer_type type, int x, int y, int button, unsigned modifiers, std::string_view id,
+                                    float wheel) {
         auto const ratio = this->density_independent_pixel_ratio;
         pointer_event event;
         event.type = type;
@@ -586,8 +590,8 @@ namespace deren::ui {
             context->ProcessMouseMove(event.x, event.y, event.modifiers);
             // ABI 42: every forwarded move is reported, including the moves of a drag that has left
             // the element it started on, because the editor locks its target on pointer_down.
-            this->push_pointer(pointer_type::move, event.x, event.y, event.button,
-                               static_cast<unsigned>(event.modifiers), hit_id(context->GetHoverElement(), context->GetRootElement()));
+            this->push_pointer(pointer_type::move, event.x, event.y, event.button, static_cast<unsigned>(event.modifiers),
+                               hit_id(context->GetHoverElement(), context->GetRootElement()));
             return this->wants_mouse();
         case input_type::button:
             if (event.button < 0 || event.button >= 8) {
@@ -599,12 +603,14 @@ namespace deren::ui {
                 }
                 context->ProcessMouseButtonDown(event.button, event.modifiers);
                 this->push_pointer(pointer_type::down, this->pointer_x, this->pointer_y, event.button,
-                                   static_cast<unsigned>(event.modifiers), hit_id(context->GetHoverElement(), context->GetRootElement()));
+                                   static_cast<unsigned>(event.modifiers),
+                                   hit_id(context->GetHoverElement(), context->GetRootElement()));
             } else {
                 context->ProcessMouseButtonUp(event.button, event.modifiers);
                 this->pressed_buttons &= ~(1u << event.button);
                 this->push_pointer(pointer_type::up, this->pointer_x, this->pointer_y, event.button,
-                                   static_cast<unsigned>(event.modifiers), hit_id(context->GetHoverElement(), context->GetRootElement()));
+                                   static_cast<unsigned>(event.modifiers),
+                                   hit_id(context->GetHoverElement(), context->GetRootElement()));
             }
             return mouse;
         case input_type::wheel:

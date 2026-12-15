@@ -49,10 +49,11 @@ namespace {
         VkDeviceSize image_bytes = 0, staging_bytes = 0;
         uint32_t memory_type = 0;
     };
-    enum class route { host_current,
-                       host_native,
-                       staging_shared_usage,
-                       staging,
+    enum class route {
+        host_current,
+        host_native,
+        staging_shared_usage,
+        staging,
     };
     char const* name(route method) {
         switch (method) {
@@ -95,9 +96,11 @@ namespace {
             check(vkAllocateCommandBuffers(main.device, &commands, &command), "benchmark command buffer");
             VkFenceCreateInfo fences{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
             check(vkCreateFence(main.device, &fences, nullptr, &fence), "benchmark fence");
-            host_copy = reinterpret_cast<PFN_vkCopyMemoryToImageEXT>(vkGetDeviceProcAddr(main.device, "vkCopyMemoryToImageEXT"));
+            host_copy =
+                reinterpret_cast<PFN_vkCopyMemoryToImageEXT>(vkGetDeviceProcAddr(main.device, "vkCopyMemoryToImageEXT"));
             require(host_copy != nullptr, "benchmark host copy entry point");
-            host_transition = reinterpret_cast<PFN_vkTransitionImageLayoutEXT>(vkGetDeviceProcAddr(main.device, "vkTransitionImageLayoutEXT"));
+            host_transition = reinterpret_cast<PFN_vkTransitionImageLayoutEXT>(
+                vkGetDeviceProcAddr(main.device, "vkTransitionImageLayoutEXT"));
             require(host_transition != nullptr, "benchmark host transition entry point");
         }
         void release(buffer& value) {
@@ -116,8 +119,11 @@ namespace {
             create.usage = download ? VK_BUFFER_USAGE_TRANSFER_DST_BIT : VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
             VmaAllocationCreateInfo allocation{};
             allocation.usage = download ? VMA_MEMORY_USAGE_GPU_TO_CPU : VMA_MEMORY_USAGE_CPU_TO_GPU;
-            allocation.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | (download ? VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT : VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT);
-            check(vmaCreateBuffer(allocator, &create, &allocation, &value.handle, &value.allocation, &value.info), "benchmark staging/readback buffer");
+            allocation.flags =
+                VMA_ALLOCATION_CREATE_MAPPED_BIT | (download ? VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT
+                                                             : VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT);
+            check(vmaCreateBuffer(allocator, &create, &allocation, &value.handle, &value.allocation, &value.info),
+                  "benchmark staging/readback buffer");
             require(value.info.pMappedData != nullptr, "benchmark buffer mapping");
             value.capacity = size;
         }
@@ -166,7 +172,8 @@ namespace {
             if (test.layers == 6) {
                 request.flags = VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
             }
-            VkHostImageCopyDevicePerformanceQueryEXT performance{VK_STRUCTURE_TYPE_HOST_IMAGE_COPY_DEVICE_PERFORMANCE_QUERY_EXT};
+            VkHostImageCopyDevicePerformanceQueryEXT performance{
+                VK_STRUCTURE_TYPE_HOST_IMAGE_COPY_DEVICE_PERFORMANCE_QUERY_EXT};
             VkImageFormatProperties2 result{VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2};
             if (method != route::staging) {
                 result.pNext = &performance;
@@ -175,9 +182,11 @@ namespace {
             optimal = performance.optimalDeviceAccess;
             identical = performance.identicalMemoryLayout;
             return status == VK_SUCCESS && result.imageFormatProperties.maxExtent.width >= test.side &&
-                   result.imageFormatProperties.maxMipLevels >= test.mips && result.imageFormatProperties.maxArrayLayers >= test.layers;
+                   result.imageFormatProperties.maxMipLevels >= test.mips &&
+                   result.imageFormatProperties.maxArrayLayers >= test.layers;
         }
-        void verify(VkImage image, shape const& test, vessel::vector<VkBufferImageCopy> const& regions, vessel::vector<uint8_t> const& bytes) {
+        void verify(VkImage image, shape const& test, vessel::vector<VkBufferImageCopy> const& regions,
+                    vessel::vector<uint8_t> const& bytes) {
             ensure(readback, bytes.size(), true);
             begin();
             barrier(image, test, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
@@ -191,14 +200,17 @@ namespace {
             visibility.srcQueueFamilyIndex = visibility.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
             visibility.buffer = readback.handle;
             visibility.size = VK_WHOLE_SIZE;
-            vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 0, nullptr, 1, &visibility, 0, nullptr);
+            vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 0, nullptr, 1,
+                                 &visibility, 0, nullptr);
             times ignored;
             submit(ignored);
             check(vmaInvalidateAllocation(allocator, readback.allocation, 0, bytes.size()), "benchmark readback invalidate");
-            require(std::memcmp(readback.info.pMappedData, bytes.data(), bytes.size()) == 0, "benchmark uploaded bytes mismatch");
+            require(std::memcmp(readback.info.pMappedData, bytes.data(), bytes.size()) == 0,
+                    "benchmark uploaded bytes mismatch");
         }
         times upload(shape const& test, route method, bool warm, vessel::vector<uint8_t> const& bytes,
-                     vessel::vector<VkBufferImageCopy> const& regions, vessel::vector<VkMemoryToImageCopyEXT> const& host_regions, bool validate) {
+                     vessel::vector<VkBufferImageCopy> const& regions,
+                     vessel::vector<VkMemoryToImageCopyEXT> const& host_regions, bool validate) {
             times measured;
             VkImage image = VK_NULL_HANDLE;
             VmaAllocation memory = VK_NULL_HANDLE;
@@ -223,7 +235,8 @@ namespace {
             VmaAllocationCreateInfo allocation{};
             allocation.usage = VMA_MEMORY_USAGE_GPU_ONLY;
             auto start = timer::now();
-            check(vmaCreateImage(allocator, &create, &allocation, &image, &memory, &allocation_info), "benchmark image allocation");
+            check(vmaCreateImage(allocator, &create, &allocation, &image, &memory, &allocation_info),
+                  "benchmark image allocation");
             measured.allocation = elapsed(start);
             measured.image_bytes = allocation_info.size;
             measured.memory_type = allocation_info.memoryType;
@@ -252,8 +265,8 @@ namespace {
                 measured.host_copy = elapsed(call);
                 if (method == route::host_current) {
                     begin();
-                    barrier(image, test, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_HOST_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
-                            VK_PIPELINE_STAGE_HOST_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+                    barrier(image, test, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_HOST_WRITE_BIT,
+                            VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_HOST_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
                     submit(measured);
                 }
                 // Native host writes are made visible by the next queue submission (Vulkan spec).
@@ -266,12 +279,13 @@ namespace {
                 measured.prepare = elapsed(prepare);
                 measured.staging_bytes = staging.capacity;
                 begin();
-                barrier(image, test, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, VK_ACCESS_TRANSFER_WRITE_BIT,
-                        VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+                barrier(image, test, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0,
+                        VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
                 vkCmdCopyBufferToImage(command, staging.handle, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                                        static_cast<uint32_t>(regions.size()), regions.data());
-                barrier(image, test, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
-                        VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+                barrier(image, test, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL,
+                        VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                        VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
                 submit(measured);
             }
             measured.upload = elapsed(start);
@@ -316,7 +330,8 @@ int main(int argc, char** argv) {
             int value = 0;
             std::string_view text(argv[++i]);
             auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
-            require(parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size() && value > 0 && value <= 1000, "benchmark sample count");
+            require(parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size() && value > 0 && value <= 1000,
+                    "benchmark sample count");
             if (arg == "--samples") {
                 samples = value;
             } else {
@@ -334,7 +349,9 @@ int main(int argc, char** argv) {
     std::ofstream csv(output);
     require(static_cast<bool>(csv), "benchmark CSV output");
     csv << std::setprecision(12);
-    csv << "case,format,side,layers,mips,payload_bytes,mode,method,sample,allocation_us,prepare_us,host_copy_us,submit_us,wait_us,upload_us,total_us,submits,image_allocation_bytes,staging_capacity_bytes,memory_type,optimal_device_access,identical_layout,validated\n";
+    csv << "case,format,side,layers,mips,payload_bytes,mode,method,sample,allocation_us,prepare_us,host_copy_us,submit_us,wait_"
+           "us,upload_us,total_us,submits,image_allocation_bytes,staging_capacity_bytes,memory_type,optimal_device_access,"
+           "identical_layout,validated\n";
     rhi::create_info creation{};
     creation.window_width = creation.window_height = 64;
     creation.window_visible = false;
@@ -349,8 +366,9 @@ int main(int argc, char** argv) {
     VkPhysicalDeviceProperties properties{};
     vkGetPhysicalDeviceProperties(native->physical_device, &properties);
     std::ofstream metadata(output.string() + ".device.txt");
-    metadata << "device=" << properties.deviceName << "\ndriver_raw=" << properties.driverVersion << "\napi=" << properties.apiVersion
-             << "\nvalidation=" << validation << "\nsamples=" << samples << "\nwarmups=" << warmups << '\n';
+    metadata << "device=" << properties.deviceName << "\ndriver_raw=" << properties.driverVersion
+             << "\napi=" << properties.apiVersion << "\nvalidation=" << validation << "\nsamples=" << samples
+             << "\nwarmups=" << warmups << '\n';
     VkPhysicalDeviceMemoryProperties memory_properties{};
     vkGetPhysicalDeviceMemoryProperties(native->physical_device, &memory_properties);
     for (uint32_t i = 0; i < memory_properties.memoryTypeCount; ++i) {
@@ -439,16 +457,18 @@ int main(int argc, char** argv) {
                     if (sample < 0) {
                         continue;
                     }
-                    csv << test.name << ',' << static_cast<int>(test.format) << ',' << test.side << ',' << test.layers << ',' << test.mips << ',' << bytes.size()
-                        << ',' << (warm ? "warm" : "cold") << ',' << name(method) << ',' << sample << ',' << measured.allocation << ',' << measured.prepare
-                        << ',' << measured.host_copy << ',' << measured.submit << ',' << measured.wait << ',' << measured.upload << ',' << measured.total
-                        << ',' << measured.submits << ',' << measured.image_bytes << ',' << measured.staging_bytes << ',' << measured.memory_type
-                        << ',' << optimal << ',' << identical << ',' << validate_bytes << '\n';
+                    csv << test.name << ',' << static_cast<int>(test.format) << ',' << test.side << ',' << test.layers << ','
+                        << test.mips << ',' << bytes.size() << ',' << (warm ? "warm" : "cold") << ',' << name(method) << ','
+                        << sample << ',' << measured.allocation << ',' << measured.prepare << ',' << measured.host_copy << ','
+                        << measured.submit << ',' << measured.wait << ',' << measured.upload << ',' << measured.total << ','
+                        << measured.submits << ',' << measured.image_bytes << ',' << measured.staging_bytes << ','
+                        << measured.memory_type << ',' << optimal << ',' << identical << ',' << validate_bytes << '\n';
                 }
             }
         }
         csv.flush();
-        std::printf("%s %u layers=%u mips=%u bytes=%llu done\n", test.name, test.side, test.layers, test.mips, static_cast<unsigned long long>(bytes.size()));
+        std::printf("%s %u layers=%u mips=%u bytes=%llu done\n", test.name, test.side, test.layers, test.mips,
+                    static_cast<unsigned long long>(bytes.size()));
         std::fflush(stdout);
     }
     csv.close();

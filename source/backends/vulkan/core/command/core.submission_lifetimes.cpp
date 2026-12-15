@@ -41,7 +41,8 @@ namespace deren::vulkan {
         }
         if (primary.submission_timestamps == VK_NULL_HANDLE) {
             VkQueryPoolCreateInfo const info = make_query_pool_info(VK_QUERY_TYPE_TIMESTAMP, 2);
-            if (vkCreateQueryPool(parent->device.logical_device, &info, nullptr, &primary.submission_timestamps) != VK_SUCCESS) {
+            if (vkCreateQueryPool(parent->device.logical_device, &info, nullptr, &primary.submission_timestamps) !=
+                VK_SUCCESS) {
                 return rhi::error::operation_failed;
             }
         }
@@ -78,7 +79,8 @@ namespace deren::vulkan {
             return std::unexpected(rhi::error::invalid_argument);
         }
         auto& primary = static_cast<core::command_buffer&>(commands);
-        if (primary.submission_timestamp_marks != 2 || !primary.submission_timestamp_submitted || primary.pending.load(std::memory_order_acquire) != 0) {
+        if (primary.submission_timestamp_marks != 2 || !primary.submission_timestamp_submitted ||
+            primary.pending.load(std::memory_order_acquire) != 0) {
             return std::unexpected(rhi::error::not_ready);
         }
         std::uint64_t ticks[2]{};
@@ -89,7 +91,8 @@ namespace deren::vulkan {
         }
         auto const bits = parent->frame.timestamp_valid_bits;
         std::uint64_t const mask = bits >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << bits) - 1;
-        return static_cast<std::uint64_t>(static_cast<double>((ticks[1] - ticks[0]) & mask) * parent->frame.timestamp_period_ns);
+        return static_cast<std::uint64_t>(static_cast<double>((ticks[1] - ticks[0]) & mask) *
+                                          parent->frame.timestamp_period_ns);
     }
 
     std::expected<deren::promise::rhi::submission_token, deren::promise::rhi::error>
@@ -126,7 +129,8 @@ namespace deren::vulkan {
         VkSemaphore timeline;
         {
             std::lock_guard lock(command.submissions_mutex);
-            if (token.device_id != command.completion_device_id || token.sequence == 0 || token.sequence > command.completion_sequence) {
+            if (token.device_id != command.completion_device_id || token.sequence == 0 ||
+                token.sequence > command.completion_sequence) {
                 return rhi::error::invalid_argument;
             }
             if (command.completion_failure != rhi::error::ok) {
@@ -194,8 +198,9 @@ namespace deren::vulkan {
                 }
                 if (!done && submission.timeline != VK_NULL_HANDLE) {
                     std::uint64_t reached = 0;
-                    done = vkGetSemaphoreCounterValue(this->device.logical_device, submission.timeline, &reached) == VK_SUCCESS &&
-                           reached >= submission.value;
+                    done =
+                        vkGetSemaphoreCounterValue(this->device.logical_device, submission.timeline, &reached) == VK_SUCCESS &&
+                        reached >= submission.value;
                 }
                 if (done) {
                     completed.push_back(std::move(*i));

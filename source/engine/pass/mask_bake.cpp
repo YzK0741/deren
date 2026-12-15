@@ -36,9 +36,11 @@ namespace deren::engine::pass {
             this->release_contract();
         }
         this->built_against = context.face;
-        std::span<std::uint8_t const> const spirv = context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const spirv =
+            context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
         if (spirv.empty()) {
-            return std::unexpected(deren::utility::vessel::string("mask bake: the parent has no ") + deren::utility::vessel::string(shader_name));
+            return std::unexpected(deren::utility::vessel::string("mask bake: the parent has no ") +
+                                   deren::utility::vessel::string(shader_name));
         }
         // Everything the bake reads is a heap slot the shader names itself: the material table (the alpha
         // texture's index, the base colour factor's alpha, the cutoff) and the bindless texture array.
@@ -51,8 +53,10 @@ namespace deren::engine::pass {
         return {};
     }
 
-    void mask_bake_job::record(deren::promise::rhi::command_buffer& commands, mask_bake_request const& request, void* const push_source,
-                               bool (*push_raw)(void* parent, deren::promise::rhi::command_buffer& commands, std::span<std::byte const> bytes)) const noexcept {
+    void mask_bake_job::record(deren::promise::rhi::command_buffer& commands, mask_bake_request const& request,
+                               void* const push_source,
+                               bool (*push_raw)(void* parent, deren::promise::rhi::command_buffer& commands,
+                                                std::span<std::byte const> bytes)) const noexcept {
         if (!this->ready() || request.triangle_count == 0) {
             return;
         }

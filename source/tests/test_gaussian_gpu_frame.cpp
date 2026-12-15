@@ -128,13 +128,11 @@ namespace {
         static_cast<commands*>(parent)->operations.push_back("push" + deren::utility::vessel::to_string(bytes.size()));
         return true;
     }
-    template <typename core_type>
-    rhi::shared_object<rhi::api_core> test_device_root(core_type& core) {
+    template <typename core_type> rhi::shared_object<rhi::api_core> test_device_root(core_type& core) {
         return rhi::shared_object<rhi::api_core>{std::shared_ptr<core_type>(&core, [](core_type*) {})};
     }
 } // namespace
-template <typename Frame>
-void check_managed_storage(Frame const& frame) {
+template <typename Frame> void check_managed_storage(Frame const& frame) {
     if constexpr (requires { frame.resources(); }) {
         CHECK(frame.resources().size() == 10);
         namespace rr = deren::engine::render_resource;
@@ -146,9 +144,12 @@ void check_managed_storage(Frame const& frame) {
     }
 }
 
-template <typename Request>
-void check_initial_upload() {
-    if constexpr (requires(Request r) { r.initial_data; r.initial_data_size; r.initialization_key; }) {
+template <typename Request> void check_initial_upload() {
+    if constexpr (requires(Request r) {
+                      r.initial_data;
+                      r.initial_data_size;
+                      r.initialization_key;
+                  }) {
         auto device = std::make_shared<core>();
         deren::engine::pass::pass_chain chain;
         auto& provider = chain.emplace<deren::engine::pass::buffer_storage_pass>();
@@ -190,7 +191,8 @@ void check_initial_upload() {
         duplicate[0].initial_data.reset();
         provider.configure(duplicate);
         calls = device->calls;
-        CHECK(chain.prepare_resources(rhi::shared_object<rhi::api_core>{device}, {}) == rhi::error::ok && device->calls == calls + 1);
+        CHECK(chain.prepare_resources(rhi::shared_object<rhi::api_core>{device}, {}) == rhi::error::ok &&
+              device->calls == calls + 1);
         auto merged = chain.resources().snapshot();
         CHECK(merged.find(request.id)->objects[0].buffer->mapped()[0] == std::byte{0x71});
         request.zero_on_create = true;
@@ -213,8 +215,10 @@ int main() {
     auto access = test_device_root(device);
     auto asset = gs::make_raster_asset(device, source(), {}, access);
     CHECK(asset);
-    deren::utility::vessel::array<gs::raster_instance, 2> inputs = {gs::raster_instance{*asset, glm::mat4{1}, 20}, gs::raster_instance{*asset, glm::mat4{1}, 10}};
-    auto prepare = [&](auto const& items, auto const& camera_value, gs::foundation_limits limits = {}, gs::gpu_frame* reuse = nullptr) {
+    deren::utility::vessel::array<gs::raster_instance, 2> inputs = {gs::raster_instance{*asset, glm::mat4{1}, 20},
+                                                                    gs::raster_instance{*asset, glm::mat4{1}, 10}};
+    auto prepare = [&](auto const& items, auto const& camera_value, gs::foundation_limits limits = {},
+                       gs::gpu_frame* reuse = nullptr) {
         return gs::prepare_gpu_frame(device, items, camera_value, limits, reuse, access);
     };
     auto frame = prepare(inputs, camera());
@@ -253,8 +257,11 @@ int main() {
     raster_test::raster_probe_pipeline pipeline{pipeline_releases};
     gs::gpu_prepare_pipelines pipelines{&pipeline, &pipeline, &pipeline};
     CHECK((*frame)->record_preparation(list, pipelines, {&list, push}) == rhi::error::ok);
-    CHECK((list.operations == deren::utility::vessel::vector<deren::utility::vessel::string>{"bind", "push8", "compute", "bind", "push8", "compute", "sort", "bind", "push8", "compute"}));
-    CHECK((list.consumers == deren::utility::vessel::vector<rhi::buffer_use>{rhi::buffer_use::shader_read_write, rhi::buffer_use::shader_read, rhi::buffer_use::shader_read, rhi::buffer_use::indirect_read, rhi::buffer_use::host_read}));
+    CHECK((list.operations == deren::utility::vessel::vector<deren::utility::vessel::string>{
+                                  "bind", "push8", "compute", "bind", "push8", "compute", "sort", "bind", "push8", "compute"}));
+    CHECK((list.consumers == deren::utility::vessel::vector<rhi::buffer_use>{
+                                 rhi::buffer_use::shader_read_write, rhi::buffer_use::shader_read, rhi::buffer_use::shader_read,
+                                 rhi::buffer_use::indirect_read, rhi::buffer_use::host_read}));
     CHECK((*frame)->completed_stats(123u).frame_id == 123u);
     list.operations.clear();
     gs::gpu_frame_timing const timing{
@@ -264,7 +271,9 @@ int main() {
         },
     };
     CHECK((*frame)->record_preparation(list, pipelines, {&list, push}, timing) == rhi::error::ok);
-    CHECK((list.operations == deren::utility::vessel::vector<deren::utility::vessel::string>{"bind", "push8", "compute", "bind", "push8", "compute", "mark0", "sort", "mark1", "bind", "push8", "compute", "mark2"}));
+    CHECK((list.operations == deren::utility::vessel::vector<deren::utility::vessel::string>{
+                                  "bind", "push8", "compute", "bind", "push8", "compute", "mark0", "sort", "mark1", "bind",
+                                  "push8", "compute", "mark2"}));
     pass::gaussian_splatting_pass stage;
     stage.set_gpu_frame(*frame);
     CHECK(!stage.gpu_ready());
@@ -273,20 +282,26 @@ int main() {
     context.face = &device;
     context.depth_format = rhi::image_format::depth;
     context.parent = const_cast<void*>(static_cast<void const*>(&shader));
-    context.shader = [](void* parent, std::string_view) { return std::span<std::uint8_t const>{*static_cast<deren::utility::vessel::array<std::uint8_t, 4> const*>(parent)}; };
+    context.shader = [](void* parent, std::string_view) {
+        return std::span<std::uint8_t const>{*static_cast<deren::utility::vessel::array<std::uint8_t, 4> const*>(parent)};
+    };
     stage.create(context);
     CHECK(stage.gpu_ready());
     commands complete;
     pass::resolved_io io;
     io.list = &complete;
     io.extent = camera().extent;
-    io.target_storage[0] = {.image_handle = reinterpret_cast<rhi::image*>(std::uintptr_t{1}), .view_handle = reinterpret_cast<rhi::image_view*>(std::uintptr_t{2})};
-    io.target_storage[1] = {.image_handle = reinterpret_cast<rhi::image*>(std::uintptr_t{3}), .view_handle = reinterpret_cast<rhi::image_view*>(std::uintptr_t{4})};
+    io.target_storage[0] = {.image_handle = reinterpret_cast<rhi::image*>(std::uintptr_t{1}),
+                            .view_handle = reinterpret_cast<rhi::image_view*>(std::uintptr_t{2})};
+    io.target_storage[1] = {.image_handle = reinterpret_cast<rhi::image*>(std::uintptr_t{3}),
+                            .view_handle = reinterpret_cast<rhi::image_view*>(std::uintptr_t{4})};
     io.targets = std::span{io.target_storage}.first(2);
     io.push_block = {&complete, push};
     stage.record(io);
     CHECK(stage.last_error() == rhi::error::ok && complete.draws == 1u);
-    CHECK((complete.operations == deren::utility::vessel::vector<deren::utility::vessel::string>{"bind", "push8", "compute", "bind", "push8", "compute", "sort", "bind", "push8", "compute", "bind", "push112", "begin", "indirect"}));
+    CHECK((complete.operations == deren::utility::vessel::vector<deren::utility::vessel::string>{
+                                      "bind", "push8", "compute", "bind", "push8", "compute", "sort", "bind", "push8",
+                                      "compute", "bind", "push112", "begin", "indirect"}));
     auto empty = prepare(std::span<gs::raster_instance const>{}, camera());
     CHECK(empty);
     stage.set_gpu_frame(*empty);
@@ -323,7 +338,8 @@ int main() {
         CHECK(!refused && (*slot0)->candidate_count() == 1u && (*slot0)->params().references_address == address);
         failed.fail_at = 0u;
         auto updated = gs::prepare_gpu_frame(failed, growth, camera(), {}, slot0->get(), access);
-        CHECK(updated && (*slot1)->candidate_count() == 1u && (*slot1)->params().references_address != (*updated)->params().references_address);
+        CHECK(updated && (*slot1)->candidate_count() == 1u &&
+              (*slot1)->params().references_address != (*updated)->params().references_address);
         a->reset();
         one = {};
         CHECK(!tracked.expired()); // the other pending slot still points at the original cloud

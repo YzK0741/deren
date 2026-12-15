@@ -36,9 +36,11 @@ namespace deren::engine::pass {
             this->release_contract();
         }
         this->built_against = context.face;
-        std::span<std::uint8_t const> const spirv = context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const spirv =
+            context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
         if (spirv.empty()) {
-            return std::unexpected(deren::utility::vessel::string("compute skin: the parent has no ") + deren::utility::vessel::string(shader_name));
+            return std::unexpected(deren::utility::vessel::string("compute skin: the parent has no ") +
+                                   deren::utility::vessel::string(shader_name));
         }
         // The per-joint matrices the dispatch reads are a heap slot the shader names itself (see the header), so
         // nothing about the renderer's buffers is handed in and the pipeline is all this job builds.
@@ -51,8 +53,11 @@ namespace deren::engine::pass {
         return {};
     }
 
-    bool compute_skin_job::record(deren::promise::rhi::command_buffer& commands, std::span<compute_skin_request const> const requests, void* const push_source,
-                                  bool (*push_indices)(void* parent, deren::promise::rhi::command_buffer& commands, std::span<std::byte const> bytes, std::uint32_t extra_lane)) const noexcept {
+    bool compute_skin_job::record(deren::promise::rhi::command_buffer& commands,
+                                  std::span<compute_skin_request const> const requests, void* const push_source,
+                                  bool (*push_indices)(void* parent, deren::promise::rhi::command_buffer& commands,
+                                                       std::span<std::byte const> bytes,
+                                                       std::uint32_t extra_lane)) const noexcept {
         if (!this->ready() || requests.empty() || push_indices == nullptr) {
             return false;
         }
@@ -78,8 +83,10 @@ namespace deren::engine::pass {
                 continue; // not a skinned caster: its geometry is what the build read, unchanged
             }
             compute_skin_push_constants const push = {
-                .source_vertices = glm::uvec2(static_cast<std::uint32_t>(request.source_vertices & 0xFFFFFFFFu), static_cast<std::uint32_t>(request.source_vertices >> 32u)),
-                .destination = glm::uvec2(static_cast<std::uint32_t>(request.destination & 0xFFFFFFFFu), static_cast<std::uint32_t>(request.destination >> 32u)),
+                .source_vertices = glm::uvec2(static_cast<std::uint32_t>(request.source_vertices & 0xFFFFFFFFu),
+                                              static_cast<std::uint32_t>(request.source_vertices >> 32u)),
+                .destination = glm::uvec2(static_cast<std::uint32_t>(request.destination & 0xFFFFFFFFu),
+                                          static_cast<std::uint32_t>(request.destination >> 32u)),
                 .source_stride = request.source_stride,
                 .destination_stride = request.destination_stride,
                 .vertex_count = request.vertex_count,
@@ -106,16 +113,18 @@ namespace deren::engine::pass {
             .buffers = {},
             .stage = deren::promise::rhi::stage_hint::none,
             .has_memory = true,
-            .memory = deren::promise::rhi::memory_barrier{
-                .from = deren::promise::rhi::buffer_use::shader_write,
-                .to = deren::promise::rhi::buffer_use::acceleration_structure_read,
-            },
+            .memory =
+                deren::promise::rhi::memory_barrier{
+                    .from = deren::promise::rhi::buffer_use::shader_write,
+                    .to = deren::promise::rhi::buffer_use::acceleration_structure_read,
+                },
         };
         if (commands.barrier(order) != deren::promise::rhi::error::ok) {
             // A REFUSED ORDERING BARRIER IS NOT DROPPED SILENTLY: the dispatches are already recorded and the
             // structure build would read the previous frame's vertices (a shadow one frame behind, which reads
             // as animation lag). The failure is named, and the job reports it as a failure.
-            deren::utility::log("compute skin: the build-ordering memory barrier was refused - the structure build would read the previous frame's vertices");
+            deren::utility::log("compute skin: the build-ordering memory barrier was refused - the structure build would read "
+                                "the previous frame's vertices");
             return false;
         }
         return true;

@@ -11,8 +11,9 @@ export namespace deren::engine::subtilis {
     [[nodiscard]] constexpr std::array<float, 16> identity_matrix() noexcept {
         return {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     }
-    enum class projection_kind { perspective,
-                                 orthographic,
+    enum class projection_kind {
+        perspective,
+        orthographic,
     };
     struct view_parameters {
         std::array<float, 16> model = identity_matrix(), view = identity_matrix(), projection = identity_matrix();
@@ -54,7 +55,8 @@ export namespace deren::engine::subtilis {
         }
         inline bool valid(view_parameters const& p) noexcept {
             if (!affine(p.model) || !affine(p.view) || !finite(p.projection) || !p.width || !p.height ||
-                !std::isfinite(p.near_plane) || p.near_plane <= 0 || !std::isfinite(p.target_error_px) || p.target_error_px <= 0) {
+                !std::isfinite(p.near_plane) || p.near_plane <= 0 || !std::isfinite(p.target_error_px) ||
+                p.target_error_px <= 0) {
                 return false;
             }
             auto const& m = p.projection;
@@ -71,9 +73,9 @@ export namespace deren::engine::subtilis {
         }
     } // namespace lod_detail
     /// Deterministic, stateless reference. The screen error is a selection metric, not a final-pixel bound.
-    [[nodiscard]] inline std::expected<cut_statistics, cut_error> select_cut(asset const& geometry, view_parameters const& view,
-                                                                             std::uint32_t capacity,
-                                                                             deren::utility::vessel::vector<meshlet>& selected) {
+    [[nodiscard]] inline std::expected<cut_statistics, cut_error>
+    select_cut(asset const& geometry, view_parameters const& view, std::uint32_t capacity,
+               deren::utility::vessel::vector<meshlet>& selected) {
         selected.clear();
         bool const valid_view = lod_detail::valid(view);
         bool const force_all = view.force_finest || !valid_view;
@@ -90,8 +92,9 @@ export namespace deren::engine::subtilis {
         }
         double stretch = std::sqrt(norm_squared);
         auto const& p = view.projection;
-        double projection_scale = std::max(std::hypot(static_cast<double>(p[0]), static_cast<double>(p[4]), static_cast<double>(p[8])) * view.width / 2,
-                                           std::hypot(static_cast<double>(p[1]), static_cast<double>(p[5]), static_cast<double>(p[9])) * view.height / 2);
+        double projection_scale = std::max(
+            std::hypot(static_cast<double>(p[0]), static_cast<double>(p[4]), static_cast<double>(p[8])) * view.width / 2,
+            std::hypot(static_cast<double>(p[1]), static_cast<double>(p[5]), static_cast<double>(p[9])) * view.height / 2);
         struct pending_group {
             std::uint32_t index;
             bool force_finest;
@@ -111,7 +114,8 @@ export namespace deren::engine::subtilis {
             if (valid_view && !sphere_visible(node.bounds.center, node.bounds.radius, clip)) {
                 continue;
             }
-            double z = view_model[2] * node.bounds.center[0] + view_model[6] * node.bounds.center[1] + view_model[10] * node.bounds.center[2] + view_model[14];
+            double z = view_model[2] * node.bounds.center[0] + view_model[6] * node.bounds.center[1] +
+                       view_model[10] * node.bounds.center[2] + view_model[14];
             double nearest = -z - node.bounds.radius * stretch;
             bool near = nearest <= view.near_plane;
             double error = node.record.error * stretch * projection_scale;

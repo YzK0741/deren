@@ -63,7 +63,8 @@ int main() {
     CHECK(!unavailable.prepare_triangles(0u, 1280u, 720u));
     CHECK(!unavailable.prepare_triangles(1u, 1280u, 720u));
     CHECK(!unavailable.triangles_active());
-    CHECK(!unavailable.prepare_gpu_route(0u, 1280u, 720u, {.threshold_px = 1.0f, .near_plane = 0.1f, .projection_scale = 1280.0f, .perspective = true}));
+    CHECK(!unavailable.prepare_gpu_route(
+        0u, 1280u, 720u, {.threshold_px = 1.0f, .near_plane = 0.1f, .projection_scale = 1280.0f, .perspective = true}));
     CHECK(!unavailable.gpu_routing());
 
 #ifdef _WIN32

@@ -16,11 +16,12 @@ export namespace deren::engine::subtilis {
         // alone would admit more tiny pages than there are slots.
         std::uint32_t max_resident_pages = 0;
     };
-    enum class residency_error { invalid_page_table,
-                                 invalid_page,
-                                 capacity,
-                                 pinned,
-                                 dependency,
+    enum class residency_error {
+        invalid_page_table,
+        invalid_page,
+        capacity,
+        pinned,
+        dependency,
     };
     struct residency_stats {
         std::uint64_t resident_bytes = 0;
@@ -39,7 +40,9 @@ export namespace deren::engine::subtilis {
         std::uint64_t evicted_bytes = 0;
     };
     class page_manager;
-    std::expected<page_manager, residency_error> make_page_manager(std::span<page_entry const> pages, std::span<std::uint32_t const> dependencies, residency_limits limits = {});
+    std::expected<page_manager, residency_error> make_page_manager(std::span<page_entry const> pages,
+                                                                   std::span<std::uint32_t const> dependencies,
+                                                                   residency_limits limits = {});
     class page_manager {
         utility::vessel::vector<page_entry> pages_;
         utility::vessel::vector<std::uint32_t> dependencies_;
@@ -54,16 +57,21 @@ export namespace deren::engine::subtilis {
 
         page_manager(std::span<page_entry const> pages, std::span<std::uint32_t const> dependencies, residency_limits limits);
         [[nodiscard]] std::expected<void, residency_error> initialize();
-        [[nodiscard]] std::expected<void, residency_error> collect(std::uint32_t page, utility::vessel::vector<std::uint8_t>& state, utility::vessel::vector<std::uint32_t>& order) const;
+        [[nodiscard]] std::expected<void, residency_error> collect(std::uint32_t page,
+                                                                   utility::vessel::vector<std::uint8_t>& state,
+                                                                   utility::vessel::vector<std::uint32_t>& order) const;
         [[nodiscard]] bool pinned(std::uint32_t page) const noexcept;
         [[nodiscard]] bool depends_on(std::uint32_t dependent, std::uint32_t dependency) const noexcept;
         void touch(std::uint32_t page) noexcept;
 
-        friend std::expected<page_manager, residency_error> make_page_manager(std::span<page_entry const>, std::span<std::uint32_t const>, residency_limits);
+        friend std::expected<page_manager, residency_error> make_page_manager(std::span<page_entry const>,
+                                                                              std::span<std::uint32_t const>, residency_limits);
 
     public:
-        page_manager(page_manager const&) = delete ("page_manager stores the resident table and its LRU state; move or share it instead");
-        page_manager& operator=(page_manager const&) = delete ("page_manager stores the resident table and its LRU state; move or share it instead");
+        page_manager(page_manager const&) =
+            delete ("page_manager stores the resident table and its LRU state; move or share it instead");
+        page_manager& operator=(page_manager const&) =
+            delete ("page_manager stores the resident table and its LRU state; move or share it instead");
         page_manager(page_manager&&) = default;
         page_manager& operator=(page_manager&&) = default;
 
@@ -78,7 +86,8 @@ export namespace deren::engine::subtilis {
         // resident set is rejected by apply().
         [[nodiscard]] std::expected<residency_plan, residency_error> plan_request(std::uint32_t page) const;
         /// Union the targets' dependency closures; duplicate/shared pages install once.
-        [[nodiscard]] std::expected<residency_plan, residency_error> plan_requests(std::span<std::uint32_t const> targets) const;
+        [[nodiscard]] std::expected<residency_plan, residency_error>
+        plan_requests(std::span<std::uint32_t const> targets) const;
         // Applies a plan atomically: validates page identities, the dependency closure, eviction
         // safety and the byte budget before changing resident state. Returns invalid_page on a stale
         // or malformed plan and capacity when the plan no longer fits.

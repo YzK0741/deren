@@ -7,18 +7,19 @@ import deren.promise.rhi;
 
 export namespace deren::engine {
     namespace resource_cluster_detail {
-        template <typename T>
-        struct parent {
+        template <typename T> struct parent {
             deren::promise::rhi::shared_object<deren::promise::rhi::api_core> device;
             std::shared_ptr<void const> dependency;
             deren::promise::rhi::unique_object<T> object; // Release before dependency and device.
             deren::promise::rhi::shared_object<T> shared; // The shared handle this access exposes.
-            parent(deren::promise::rhi::shared_object<deren::promise::rhi::api_core> core, T* resource, std::shared_ptr<void const> parent)
+            parent(deren::promise::rhi::shared_object<deren::promise::rhi::api_core> core, T* resource,
+                   std::shared_ptr<void const> parent)
                 : device(std::move(core))
                 , dependency(std::move(parent))
                 , object(resource) {
             }
-            parent(deren::promise::rhi::shared_object<deren::promise::rhi::api_core> core, deren::promise::rhi::shared_object<T> handle)
+            parent(deren::promise::rhi::shared_object<deren::promise::rhi::api_core> core,
+                   deren::promise::rhi::shared_object<T> handle)
                 : device(std::move(core))
                 , shared(std::move(handle)) {
             }
@@ -27,8 +28,7 @@ export namespace deren::engine {
 
     /// An engine handle over an RHI object: get/operator-> return the underlying object.
     /// Every copy shares the same release(), which runs exactly once, after the last copy is gone.
-    template <typename T>
-    class resource_handle {
+    template <typename T> class resource_handle {
         std::shared_ptr<resource_cluster_detail::parent<T>> value;
         T* resource = nullptr;
 
@@ -47,8 +47,8 @@ export namespace deren::engine {
         }
         /// Take an existing shared RHI object (including an aliasing generation handle).
         /// The caller supplies the core; consumers still validate resource provenance.
-        [[nodiscard]] static resource_handle from_shared(
-            deren::promise::rhi::shared_object<deren::promise::rhi::api_core> core, deren::promise::rhi::shared_object<T> resource) {
+        [[nodiscard]] static resource_handle from_shared(deren::promise::rhi::shared_object<deren::promise::rhi::api_core> core,
+                                                         deren::promise::rhi::shared_object<T> resource) {
             if (!core || !resource || !resource.is_live()) {
                 return {};
             }
@@ -70,7 +70,8 @@ export namespace deren::engine {
     };
 
     /// Append-only, single-writer registry of resources the cluster keeps usable. No frame waits or backend API additions.
-    /// Escaped accesses can outlive the cluster; every GPU user must keep its access, or the cluster, in scope until its work completes.
+    /// Escaped accesses can outlive the cluster; every GPU user must keep its access, or the cluster, in scope until its work
+    /// completes.
     class resource_cluster final {
         struct construction_key {
             explicit construction_key() = default;
@@ -92,21 +93,26 @@ export namespace deren::engine {
 
     public:
         // Pass-key constructor is public only for allocate_shared; creation checks the device first.
-        resource_cluster(construction_key, deren::promise::rhi::shared_object<deren::promise::rhi::api_core> device, std::string_view name)
+        resource_cluster(construction_key, deren::promise::rhi::shared_object<deren::promise::rhi::api_core> device,
+                         std::string_view name)
             : core(std::move(device))
             , label(name) {
         }
-        resource_cluster(resource_cluster const&) = delete ("resource_cluster is non-copyable: construct it in place and keep its identity");
-        resource_cluster& operator=(resource_cluster const&) = delete ("resource_cluster is non-copyable: configure it in place");
-        resource_cluster(resource_cluster&&) = delete ("resource_cluster is non-movable: its resources are tied to the current address");
-        resource_cluster& operator=(resource_cluster&&) = delete ("resource_cluster is non-movable: its resources are tied to the current address");
+        resource_cluster(resource_cluster const&) =
+            delete ("resource_cluster is non-copyable: construct it in place and keep its identity");
+        resource_cluster&
+        operator=(resource_cluster const&) = delete ("resource_cluster is non-copyable: configure it in place");
+        resource_cluster(resource_cluster&&) =
+            delete ("resource_cluster is non-movable: its resources are tied to the current address");
+        resource_cluster& operator=(resource_cluster&&) =
+            delete ("resource_cluster is non-movable: its resources are tied to the current address");
         ~resource_cluster() {
             while (!members.empty()) {
                 members.pop_back();
             }
         }
-        [[nodiscard]] static std::shared_ptr<resource_cluster> create(
-            deren::promise::rhi::shared_object<deren::promise::rhi::api_core> device, std::string_view name = {}) {
+        [[nodiscard]] static std::shared_ptr<resource_cluster>
+        create(deren::promise::rhi::shared_object<deren::promise::rhi::api_core> device, std::string_view name = {}) {
             if (!device) {
                 return {};
             }
@@ -136,18 +142,19 @@ export namespace deren::engine {
             return keep(core->resources->create_sampler(desc).release());
         }
         [[nodiscard]] std::expected<resource_handle<deren::promise::rhi::image_view>, deren::promise::rhi::error>
-        create_image_view(resource_handle<deren::promise::rhi::image> const& image, deren::promise::rhi::image_view_desc const& desc) {
+        create_image_view(resource_handle<deren::promise::rhi::image> const& image,
+                          deren::promise::rhi::image_view_desc const& desc) {
             if (!image || image.storage()->device.get() != core.get()) {
                 return std::unexpected(deren::promise::rhi::error::invalid_argument);
             }
             return keep(image->make_view(desc).release(), image.storage());
         }
-        template <typename T>
-        [[nodiscard]] deren::promise::rhi::error share(resource_handle<T> const& resource) {
+        template <typename T> [[nodiscard]] deren::promise::rhi::error share(resource_handle<T> const& resource) {
             if (!resource || resource.storage()->device.get() != core.get()) {
                 return deren::promise::rhi::error::invalid_argument;
             }
-            auto const found = std::find_if(members.begin(), members.end(), [&](auto const& entry) { return entry.get() == resource.storage().get(); });
+            auto const found = std::find_if(members.begin(), members.end(),
+                                            [&](auto const& entry) { return entry.get() == resource.storage().get(); });
             if (found == members.end()) {
                 members.push_back(resource.storage());
             }

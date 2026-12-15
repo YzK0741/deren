@@ -59,7 +59,8 @@ namespace {
         std::size_t start = 0;
         while (true) {
             std::size_t const colon = text.find(':', start);
-            fields.push_back(text.substr(start, colon == deren::utility::vessel::string::npos ? deren::utility::vessel::string::npos : colon - start));
+            fields.push_back(text.substr(
+                start, colon == deren::utility::vessel::string::npos ? deren::utility::vessel::string::npos : colon - start));
             if (colon == deren::utility::vessel::string::npos) {
                 break;
             }
@@ -167,8 +168,10 @@ int32_t main() {
     deren::utility::vessel::string const root = deren::utility::vessel::string(VR_TEST_SOURCE_DIR);
 
     deren::utility::vessel::set<deren::utility::vessel::string> const cmake = cmake_entries(root + "/CMakeLists.txt");
-    deren::utility::vessel::set<deren::utility::vessel::string> const ps1 = entries_in_script(root + "/source/shaders/compile_shaders.ps1");
-    deren::utility::vessel::set<deren::utility::vessel::string> const sh = entries_in_script(root + "/source/shaders/compile_shaders.sh");
+    deren::utility::vessel::set<deren::utility::vessel::string> const ps1 =
+        entries_in_script(root + "/source/shaders/compile_shaders.ps1");
+    deren::utility::vessel::set<deren::utility::vessel::string> const sh =
+        entries_in_script(root + "/source/shaders/compile_shaders.sh");
 
     // ---- 1. The canonical list is non-empty and every source file it names exists ----
     CHECK_MSG(!cmake.empty(), "VR_SLANG_SOURCES parsed out of CMakeLists.txt");
@@ -178,12 +181,15 @@ int32_t main() {
     }
 
     // ---- 2. The two scripts compile EXACTLY the canonical list (this is the drift that was found) ----
-    auto const report_difference = [](char const* who, deren::utility::vessel::set<deren::utility::vessel::string> const& expected, deren::utility::vessel::set<deren::utility::vessel::string> const& actual) {
+    auto const report_difference = [](char const* who,
+                                      deren::utility::vessel::set<deren::utility::vessel::string> const& expected,
+                                      deren::utility::vessel::set<deren::utility::vessel::string> const& actual) {
         for (deren::utility::vessel::string const& entry : expected) {
             CHECK_MSG(actual.contains(entry), (deren::utility::vessel::string(who) + " is missing " + entry).c_str());
         }
         for (deren::utility::vessel::string const& entry : actual) {
-            CHECK_MSG(expected.contains(entry), (deren::utility::vessel::string(who) + " has an entry the build does not: " + entry).c_str());
+            CHECK_MSG(expected.contains(entry),
+                      (deren::utility::vessel::string(who) + " has an entry the build does not: " + entry).c_str());
         }
     };
     report_difference("compile_shaders.ps1", cmake, ps1);
@@ -218,11 +224,14 @@ int32_t main() {
         if (!declares_mesh_entry) {
             continue;
         }
-        deren::utility::vessel::string const source(file.path().lexically_relative(std::filesystem::path(root + "/source/shaders")).generic_string());
-        std::size_t const entries_for_source = static_cast<std::size_t>(std::count_if(cmake.begin(), cmake.end(), [&source](deren::utility::vessel::string const& entry) {
-            return entry.rfind(source + ":mesh_main:mesh:", 0) == 0;
-        }));
-        CHECK_MSG(entries_for_source == 1u, ("declares mesh_main with no (or a duplicated) VR_SLANG_SOURCES entry: " + source).c_str());
+        deren::utility::vessel::string const source(
+            file.path().lexically_relative(std::filesystem::path(root + "/source/shaders")).generic_string());
+        std::size_t const entries_for_source = static_cast<std::size_t>(
+            std::count_if(cmake.begin(), cmake.end(), [&source](deren::utility::vessel::string const& entry) {
+                return entry.rfind(source + ":mesh_main:mesh:", 0) == 0;
+            }));
+        CHECK_MSG(entries_for_source == 1u,
+                  ("declares mesh_main with no (or a duplicated) VR_SLANG_SOURCES entry: " + source).c_str());
     }
 
     // ---- 4. Every .spv the APP loads by name is produced by the list ----
@@ -231,7 +240,8 @@ int32_t main() {
     // like from the app's side.
     for (char const* app_source : {"/source/app/app_config.cpp", "/source/app/app_pipelines.cpp"}) {
         for (deren::utility::vessel::string const& name : loaded_spv_names(root + app_source)) {
-            CHECK_MSG(outputs.contains(name), ("the app modules load a .spv no VR_SLANG_SOURCES entry produces: " + name).c_str());
+            CHECK_MSG(outputs.contains(name),
+                      ("the app modules load a .spv no VR_SLANG_SOURCES entry produces: " + name).c_str());
         }
     }
 
@@ -287,7 +297,10 @@ int32_t main() {
             // ... and the include exists, which a rename would otherwise leave as a compile error in the build
             // and (worse) as a silently skipped file in this test's scan
             CHECK_MSG(std::filesystem::exists(root + "/source/shaders/" + include), include.c_str());
-            CHECK_MSG(listed.contains(include), ("an included shader is not in CMakeLists' VR_SHADER_INCLUDES, so editing it leaves stale SPIR-V: " + include).c_str());
+            CHECK_MSG(
+                listed.contains(include),
+                ("an included shader is not in CMakeLists' VR_SHADER_INCLUDES, so editing it leaves stale SPIR-V: " + include)
+                    .c_str());
         }
     }
 
@@ -302,11 +315,13 @@ int32_t main() {
     // compares. The rule is derived rather than tabulated - a pass source names the .spv it loads, the canonical list
     // names the .slang that produces it, and that source is the one that must declare the lanes.
     {
-        deren::utility::vessel::vector<std::pair<deren::utility::vessel::string, deren::utility::vessel::string>> source_of; // .spv -> .slang
+        deren::utility::vessel::vector<std::pair<deren::utility::vessel::string, deren::utility::vessel::string>>
+            source_of; // .spv -> .slang
         for (deren::utility::vessel::string const& entry : cmake) {
             std::size_t const first = entry.find(':');
             std::size_t const last = entry.rfind(':');
-            if (first == deren::utility::vessel::string::npos || last == deren::utility::vessel::string::npos || first == last) {
+            if (first == deren::utility::vessel::string::npos || last == deren::utility::vessel::string::npos ||
+                first == last) {
                 continue;
             }
             source_of.emplace_back(entry.substr(last + 1u), entry.substr(0u, first));
@@ -334,9 +349,9 @@ int32_t main() {
                     }
                     lane_sources.insert(source);
                     for (deren::utility::vessel::string const& lane : {"frame_slot", "image_index"}) {
-                        CHECK_MSG(source_text.find(lane) != deren::utility::vessel::string::npos,
-                                  (source + " is pushed by a pass that appends index lanes but does not declare " + lane)
-                                      .c_str());
+                        CHECK_MSG(
+                            source_text.find(lane) != deren::utility::vessel::string::npos,
+                            (source + " is pushed by a pass that appends index lanes but does not declare " + lane).c_str());
                     }
                 }
             }
@@ -346,7 +361,8 @@ int32_t main() {
         // app_pipelines.cpp) are bound too far away for this scan and are covered by section 4's registration check. The
         // gaussian raster stage is the one this batch added, so the contract must at least see it; when another
         // converted pass names its shader inline, it joins this rule for free.
-        CHECK_MSG(lane_sources.contains("gaussian/gaussian_raster.slang"), "the derived lane contract covers gaussian/gaussian_raster.slang");
+        CHECK_MSG(lane_sources.contains("gaussian/gaussian_raster.slang"),
+                  "the derived lane contract covers gaussian/gaussian_raster.slang");
     }
 
     // Runtime sources are entirely Slang. GLSL originals live in source/reference/shaders/.
@@ -355,35 +371,44 @@ int32_t main() {
             continue;
         }
         auto const extension = file.path().extension().string();
-        CHECK_MSG(extension != ".vert" && extension != ".frag" && extension != ".comp" && extension != ".mesh" && extension != ".glsl",
+        CHECK_MSG(extension != ".vert" && extension != ".frag" && extension != ".comp" && extension != ".mesh" &&
+                      extension != ".glsl",
                   ("a GLSL source is in the runtime shader directory: " + file.path().filename().string()).c_str());
     }
 
-    for (deren::utility::vessel::string const& path : {root + "/CMakeLists.txt", root + "/source/shaders/compile_shaders.ps1", root + "/source/shaders/compile_shaders.sh"}) {
+    for (deren::utility::vessel::string const& path : {root + "/CMakeLists.txt", root + "/source/shaders/compile_shaders.ps1",
+                                                       root + "/source/shaders/compile_shaders.sh"}) {
         for (deren::utility::vessel::string const& raw : read_lines(path)) {
             deren::utility::vessel::string const line = trim(raw);
             if (!line.empty() && line.front() != '#') {
-                CHECK_MSG(line.find("-allow-glsl") == deren::utility::vessel::string::npos, ("shader compilation still enables GLSL compatibility: " + path).c_str());
+                CHECK_MSG(line.find("-allow-glsl") == deren::utility::vessel::string::npos,
+                          ("shader compilation still enables GLSL compatibility: " + path).c_str());
             }
         }
     }
 
     // The forward path must not feed undefined control lanes into shared lighting.
     deren::utility::vessel::string forward;
-    for (auto const& line : read_lines(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/scene/pbr.slang")) {
+    for (auto const& line :
+         read_lines(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/scene/pbr.slang")) {
         forward += line + "\n";
     }
     CHECK(forward.find("si.shadow_override = -1.0;") != deren::utility::vessel::string::npos);
     // The shared light-count lane is a float on the host and in the compute prefix. Reading its
     // bits as uint turns 32 lights into 0x42000000 and makes the traversal visit inactive slots.
-    auto const shading = read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/lighting/shading.slang");
+    auto const shading =
+        read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/lighting/shading.slang");
     CHECK(shading.find("float light_count;") != deren::utility::vessel::string::npos);
     // The host/shader validity lane must gate the history texture fetch, not only its image layout.
-    auto const software = read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/scene/software_visibility.slang");
-    auto const resolve = read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/scene/visibility_resolve.slang");
+    auto const software =
+        read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/scene/software_visibility.slang");
+    auto const resolve =
+        read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/scene/visibility_resolve.slang");
     CHECK(software.find("common/mesh_fetch.slang") != deren::utility::vessel::string::npos);
-    CHECK(software.find("software_header_words + tiles * 3u + 1u + software_entry_budget * 2u") != deren::utility::vessel::string::npos);
-    CHECK(software.find("if ((push.spare_lane & 2u) != 0u)") < software.find("if (group_id.x >= tiles_x || group_id.y >= tiles_y)"));
+    CHECK(software.find("software_header_words + tiles * 3u + 1u + software_entry_budget * 2u") !=
+          deren::utility::vessel::string::npos);
+    CHECK(software.find("if ((push.spare_lane & 2u) != 0u)") <
+          software.find("if (group_id.x >= tiles_x || group_id.y >= tiles_y)"));
     CHECK(resolve.find("common/mesh_fetch.slang") != deren::utility::vessel::string::npos);
     CHECK(software.find("offsets_word") != deren::utility::vessel::string::npos);
     CHECK(software.find("tile % tiles_x") != deren::utility::vessel::string::npos);
@@ -409,10 +434,14 @@ int32_t main() {
         CHECK(candidate_block.find("packed = sw_id;") != deren::utility::vessel::string::npos);
         CHECK(candidate_block.find("depth_value = asfloat(sw_depth);") != deren::utility::vessel::string::npos);
     }
-    auto const hzb_cull = read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/scene/hzb_cull.slang");
-    auto const runtime_frames = read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/engine/runtime/runtime.frames.cppm");
-    auto const runtime_constructor = read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/engine/runtime/runtime.constructor.cppm");
-    auto const render_graph_visibility = read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/engine/render_graph/visibility.cppm");
+    auto const hzb_cull =
+        read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/scene/hzb_cull.slang");
+    auto const runtime_frames =
+        read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/engine/runtime/runtime.frames.cppm");
+    auto const runtime_constructor =
+        read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/engine/runtime/runtime.constructor.cppm");
+    auto const render_graph_visibility =
+        read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/engine/render_graph/visibility.cppm");
     CHECK(hzb_cull.find("hzb_hardware_candidate(src, index)") != deren::utility::vessel::string::npos);
     CHECK(hzb_cull.find("src.pad") != deren::utility::vessel::string::npos);
     CHECK(software.find("hzb_results_lane_base(push.frame_slot)") != deren::utility::vessel::string::npos);
@@ -421,20 +450,24 @@ int32_t main() {
     CHECK(software.find("item.meshlet_table > 2u") != deren::utility::vessel::string::npos);
     CHECK(resolve.find("software_selected") != deren::utility::vessel::string::npos);
     CHECK(resolve.find("software_selected && item.meshlet_table == 2u") != deren::utility::vessel::string::npos);
-    CHECK(runtime_frames.find("!this->hzb_cull_enabled && !this->hzb_recovery_enabled") == deren::utility::vessel::string::npos);
+    CHECK(runtime_frames.find("!this->hzb_cull_enabled && !this->hzb_recovery_enabled") ==
+          deren::utility::vessel::string::npos);
     auto const software_request_start = runtime_constructor.find("bool const software_requested =");
     CHECK(software_request_start != deren::utility::vessel::string::npos);
     if (software_request_start != deren::utility::vessel::string::npos) {
         auto const software_request_end = runtime_constructor.find(';', software_request_start);
-        CHECK(runtime_constructor.substr(software_request_start, software_request_end - software_request_start).find("hzb_cull_enabled") == deren::utility::vessel::string::npos);
+        CHECK(runtime_constructor.substr(software_request_start, software_request_end - software_request_start)
+                  .find("hzb_cull_enabled") == deren::utility::vessel::string::npos);
     }
     CHECK(render_graph_visibility.find("std::optional<buffer_ref> hzb_results") != deren::utility::vessel::string::npos);
     CHECK(render_graph_visibility.find("visibility_recovery") != deren::utility::vessel::string::npos);
     // Reflection rays need the nearest accepted surface, unlike visibility rays.
-    auto const reflection = read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/lighting/rt_reflection.slang");
+    auto const reflection =
+        read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/shaders/lighting/rt_reflection.slang");
     CHECK(reflection.find("RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH") == deren::utility::vessel::string::npos);
     // Per-frame feedback must rely on slot completion, not a device-wide stall.
-    auto const upload = read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/engine/geometry/subtilis_upload.cpp");
+    auto const upload =
+        read_text(deren::utility::vessel::string(VR_TEST_SOURCE_DIR) + "/source/engine/geometry/subtilis_upload.cpp");
     auto const install = upload.substr(upload.find("page_install_stats uploaded_geometry::install_requested_pages("));
     CHECK(install.find("wait_idle()") == deren::utility::vessel::string::npos);
     CHECK(install.find("->wait(") == deren::utility::vessel::string::npos);

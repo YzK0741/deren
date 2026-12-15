@@ -38,8 +38,7 @@ namespace deren::vulkan {
          * @brief adopt one share of @p handle; @p add_use / @p release adjust the
          *        allocator's count (injected by vma_allocator::create_buffer)
          */
-        explicit vk_buffer(std::uint64_t handle,
-                           std::function<void(std::uint64_t)> add_use,
+        explicit vk_buffer(std::uint64_t handle, std::function<void(std::uint64_t)> add_use,
                            std::function<void(std::uint64_t)> release) noexcept
             : native_handle{handle}
             , add_use_fn{std::move(add_use)}
@@ -133,8 +132,7 @@ namespace deren::vulkan {
     public:
         vk_image() noexcept = default;
 
-        explicit vk_image(std::uint64_t handle,
-                          std::function<void(std::uint64_t)> add_use,
+        explicit vk_image(std::uint64_t handle, std::function<void(std::uint64_t)> add_use,
                           std::function<void(std::uint64_t)> release) noexcept
             : native_handle{handle}
             , add_use_fn{std::move(add_use)}

@@ -102,7 +102,8 @@ export namespace deren::promise::rhi {
         std::uint64_t size = 0;                              ///< bytes
         buffer_usage usage = buffer_usage::storage_gpu_only; ///< what the caller does with it (see above)
         buffer_flags flags = no_buffer_flags;                ///< capabilities beyond the memory intent
-        std::span<std::byte const> initial_bytes = {};       ///< empty = allocate only (undefined contents); otherwise exactly size bytes
+        std::span<std::byte const> initial_bytes =
+            {}; ///< empty = allocate only (undefined contents); otherwise exactly size bytes
     };
 
     /// Allocation-only is valid for every memory intent; nonempty initialization covers exactly the buffer.
@@ -123,7 +124,8 @@ export namespace deren::promise::rhi {
     /// layout `GENERAL` is deliberately NOT a member (it is a Vulkan spelling, not a use).
     enum class image_use : std::uint32_t {
         color_attachment = 0, ///< written as a render target (and read back as one)
-        transfer_source = 1,  ///< read by a copy out of the image        /// APPENDED for the recording face: the state an image is in
+        transfer_source =
+            1, ///< read by a copy out of the image        /// APPENDED for the recording face: the state an image is in
         /// before anything has declared a use for it, which is what a barrier's `from` says at the top
         /// of a pass. A new VALUE, never a renumbering - the rule at `abi_version`.
         undefined = 2,
@@ -195,26 +197,27 @@ export namespace deren::promise::rhi {
     /// A backend that cannot answer exactly that must answer an ERROR instead of a partial buffer - the
     /// caller's unpacking loop trusts this and nothing else.
     struct image_content {
-        image_extent extent = {};                             ///< the texels `bytes` covers
-        std::uint32_t bytes_per_pixel = 0;                    ///< `bytes_per_pixel(image_format)`, repeated here so the caller does
-                                                              ///< not have to look up the image's format to stride the rows
+        image_extent extent = {};          ///< the texels `bytes` covers
+        std::uint32_t bytes_per_pixel = 0; ///< `bytes_per_pixel(image_format)`, repeated here so the caller does
+                                           ///< not have to look up the image's format to stride the rows
         deren::utility::vessel::vector<std::byte> bytes = {}; ///< the content, row-major and tightly packed
     };
 
-    enum class image_format : std::uint32_t { unknown = 0,
-                                              rgba8_unorm = 1,
-                                              rgba8_srgb = 2,
-                                              bgra8_unorm = 3,
-                                              bgra8_srgb = 4,
-                                              r16g16_sfloat = 5,        ///< two half-float channels (BRDF LUT)
-                                              r16g16b16a16_sfloat = 6,  ///< four half-float channels (environment/irradiance cubes)
-                                              r32g32b32_sfloat = 7,     ///< three 32-bit float channels
-                                              depth = 0x7FFFFFFFu,      ///< ROLE: a depth attachment the backend shapes
-                                              r16_sfloat = 0x80000000u, ///< APPENDED: one half-float channel (ray-traced visibility)
-                                              bc5_unorm = 0x80000004u,
-                                              bc7_unorm = 0x80000002u,
-                                              bc7_srgb = 0x80000003u,
-                                              r32_uint = 0x80000001u, ///< APPENDED: one 32-bit unsigned channel (visibility buffer)
+    enum class image_format : std::uint32_t {
+        unknown = 0,
+        rgba8_unorm = 1,
+        rgba8_srgb = 2,
+        bgra8_unorm = 3,
+        bgra8_srgb = 4,
+        r16g16_sfloat = 5,        ///< two half-float channels (BRDF LUT)
+        r16g16b16a16_sfloat = 6,  ///< four half-float channels (environment/irradiance cubes)
+        r32g32b32_sfloat = 7,     ///< three 32-bit float channels
+        depth = 0x7FFFFFFFu,      ///< ROLE: a depth attachment the backend shapes
+        r16_sfloat = 0x80000000u, ///< APPENDED: one half-float channel (ray-traced visibility)
+        bc5_unorm = 0x80000004u,
+        bc7_unorm = 0x80000002u,
+        bc7_srgb = 0x80000003u,
+        r32_uint = 0x80000001u, ///< APPENDED: one 32-bit unsigned channel (visibility buffer)
     };
 
     /// How many bytes ONE texel of @p format takes in host memory. `unknown` answers 0 (a format the
@@ -265,7 +268,8 @@ export namespace deren::promise::rhi {
 
     /// Tightly packed bytes of one 2D mip, including the final partial compression blocks.
     /// Zero means an unsupported format, a zero extent, or overflow.
-    [[nodiscard]] constexpr std::uint64_t image_mip_bytes(image_format format, std::uint32_t width, std::uint32_t height) noexcept {
+    [[nodiscard]] constexpr std::uint64_t image_mip_bytes(image_format format, std::uint32_t width,
+                                                          std::uint32_t height) noexcept {
         auto const layout = format_layout(format);
         if (!width || !height || !layout.bytes_per_block) {
             return 0;
@@ -316,10 +320,10 @@ export namespace deren::promise::rhi {
     // lifecycle PRECONDITION violation that TERMINATES (the handle wrappers introduced in abi 41 are
     // what makes "who releases" unambiguous; a caller that reaches a view's release ignored it).
     //
-    // A FRAME IMAGE THE BACKEND MAKES FOR ONE WINDOW MAY STILL HAND OUT A FACTORY PRODUCT: `frame_image()->make_view(desc)` answers a new factory
-    // product, released like any other. The rule is a lifetime one: a view made over a swapchain image dies
-    // with that image, so the caller releases every such view before `swapchain::recreate()` - and the range is
-    // the swapchain image's shape (one layer, one mip); anything outside it is REFUSED, not clamped.
+    // A FRAME IMAGE THE BACKEND MAKES FOR ONE WINDOW MAY STILL HAND OUT A FACTORY PRODUCT: `frame_image()->make_view(desc)`
+    // answers a new factory product, released like any other. The rule is a lifetime one: a view made over a swapchain image
+    // dies with that image, so the caller releases every such view before `swapchain::recreate()` - and the range is the
+    // swapchain image's shape (one layer, one mip); anything outside it is REFUSED, not clamped.
     // ----------------------------------------------------------------------------------------------
 
     /// A buffer the backend creates and destroys; the caller releases it through `release()`.
@@ -339,7 +343,8 @@ export namespace deren::promise::rhi {
     [[nodiscard]] constexpr auto to_bits(acceleration_structure_flag const flag) noexcept -> acceleration_structure_flags {
         return static_cast<acceleration_structure_flags>(flag);
     }
-    [[nodiscard]] constexpr auto has_flag(acceleration_structure_flags const flags, acceleration_structure_flag const flag) noexcept -> bool {
+    [[nodiscard]] constexpr auto has_flag(acceleration_structure_flags const flags,
+                                          acceleration_structure_flag const flag) noexcept -> bool {
         return (flags & to_bits(flag)) != no_acceleration_structure_flags;
     }
 
@@ -390,9 +395,9 @@ export namespace deren::promise::rhi {
     /// the any-hit shader. That is why a micromap that says "unknown" everywhere is a no-op and a decisive test
     /// at the same time, and it is what the mask bake uses it for.
     ///
-    /// THE BACKEND BUILDS AND DESTROYS its SETUP MEMORY (the attributes, the records and the index array it was built from) and the
-    /// structure's storage: a caller that has the handle cannot get the alignment or the index array wrong,
-    /// which is exactly what the engine used to do by hand.
+    /// THE BACKEND BUILDS AND DESTROYS its SETUP MEMORY (the attributes, the records and the index array it was built from) and
+    /// the structure's storage: a caller that has the handle cannot get the alignment or the index array wrong, which is
+    /// exactly what the engine used to do by hand.
     struct micromap : object {
 
         micromap() noexcept = default;
@@ -520,11 +525,11 @@ export namespace deren::promise::rhi {
         [[nodiscard]] virtual std::uint64_t size() const noexcept = 0;
         /// Direct bytes of a host-visible buffer; empty when it cannot be mapped. Successful host-mapped
         /// intents require no explicit flush/invalidate calls. The span points into the buffer's storage and
-        /// follows the lifetime of the buffer and of the frame it was mapped in. Calling mapped() neither waits nor inserts a barrier.
-        /// Finish CPU writes before submitting GPU readers, and do not overwrite a range still in use.
-        /// Before reading GPU writes, publish them for host_read and establish completion with a matching
-        /// submission token, the frame protocol or wait_idle. Coherence alone supplies neither ordering
-        /// nor completion. A backend unable to provide this mapping guarantee must refuse creation.
+        /// follows the lifetime of the buffer and of the frame it was mapped in. Calling mapped() neither waits nor inserts a
+        /// barrier. Finish CPU writes before submitting GPU readers, and do not overwrite a range still in use. Before reading
+        /// GPU writes, publish them for host_read and establish completion with a matching submission token, the frame protocol
+        /// or wait_idle. Coherence alone supplies neither ordering nor completion. A backend unable to provide this mapping
+        /// guarantee must refuse creation.
         [[nodiscard]] virtual std::span<std::byte> mapped() noexcept = 0;
     };
 
@@ -752,8 +757,8 @@ export namespace deren::promise::rhi {
         }
         for (std::size_t i = 0; i < layout.size(); ++i) {
             auto const& a = layout[i];
-            if (a.kind > resource_kind::acceleration_structure || a.shader_stage_bits == 0 ||
-                (a.shader_stage_bits & ~15u) || (a.push_byte_offset & 3u) || a.push_byte_offset > std::numeric_limits<std::uint32_t>::max() - 4u) {
+            if (a.kind > resource_kind::acceleration_structure || a.shader_stage_bits == 0 || (a.shader_stage_bits & ~15u) ||
+                (a.push_byte_offset & 3u) || a.push_byte_offset > std::numeric_limits<std::uint32_t>::max() - 4u) {
                 return error::invalid_argument;
             }
             for (std::size_t j = 0; j < i; ++j) {
@@ -814,10 +819,11 @@ export namespace deren::promise::rhi {
     /// Descriptors are read until return; products follow their existing release rules.
     /// Shared immutable payload. Other aliases must not mutate bytes during the resource lifetime.
     using lazy_data = std::shared_ptr<deren::utility::vessel::vector<std::uint8_t> const>;
-    enum class lazy_state : std::uint32_t { unloaded,
-                                            loading,
-                                            ready,
-                                            failed,
+    enum class lazy_state : std::uint32_t {
+        unloaded,
+        loading,
+        ready,
+        failed,
     };
     struct lazy_buffer_desc {
         std::uint32_t struct_size = sizeof(lazy_buffer_desc);
@@ -830,9 +836,8 @@ export namespace deren::promise::rhi {
         lazy_data data;
     };
     [[nodiscard]] inline error validate_lazy_buffer(lazy_buffer_desc const& desc) noexcept {
-        if (desc.struct_size < sizeof(desc) || desc.resource.struct_size < sizeof(buffer_desc) ||
-            !desc.data || desc.data->empty() || !desc.resource.initial_bytes.empty() ||
-            desc.data->size() != desc.resource.size) {
+        if (desc.struct_size < sizeof(desc) || desc.resource.struct_size < sizeof(buffer_desc) || !desc.data ||
+            desc.data->empty() || !desc.resource.initial_bytes.empty() || desc.data->size() != desc.resource.size) {
             return error::invalid_argument;
         }
         auto const usage = desc.resource.usage;

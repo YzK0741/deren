@@ -82,7 +82,8 @@ export namespace deren::engine {
     class user_filter {
         // named core_reference so no constructor parameter repeats the member name: one of the same name would hide it and
         // MSVC /W4 reports C4458, an error under /WX
-        /// the shared device root (the device stays valid while this filter exists), and the interface pointer the one forwarded call goes through
+        /// the shared device root (the device stays valid while this filter exists), and the interface pointer the one
+        /// forwarded call goes through
         deren::promise::rhi::shared_object<deren::promise::rhi::api_core> core_reference;
         deren::promise::rhi::api_core* core_face = nullptr;
 
@@ -92,7 +93,8 @@ export namespace deren::engine {
         /// the ring depth the engine sizes its per-slot arrays by. THIS STAYS, and it is why the contract
         /// import above is not an `export import`: the value is re-exported as this facade's constant,
         /// so a consumer names `user_filter::max_frames_in_flight` and never a backend module.
-        static constexpr std::int32_t max_frames_in_flight = static_cast<std::int32_t>(deren::promise::rhi::max_frames_in_flight);
+        static constexpr std::int32_t max_frames_in_flight =
+            static_cast<std::int32_t>(deren::promise::rhi::max_frames_in_flight);
 
         /// the ONE forwarded operation a consumer calls (main.cpp at shutdown): a contract virtual, so this
         /// emits no backend symbol on either side of the boundary.
@@ -137,7 +139,8 @@ export namespace deren::engine {
         pass_filter() noexcept = default;
 
         /// @brief publish one of the runtime's resources, by the DECLARATION's identity (resource + element)
-        void register_resource(render_resource::resource_id id, std::uint32_t element, resource_handles const& handles) noexcept;
+        void register_resource(render_resource::resource_id id, std::uint32_t element,
+                               resource_handles const& handles) noexcept;
         /**
          * @brief what this pass declared, if it was registered: session-stable handles, or all-null
          * @param id the resource, from the same `resource_id` vocabulary the declaration uses

@@ -36,8 +36,7 @@ import deren.engine.pipelines; // vk_pipeline: the RAII parent of the pipeline t
 export namespace deren::engine::pass {
 
     /// @brief what the renderer hands the lighting stage: the frame's answer to what the lighting chain is doing
-    struct deferred_frame {
-    };
+    struct deferred_frame {};
 
     /**
      * @brief the deferred lighting stage: shade every pixel from the stored surface, ADDING to the emissive
@@ -53,7 +52,7 @@ export namespace deren::engine::pass {
             glm::vec4 ssao = glm::vec4(0.5f, 0.0f, 8.0f, 0.02f); // radius, intensity (0 = off), samples, bias
             float unlit = 0.0f;                                  // 1.0 = write the stored albedo, unshaded
             float rt_reflection = 0.0f;                          // 1.0 = composite the traced reflection image
-            float reflection_denoised = 0.0f;                    // 1.0 = sample the denoised reflection instead of the raw trace
+            float reflection_denoised = 0.0f; // 1.0 = sample the denoised reflection instead of the raw trace
         };
 
         deferred_pass() = default;

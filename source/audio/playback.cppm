@@ -71,8 +71,8 @@ export namespace deren::audio {
                 self.cursor.store(self.data.cursor, std::memory_order_relaxed);
                 return result;
             }
-            static ma_result format(ma_data_source* opaque, ma_format* format, ma_uint32* channels,
-                                    ma_uint32* rate, ma_channel* map, std::size_t capacity) {
+            static ma_result format(ma_data_source* opaque, ma_format* format, ma_uint32* channels, ma_uint32* rate,
+                                    ma_channel* map, std::size_t capacity) {
                 auto& self = *static_cast<playback_source*>(opaque);
                 return ma_data_source_get_data_format(&self.data, format, channels, rate, map, capacity);
             }
@@ -95,7 +95,8 @@ export namespace deren::audio {
     };
 
     std::expected<std::shared_ptr<audio>, playback_error> create(std::shared_ptr<audio_buffer const> buffer) {
-        if (!buffer || !buffer->frames() || buffer->frame_count() == 0 || buffer->channels() == 0 || buffer->sample_rate() == 0) {
+        if (!buffer || !buffer->frames() || buffer->frame_count() == 0 || buffer->channels() == 0 ||
+            buffer->sample_rate() == 0) {
             return std::unexpected(playback_error::invalid_buffer);
         }
         auto* engine = detail::engine::instance().native();
@@ -104,7 +105,8 @@ export namespace deren::audio {
         }
         std::shared_ptr<audio> result(new audio(std::move(buffer)));
         auto const& data = *result->buffer;
-        if (ma_audio_buffer_ref_init(ma_format_f32, data.channels(), data.frames(), data.frame_count(), &result->source.data) != MA_SUCCESS) {
+        if (ma_audio_buffer_ref_init(ma_format_f32, data.channels(), data.frames(), data.frame_count(), &result->source.data) !=
+            MA_SUCCESS) {
             return std::unexpected(playback_error::source_init_failed);
         }
         auto source_config = ma_data_source_config_init();
@@ -116,8 +118,8 @@ export namespace deren::audio {
         result->source_initialized = true;
         // The ref API initializes sampleRate to zero; provide the decoded stream's actual rate.
         result->source.data.sampleRate = data.sample_rate();
-        if (ma_sound_init_from_data_source(engine, &result->source, MA_SOUND_FLAG_NO_SPATIALIZATION,
-                                           nullptr, &result->sound) != MA_SUCCESS) {
+        if (ma_sound_init_from_data_source(engine, &result->source, MA_SOUND_FLAG_NO_SPATIALIZATION, nullptr, &result->sound) !=
+            MA_SUCCESS) {
             return std::unexpected(playback_error::audio_init_failed);
         }
         result->sound_initialized = true;
@@ -142,7 +144,8 @@ export namespace deren::audio {
             ma_data_source_uninit(&this->source);
             ma_audio_buffer_ref_uninit(&this->source.data);
         }
-        // Member owners release after sound detachment, keeping PCM alive through teardown; the singleton outlives normal audio owners.
+        // Member owners release after sound detachment, keeping PCM alive through teardown; the singleton outlives normal audio
+        // owners.
     }
     std::expected<std::shared_ptr<audio>, playback_error> audio::clone(bool clone_state) const {
         auto result = deren::audio::create(this->buffer);
@@ -159,8 +162,7 @@ export namespace deren::audio {
         copy.set_pitch(this->pitch());
         copy.set_looping(this->looping());
         // Capture a moment in time; separate audio objects are not sample-synchronized by cloning.
-        if (ma_sound_seek_to_pcm_frame(&copy.sound, cursor) != MA_SUCCESS ||
-            (this->is_playing() && !copy.play())) {
+        if (ma_sound_seek_to_pcm_frame(&copy.sound, cursor) != MA_SUCCESS || (this->is_playing() && !copy.play())) {
             return std::unexpected(playback_error::state_copy_failed);
         }
         return result;
@@ -181,7 +183,8 @@ export namespace deren::audio {
         if (!std::isfinite(seconds) || seconds < 0 || seconds > this->duration()) {
             return false;
         }
-        auto const frames = std::min(this->buffer->frame_count(), static_cast<std::uint64_t>(seconds * this->buffer->sample_rate()));
+        auto const frames =
+            std::min(this->buffer->frame_count(), static_cast<std::uint64_t>(seconds * this->buffer->sample_rate()));
         return ma_sound_seek_to_pcm_frame(&this->sound, frames) == MA_SUCCESS;
     }
     double audio::position() const noexcept {

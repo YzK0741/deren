@@ -70,7 +70,8 @@ void deren::utility::ensure(bool const condition, std::string_view const descrip
 // deren::utility::panic() is not defined here any more: it is deren.utility.shared's, together with
 // the sink it flushes (batch ④'s split - the process has ONE panic and ONE log file).
 
-double deren::utility::timestamp_delta_milliseconds(std::uint64_t const begin_ticks, std::uint64_t const end_ticks, std::uint32_t const valid_bits, float const nanoseconds_per_tick) noexcept {
+double deren::utility::timestamp_delta_milliseconds(std::uint64_t const begin_ticks, std::uint64_t const end_ticks,
+                                                    std::uint32_t const valid_bits, float const nanoseconds_per_tick) noexcept {
     if (valid_bits == 0 || nanoseconds_per_tick <= 0.0f) {
         return 0.0;
     }
@@ -137,7 +138,8 @@ std::optional<std::filesystem::path> deren::utility::ask_open_file(std::string_v
     deren::utility::vessel::string const patterns_z(filter_patterns);
     deren::utility::vessel::string const label_z(filter_label);
     std::u8string const directory_text = initial_directory.generic_u8string();
-    deren::utility::vessel::string const directory_z(reinterpret_cast<char const*>(directory_text.data()), directory_text.size());
+    deren::utility::vessel::string const directory_z(reinterpret_cast<char const*>(directory_text.data()),
+                                                     directory_text.size());
     std::int32_t const result = utility_platform_ask_open_file(title_z.c_str(), patterns_z.c_str(), label_z.c_str(),
                                                                directory_z.c_str(), buffer.data(), buffer.size());
     if (result > 0) {
@@ -218,12 +220,17 @@ namespace {
 
     // One PNG chunk: big-endian length, the 4 type bytes, the payload, then the CRC32 over
     // type+payload. The writer is append-only, so the length has to be known up front - which it is.
-    std::expected<void, deren::utility::vessel::string> write_png_chunk(std::ostream& sink, std::string_view const type, std::span<std::uint8_t const> const payload) {
-        return deren::utility::write_binary(sink, deren::utility::be(static_cast<std::uint32_t>(payload.size())), type, payload, deren::utility::be(png_crc32(type, payload)));
+    std::expected<void, deren::utility::vessel::string> write_png_chunk(std::ostream& sink, std::string_view const type,
+                                                                        std::span<std::uint8_t const> const payload) {
+        return deren::utility::write_binary(sink, deren::utility::be(static_cast<std::uint32_t>(payload.size())), type, payload,
+                                            deren::utility::be(png_crc32(type, payload)));
     }
 } // namespace
 
-std::expected<void, deren::utility::vessel::string> deren::utility::write_png(std::filesystem::path const& path, std::uint32_t const width, std::uint32_t const height, std::span<std::uint8_t const> const rgba) {
+std::expected<void, deren::utility::vessel::string> deren::utility::write_png(std::filesystem::path const& path,
+                                                                              std::uint32_t const width,
+                                                                              std::uint32_t const height,
+                                                                              std::span<std::uint8_t const> const rgba) {
     std::size_t const expected = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4u;
     if (width == 0 || height == 0 || rgba.size() < expected) {
         return std::unexpected(deren::utility::vessel::string("write_png: pixel data does not match the dimensions"));
@@ -243,7 +250,8 @@ std::expected<void, deren::utility::vessel::string> deren::utility::write_png(st
     for (std::uint32_t y = 0; y < height; ++y) {
         raw.push_back(0);
         adler_update(0);
-        auto const row = rgba.subspan(static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4u, static_cast<std::size_t>(width) * 4u);
+        auto const row = rgba.subspan(static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4u,
+                                      static_cast<std::size_t>(width) * 4u);
         raw.insert(raw.end(), row.begin(), row.end());
         for (std::uint8_t const byte : row) {
             adler_update(byte);
@@ -257,18 +265,19 @@ std::expected<void, deren::utility::vessel::string> deren::utility::write_png(st
     if (!file) {
         return std::unexpected(deren::utility::vessel::format("write_png: cannot open '{}'", path.string()));
     }
-    auto const failed = [&path](std::expected<void, deren::utility::vessel::string> const& result) -> std::expected<void, deren::utility::vessel::string> {
+    auto const failed = [&path](std::expected<void, deren::utility::vessel::string> const& result)
+        -> std::expected<void, deren::utility::vessel::string> {
         // NO std::format HERE, AND THAT IS A MEASURED COMPILER WORKAROUND RATHER THAN A STYLE CHOICE.
         // clang 22.1.8's FRONTEND DIES on this exact call: `clang frontend command failed due to
         // signal`, SIGSEGV in `Sema::SubstStmt` while instantiating
-        // `std::basic_format_string<char, deren::utility::vessel::string const&, deren::utility::vessel::string>::basic_format_string<char[21]>`
-        // and its `__handles_` variable - i.e. a 21-element literal (this string, NUL included, is 20
-        // characters) with two `deren::utility::vessel::string` arguments, in THIS translation unit (reproduced with the
-        // preprocessed source clang saves; `-fsyntax-only` crashes the same way, so it is Sema, not
-        // codegen). `#include <new>` is already at the top of this file for the older crash class and
-        // does NOT help this one. Concatenation writes the same text and keeps the format machinery out
-        // of this TU; the format-string spelling above (`cannot open '{}'`, one argument) is fine and
-        // stays, which is what makes this a workaround for one shape rather than a blanket ban.
+        // `std::basic_format_string<char, deren::utility::vessel::string const&,
+        // deren::utility::vessel::string>::basic_format_string<char[21]>` and its `__handles_` variable - i.e. a 21-element
+        // literal (this string, NUL included, is 20 characters) with two `deren::utility::vessel::string` arguments, in THIS
+        // translation unit (reproduced with the preprocessed source clang saves; `-fsyntax-only` crashes the same way, so it is
+        // Sema, not codegen). `#include <new>` is already at the top of this file for the older crash class and does NOT help
+        // this one. Concatenation writes the same text and keeps the format machinery out of this TU; the format-string
+        // spelling above (`cannot open '{}'`, one argument) is fine and stays, which is what makes this a workaround for one
+        // shape rather than a blanket ban.
         return std::unexpected("write_png: " + result.error() + " ('" + deren::utility::vessel::string(path.string()) + "')");
     };
 
@@ -287,7 +296,9 @@ std::expected<void, deren::utility::vessel::string> deren::utility::write_png(st
         }
     };
     vector_sink ihdr_sink{ihdr}; // non-const: the sink's write() mutates it (a const sink fails byte_sink)
-    if (auto const written = write_binary(ihdr_sink, be(width), be(height), deren::utility::vessel::array<std::uint8_t, 5>{8, 6, 0, 0, 0}); !written) {
+    if (auto const written =
+            write_binary(ihdr_sink, be(width), be(height), deren::utility::vessel::array<std::uint8_t, 5>{8, 6, 0, 0, 0});
+        !written) {
         return failed(written);
     }
     if (auto const written = write_png_chunk(file, "IHDR", ihdr); !written) {
@@ -310,8 +321,8 @@ std::expected<void, deren::utility::vessel::string> deren::utility::write_png(st
         if (auto const written = write_binary(payload, std::string_view{"IDAT"}); !written) {
             return failed(written);
         }
-        if (auto const written = write_binary(payload,
-                                              deren::utility::vessel::array<std::uint8_t, 2>{0x78u, 0x01u}); // CM/CINFO + FCHECK
+        if (auto const written =
+                write_binary(payload, deren::utility::vessel::array<std::uint8_t, 2>{0x78u, 0x01u}); // CM/CINFO + FCHECK
             !written) {
             return failed(written);
         }
@@ -321,10 +332,8 @@ std::expected<void, deren::utility::vessel::string> deren::utility::write_png(st
             bool const last = offset + block >= raw.size();
             // stored-block header: BFINAL/BTYPE byte then LEN and its complement, little-endian
             deren::utility::vessel::array<std::uint8_t, 5> header = {
-                static_cast<std::uint8_t>(last ? 1u : 0u),
-                static_cast<std::uint8_t>(block & 0xFFu),
-                static_cast<std::uint8_t>((block >> 8) & 0xFFu),
-                static_cast<std::uint8_t>(~block & 0xFFu),
+                static_cast<std::uint8_t>(last ? 1u : 0u),        static_cast<std::uint8_t>(block & 0xFFu),
+                static_cast<std::uint8_t>((block >> 8) & 0xFFu),  static_cast<std::uint8_t>(~block & 0xFFu),
                 static_cast<std::uint8_t>((~block >> 8) & 0xFFu),
             };
             if (auto const written = write_binary(payload, header, std::span{raw}.subspan(offset, block)); !written) {

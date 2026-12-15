@@ -64,11 +64,14 @@ export import :api_core;
  *
  * | part | what it is |
  * | --- | --- |
- * | `source/promise/rhi/rhi.contract.cppm` + `contract/` | the nBI number, the `error` enum every entry point reports through, the RHI handle wrappers (`unique_object` / `shared_object`), `main_context_view`, and the structure-chain header |
- * | `source/promise/rhi/rhi.core_desc.cppm` | how the program asks for a context: the structure `deren_make_api_core()` takes |
+ * | `source/promise/rhi/rhi.contract.cppm` + `contract/` | the nBI number, the `error` enum every entry point reports through,
+ * the RHI handle wrappers (`unique_object` / `shared_object`), `main_context_view`, and the structure-chain header | |
+ * `source/promise/rhi/rhi.core_desc.cppm` | how the program asks for a context: the structure `deren_make_api_core()` takes |
  * | `source/promise/rhi/rhi.extension.cppm` | tier-2: the abilities a backend may or may not have |
- * | `source/promise/rhi/rhi.api_core.cppm` + `resource/`, `pipeline/`, `recording/`, `frame/`, `core/` | tier-1: the context, resources, pipeline/command vocabulary, frame calls, and resource factory, grouped by domain |
- * | `source/promise/rhi/backend_entry.hpp` | the `extern "C"` entry point that hands an `api_core` out (same directory, but neither a partition nor imported) |
+ * | `source/promise/rhi/rhi.api_core.cppm` + `resource/`, `pipeline/`, `recording/`, `frame/`, `core/` | tier-1: the context,
+ * resources, pipeline/command vocabulary, frame calls, and resource factory, grouped by domain | |
+ * `source/promise/rhi/backend_entry.hpp` | the `extern "C"` entry point that hands an `api_core` out (same directory, but
+ * neither a partition nor imported) |
  *
  * @details
  * - **Two tiers, one rule.** `api_core` carries only what every backend has a concept for (DX12

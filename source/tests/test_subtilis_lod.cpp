@@ -93,7 +93,11 @@ int main() {
     CHECK(cut && selected.size() == 2);
     view.view = sub::identity_matrix();
     unsigned calls = 0;
-    auto publish = [&](unsigned base, std::span<meshlet const> records) {++calls;CHECK(base==4 && records.size()==2);return true; };
+    auto publish = [&](unsigned base, std::span<meshlet const> records) {
+        ++calls;
+        CHECK(base == 4 && records.size() == 2);
+        return true;
+    };
     auto run = sub::prepare_hierarchy(asset, {4, 2}, view, selected, {}, publish);
     CHECK(run.source == sub::run_source::visible && run.base == 4 && run.count == 2 && calls == 1);
     deren::engine::visibility::draw_item row{};

@@ -107,7 +107,8 @@ export namespace deren::engine::pass {
             // a graphics pass over its declared targets; the viewport comes from the resolved extent because
             // this pipeline is NOT in the runtime's registry (it is the pass's), so `update_pass_geometry`'s
             // hand-maintained resync does not see it - the declaration carries the rule instead.
-            static constexpr deren::engine::pass::behaviour value{.kind = behaviour_kind::graphics, .extent = extent_rule::full, .resync_viewport = true};
+            static constexpr deren::engine::pass::behaviour value{
+                .kind = behaviour_kind::graphics, .extent = extent_rule::full, .resync_viewport = true};
             return value;
         }
 

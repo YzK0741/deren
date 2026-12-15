@@ -54,7 +54,8 @@ int main() {
     std::mt19937 random(0x4d6f7274);
     std::vector<bytes> expected, actual;
     for (unsigned i = 0; i < 100000; ++i) {
-        point p{static_cast<std::uint32_t>(random()), static_cast<std::uint32_t>(random()), static_cast<std::uint32_t>(random())};
+        point p{static_cast<std::uint32_t>(random()), static_cast<std::uint32_t>(random()),
+                static_cast<std::uint32_t>(random())};
         if ((i & 1u) != 0) {
             for (auto& axis : p) {
                 axis &= (1u << 21) - 1;

@@ -68,10 +68,13 @@ namespace deren::engine::pass {
         if (this->pass_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const vertex_spirv = context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
-        std::span<std::uint8_t const> const fragment_spirv = context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const vertex_spirv =
+            context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const fragment_spirv =
+            context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
         if (vertex_spirv.empty() || fragment_spirv.empty()) {
-            deren::utility::log("toon screen rim disabled: the parent has no {} or {}", vertex_shader_name, fragment_shader_name);
+            deren::utility::log("toon screen rim disabled: the parent has no {} or {}", vertex_shader_name,
+                                fragment_shader_name);
             return;
         }
         // ONE colour target and it is the HDR one, because this pass runs INSIDE the HDR chain (after the
@@ -80,23 +83,22 @@ namespace deren::engine::pass {
         // ADDITIVE: the rim is a contribution to the frame, not a replacement for it. This is the opposite of
         // the character-forward stage's overwrite, and the two are deliberately different passes for it.
         constexpr deren::utility::vessel::array<rhi::blend_mode, 1> blends = {rhi::blend_mode::additive};
-        auto built = pipelines::make_graphics_pipeline(*context.face,
-                                                       std::span<rhi::image_format const>(formats),
-                                                       rhi::image_format::unknown, // NO depth attachment: the depth is sampled, not tested
-                                                       vertex_spirv,
-                                                       fragment_spirv,
-                                                       1u,
-                                                       /*depth_test=*/false,
-                                                       0.0f,
-                                                       0.0f,
-                                                       0.0f,
-                                                       std::span<rhi::blend_mode const>(blends));
+        auto built = pipelines::make_graphics_pipeline(
+            *context.face, std::span<rhi::image_format const>(formats),
+            rhi::image_format::unknown, // NO depth attachment: the depth is sampled, not tested
+            vertex_spirv, fragment_spirv, 1u,
+            /*depth_test=*/false, 0.0f, 0.0f, 0.0f, std::span<rhi::blend_mode const>(blends));
         if (!built) {
             deren::utility::log("toon screen rim disabled: {}", built.error());
             this->release_contract();
             return;
         }
-        built->viewport = rhi::viewport{.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f, .min_depth = 0.0f, .max_depth = 1.0f}; // the record step resyncs it from io.extent
+        built->viewport = rhi::viewport{.x = 0.0f,
+                                        .y = 0.0f,
+                                        .width = 1.0f,
+                                        .height = 1.0f,
+                                        .min_depth = 0.0f,
+                                        .max_depth = 1.0f}; // the record step resyncs it from io.extent
         built->scissor = rhi::rect{.offset_x = 0, .offset_y = 0, .width = 1u, .height = 1u};
         this->pass_pipeline = std::move(*built);
         deren::utility::log("SUCCESS: toon screen rim pipeline created (a fullscreen additive contour from the depth)");
@@ -149,7 +151,8 @@ namespace deren::engine::pass {
         // RIDES THE CONTRACT NOW (abi 20): one colour attachment, LOAD + STORE (what the raw helper spelled), no
         // depth - the whole scope this pass opens.
         deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {
-            rhi::color_attachment{.view = io.targets[0].view_handle, .load = rhi::load_op::load, .store = rhi::store_op::store, .clear = {}},
+            rhi::color_attachment{
+                .view = io.targets[0].view_handle, .load = rhi::load_op::load, .store = rhi::store_op::store, .clear = {}},
         };
         rhi::rendering_info const rendering_info{
             .struct_size = sizeof(rhi::rendering_info),

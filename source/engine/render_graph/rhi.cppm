@@ -16,8 +16,11 @@ namespace deren::engine::render_graph::rhi_bridge::detail {
             return std::unexpected(sync::error::invalid_argument);
         }
         sync::scope result{};
-        auto include = [&](pipeline_stage from, sync::stage to) { if ((value.stages & from) == from) { result.stages = result.stages | to;
-} };
+        auto include = [&](pipeline_stage from, sync::stage to) {
+            if ((value.stages & from) == from) {
+                result.stages = result.stages | to;
+            }
+        };
         include(pipeline_stage::vertex_shader, sync::stage::vertex_shader);
         include(pipeline_stage::fragment_shader, sync::stage::fragment_shader);
         include(pipeline_stage::compute_shader, sync::stage::compute_shader);
@@ -111,8 +114,11 @@ export namespace deren::engine::render_graph::rhi_bridge {
         std::uint32_t previous = 0;
         for (std::size_t i = 0; i < graph.barriers.size(); ++i) {
             auto const& barrier = graph.barriers[i];
-            auto fail = [&](sync::error code) { return std::unexpected(lowering_error{code, static_cast<std::uint32_t>(i), barrier.resource}); };
-            if (barrier.resource >= graph.resources.size() || barrier.before_pass >= positions.size() || positions[barrier.before_pass] == invalid_index || positions[barrier.before_pass] < previous) {
+            auto fail = [&](sync::error code) {
+                return std::unexpected(lowering_error{code, static_cast<std::uint32_t>(i), barrier.resource});
+            };
+            if (barrier.resource >= graph.resources.size() || barrier.before_pass >= positions.size() ||
+                positions[barrier.before_pass] == invalid_index || positions[barrier.before_pass] < previous) {
                 return fail(sync::error::invalid_argument);
             }
             previous = positions[barrier.before_pass];
@@ -123,7 +129,11 @@ export namespace deren::engine::render_graph::rhi_bridge {
                 if (range && (static_cast<std::uint32_t>(range->aspects) & ~7U)) {
                     return fail(sync::error::unsupported);
                 }
-                if (!range || !shape || range->base_mip >= shape->mip_levels || !range->mip_count || range->mip_count > shape->mip_levels - range->base_mip || range->base_layer >= shape->array_layers || !range->layer_count || range->layer_count > shape->array_layers - range->base_layer || !static_cast<std::uint32_t>(range->aspects) || (static_cast<std::uint32_t>(range->aspects) & ~static_cast<std::uint32_t>(shape->aspects))) {
+                if (!range || !shape || range->base_mip >= shape->mip_levels || !range->mip_count ||
+                    range->mip_count > shape->mip_levels - range->base_mip || range->base_layer >= shape->array_layers ||
+                    !range->layer_count || range->layer_count > shape->array_layers - range->base_layer ||
+                    !static_cast<std::uint32_t>(range->aspects) ||
+                    (static_cast<std::uint32_t>(range->aspects) & ~static_cast<std::uint32_t>(shape->aspects))) {
                     return fail(sync::error::invalid_argument);
                 }
                 auto before = detail::image_state(barrier.before);
@@ -132,19 +142,31 @@ export namespace deren::engine::render_graph::rhi_bridge {
                     return fail(!before ? before.error() : after.error());
                 }
                 sync::aspect aspects = static_cast<sync::aspect>(0);
-                auto include = [&](texture_aspect from, sync::aspect to) { if (static_cast<std::uint32_t>(range->aspects) & static_cast<std::uint32_t>(from)) { aspects = aspects | to;
-} };
+                auto include = [&](texture_aspect from, sync::aspect to) {
+                    if (static_cast<std::uint32_t>(range->aspects) & static_cast<std::uint32_t>(from)) {
+                        aspects = aspects | to;
+                    }
+                };
                 include(texture_aspect::color, sync::aspect::color);
                 include(texture_aspect::depth, sync::aspect::depth);
                 include(texture_aspect::stencil, sync::aspect::stencil);
-                result.barriers.push_back({barrier.resource, barrier.before_pass, sync::image_transition{*before, *after, {range->base_mip, range->mip_count, range->base_layer, range->layer_count, aspects}}});
+                result.barriers.push_back({barrier.resource, barrier.before_pass,
+                                           sync::image_transition{*before,
+                                                                  *after,
+                                                                  {range->base_mip, range->mip_count, range->base_layer,
+                                                                   range->layer_count, aspects}}});
             } else if (resource.kind == resource_kind::buffer) {
                 auto range = std::get_if<buffer_range>(&barrier.range);
                 auto shape = std::get_if<buffer_shape>(&resource.shape);
-                if (!range || !shape || range->offset >= shape->byte_size || !range->size || range->size > shape->byte_size - range->offset || (barrier.before.layout != resource_layout::undefined && barrier.before.layout != resource_layout::general) || barrier.after.layout != resource_layout::general) {
+                if (!range || !shape || range->offset >= shape->byte_size || !range->size ||
+                    range->size > shape->byte_size - range->offset ||
+                    (barrier.before.layout != resource_layout::undefined &&
+                     barrier.before.layout != resource_layout::general) ||
+                    barrier.after.layout != resource_layout::general) {
                     return fail(sync::error::invalid_argument);
                 }
-                if (barrier.before.layout == resource_layout::undefined && (barrier.before.access != memory_access::none || barrier.before.stages != pipeline_stage::none)) {
+                if (barrier.before.layout == resource_layout::undefined &&
+                    (barrier.before.access != memory_access::none || barrier.before.stages != pipeline_stage::none)) {
                     return fail(sync::error::invalid_argument);
                 }
                 auto before = detail::scope(barrier.before);
@@ -152,7 +174,8 @@ export namespace deren::engine::render_graph::rhi_bridge {
                 if (!before || !after) {
                     return fail(!before ? before.error() : after.error());
                 }
-                result.barriers.push_back({barrier.resource, barrier.before_pass, sync::buffer_transition{*before, *after, range->offset, range->size}});
+                result.barriers.push_back({barrier.resource, barrier.before_pass,
+                                           sync::buffer_transition{*before, *after, range->offset, range->size}});
             } else {
                 return fail(sync::error::unsupported);
             }

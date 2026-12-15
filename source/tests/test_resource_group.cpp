@@ -142,8 +142,10 @@ int main(int argc, char** argv) {
     check_lazy_resource_contract(*core);
     deren::vk_test::check_recording_scope_contract(*core);
     std::array<std::byte, 16> unsupported_upload{};
-    for (auto usage : {rhi::buffer_usage::storage_gpu_only, rhi::buffer_usage::acceleration_structure_storage, rhi::buffer_usage::acceleration_structure_scratch}) {
-        CHECK(!core->resources->create_buffer({.size = unsupported_upload.size(), .usage = usage, .initial_bytes = unsupported_upload}));
+    for (auto usage : {rhi::buffer_usage::storage_gpu_only, rhi::buffer_usage::acceleration_structure_storage,
+                       rhi::buffer_usage::acceleration_structure_scratch}) {
+        CHECK(!core->resources->create_buffer(
+            {.size = unsupported_upload.size(), .usage = usage, .initial_bytes = unsupported_upload}));
     }
 
     auto* completion = rhi::query_extension<rhi::command_submission>(*core);
@@ -154,12 +156,14 @@ int main(int argc, char** argv) {
     }
     {
         auto source = std::make_shared<bytes const>(16, std::uint8_t{19});
-        auto value = core->resources->create_lazy_buffer({.resource = {.size = 16, .usage = rhi::buffer_usage::vertex}, .data = source});
+        auto value =
+            core->resources->create_lazy_buffer({.resource = {.size = 16, .usage = rhi::buffer_usage::vertex}, .data = source});
         CHECK(value);
         if (value) {
             auto candidate = core->commands->create_command_buffer({});
             CHECK(candidate->begin_recording({}) == rhi::error::ok);
-            rhi::buffer_barrier barrier{.resource = value->get(), .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::shader_read};
+            rhi::buffer_barrier barrier{
+                .resource = value->get(), .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::shader_read};
             CHECK(candidate->barrier({.buffers = std::span(&barrier, 1)}) == rhi::error::ok);
             CHECK(candidate->end_recording() == rhi::error::ok);
             auto& context = static_cast<deren::vulkan::main_context_view&>(*core->main_context());
@@ -266,19 +270,24 @@ int main(int argc, char** argv) {
     auto depth_pipeline = core->resources->create_pipeline(graphics_desc);
     CHECK(depth_pipeline); // Depth-only vertex resources do not require an absent fragment stage.
     auto make_buffer = [&](rhi::buffer_usage usage, std::uint64_t size) {
-        return rhi::shared_object<rhi::buffer>(core->resources->create_buffer({.size = size, .usage = usage, .flags = rhi::to_bits(rhi::buffer_flag::device_address)}));
+        return rhi::shared_object<rhi::buffer>(core->resources->create_buffer(
+            {.size = size, .usage = usage, .flags = rhi::to_bits(rhi::buffer_flag::device_address)}));
     };
     bool lazy_mode = argc > 2 && std::string_view(argv[2]) == "--lazy";
     auto make_lazy_buffer = [&](rhi::buffer_usage usage, std::uint8_t first) {
         auto mutable_source = std::make_shared<bytes>(256, std::uint8_t{0});
         (*mutable_source)[0] = first;
-        auto made = core->resources->create_lazy_buffer({.resource = {.size = 256, .usage = usage, .flags = rhi::to_bits(rhi::buffer_flag::device_address)}, .data = mutable_source});
+        auto made = core->resources->create_lazy_buffer(
+            {.resource = {.size = 256, .usage = usage, .flags = rhi::to_bits(rhi::buffer_flag::device_address)},
+             .data = mutable_source});
         CHECK(made);
         return made ? rhi::shared_object<rhi::buffer>(std::move(*made)) : rhi::shared_object<rhi::buffer>{};
     };
-    auto input = lazy_mode ? make_lazy_buffer(rhi::buffer_usage::storage_gpu_only, 73) : make_buffer(rhi::buffer_usage::storage_coherent, 256);
+    auto input = lazy_mode ? make_lazy_buffer(rhi::buffer_usage::storage_gpu_only, 73)
+                           : make_buffer(rhi::buffer_usage::storage_coherent, 256);
     auto output = make_buffer(rhi::buffer_usage::storage_coherent, 256);
-    auto uniform = lazy_mode ? make_lazy_buffer(rhi::buffer_usage::uniform_gpu_only, 41) : make_buffer(rhi::buffer_usage::uniform_coherent, 256);
+    auto uniform = lazy_mode ? make_lazy_buffer(rhi::buffer_usage::uniform_gpu_only, 41)
+                             : make_buffer(rhi::buffer_usage::uniform_coherent, 256);
     CHECK(input && output && uniform);
     if (!input || !output || !uniform) {
         return deren::vk_test::finish("test_resource_group");
@@ -313,7 +322,8 @@ int main(int argc, char** argv) {
     }
     image_desc.initial_bytes = {};
     bool const storage_readback_available = rhi::query_extension<rhi::host_image_copy>(*core) != nullptr;
-    image_desc.flags = rhi::to_bits(rhi::image_flag::storage) | (storage_readback_available ? rhi::to_bits(rhi::image_flag::host_transfer) : 0u);
+    image_desc.flags = rhi::to_bits(rhi::image_flag::storage) |
+                       (storage_readback_available ? rhi::to_bits(rhi::image_flag::host_transfer) : 0u);
     rhi::shared_object<rhi::image> storage(core->resources->create_image(image_desc));
     auto storage_readback = storage;
     rhi::shared_object<rhi::sampler> sampler(core->resources->create_sampler({}));
@@ -325,11 +335,15 @@ int main(int argc, char** argv) {
         auto warmup = core->commands->create_command_buffer({});
         CHECK(warmup->begin_recording({}) == rhi::error::ok);
         std::array initial_buffers{
-            rhi::buffer_barrier{.resource = input.get(), .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::shader_read},
-            rhi::buffer_barrier{.resource = uniform.get(), .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::shader_read},
+            rhi::buffer_barrier{
+                .resource = input.get(), .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::shader_read},
+            rhi::buffer_barrier{
+                .resource = uniform.get(), .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::shader_read},
         };
         CHECK(warmup->barrier({.buffers = initial_buffers}) == rhi::error::ok);
-        CHECK(warmup->barrier(rhi::image_barrier{.resource = image.get(), .from = rhi::image_use::shader_write, .to = rhi::image_use::shader_read}) == rhi::error::ok);
+        CHECK(warmup->barrier(rhi::image_barrier{.resource = image.get(),
+                                                 .from = rhi::image_use::shader_write,
+                                                 .to = rhi::image_use::shader_read}) == rhi::error::ok);
         CHECK(warmup->end_recording() == rhi::error::ok);
         warmup.reset();
         CHECK(static_cast<rhi::lazy_buffer*>(input.get())->unload() == rhi::error::ok);
@@ -351,7 +365,8 @@ int main(int argc, char** argv) {
         rhi::resource_group_entry{.binding = 70, .kind = kind::uniform_buffer, .resource = uniform},
         rhi::resource_group_entry{.binding = 20, .kind = kind::storage_buffer, .resource = output},
         rhi::resource_group_entry{.binding = 30, .kind = kind::sampled_image, .resource = image},
-        rhi::resource_group_entry{.binding = 40, .kind = kind::storage_image, .resource = storage, .view = {.role = rhi::view_role::storage}},
+        rhi::resource_group_entry{
+            .binding = 40, .kind = kind::storage_image, .resource = storage, .view = {.role = rhi::view_role::storage}},
         rhi::resource_group_entry{.binding = 50, .kind = kind::sampler, .resource = sampler},
         rhi::resource_group_entry{.binding = 60, .kind = kind::texture_group, .resource = texture_group},
         rhi::resource_group_entry{.binding = 10, .kind = kind::storage_buffer, .resource = input},
@@ -373,7 +388,10 @@ int main(int argc, char** argv) {
     auto other = deren::engine::load_api_core(creation);
     CHECK(other);
     if (other) {
-        auto foreign = rhi::shared_object<rhi::buffer>(other->resources->create_buffer({.size = 256, .usage = rhi::buffer_usage::storage_coherent, .flags = rhi::to_bits(rhi::buffer_flag::device_address)}));
+        auto foreign = rhi::shared_object<rhi::buffer>(
+            other->resources->create_buffer({.size = 256,
+                                             .usage = rhi::buffer_usage::storage_coherent,
+                                             .flags = rhi::to_bits(rhi::buffer_flag::device_address)}));
         bad = entries;
         bad[6].resource = foreign;
         CHECK(!core->resources->create_resource_group({.entries = bad}));
@@ -399,7 +417,8 @@ int main(int argc, char** argv) {
     // Top-level AS is a member too; descriptor creation does not build/traverse the structure.
     auto* capabilities = rhi::query_extension<rhi::device_capabilities>(*core);
     if (capabilities && capabilities->ray_query()) {
-        rhi::shared_object<rhi::acceleration_structure> structure(core->resources->create_acceleration_structure({.type = rhi::acceleration_structure_type::top_level, .instance_capacity = 1}));
+        rhi::shared_object<rhi::acceleration_structure> structure(core->resources->create_acceleration_structure(
+            {.type = rhi::acceleration_structure_type::top_level, .instance_capacity = 1}));
         CHECK(structure);
         if (structure) {
             rhi::resource_group_entry acceleration{.binding = 9, .kind = kind::acceleration_structure, .resource = structure};
@@ -422,13 +441,17 @@ int main(int argc, char** argv) {
         }
         CHECK(segment->begin_recording({}) == rhi::error::ok);
         check_push_range(*segment);
-        CHECK(segment->barrier(rhi::image_barrier{.resource = storage.get(), .from = batch ? rhi::image_use::undefined : rhi::image_use::shader_write, .to = batch ? rhi::image_use::shader_write : rhi::image_use::shader_read_write}) == rhi::error::ok);
+        CHECK(segment->barrier(rhi::image_barrier{.resource = storage.get(),
+                                                  .from = batch ? rhi::image_use::undefined : rhi::image_use::shader_write,
+                                                  .to = batch ? rhi::image_use::shader_write
+                                                              : rhi::image_use::shader_read_write}) == rhi::error::ok);
         CHECK(segment->bind_pipeline(*pipeline) == rhi::error::ok);
         CHECK(segment->load_resource_group(*temporary) == rhi::error::ok);
         std::uint32_t index = batch ? 1u : 2u;
         CHECK(segment.get()->push_constants(28, std::as_bytes(std::span(&index, 1))) == rhi::error::ok);
         segment->dispatch(1, 1, 1);
-        rhi::buffer_barrier host{.resource = output.get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::host_read};
+        rhi::buffer_barrier host{
+            .resource = output.get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::host_read};
         CHECK(segment->barrier({.buffers = std::span(&host, 1)}) == rhi::error::ok);
         CHECK(segment->end_recording() == rhi::error::ok);
         temporary = std::unexpected(rhi::error::unsupported);
@@ -464,13 +487,16 @@ int main(int argc, char** argv) {
             if (frame) {
                 CHECK(frame->begin_recording({}) == rhi::error::ok);
                 check_push_range(*frame);
-                CHECK(frame->barrier(rhi::image_barrier{.resource = storage.get(), .from = rhi::image_use::shader_write, .to = rhi::image_use::shader_read_write}) == rhi::error::ok);
+                CHECK(frame->barrier(rhi::image_barrier{.resource = storage.get(),
+                                                        .from = rhi::image_use::shader_write,
+                                                        .to = rhi::image_use::shader_read_write}) == rhi::error::ok);
                 CHECK(frame->bind_pipeline(*pipeline) == rhi::error::ok);
                 CHECK(frame->load_resource_group(*temporary) == rhi::error::ok);
                 std::uint32_t index = 3;
                 CHECK(frame->push_constants(28, std::as_bytes(std::span(&index, 1))) == rhi::error::ok);
                 frame->dispatch(1, 1, 1);
-                rhi::buffer_barrier host{.resource = output.get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::host_read};
+                rhi::buffer_barrier host{
+                    .resource = output.get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::host_read};
                 CHECK(frame->barrier({.buffers = std::span(&host, 1)}) == rhi::error::ok);
                 CHECK(frame->end_recording() == rhi::error::ok);
                 temporary = std::unexpected(rhi::error::unsupported);
@@ -507,7 +533,8 @@ int main(int argc, char** argv) {
     {
         auto stale = core->commands->make_command_buffer({});
         std::array<std::byte, 64> vertex_bytes{};
-        auto vertex = core->resources->create_buffer({.size = vertex_bytes.size(), .usage = rhi::buffer_usage::vertex, .initial_bytes = vertex_bytes});
+        auto vertex = core->resources->create_buffer(
+            {.size = vertex_bytes.size(), .usage = rhi::buffer_usage::vertex, .initial_bytes = vertex_bytes});
         CHECK(stale && vertex);
         if (stale && vertex) {
             CHECK(stale->begin_recording({}) == rhi::error::ok);
@@ -552,7 +579,9 @@ int main(int argc, char** argv) {
     CHECK(commands->apply_operations() == rhi::error::ok);
     check_push_range(*commands);
     CHECK(commands->load_resource_group(group) == rhi::error::not_ready);
-    CHECK(commands->barrier(rhi::image_barrier{.resource = storage.get(), .from = rhi::image_use::shader_write, .to = rhi::image_use::shader_read_write}) == rhi::error::ok);
+    CHECK(commands->barrier(rhi::image_barrier{.resource = storage.get(),
+                                               .from = rhi::image_use::shader_write,
+                                               .to = rhi::image_use::shader_read_write}) == rhi::error::ok);
     CHECK(commands->bind_pipeline(*pipeline) == rhi::error::ok);
     CHECK(commands->load_resource_group({}) == rhi::error::invalid_argument);
     bad = entries;
@@ -579,7 +608,8 @@ int main(int argc, char** argv) {
     CHECK(interop.prepare_native() == rhi::error::ok);
     std::uint32_t clobber = 4;
     if (native_push) {
-        VkPushDataInfoEXT native_info{.sType = VK_STRUCTURE_TYPE_PUSH_DATA_INFO_EXT, .pNext = nullptr, .offset = 28, .data = {&clobber, sizeof(clobber)}};
+        VkPushDataInfoEXT native_info{
+            .sType = VK_STRUCTURE_TYPE_PUSH_DATA_INFO_EXT, .pNext = nullptr, .offset = 28, .data = {&clobber, sizeof(clobber)}};
         native_push(interop.get(), &native_info);
     }
     interop.finish_native();
@@ -590,7 +620,8 @@ int main(int argc, char** argv) {
     }
     index = 4; // push consumes the bytes before return; changing source storage cannot change output lane 0.
     commands->dispatch(1, 1, 1);
-    rhi::buffer_barrier barrier{.resource = output.get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::host_read};
+    rhi::buffer_barrier barrier{
+        .resource = output.get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::host_read};
     CHECK(commands->barrier({.buffers = std::span(&barrier, 1)}) == rhi::error::ok);
     CHECK(commands->end_recording() == rhi::error::ok);
     CHECK(commands->push_constants(0u, std::as_bytes(std::span(&state_word, 1))) == rhi::error::not_ready);

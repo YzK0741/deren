@@ -119,8 +119,10 @@ namespace deren::utility::detail::trace_native {
                     std::free(this->block);
                 }
             }
-            filtered_environment(filtered_environment const&) = delete ("filtered_environment is non-copyable: pass it by reference or construct a new instance");
-            filtered_environment& operator=(filtered_environment const&) = delete ("filtered_environment is non-copyable: modify the existing instance instead");
+            filtered_environment(filtered_environment const&) =
+                delete ("filtered_environment is non-copyable: pass it by reference or construct a new instance");
+            filtered_environment& operator=(filtered_environment const&) =
+                delete ("filtered_environment is non-copyable: modify the existing instance instead");
             [[nodiscard]] wchar_t* get() const noexcept {
                 return this->block;
             }
@@ -161,8 +163,8 @@ namespace deren::utility::detail::trace_native {
             return false; // never wait for another fatal reporter or retry forever
         }
 #ifdef _WIN32
-        HANDLE file = CreateFileW(L"deren-crash.log", FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                  nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        HANDLE file = CreateFileW(L"deren-crash.log", FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                  OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file == INVALID_HANDLE_VALUE) {
             return false;
         }
@@ -204,8 +206,8 @@ namespace deren::utility::detail::trace_native {
         static_cast<void>(prepare_output());
         write_preopened_text(value, size);
     }
-    void write_panic_header(char const* message, std::size_t size, char const* file,
-                            char const* function, std::uint32_t line) noexcept {
+    void write_panic_header(char const* message, std::size_t size, char const* file, char const* function,
+                            std::uint32_t line) noexcept {
         write_text("deren panic: ", 13);
         write_text(message, std::min(size, std::size_t{4096}));
         write_text("\n", 1);
@@ -241,15 +243,25 @@ namespace deren::utility::detail::trace_native {
             trace* output;
             std::uint32_t skip, depth;
         } state{&result, skip + 1, depth};
-        _Unwind_Backtrace(+[](_Unwind_Context* context, void* opaque) -> _Unwind_Reason_Code {
-            auto& s = *static_cast<struct state*>(opaque);
-            if (s.skip) { --s.skip; return _URC_NO_REASON; }
-            auto pc = static_cast<std::uintptr_t>(_Unwind_GetIP(context));
-            if (!pc){ return _URC_END_OF_STACK;
-}
-            if (s.output->count == s.depth) { s.output->truncated = true; return _URC_END_OF_STACK; }
-            s.output->pc[s.output->count++] = pc;
-            return _URC_NO_REASON; }, &state);
+        _Unwind_Backtrace(
+            +[](_Unwind_Context* context, void* opaque) -> _Unwind_Reason_Code {
+                auto& s = *static_cast<struct state*>(opaque);
+                if (s.skip) {
+                    --s.skip;
+                    return _URC_NO_REASON;
+                }
+                auto pc = static_cast<std::uintptr_t>(_Unwind_GetIP(context));
+                if (!pc) {
+                    return _URC_END_OF_STACK;
+                }
+                if (s.output->count == s.depth) {
+                    s.output->truncated = true;
+                    return _URC_END_OF_STACK;
+                }
+                s.output->pc[s.output->count++] = pc;
+                return _URC_NO_REASON;
+            },
+            &state);
 #endif
         return result;
     }
@@ -290,17 +302,20 @@ namespace deren::utility::detail::trace_native {
             std::uintptr_t pc;
             std::uintptr_t* base;
         } lookup{pc, &frame.base};
-        dl_iterate_phdr(+[](dl_phdr_info* image, std::size_t, void* opaque) {
-            auto& value = *static_cast<struct lookup*>(opaque);
-            for (unsigned i = 0; i < image->dlpi_phnum; ++i) {
-                auto const& segment = image->dlpi_phdr[i];
-                auto const begin = image->dlpi_addr + segment.p_vaddr;
-                if (segment.p_type == PT_LOAD && value.pc >= begin && value.pc - begin < segment.p_memsz) {
-                    *value.base = image->dlpi_addr;
-                    return 1;
+        dl_iterate_phdr(
+            +[](dl_phdr_info* image, std::size_t, void* opaque) {
+                auto& value = *static_cast<struct lookup*>(opaque);
+                for (unsigned i = 0; i < image->dlpi_phnum; ++i) {
+                    auto const& segment = image->dlpi_phdr[i];
+                    auto const begin = image->dlpi_addr + segment.p_vaddr;
+                    if (segment.p_type == PT_LOAD && value.pc >= begin && value.pc - begin < segment.p_memsz) {
+                        *value.base = image->dlpi_addr;
+                        return 1;
+                    }
                 }
-            }
-            return 0; }, &lookup);
+                return 0;
+            },
+            &lookup);
 #endif
 #endif
         frame.offset = pc - frame.base;
@@ -353,9 +368,8 @@ namespace deren::utility::detail::trace_native {
 #ifdef _WIN32
         return GetTickCount64();
 #else
-        return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                              std::chrono::steady_clock::now().time_since_epoch())
-                                              .count());
+        return static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 #endif
     }
 
@@ -417,18 +431,21 @@ namespace deren::utility::detail::trace_native {
                 if (auto* function = RtlLookupFunctionEntry(context.Rip, &base, nullptr)) {
                     PVOID handler_data = nullptr;
                     DWORD64 establisher = 0;
-                    RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, context.Rip, function, &context,
-                                     &handler_data, &establisher, nullptr);
+                    RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, context.Rip, function, &context, &handler_data, &establisher,
+                                     nullptr);
                 } else {
                     DWORD64 next = 0;
                     SIZE_T read = 0;
-                    if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(context.Rsp), &next, sizeof(next), &read) || read != sizeof(next)) { // NOLINT
+                    if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(context.Rsp), &next, sizeof(next),
+                                           &read) ||
+                        read != sizeof(next)) { // NOLINT
                         break;
                     }
                     context.Rip = next;
                     context.Rsp += sizeof(next);
                 }
-                if (!context.Rip || context.Rsp <= previous_sp || context.Rsp - previous_sp > static_cast<std::uint64_t>(16) * 1024 * 1024 || context.Rip == previous_pc) {
+                if (!context.Rip || context.Rsp <= previous_sp ||
+                    context.Rsp - previous_sp > static_cast<std::uint64_t>(16) * 1024 * 1024 || context.Rip == previous_pc) {
                     break;
                 }
                 captured.pc[captured.count++] = context.Rip;
@@ -453,8 +470,8 @@ namespace deren::utility::detail::trace_native {
     }
 
     process_status symbolize_group(char const* executable, char const* module, std::uintptr_t const* offsets,
-                                   std::uint32_t count, bool inlines, char* output, std::size_t cap,
-                                   std::size_t& written, std::uint32_t timeout_ms) noexcept {
+                                   std::uint32_t count, bool inlines, char* output, std::size_t cap, std::size_t& written,
+                                   std::uint32_t timeout_ms) noexcept {
         written = 0;
         wchar_t application[2048];
         wchar_t object[2048];
@@ -468,10 +485,18 @@ namespace deren::utility::detail::trace_native {
         }
         std::size_t used = 0;
         bool valid = true;
-        auto append = [&](wchar_t ch) { if (used + 1 < sizeof(command) / sizeof(command[0])) { command[used++] = ch; } else { valid = false; 
-} };
-        auto text = [&](wchar_t const* value) { while (*value) { append(*value++); 
-} };
+        auto append = [&](wchar_t ch) {
+            if (used + 1 < sizeof(command) / sizeof(command[0])) {
+                command[used++] = ch;
+            } else {
+                valid = false;
+            }
+        };
+        auto text = [&](wchar_t const* value) {
+            while (*value) {
+                append(*value++);
+            }
+        };
         auto quote = [&](wchar_t const* value) {
             append(L'"');
             while (*value) {
@@ -554,8 +579,8 @@ namespace deren::utility::detail::trace_native {
             cleanup();
             return process_status::failed;
         }
-        null_file = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                &security, OPEN_EXISTING, 0, nullptr);
+        null_file = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &security,
+                                OPEN_EXISTING, 0, nullptr);
         if (null_file == INVALID_HANDLE_VALUE) {
             cleanup();
             return process_status::failed;

@@ -8,18 +8,20 @@ import deren.engine.render_resource;
 
 export namespace deren::engine::render_resource::instances {
     namespace rhi = deren::promise::rhi;
-    enum class lifetime { device,
-                          scene,
-                          output_size,
-                          frame_slot,
-                          frame_scratch,
-                          history,
+    enum class lifetime {
+        device,
+        scene,
+        output_size,
+        frame_slot,
+        frame_scratch,
+        history,
     };
-    enum class kind { image,
-                      buffer,
-                      acceleration_structure,
-                      micromap,
-                      sampler,
+    enum class kind {
+        image,
+        buffer,
+        acceleration_structure,
+        micromap,
+        sampler,
     };
     struct micromap_upload {
         deren::utility::vessel::vector<std::byte> data;
@@ -56,8 +58,7 @@ export namespace deren::engine::render_resource::instances {
         bool zero_on_create = false; // mapped buffer only; initialize each new generation once
         bool zero_on_frame = false;  // mapped frame-slot buffer only; history is preserved
     };
-    template <typename T>
-    struct view {
+    template <typename T> struct view {
         T* value = nullptr;
         T* get() const noexcept {
             return value;
@@ -137,7 +138,8 @@ export namespace deren::engine::render_resource::instances {
         // Admission inspects a complete, unused candidate before it becomes visible to passes.
         // Rejection preserves the active generations, including the cached-reuse case.
         using admission = std::function<rhi::error(resource_snapshot const&)>;
-        rhi::error reconcile(rhi::shared_object<rhi::api_core> const& device, resource_context const& context, std::span<request const> requests, admission const& accept = {}) {
+        rhi::error reconcile(rhi::shared_object<rhi::api_core> const& device, resource_context const& context,
+                             std::span<request const> requests, admission const& accept = {}) {
             if (!device || context.frame_slots == 0 || context.output_images == 0) {
                 return rhi::error::invalid_argument;
             }
@@ -159,7 +161,8 @@ export namespace deren::engine::render_resource::instances {
                     }
                     i->second.image.array_layers = std::max(i->second.image.array_layers, value.image.array_layers);
                     i->second.buffer.size = std::max(i->second.buffer.size, value.buffer.size);
-                    i->second.structure.instance_capacity = std::max(i->second.structure.instance_capacity, value.structure.instance_capacity);
+                    i->second.structure.instance_capacity =
+                        std::max(i->second.structure.instance_capacity, value.structure.instance_capacity);
                     if (!i->second.initial_data) {
                         i->second.initial_data = value.initial_data;
                     }
@@ -255,7 +258,8 @@ export namespace deren::engine::render_resource::instances {
                             auto desc = value.structure;
                             desc.geometries = value.geometries.empty() ? nullptr : value.geometries.data();
                             desc.geometry_count = static_cast<std::uint32_t>(value.geometries.size());
-                            object.structure = rhi::unique_object<rhi::acceleration_structure>{device->resources->create_acceleration_structure(desc)};
+                            object.structure = rhi::unique_object<rhi::acceleration_structure>{
+                                device->resources->create_acceleration_structure(desc)};
                             if (!object.structure) {
                                 return rhi::error::initialization_failed;
                             }
@@ -273,7 +277,8 @@ export namespace deren::engine::render_resource::instances {
                             if (!object.buffer) {
                                 return rhi::error::initialization_failed;
                             }
-                            if ((value.zero_on_frame || value.zero_on_create) && object.buffer->mapped().size() < value.buffer.size) {
+                            if ((value.zero_on_frame || value.zero_on_create) &&
+                                object.buffer->mapped().size() < value.buffer.size) {
                                 return rhi::error::unsupported;
                             }
                             if (value.zero_on_create) {
@@ -354,8 +359,9 @@ export namespace deren::engine::render_resource::instances {
                 return false;
             }
             if (value.initialization_key) {
-                if ((value.type != kind::micromap && ((value.type != kind::buffer && value.type != kind::image) || !value.initial_data_size ||
-                                                      (value.type == kind::buffer && value.initial_data_size > value.buffer.size))) ||
+                if ((value.type != kind::micromap &&
+                     ((value.type != kind::buffer && value.type != kind::image) || !value.initial_data_size ||
+                      (value.type == kind::buffer && value.initial_data_size > value.buffer.size))) ||
                     value.zero_on_create || value.zero_on_frame) {
                     return false;
                 }
@@ -385,15 +391,17 @@ export namespace deren::engine::render_resource::instances {
                 return false;
             }
             if (value.type == kind::image) {
-                return value.image.struct_size == sizeof(rhi::image_desc) && value.image.extent.width && value.image.extent.height &&
-                       value.image.extent.depth && value.image.array_layers && value.image.format != rhi::image_format::unknown &&
-                       value.image.initial_bytes.empty();
+                return value.image.struct_size == sizeof(rhi::image_desc) && value.image.extent.width &&
+                       value.image.extent.height && value.image.extent.depth && value.image.array_layers &&
+                       value.image.format != rhi::image_format::unknown && value.image.initial_bytes.empty();
             }
             if (value.type == kind::buffer) {
-                return value.buffer.struct_size == sizeof(rhi::buffer_desc) && value.buffer.size && value.buffer.initial_bytes.empty();
+                return value.buffer.struct_size == sizeof(rhi::buffer_desc) && value.buffer.size &&
+                       value.buffer.initial_bytes.empty();
             }
             if (value.type == kind::sampler) {
-                return value.sampler.struct_size == sizeof(rhi::sampler_desc) && std::isfinite(value.sampler.max_lod) && value.sampler.max_lod >= 0;
+                return value.sampler.struct_size == sizeof(rhi::sampler_desc) && std::isfinite(value.sampler.max_lod) &&
+                       value.sampler.max_lod >= 0;
             }
             if (value.type == kind::micromap) {
                 auto const& desc = value.micromap;
@@ -408,15 +416,16 @@ export namespace deren::engine::render_resource::instances {
                                  data->triangles.size() == desc.triangle_count && data->indices.size() == desc.triangle_count);
             }
             if (value.type == kind::acceleration_structure) {
-                if (value.structure.struct_size != sizeof(rhi::acceleration_structure_desc) ||
-                    value.structure.geometries || value.structure.geometry_count) {
+                if (value.structure.struct_size != sizeof(rhi::acceleration_structure_desc) || value.structure.geometries ||
+                    value.structure.geometry_count) {
                     return false;
                 }
                 if (value.structure.type == rhi::acceleration_structure_type::top_level) {
                     return value.structure.instance_capacity && value.geometries.empty();
                 }
                 return value.structure.type == rhi::acceleration_structure_type::bottom_level &&
-                       !value.structure.instance_capacity && !value.geometries.empty() && value.geometries.size() <= std::numeric_limits<std::uint32_t>::max();
+                       !value.structure.instance_capacity && !value.geometries.empty() &&
+                       value.geometries.size() <= std::numeric_limits<std::uint32_t>::max();
             }
             return false;
         }
@@ -427,7 +436,8 @@ export namespace deren::engine::render_resource::instances {
             if (a.initialization_key != b.initialization_key || a.initial_data_size != b.initial_data_size) {
                 return false;
             }
-            if (a.type != b.type || a.life != b.life || a.scope != b.scope || a.zero_on_frame != b.zero_on_frame || a.zero_on_create != b.zero_on_create) {
+            if (a.type != b.type || a.life != b.life || a.scope != b.scope || a.zero_on_frame != b.zero_on_frame ||
+                a.zero_on_create != b.zero_on_create) {
                 return false;
             }
             if (a.type == kind::buffer) {
@@ -436,21 +446,25 @@ export namespace deren::engine::render_resource::instances {
             if (a.type == kind::sampler) {
                 return a.sampler.address_mode == b.sampler.address_mode && a.sampler.max_lod == b.sampler.max_lod &&
                        a.sampler.mag_filter == b.sampler.mag_filter && a.sampler.min_filter == b.sampler.min_filter &&
-                       a.sampler.mipmap_mode == b.sampler.mipmap_mode && a.sampler.compare_enable == b.sampler.compare_enable && a.sampler.compare_op == b.sampler.compare_op;
+                       a.sampler.mipmap_mode == b.sampler.mipmap_mode && a.sampler.compare_enable == b.sampler.compare_enable &&
+                       a.sampler.compare_op == b.sampler.compare_op;
             }
             if (a.type == kind::micromap) {
-                return a.micromap.triangle_count == b.micromap.triangle_count && a.micromap.data_stride == b.micromap.data_stride &&
-                       a.micromap.format == b.micromap.format;
+                return a.micromap.triangle_count == b.micromap.triangle_count &&
+                       a.micromap.data_stride == b.micromap.data_stride && a.micromap.format == b.micromap.format;
             }
             if (a.type == kind::acceleration_structure) {
-                if (a.structure.type != b.structure.type || a.structure.flags != b.structure.flags || a.geometries.size() != b.geometries.size()) {
+                if (a.structure.type != b.structure.type || a.structure.flags != b.structure.flags ||
+                    a.geometries.size() != b.geometries.size()) {
                     return false;
                 }
                 for (std::size_t i = 0; i < a.geometries.size(); ++i) {
                     auto const& x = a.geometries[i];
                     auto const& y = b.geometries[i];
-                    if (x.vertex_address != y.vertex_address || x.vertex_stride != y.vertex_stride || x.vertex_count != y.vertex_count ||
-                        x.index_address != y.index_address || x.index_format != y.index_format || x.index_count != y.index_count || x.opacity_micromap != y.opacity_micromap) {
+                    if (x.vertex_address != y.vertex_address || x.vertex_stride != y.vertex_stride ||
+                        x.vertex_count != y.vertex_count || x.index_address != y.index_address ||
+                        x.index_format != y.index_format || x.index_count != y.index_count ||
+                        x.opacity_micromap != y.opacity_micromap) {
                         return false;
                     }
                 }

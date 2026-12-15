@@ -53,8 +53,9 @@ export namespace deren::engine::visibility::software {
         return std::isfinite(depth) && depth >= 0.0f && depth <= 1.0f;
     }
 
-    enum class candidate_source : std::uint8_t { hardware,
-                                                 software,
+    enum class candidate_source : std::uint8_t {
+        hardware,
+        software,
     };
 
     /// the resolve's choice for one pixel: which producer's id it decodes and which depth it reconstructs with
@@ -97,7 +98,8 @@ export namespace deren::engine::visibility::software {
      *       "tie writes same value, no change"); for positive floats the numeric min is the bit-pattern min, which is
      *       what makes this CPU reference exact.
      */
-    [[nodiscard]] inline std::uint32_t merged_depth_bits(std::uint32_t const hardware_depth_bits, software_pixel const software) noexcept {
+    [[nodiscard]] inline std::uint32_t merged_depth_bits(std::uint32_t const hardware_depth_bits,
+                                                         software_pixel const software) noexcept {
         if (!software_pixel_usable(software)) {
             return hardware_depth_bits;
         }

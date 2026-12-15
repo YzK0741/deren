@@ -91,10 +91,15 @@ surface, not as a side effect of anything else (`README.md:92` is the policy).
 
 `clang-format` (LLVM base, configured in `.clang-format`) is the authority: 4-space indentation, no
 tabs, attached braces, braces inserted for one-line bodies, east `const` (`QualifierAlignment: Right`),
-left-aligned pointers, namespaces and their contents indented, access modifiers outdented, a column
-limit of zero (no wrapping; a line is broken by the author where it reads better), include blocks
-regrouped and sorted case-sensitively. Run it on the files a change touches; do not reflow a file that
-the change does not otherwise touch.
+left-aligned pointers, namespaces and their contents indented, access modifiers outdented, a 128-column
+limit, include blocks regrouped and sorted case-sensitively. Run it on the files a change touches; do
+not reflow a file that the change does not otherwise touch.
+
+The column limit wraps code, comments and string literals. A literal longer than the limit is split
+into adjacent literals, which concatenate to the same value; the inside of a raw string literal cannot
+be wrapped at all, so a long raw string is the one line the limit does not reach. Two line shapes the
+formatter will not break are a trailing comment after an `import` or an `#include` and a single very
+long token: put such a comment on its own line above the statement.
 
 The layout is not negotiable; the order of declarations is the author's, with one convention:
 public surface first, then protected, then private; constructors, the destructor, factories, queries,

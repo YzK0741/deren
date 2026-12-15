@@ -42,9 +42,9 @@ namespace deren::engine::pass {
     std::string_view upscale_pass::feature() const noexcept {
         // THE NAME THE RENDERER ALREADY ANSWERS: `f.upscale` = "the render chain is smaller than the output AND
         // this pass built its pipeline" (`runtime::post_upscale_active`), which is one definition shared with
-        // the composite's target choice and the choice of which pass draws the overlay - so the record step's gate, the frame's target and
-        // the overlay cannot disagree about whether this pass runs. At render_scale = 1.0 it answers false and
-        // the pass is never resolved or recorded, which is what keeps every scale-1.0 frame byte-identical.
+        // the composite's target choice and the choice of which pass draws the overlay - so the record step's gate, the frame's
+        // target and the overlay cannot disagree about whether this pass runs. At render_scale = 1.0 it answers false and the
+        // pass is never resolved or recorded, which is what keeps every scale-1.0 frame byte-identical.
         return "upscale";
     }
 
@@ -59,8 +59,10 @@ namespace deren::engine::pass {
         if (this->pass_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const vertex_spirv = context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
-        std::span<std::uint8_t const> const fragment_spirv = context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const vertex_spirv =
+            context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const fragment_spirv =
+            context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
         if (vertex_spirv.empty() || fragment_spirv.empty()) {
             deren::utility::log("upscale disabled: the parent has no {} or {}", vertex_shader_name, fragment_shader_name);
             return;
@@ -103,7 +105,8 @@ namespace deren::engine::pass {
         return this->filter_kind;
     }
 
-    easu_constants make_easu_constants(std::uint32_t const render_width, std::uint32_t const render_height, std::uint32_t const output_width, std::uint32_t const output_height) noexcept {
+    easu_constants make_easu_constants(std::uint32_t const render_width, std::uint32_t const render_height,
+                                       std::uint32_t const output_width, std::uint32_t const output_height) noexcept {
         // `FsrEasuCon` TRANSCRIBED (AMD's ffx_fsr1.h v1.20210629, see source/shaders/post/upscale.slang for the license
         // and the kernel that consumes these): the input viewport and the input size are the same two numbers
         // here, because this renderer has no dynamic-resolution offset region inside a larger input resource.
@@ -155,9 +158,9 @@ namespace deren::engine::pass {
     }
 
     rhi::error upscale_pass::record_content(resolved_io const& io) noexcept {
-        if (!this->pipeline_ready() || io.targets.empty() || io.pipelines.empty() || !io.pipelines[0] ||
-            !io.cmd || !io.list || io.cmd != io.list || !io.targets[0].image_handle || !io.targets[0].view_handle ||
-            io.extent.width == 0 || io.extent.height == 0) {
+        if (!this->pipeline_ready() || io.targets.empty() || io.pipelines.empty() || !io.pipelines[0] || !io.cmd || !io.list ||
+            io.cmd != io.list || !io.targets[0].image_handle || !io.targets[0].view_handle || io.extent.width == 0 ||
+            io.extent.height == 0) {
             return rhi::error::invalid_argument;
         }
         // The push block is composed HERE (S3), and it is the pass's. TWO GROUPS OF LANES:
@@ -171,7 +174,8 @@ namespace deren::engine::pass {
         //     format is UNORM and the display-encoded value is what should be stored. The same lane, the same
         //     convention and the same expression as fxaa_pass::record, because a second spelling of the
         //     transfer is a second chance to double-encode the frame.
-        easu_constants const es = make_easu_constants(io.frame.extent.width, io.frame.extent.height, io.extent.width, io.extent.height);
+        easu_constants const es =
+            make_easu_constants(io.frame.extent.width, io.frame.extent.height, io.extent.width, io.extent.height);
         bool const scaled = io.frame.extent.width != io.extent.width || io.frame.extent.height != io.extent.height;
         push_constants const push = {
             .con0 = {es.con0[0], es.con0[1], es.con0[2], es.con0[3]},
@@ -184,7 +188,8 @@ namespace deren::engine::pass {
         // THE RENDERING SCOPE RIDES THE CONTRACT (abi 20): one colour attachment, CLEAR + STORE (what the raw
         // helper spelled), zero clear colour, no depth - the scope this pass opens.
         deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {
-            rhi::color_attachment{.view = io.targets[0].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}},
+            rhi::color_attachment{
+                .view = io.targets[0].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}},
         };
         rhi::rendering_info const rendering_info{
             .struct_size = sizeof(rhi::rendering_info),

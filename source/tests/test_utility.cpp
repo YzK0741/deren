@@ -58,7 +58,8 @@ namespace {
     // the test walks the chunk list and re-checks every CRC32 (a wrong encoder would not survive
     // a real decoder, but structure + checksums already catch the usual mistakes).
     void test_write_png() {
-        deren::utility::vessel::vector<uint8_t> const pixels = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255}; // 2x2
+        deren::utility::vessel::vector<uint8_t> const pixels = {255, 0, 0,   255, 0,   255, 0,   255,
+                                                                0,   0, 255, 255, 255, 255, 255, 255}; // 2x2
         std::filesystem::path const path = "test_write_png.png";
         auto const written = deren::utility::write_png(path, 2, 2, pixels);
         CHECK(written.has_value());
@@ -68,7 +69,8 @@ namespace {
 
         std::ifstream file(path, std::ios::binary);
         CHECK(file.good());
-        deren::utility::vessel::vector<uint8_t> const bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        deren::utility::vessel::vector<uint8_t> const bytes((std::istreambuf_iterator<char>(file)),
+                                                            std::istreambuf_iterator<char>());
         file.close();
         CHECK(bytes.size() > 16);
 
@@ -76,7 +78,8 @@ namespace {
         CHECK(std::equal(std::begin(signature), std::end(signature), bytes.begin()));
 
         auto const read_be32 = [&bytes](std::size_t const at) {
-            return (static_cast<uint32_t>(bytes[at]) << 24) | (static_cast<uint32_t>(bytes[at + 1]) << 16) | (static_cast<uint32_t>(bytes[at + 2]) << 8) | static_cast<uint32_t>(bytes[at + 3]);
+            return (static_cast<uint32_t>(bytes[at]) << 24) | (static_cast<uint32_t>(bytes[at + 1]) << 16) |
+                   (static_cast<uint32_t>(bytes[at + 2]) << 8) | static_cast<uint32_t>(bytes[at + 3]);
         };
 
         bool saw_ihdr = false;
@@ -128,25 +131,24 @@ namespace {
     // (no length prefix), native layout for a POD, and a hard stop at the first failure.
     void test_write_binary_scalar_byte_order() {
         deren::utility::vessel::ostringstream out;
-        CHECK(deren::utility::write_binary(out,
-                                           deren::utility::be(uint16_t{0x0102}),
-                                           deren::utility::le(uint16_t{0x0102}),
-                                           deren::utility::be(uint32_t{0x01020304}),
-                                           deren::utility::le(uint32_t{0x01020304}),
+        CHECK(deren::utility::write_binary(out, deren::utility::be(uint16_t{0x0102}), deren::utility::le(uint16_t{0x0102}),
+                                           deren::utility::be(uint32_t{0x01020304}), deren::utility::le(uint32_t{0x01020304}),
                                            deren::utility::be(uint32_t{0xFFFFFFFE}), // a full-width value, no sign surprises
                                            deren::utility::le(int32_t{-2}))
                   .has_value());
         deren::utility::vessel::string const bytes = out.str();
-        deren::utility::vessel::string const expected = deren::utility::vessel::string("\x01\x02", 2) + deren::utility::vessel::string("\x02\x01", 2) +
-                                                        deren::utility::vessel::string("\x01\x02\x03\x04", 4) + deren::utility::vessel::string("\x04\x03\x02\x01", 4) +
-                                                        deren::utility::vessel::string("\xFF\xFF\xFF\xFE", 4) + deren::utility::vessel::string("\xFE\xFF\xFF\xFF", 4);
+        deren::utility::vessel::string const expected =
+            deren::utility::vessel::string("\x01\x02", 2) + deren::utility::vessel::string("\x02\x01", 2) +
+            deren::utility::vessel::string("\x01\x02\x03\x04", 4) + deren::utility::vessel::string("\x04\x03\x02\x01", 4) +
+            deren::utility::vessel::string("\xFF\xFF\xFF\xFE", 4) + deren::utility::vessel::string("\xFE\xFF\xFF\xFF", 4);
         CHECK_MSG(bytes == expected, "big/little endian bytes");
         CHECK(bytes.size() == 20);
 
         // floats go through the IEEE-754 bit pattern (1.0f == 0x3F800000)
         deren::utility::vessel::ostringstream float_out;
         CHECK(deren::utility::write_binary(float_out, deren::utility::be(1.0f), deren::utility::le(1.0f)).has_value());
-        CHECK(deren::utility::vessel::string("\x3F\x80\x00\x00", 4) + deren::utility::vessel::string("\x00\x00\x80\x3F", 4) == float_out.str());
+        CHECK(deren::utility::vessel::string("\x3F\x80\x00\x00", 4) + deren::utility::vessel::string("\x00\x00\x80\x3F", 4) ==
+              float_out.str());
 
         // a bare (untagged) scalar defaults to little-endian
         deren::utility::vessel::ostringstream plain;
@@ -162,13 +164,8 @@ namespace {
         deren::utility::vessel::vector<uint32_t> const words = {1u, 2u};
         std::span<uint8_t const> const empty = {};
 
-        CHECK(deren::utility::write_binary(out,
-                                           std::string_view{"IHDR"}, // a fixed character sequence, no terminator
-                                           raw,
-                                           chunk,
-                                           deren::utility::le(words[0]),
-                                           std::span{words}.subspan(1, 1),
-                                           empty)
+        CHECK(deren::utility::write_binary(out, std::string_view{"IHDR"}, // a fixed character sequence, no terminator
+                                           raw, chunk, deren::utility::le(words[0]), std::span{words}.subspan(1, 1), empty)
                   .has_value());
         deren::utility::vessel::string expected = "IHDR";
         expected += deren::utility::vessel::string("\xDE\xAD\xBE\xEF", 4);
@@ -222,7 +219,8 @@ namespace {
     void test_write_binary_failure_stops_the_fold() {
         failing_sink sink;
         sink.ok = false;
-        auto const failed = deren::utility::write_binary(sink, deren::utility::be(uint32_t{1}), deren::utility::be(uint32_t{2}));
+        auto const failed =
+            deren::utility::write_binary(sink, deren::utility::be(uint32_t{1}), deren::utility::be(uint32_t{2}));
         CHECK_MSG(!failed.has_value(), "a failed sink must be reported");
         CHECK(!failed.error().empty());
         CHECK_MSG(sink.writes == 1, "the fold stops at the first failure");
@@ -235,12 +233,15 @@ namespace {
     void test_write_binary_file_round_trip() {
         std::filesystem::path const path = "test_write_binary.bin";
         deren::utility::vessel::vector<uint8_t> const payload = {0, 1, 2, 250, 251, 252};
-        auto const written = deren::utility::write_binary_file(path, deren::utility::be(uint32_t{0x01020304}), payload, std::string_view{"END"});
+        auto const written =
+            deren::utility::write_binary_file(path, deren::utility::be(uint32_t{0x01020304}), payload, std::string_view{"END"});
         CHECK(written.has_value());
         auto const read_back = deren::utility::read_binary_to_vector(path, 64);
         CHECK(read_back.has_value());
         if (read_back.has_value()) {
-            deren::utility::vessel::string const expected = deren::utility::vessel::string("\x01\x02\x03\x04", 4) + deren::utility::vessel::string(payload.begin(), payload.end()) + "END";
+            deren::utility::vessel::string const expected = deren::utility::vessel::string("\x01\x02\x03\x04", 4) +
+                                                            deren::utility::vessel::string(payload.begin(), payload.end()) +
+                                                            "END";
             CHECK_MSG(deren::utility::vessel::string(read_back->begin(), read_back->end()) == expected, "round trip");
         }
         std::filesystem::remove(path);
@@ -381,22 +382,28 @@ namespace {
 
     void test_gpu_timestamp_delta() {
         // 64-bit counters (the common case): a plain difference scaled by the tick period
-        check_near(deren::utility::timestamp_delta_milliseconds(1000, 1000 + 2'000'000, 64, 1.0f), 2.0, 1e-9, "2 ms at 1 ns/tick");
+        check_near(deren::utility::timestamp_delta_milliseconds(1000, 1000 + 2'000'000, 64, 1.0f), 2.0, 1e-9,
+                   "2 ms at 1 ns/tick");
         // a sub-nanosecond tick stays exact (timestampPeriod is a float: 1/16 ns here)
-        check_near(deren::utility::timestamp_delta_milliseconds(0, 160, 64, 0.0625f), 1.0e-5, 1e-12, "160 ticks at 0.0625 ns/tick = 10 ns");
+        check_near(deren::utility::timestamp_delta_milliseconds(0, 160, 64, 0.0625f), 1.0e-5, 1e-12,
+                   "160 ticks at 0.0625 ns/tick = 10 ns");
         // zero delta (two marks with no work between them) and a device that cannot timestamp
         check_near(deren::utility::timestamp_delta_milliseconds(500, 500, 64, 1.0f), 0.0, 1e-12, "empty interval");
-        check_near(deren::utility::timestamp_delta_milliseconds(0, 1000, 0, 1.0f), 0.0, 1e-12, "no valid bits = no measurement");
-        check_near(deren::utility::timestamp_delta_milliseconds(0, 1000, 64, 0.0f), 0.0, 1e-12, "no tick period = no measurement");
+        check_near(deren::utility::timestamp_delta_milliseconds(0, 1000, 0, 1.0f), 0.0, 1e-12,
+                   "no valid bits = no measurement");
+        check_near(deren::utility::timestamp_delta_milliseconds(0, 1000, 64, 0.0f), 0.0, 1e-12,
+                   "no tick period = no measurement");
         // 32-bit counter that WRAPPED inside the measured span: the reading after the wrap is
         // smaller than the one before it, and the masked difference must still be the true elapsed
         // ticks (0xFFFFFC00 -> 0x00000200 is 0x400 + 0x200 = 1536 ticks, not 4.29 s and not an
         // underflow). The high bits of both readings are noise - a driver leaves everything above
         // timestampValidBits undefined, so they must be masked away and not leak into the result.
-        check_near(deren::utility::timestamp_delta_milliseconds(0xDEADBEEF'FFFFFC00ull, 0x12345678'00000200ull, 32, 1.0f), 1536.0e-6, 1e-12, "32-bit wrap with undefined high bits");
+        check_near(deren::utility::timestamp_delta_milliseconds(0xDEADBEEF'FFFFFC00ull, 0x12345678'00000200ull, 32, 1.0f),
+                   1536.0e-6, 1e-12, "32-bit wrap with undefined high bits");
         // the same on a 36-bit counter, whose width is its: from its maximum to 10 wraps to 11
         // ticks, and the junk hex digits sit above bit 35 where the mask has to drop them
-        check_near(deren::utility::timestamp_delta_milliseconds(0x1234567F'FFFFFFFFull, 0x98765430'0000000Aull, 36, 1.0f), 11.0e-6, 1e-12, "36-bit wrap");
+        check_near(deren::utility::timestamp_delta_milliseconds(0x1234567F'FFFFFFFFull, 0x98765430'0000000Aull, 36, 1.0f),
+                   11.0e-6, 1e-12, "36-bit wrap");
     }
 
     void test_thread_pool_runs_every_posted_task() {
@@ -428,7 +435,10 @@ namespace {
     void test_thread_pool_two_concurrent_waiters() {
         deren::utility::thread_pool pool(2);
         std::counting_semaphore<2> started(0), finish(0);
-        std::function<void()> const slow_tick = [&] { started.release(); finish.acquire(); };
+        std::function<void()> const slow_tick = [&] {
+            started.release();
+            finish.acquire();
+        };
         deren::utility::vessel::vector<std::function<void()>> batch(2, slow_tick);
         CHECK(pool.post_batch(batch, 11));
         started.acquire();
@@ -470,11 +480,12 @@ namespace {
             released.store(true);
         });
         std::weak_ptr<int> weak = parent;
-        CHECK(pool.post([worker = std::move(parent), &started, &finish] {
-            started.release();
-            finish.acquire();
-        },
-                        7));
+        CHECK(pool.post(
+            [worker = std::move(parent), &started, &finish] {
+                started.release();
+                finish.acquire();
+            },
+            7));
         started.acquire();
         finish.release();
         pool.wait_until_priority_done(7);
@@ -513,7 +524,10 @@ namespace {
         using pool_type = deren::utility::thread_pool;
         pool_type pool(1, pool_type::shutdown_policy::discard);
         std::binary_semaphore started(0), finish(0);
-        CHECK(pool.post([&] { started.release(); finish.acquire(); }));
+        CHECK(pool.post([&] {
+            started.release();
+            finish.acquire();
+        }));
         started.acquire(); // keep invalid work queued in the old implementation, never invoke it
         CHECK(!pool.post({}));
         std::atomic<int> ran = 0;
@@ -537,7 +551,12 @@ namespace {
     void test_thread_pool_priority_drain_and_isolation() {
         deren::utility::thread_pool pool(2);
         std::binary_semaphore first_started(0), first_finish(0), later_started(0), later_finish(0);
-        CHECK(pool.post([&] { first_started.release(); first_finish.acquire(); }, 5));
+        CHECK(pool.post(
+            [&] {
+                first_started.release();
+                first_finish.acquire();
+            },
+            5));
         first_started.acquire();
         std::promise<void> waiting;
         auto waiter = std::async(std::launch::async, [&] {
@@ -545,13 +564,23 @@ namespace {
             pool.wait_until_priority_done(5);
         });
         waiting.get_future().wait();
-        CHECK(pool.post([&] { later_started.release(); later_finish.acquire(); }, 5));
+        CHECK(pool.post(
+            [&] {
+                later_started.release();
+                later_finish.acquire();
+            },
+            5));
         later_started.acquire();
         first_finish.release();
         // This wait only checks non-completion while a gate blocks later same-priority work.
         CHECK(waiter.wait_for(std::chrono::milliseconds(20)) == std::future_status::timeout);
         std::binary_semaphore unrelated_started(0), unrelated_finish(0);
-        CHECK(pool.post([&] { unrelated_started.release(); unrelated_finish.acquire(); }, 9));
+        CHECK(pool.post(
+            [&] {
+                unrelated_started.release();
+                unrelated_finish.acquire();
+            },
+            9));
         unrelated_started.acquire();
         later_finish.release();
         bool const drained = waiter.wait_for(std::chrono::seconds(5)) == std::future_status::ready;
@@ -570,7 +599,13 @@ namespace {
             std::binary_semaphore started(0), finish(0);
             {
                 pool_type pool(1, policy);
-                CHECK(pool.post([&] { started.release(); finish.acquire(); ++ran; }, 4));
+                CHECK(pool.post(
+                    [&] {
+                        started.release();
+                        finish.acquire();
+                        ++ran;
+                    },
+                    4));
                 started.acquire();
                 auto parent = std::shared_ptr<int>(new int(1), [&pool, &capture_released](int* value) {
                     static_cast<void>(pool.is_free());
@@ -711,9 +746,11 @@ namespace {
 
         auto const build_with = [&](glm::vec3 const& bad_min, glm::vec3 const& bad_max) {
             deren::utility::vessel::vector<deren::utility::aabb_box<int32_t>> boxes;
-            boxes.push_back(deren::utility::aabb_box<int32_t>{.min = glm::vec3(-1.0f), .max = glm::vec3(1.0f), .extra_data = &ids[0]});
+            boxes.push_back(
+                deren::utility::aabb_box<int32_t>{.min = glm::vec3(-1.0f), .max = glm::vec3(1.0f), .extra_data = &ids[0]});
             boxes.push_back(deren::utility::aabb_box<int32_t>{.min = bad_min, .max = bad_max, .extra_data = &ids[1]});
-            boxes.push_back(deren::utility::aabb_box<int32_t>{.min = glm::vec3(3.0f), .max = glm::vec3(5.0f), .extra_data = &ids[2]});
+            boxes.push_back(
+                deren::utility::aabb_box<int32_t>{.min = glm::vec3(3.0f), .max = glm::vec3(5.0f), .extra_data = &ids[2]});
             return deren::utility::bvh<int32_t>::make(boxes);
         };
 
@@ -744,14 +781,16 @@ namespace {
         // every box at the same point: extent collapses
         deren::utility::vessel::vector<deren::utility::aabb_box<int32_t>> coincident;
         for (int32_t i = 0; i < 5; ++i) {
-            coincident.push_back(deren::utility::aabb_box<int32_t>{.min = glm::vec3(2.0f), .max = glm::vec3(2.0f), .extra_data = &id});
+            coincident.push_back(
+                deren::utility::aabb_box<int32_t>{.min = glm::vec3(2.0f), .max = glm::vec3(2.0f), .extra_data = &id});
         }
         auto const collapsed = deren::utility::bvh<int32_t>::make(coincident);
         CHECK(collapsed.has_value()); // a valid tree, just a degenerate one
         if (collapsed.has_value()) {
             // and it still culls every leaf into a frustum that contains the point
             glm::mat4 const proj = glm::perspective(glm::radians(60.0f), 1.0f, 0.1f, 100.0f);
-            glm::mat4 const view = glm::lookAt(glm::vec3(2.0f, 2.0f, 12.0f), glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+            glm::mat4 const view =
+                glm::lookAt(glm::vec3(2.0f, 2.0f, 12.0f), glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 1.0f, 0.0f));
             CHECK(collapsed->frustum_cull(deren::utility::make_frustum(proj * view)).size() == 5);
         }
 
@@ -763,7 +802,8 @@ namespace {
         CHECK(one.has_value());
 
         // an empty input is the documented make() failure path
-        auto const empty = deren::utility::bvh<int32_t>::make(deren::utility::vessel::vector<deren::utility::aabb_box<int32_t>>{});
+        auto const empty =
+            deren::utility::bvh<int32_t>::make(deren::utility::vessel::vector<deren::utility::aabb_box<int32_t>>{});
         CHECK(!empty.has_value());
     }
 
@@ -771,9 +811,12 @@ namespace {
         int32_t ids[3] = {0, 1, 2};
         // camera at the origin looking down -z: boxes A and B are in front, C behind
         deren::utility::vessel::vector<deren::utility::aabb_box<int32_t>> boxes;
-        boxes.push_back(deren::utility::aabb_box<int32_t>{.min = glm::vec3(-1.0f, -1.0f, -6.0f), .max = glm::vec3(1.0f, 1.0f, -4.0f), .extra_data = &ids[0]});
-        boxes.push_back(deren::utility::aabb_box<int32_t>{.min = glm::vec3(-0.5f, -0.5f, -3.0f), .max = glm::vec3(0.5f, 0.5f, -2.0f), .extra_data = &ids[1]});
-        boxes.push_back(deren::utility::aabb_box<int32_t>{.min = glm::vec3(-1.0f, -1.0f, 4.0f), .max = glm::vec3(1.0f, 1.0f, 6.0f), .extra_data = &ids[2]});
+        boxes.push_back(deren::utility::aabb_box<int32_t>{
+            .min = glm::vec3(-1.0f, -1.0f, -6.0f), .max = glm::vec3(1.0f, 1.0f, -4.0f), .extra_data = &ids[0]});
+        boxes.push_back(deren::utility::aabb_box<int32_t>{
+            .min = glm::vec3(-0.5f, -0.5f, -3.0f), .max = glm::vec3(0.5f, 0.5f, -2.0f), .extra_data = &ids[1]});
+        boxes.push_back(deren::utility::aabb_box<int32_t>{
+            .min = glm::vec3(-1.0f, -1.0f, 4.0f), .max = glm::vec3(1.0f, 1.0f, 6.0f), .extra_data = &ids[2]});
 
         auto const tree = deren::utility::bvh<int32_t>::make(boxes);
         CHECK_MSG(tree.has_value(), tree.error().c_str());
@@ -849,7 +892,8 @@ namespace {
         for (int32_t i = 0; i < initial; ++i) {
             ids[i] = i;
             float const x = static_cast<float>(i % 4) * 1.5f - 2.25f;
-            boxes.push_back(deren::utility::aabb_box<int32_t>{.min = glm::vec3(x - 0.2f, -0.2f, -3.0f), .max = glm::vec3(x + 0.2f, 0.2f, -2.6f), .extra_data = &ids[i]});
+            boxes.push_back(deren::utility::aabb_box<int32_t>{
+                .min = glm::vec3(x - 0.2f, -0.2f, -3.0f), .max = glm::vec3(x + 0.2f, 0.2f, -2.6f), .extra_data = &ids[i]});
         }
         auto tree = deren::utility::bvh<int32_t>::make(boxes);
         CHECK_MSG(tree.has_value(), tree.error().c_str());
@@ -866,7 +910,10 @@ namespace {
         for (int32_t i = initial; i < grown; ++i) {
             ids[i] = i;
             float const x = static_cast<float>(i) * 1.5f;
-            CHECK(tree->add(deren::utility::aabb_box<int32_t>{.min = glm::vec3(x - 0.2f, -0.2f, -3.0f), .max = glm::vec3(x + 0.2f, 0.2f, -2.6f), .extra_data = &ids[i]}).has_value());
+            CHECK(tree->add(deren::utility::aabb_box<int32_t>{.min = glm::vec3(x - 0.2f, -0.2f, -3.0f),
+                                                              .max = glm::vec3(x + 0.2f, 0.2f, -2.6f),
+                                                              .extra_data = &ids[i]})
+                      .has_value());
         }
         tree->rebuild();
         CHECK(visible_count() == grown);
@@ -884,8 +931,7 @@ namespace {
         deren::utility::wait_log_all();
 
         std::ifstream log("deren-debug.log");
-        deren::utility::vessel::string const text{std::istreambuf_iterator<char>(log),
-                                                  std::istreambuf_iterator<char>()};
+        deren::utility::vessel::string const text{std::istreambuf_iterator<char>(log), std::istreambuf_iterator<char>()};
         auto const line_for = [&](std::string_view const marker) {
             auto const at = text.find(marker);
             CHECK(at != decltype(text)::npos);
@@ -909,8 +955,7 @@ namespace {
             if (body_newline == decltype(text)::npos) {
                 return deren::utility::vessel::string{};
             }
-            auto const previous_newline =
-                body_newline == 0 ? decltype(text)::npos : text.rfind('\n', body_newline - 1);
+            auto const previous_newline = body_newline == 0 ? decltype(text)::npos : text.rfind('\n', body_newline - 1);
             auto const start = previous_newline == decltype(text)::npos ? 0 : previous_newline + 1;
             return text.substr(start, body_newline - start);
         };

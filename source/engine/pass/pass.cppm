@@ -198,8 +198,7 @@ export namespace deren::engine::pass {
      * @note ONE place decides how a block becomes bytes, so fifteen call sites do not each invent it - and the
      *       caller no longer names a pipeline layout, because no heap pipeline has one.
      */
-    template <typename Block>
-    [[nodiscard]] std::span<std::byte const> push_bytes(Block const& block) noexcept {
+    template <typename Block> [[nodiscard]] std::span<std::byte const> push_bytes(Block const& block) noexcept {
         return std::span<std::byte const>(reinterpret_cast<std::byte const*>(&block), sizeof(Block));
     }
 
@@ -226,7 +225,8 @@ export namespace deren::engine::pass {
          * reaches into the core for this (`core_face.gi_images[i]` and friends); a pass
          * cannot - the failure mode this guards against is reaching an image that belongs to another generation.
          */
-        deren::utility::vessel::array<std::span<deren::promise::rhi::image_view* const>, max_local_bindings> local_per_image = {};
+        deren::utility::vessel::array<std::span<deren::promise::rhi::image_view* const>, max_local_bindings> local_per_image =
+            {};
         /**
          * @brief HOW A PASS SENDS ITS PUSH BLOCK NOW THAT NO PIPELINE HAS A LAYOUT
          *
@@ -243,13 +243,15 @@ export namespace deren::engine::pass {
          */
         struct push_endpoint {
             void* parent = nullptr;
-            bool (*push)(void* parent, deren::promise::rhi::command_buffer& command_buffer, std::span<std::byte const> bytes, std::uint32_t extra_lane) = nullptr;
+            bool (*push)(void* parent, deren::promise::rhi::command_buffer& command_buffer, std::span<std::byte const> bytes,
+                         std::uint32_t extra_lane) = nullptr;
 
             /// @param command_buffer the command buffer the block is sent on
             /// @param bytes the stage's push block, with the heap index lanes already appended
             /// @param extra_lane the POST chain's source slot, which only that chain's passes can name; every
             ///        other stage leaves it 0 and its shader does not declare the third field at all.
-            [[nodiscard]] bool operator()(deren::promise::rhi::command_buffer& command_buffer, std::span<std::byte const> bytes, std::uint32_t extra_lane = 0u) const {
+            [[nodiscard]] bool operator()(deren::promise::rhi::command_buffer& command_buffer, std::span<std::byte const> bytes,
+                                          std::uint32_t extra_lane = 0u) const {
                 return this->push != nullptr && this->push(this->parent, command_buffer, bytes, extra_lane);
             }
         };
@@ -364,7 +366,8 @@ export namespace deren::engine::pass {
     // NOLINTNEXTLINE(readability-non-const-parameter): query_extension takes an api_core&, so this cannot be const.
     [[nodiscard]] inline bool shader_group_handles(deren::promise::rhi::api_core* const face,
                                                    deren::promise::rhi::pipeline const& handle, std::uint32_t const first_group,
-                                                   std::uint32_t const group_count, std::span<std::uint8_t> const out) noexcept {
+                                                   std::uint32_t const group_count,
+                                                   std::span<std::uint8_t> const out) noexcept {
         if (face == nullptr) {
             return false;
         }
@@ -375,14 +378,15 @@ export namespace deren::engine::pass {
     /**
      * @brief whether a CONTRACT format's attachment write path encodes linear -> sRGB in HARDWARE.
      *
-     * THE PASS LAYER NAMES NO `::deren::promise::rhi::image_format`, which is why this exists rather than the callers reaching for
-     * `deren.vulkan.constant_init::is_srgb_format(::deren::promise::rhi::image_format)`: that module deliberately depends on nothing but the
-     * Vulkan headers, so a contract-spelled overload cannot live there. One definition, shared by the two post
-     * passes (composite and FXAA) and the upscale - a second switch would be a second place for the list of
-     * formats to fall behind, which is the argument the Vulkan-spelled original already makes.
+     * THE PASS LAYER NAMES NO `::deren::promise::rhi::image_format`, which is why this exists rather than the callers reaching
+     * for `deren.vulkan.constant_init::is_srgb_format(::deren::promise::rhi::image_format)`: that module deliberately depends
+     * on nothing but the Vulkan headers, so a contract-spelled overload cannot live there. One definition, shared by the two
+     * post passes (composite and FXAA) and the upscale - a second switch would be a second place for the list of formats to
+     * fall behind, which is the argument the Vulkan-spelled original already makes.
      */
     [[nodiscard]] constexpr bool is_srgb_swapchain_format(deren::promise::rhi::image_format const format) noexcept {
-        return format == deren::promise::rhi::image_format::rgba8_srgb || format == deren::promise::rhi::image_format::bgra8_srgb;
+        return format == deren::promise::rhi::image_format::rgba8_srgb ||
+               format == deren::promise::rhi::image_format::bgra8_srgb;
     }
 
     /**
@@ -415,7 +419,8 @@ export namespace deren::engine::pass {
          * The extent of a resource element the behaviour named (`extent_rule::resource`), or {0,0} for an
          * element the renderer does not have - only the renderer knows its images' sizes
          */
-        deren::promise::rhi::image_extent (*extent_of)(void* parent, render_resource::resource_id id, std::uint32_t element) = nullptr;
+        deren::promise::rhi::image_extent (*extent_of)(void* parent, render_resource::resource_id id,
+                                                       std::uint32_t element) = nullptr;
         /// the pipeline a `behaviour::pipelines` NAME refers to, or all-null when the renderer has none
         pipeline_ref (*pipeline)(void* parent, std::string_view name) = nullptr;
         /// what every lookup above is called with
@@ -495,7 +500,8 @@ export namespace deren::engine::pass {
          * when the renderer could not create the buffer, which is the same "named failure" the flags mapping used to
          * raise.
          */
-        deren::promise::rhi::buffer* (*create_upload_buffer)(void* parent, void const* data, std::uint64_t bytes, deren::promise::rhi::buffer_flags flags,
+        deren::promise::rhi::buffer* (*create_upload_buffer)(void* parent, void const* data, std::uint64_t bytes,
+                                                             deren::promise::rhi::buffer_flags flags,
                                                              std::uint64_t* out_address) = nullptr;
         /**
          * The SURFACE's format, which is a session-stable device fact rather than a frame's.
@@ -650,7 +656,8 @@ export namespace deren::engine::pass {
         result.inheritance = deren::promise::rhi::command_buffer_inheritance_info{
             .color_format_count = count,
             .color_formats = result.color_formats.data(),
-            .depth_format = rendering.has_depth ? deren::promise::rhi::image_format::depth : deren::promise::rhi::image_format::unknown,
+            .depth_format =
+                rendering.has_depth ? deren::promise::rhi::image_format::depth : deren::promise::rhi::image_format::unknown,
             .samples = 1,
             .view_mask = 0,
         };
@@ -688,9 +695,9 @@ export namespace deren::engine::pass {
         [[nodiscard]] bool valid() const noexcept {
             return this->record != nullptr;
         }
-        [[nodiscard]] deren::promise::rhi::error finish_with_dependency(
-            deren::promise::rhi::command_buffer& commands, deren::promise::rhi::image& target,
-            deren::promise::rhi::rendering_info const& rendering) const noexcept {
+        [[nodiscard]] deren::promise::rhi::error
+        finish_with_dependency(deren::promise::rhi::command_buffer& commands, deren::promise::rhi::image& target,
+                               deren::promise::rhi::rendering_info const& rendering) const noexcept {
             namespace rhi = deren::promise::rhi;
             if (!valid() || !finish || (has_recording && !has_recording(parent))) {
                 return rhi::error::ok;
@@ -763,7 +770,8 @@ export namespace deren::engine::pass {
         frame_pass(frame_pass const&) = delete ("frame_pass is non-copyable: pass it by reference or construct a new instance");
         frame_pass& operator=(frame_pass const&) = delete ("frame_pass is non-copyable: modify the existing instance instead");
         virtual ~frame_pass() = default;
-        virtual void describe_resources(render_resource::instances::resource_context const&, deren::utility::vessel::vector<render_resource::instances::request>&) const {
+        virtual void describe_resources(render_resource::instances::resource_context const&,
+                                        deren::utility::vessel::vector<render_resource::instances::request>&) const {
         }
         virtual void bind_resources(render_resource::instances::resource_snapshot const&) {
         }
@@ -1015,7 +1023,8 @@ export namespace deren::engine::pass {
      * @param frame the frame being recorded
      * @return the instance index to use as the table's third key field
      */
-    [[nodiscard]] constexpr std::uint32_t instance_for(render_resource::resource_scope const scope, frame_identity const& frame) noexcept {
+    [[nodiscard]] constexpr std::uint32_t instance_for(render_resource::resource_scope const scope,
+                                                       frame_identity const& frame) noexcept {
         switch (scope) {
         case render_resource::resource_scope::per_swapchain_image:
             return frame.image_index;
@@ -1080,7 +1089,8 @@ export namespace deren::engine::pass {
                     return;
                 }
             }
-            this->families.push_back(family_entry{.id = id, .element = element, .image_handles = image_handles, .view_handles = view_handles});
+            this->families.push_back(
+                family_entry{.id = id, .element = element, .image_handles = image_handles, .view_handles = view_handles});
         }
 
         /**
@@ -1092,7 +1102,8 @@ export namespace deren::engine::pass {
          * @note publishing the same key twice REPLACES it, so a frame that re-publishes an alias (or a provider
          *       that publishes in two passes) ends with the last value rather than with two entries
          */
-        void publish(render_resource::resource_id const id, std::uint32_t const element, std::uint32_t const instance, resolved_binding const& binding) noexcept {
+        void publish(render_resource::resource_id const id, std::uint32_t const element, std::uint32_t const instance,
+                     resolved_binding const& binding) noexcept {
             for (entry& e : this->entries) {
                 if (e.id == id && e.element == element && e.instance == instance) {
                     e.binding = binding;
@@ -1111,7 +1122,8 @@ export namespace deren::engine::pass {
          *       is published per frame (the TAA input or the HDR image), while the families around it are
          *       published once per frame from the renderer's arrays
          */
-        [[nodiscard]] resolved_binding find(render_resource::resource_id const id, std::uint32_t const element, std::uint32_t const instance) const noexcept {
+        [[nodiscard]] resolved_binding find(render_resource::resource_id const id, std::uint32_t const element,
+                                            std::uint32_t const instance) const noexcept {
             for (entry const& e : this->entries) {
                 if (e.id == id && e.element == element && e.instance == instance) {
                     return e.binding;
@@ -1140,7 +1152,8 @@ export namespace deren::engine::pass {
         /// THE PER-IMAGE CHANNEL SPEAKS CONTRACT VIEWS NOW (plan X5 B2): it used to be a run of `VkImageView`,
         /// which is the lane this batch removes - a pass with a per-image family reaches its other images
         /// through the recording face's verbs, and those take these handles.
-        [[nodiscard]] std::span<deren::promise::rhi::image_view* const> views_of(render_resource::resource_id const id, std::uint32_t const element) const noexcept {
+        [[nodiscard]] std::span<deren::promise::rhi::image_view* const> views_of(render_resource::resource_id const id,
+                                                                                 std::uint32_t const element) const noexcept {
             for (family_entry const& f : this->families) {
                 if (f.id == id && f.element == element) {
                     return f.view_handles;
@@ -1155,7 +1168,8 @@ export namespace deren::engine::pass {
         }
 
         /// @brief how many instances of one (resource, element) are published - 0 when the renderer has none
-        [[nodiscard]] std::uint32_t instances_of(render_resource::resource_id const id, std::uint32_t const element) const noexcept {
+        [[nodiscard]] std::uint32_t instances_of(render_resource::resource_id const id,
+                                                 std::uint32_t const element) const noexcept {
             std::uint32_t count = 0;
             for (entry const& e : this->entries) {
                 if (e.id == id && e.element == element) {
@@ -1222,14 +1236,18 @@ export namespace deren::engine::pass {
      *       formula. `resource` is the renderer's answer, because only it knows its images' sizes; `none`
      *       means the pass sizes its work and gets {0,0}
      */
-    [[nodiscard]] inline deren::promise::rhi::image_extent resolve_extent(behaviour const& how, resolve_context const& context) noexcept {
-        switch (how.extent) { // NOLINT(bugprone-branch-clone): the four cases produce different extents; the module AST misreports them.
+    [[nodiscard]] inline deren::promise::rhi::image_extent resolve_extent(behaviour const& how,
+                                                                          resolve_context const& context) noexcept {
+        switch (how.extent) { // NOLINT(bugprone-branch-clone): the four cases produce different extents; the module AST
+                              // misreports them.
         case extent_rule::full:
             return context.frame.extent;
         case extent_rule::half: // NOLINT(bugprone-branch-clone): CLion anchors this false positive on the second case.
-            return deren::promise::rhi::image_extent{std::max(1u, context.frame.extent.width / 2u), std::max(1u, context.frame.extent.height / 2u)};
+            return deren::promise::rhi::image_extent{std::max(1u, context.frame.extent.width / 2u),
+                                                     std::max(1u, context.frame.extent.height / 2u)};
         case extent_rule::resource:
-            return context.extent_of == nullptr ? deren::promise::rhi::image_extent{} : context.extent_of(context.parent, how.extent_of, how.extent_of_element);
+            return context.extent_of == nullptr ? deren::promise::rhi::image_extent{}
+                                                : context.extent_of(context.parent, how.extent_of, how.extent_of_element);
         case extent_rule::none:
             // "I SIZE My WORK" IS 0x0, NOT THE TYPE'S DEFAULT: `rhi::image_extent{}` is {0, 1, 1} (the
             // contract's "a 2D image has one row at least"), and a pass that declared `none` reads this field to
@@ -1244,7 +1262,8 @@ export namespace deren::engine::pass {
      * @brief the pipeline half of the declaration-driven resolution (split out only to keep the function below
      *        readable: it is one loop and one rule)
      */
-    [[nodiscard]] inline bool declaration_pipelines_ok(frame_pass const& pass, resolve_context const& context, resolved_io& out) {
+    [[nodiscard]] inline bool declaration_pipelines_ok(frame_pass const& pass, resolve_context const& context,
+                                                       resolved_io& out) {
         std::span<std::string_view const> const names = pass.behaviour().pipelines;
         if (names.empty()) {
             out.pipelines = {}; // a pass that binds nothing declares no pipeline
@@ -1314,10 +1333,13 @@ export namespace deren::engine::pass {
             }
             render_resource::resource_info const* const info = render_resource::find(binding.resource);
             if (info == nullptr || binding.binding >= out.local_storage.size()) {
-                return false; // not a resource the schema knows, or not the contiguous dedicated bindings the validator requires
+                return false; // not a resource the schema knows, or not the contiguous dedicated bindings the validator
+                              // requires
             }
-            resolved_binding const handles = context.resources->find(binding.resource, binding.element, instance_for(info->scope, context.frame));
-            if (handles.view_handle == nullptr && handles.buffer_handle == nullptr && handles.image_handle == nullptr && handles.structure_handle == nullptr) {
+            resolved_binding const handles =
+                context.resources->find(binding.resource, binding.element, instance_for(info->scope, context.frame));
+            if (handles.view_handle == nullptr && handles.buffer_handle == nullptr && handles.image_handle == nullptr &&
+                handles.structure_handle == nullptr) {
                 return false; // this frame does not have it: do not record the pass at all
             }
             out.local_storage[binding.binding] = handles;
@@ -1351,7 +1373,8 @@ export namespace deren::engine::pass {
                 if (slot >= out.target_storage.size()) {
                     return false; // more targets than the fixed storage: the declaration outgrew the framework
                 }
-                resolved_binding const handles = context.resources->find(target.resource, target.element + i, instance_for(info->scope, context.frame));
+                resolved_binding const handles =
+                    context.resources->find(target.resource, target.element + i, instance_for(info->scope, context.frame));
                 if (handles.view_handle == nullptr && handles.image_handle == nullptr) {
                     if (i == 0u) {
                         return false; // this frame does not have it: do not record the pass at all
@@ -1368,7 +1391,8 @@ export namespace deren::engine::pass {
         out.targets = std::span<resolved_binding const>(out.target_storage.data(), slot);
 
         // ---- the barrier images and buffers, in declaration order ----
-        if (declaration.barrier_images.size() > out.barrier_storage.size() || declaration.barrier_buffers.size() > out.barrier_buffer_storage.size()) {
+        if (declaration.barrier_images.size() > out.barrier_storage.size() ||
+            declaration.barrier_buffers.size() > out.barrier_buffer_storage.size()) {
             return false;
         }
         for (std::size_t i = 0; i < declaration.barrier_images.size(); ++i) {
@@ -1376,7 +1400,9 @@ export namespace deren::engine::pass {
             if (info == nullptr) {
                 return false;
             }
-            resolved_binding const handles = context.resources->find(declaration.barrier_images[i].resource, declaration.barrier_images[i].element, instance_for(info->scope, context.frame));
+            resolved_binding const handles =
+                context.resources->find(declaration.barrier_images[i].resource, declaration.barrier_images[i].element,
+                                        instance_for(info->scope, context.frame));
             if (handles.image_handle == nullptr) {
                 return false;
             }
@@ -1388,13 +1414,16 @@ export namespace deren::engine::pass {
             if (info == nullptr) {
                 return false;
             }
-            resolved_binding const handles = context.resources->find(declaration.barrier_buffers[i].resource, declaration.barrier_buffers[i].element, instance_for(info->scope, context.frame));
+            resolved_binding const handles =
+                context.resources->find(declaration.barrier_buffers[i].resource, declaration.barrier_buffers[i].element,
+                                        instance_for(info->scope, context.frame));
             if (handles.buffer_handle == nullptr) {
                 return false;
             }
             out.barrier_buffer_storage[i] = handles;
         }
-        out.barrier_buffers = std::span<resolved_binding const>(out.barrier_buffer_storage.data(), declaration.barrier_buffers.size());
+        out.barrier_buffers =
+            std::span<resolved_binding const>(out.barrier_buffer_storage.data(), declaration.barrier_buffers.size());
 
         // ---- the pipelines: the pass's first, then the names the behaviour declares ----
         // ONE PUBLICATION, ONE ACCESSOR (abi 21): the pass's contract handle when it creates one, otherwise

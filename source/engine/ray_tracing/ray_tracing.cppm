@@ -6,11 +6,10 @@
 // which caster each one was built from, and the COPIES the hit-shading path reads that geometry through (the
 // MASK expansion and the skinned vertices).
 //
-// WHY IT IS A MODULE AND NOT PART OF vulkan.acceleration_structure: that module creates and destroys the GPU OBJECTS and says so
-// in its header - "nothing in this module knows what a primitive, a material or a draw call is" - and what is
-// here is exactly that knowledge: which casters, which material is alphaMode MASK, which primitive is skinned,
-// which buffer a hit must be read from. The two layers are `add`/`record_build` (there) and the POLICY plus the
-// GATHER (here).
+// WHY IT IS A MODULE AND NOT PART OF vulkan.acceleration_structure: that module creates and destroys the GPU OBJECTS and says
+// so in its header - "nothing in this module knows what a primitive, a material or a draw call is" - and what is here is
+// exactly that knowledge: which casters, which material is alphaMode MASK, which primitive is skinned, which buffer a hit must
+// be read from. The two layers are `add`/`record_build` (there) and the POLICY plus the GATHER (here).
 //
 // WHY IT IS NOT A PASS, although it is one of the frame's phases: the structures are read by THREE consumers
 // (the ray-traced shadow pass's binding), so this project's rules place them in shared state rather than in any one pass -
@@ -106,7 +105,8 @@ export namespace deren::engine::ray_tracing {
         /// whether the MASK bake can take a request (its pipeline exists)
         bool (*mask_ready)(void* parent) = nullptr;
         /// bake ONE caster's alphaMode MASK into an expanded vertex buffer (the job carries the pipeline and the set)
-        void (*record_mask_bake)(void* parent, rhi::command_buffer const& command_buffer, pass::mask_bake_request const& request) = nullptr;
+        void (*record_mask_bake)(void* parent, rhi::command_buffer const& command_buffer,
+                                 pass::mask_bake_request const& request) = nullptr;
         /// whether the skinning job can take a request (its pipeline and sets exist)
         bool (*skin_ready)(void* parent) = nullptr;
         /**
@@ -116,7 +116,8 @@ export namespace deren::engine::ray_tracing {
          * `skin_destination_address` is non-zero - the same walk, and the same "which casters are skinned"
          * answer, the build itself used.
          */
-        bool (*record_skin)(void* parent, rhi::command_buffer const& command_buffer, std::span<caster_level const> casters) = nullptr;
+        bool (*record_skin)(void* parent, rhi::command_buffer const& command_buffer,
+                            std::span<caster_level const> casters) = nullptr;
     };
 
     /**
@@ -163,8 +164,10 @@ export namespace deren::engine::ray_tracing {
     class structure_set {
     public:
         explicit structure_set(rhi::api_core& face, rhi::shared_object<rhi::api_core> access = {}) noexcept;
-        structure_set(structure_set const&) = delete ("structure_set is non-copyable: pass it by reference or construct a new instance");
-        structure_set& operator=(structure_set const&) = delete ("structure_set is non-copyable: modify the existing instance instead");
+        structure_set(structure_set const&) =
+            delete ("structure_set is non-copyable: pass it by reference or construct a new instance");
+        structure_set&
+        operator=(structure_set const&) = delete ("structure_set is non-copyable: modify the existing instance instead");
 
         /**
          * @brief build the bottom levels, once, from @p inputs (the frame that first wants the structures)
@@ -184,7 +187,8 @@ export namespace deren::engine::ray_tracing {
          * would be rewritten by the frame being recorded while the previous one still reads it), and the caller
          * is what paces frames.
          */
-        [[nodiscard]] std::expected<void, failure> update(rhi::command_buffer& commands, std::uint32_t frame_slot, build_inputs const& inputs);
+        [[nodiscard]] std::expected<void, failure> update(rhi::command_buffer& commands, std::uint32_t frame_slot,
+                                                          build_inputs const& inputs);
 
         /// @brief whether a build was attempted, success or failure (there is no retry - see build)
         [[nodiscard]] bool attempted() const noexcept;
@@ -230,14 +234,10 @@ export namespace deren::engine::ray_tracing {
     private:
         /// drop everything: the structures, the map and the copies they were built from (all four are one fact)
         void abandon() noexcept;
-        [[nodiscard]] static acceleration_structure::geometry_source caster_geometry(primitive const& caster,
-                                                                                     std::uintptr_t source_vertex_address,
-                                                                                     std::uintptr_t source_index_address,
-                                                                                     std::uintptr_t mask_address,
-                                                                                     std::uint32_t mask_stride,
-                                                                                     std::uintptr_t skin_address,
-                                                                                     std::uint32_t skin_stride,
-                                                                                     micromap_resource const* micromap) noexcept;
+        [[nodiscard]] static acceleration_structure::geometry_source
+        caster_geometry(primitive const& caster, std::uintptr_t source_vertex_address, std::uintptr_t source_index_address,
+                        std::uintptr_t mask_address, std::uint32_t mask_stride, std::uintptr_t skin_address,
+                        std::uint32_t skin_stride, micromap_resource const* micromap) noexcept;
 
         /// The injected backend-independent device root.
         rhi::api_core* contract = nullptr;
@@ -265,7 +265,8 @@ export namespace deren::engine::ray_tracing {
     public:
         [[nodiscard]] render_resource::instances::resource_snapshot bake_resources(bool skin, std::uint32_t index) const {
             auto const& buffers = skin ? skin_buffers : mask_buffers;
-            return index < buffers.size() ? buffers[index]->resources().snapshot() : render_resource::instances::resource_snapshot{};
+            return index < buffers.size() ? buffers[index]->resources().snapshot()
+                                          : render_resource::instances::resource_snapshot{};
         }
         /**
          * @ingroup engine_ray_tracing

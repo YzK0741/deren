@@ -37,7 +37,8 @@ namespace {
         sub::source_geometry s;
         for (unsigned y = 0; y <= width; ++y) {
             for (unsigned x = 0; x <= width; ++x) {
-                s.positions.push_back({float(x) / width, float(y) / width, .02f * std::sin(float(x) * .2f) * std::cos(float(y) * .2f)});
+                s.positions.push_back(
+                    {float(x) / width, float(y) / width, .02f * std::sin(float(x) * .2f) * std::cos(float(y) * .2f)});
                 s.normals.push_back({0, 0, 1});
                 s.uv0.push_back({float(x) / width, float(y) / width});
             }
@@ -88,11 +89,14 @@ namespace {
         return bytes ? std::move(*bytes) : sub::vector<std::byte>{};
     }
     bool same_deterministic_report(sub::build_report const& a, sub::build_report const& b) {
-        if (a.levels.size() != b.levels.size() || a.rejected != b.rejected || a.rounds != b.rounds || a.cross_group_repartitions != b.cross_group_repartitions || a.lod0_only != b.lod0_only || a.known_work_peak_bytes != b.known_work_peak_bytes) {
+        if (a.levels.size() != b.levels.size() || a.rejected != b.rejected || a.rounds != b.rounds ||
+            a.cross_group_repartitions != b.cross_group_repartitions || a.lod0_only != b.lod0_only ||
+            a.known_work_peak_bytes != b.known_work_peak_bytes) {
             return false;
         }
         for (size_t i = 0; i < a.levels.size(); ++i) {
-            if (a.levels[i].triangles != b.levels[i].triangles || a.levels[i].clusters != b.levels[i].clusters || a.levels[i].groups != b.levels[i].groups || a.levels[i].roots != b.levels[i].roots) {
+            if (a.levels[i].triangles != b.levels[i].triangles || a.levels[i].clusters != b.levels[i].clusters ||
+                a.levels[i].groups != b.levels[i].groups || a.levels[i].roots != b.levels[i].roots) {
                 return false;
             }
         }
@@ -101,7 +105,9 @@ namespace {
     std::string_view text_of(sub::string const& text) {
         return {text.data(), text.size()};
     }
-    constexpr std::array<std::string_view, 11> stage_names{"sourceFingerprint", "leafCluster", "topology", "partition", "boundary", "simplify", "recluster", "candidate", "commit", "validate", "encode"};
+    constexpr std::array<std::string_view, 11> stage_names{
+        "sourceFingerprint", "leafCluster", "topology", "partition", "boundary", "simplify",
+        "recluster",         "candidate",   "commit",   "validate",  "encode"};
     sub::stage_profile const* stage_of(sub::build_report const& report, std::string_view name) {
         for (auto const& stage : report.stages) {
             if (text_of(stage.name) == name) {
@@ -120,7 +126,8 @@ namespace {
     // Structural stage-profile audit: completeness, non-negative/finite values, inclusive flags,
     // accumulated total == sum of exclusive stages (no double counting) and candidate/commit
     // counter consistency. No machine-speed or millisecond-threshold assertion.
-    void check_stage_profile(sub::build_report const& report, uint32_t threads, sub::build_limits const& limits, sub::payload const* payload) {
+    void check_stage_profile(sub::build_report const& report, uint32_t threads, sub::build_limits const& limits,
+                             sub::payload const* payload) {
         CHECK(report.threads == threads);
         CHECK(report.planned_concurrency >= 1);
         CHECK(report.planned_concurrency <= threads);
@@ -144,7 +151,10 @@ namespace {
             }
         }
         CHECK(std::abs(report.accumulated_ms - exclusive) <= 1e-9 * std::max(1.0, exclusive));
-        auto count_of = [&](std::string_view name) -> uint64_t {auto* s=stage_of(report, name);return s ? s->count : 0; };
+        auto count_of = [&](std::string_view name) -> uint64_t {
+            auto* s = stage_of(report, name);
+            return s ? s->count : 0;
+        };
         CHECK(count_of("sourceFingerprint") >= 1);
         CHECK(count_of("leafCluster") == 1);
         CHECK(count_of("topology") == 1);
@@ -160,12 +170,16 @@ namespace {
             auto* simplify = stage_of(report, "simplify");
             auto* recluster = stage_of(report, "recluster");
             if (candidate && boundary && simplify && recluster) {
-                CHECK(candidate->cpu_ms + 1e-9 >= boundary->cpu_ms + simplify->cpu_ms + recluster->cpu_ms); // children are a subset
+                CHECK(candidate->cpu_ms + 1e-9 >=
+                      boundary->cpu_ms + simplify->cpu_ms + recluster->cpu_ms); // children are a subset
             }
         }
     }
     tool::path unique_directory() {
-        auto dir = std::filesystem::current_path() / tool::path(deren::utility::vessel::format("subtilis-parallel-{}", std::chrono::steady_clock::now().time_since_epoch().count()).c_str());
+        auto dir = std::filesystem::current_path() /
+                   tool::path(deren::utility::vessel::format("subtilis-parallel-{}",
+                                                             std::chrono::steady_clock::now().time_since_epoch().count())
+                                  .c_str());
         std::error_code ec;
         std::filesystem::create_directory(dir, ec);
         CHECK(!ec);
@@ -247,7 +261,8 @@ namespace {
             std::array<size_t, 3> estimates{300, 200, 100};
             std::vector<size_t> commits;
             auto prepare = [&](size_t index) -> sub::result<void> {
-                return std::unexpected(sub::error{sub::error_code::capacity, deren::utility::vessel::format("prepare-failed-{}", index), {}, {}});
+                return std::unexpected(
+                    sub::error{sub::error_code::capacity, deren::utility::vessel::format("prepare-failed-{}", index), {}, {}});
             };
             auto commit = [&](size_t index) -> sub::result<void> {
                 commits.push_back(index);
@@ -376,12 +391,30 @@ namespace {
         std::vector<size_t> commits;
         size_t prepares = 0;
         {
-            auto outcome = bd::run_ordered(0, 4, std::span<size_t const>{}, 1 << 20, [&](size_t) -> sub::result<void> { ++prepares; return {}; }, [&](size_t index) -> sub::result<void> {commits.push_back(index);return {}; });
+            auto outcome = bd::run_ordered(
+                0, 4, std::span<size_t const>{}, 1 << 20,
+                [&](size_t) -> sub::result<void> {
+                    ++prepares;
+                    return {};
+                },
+                [&](size_t index) -> sub::result<void> {
+                    commits.push_back(index);
+                    return {};
+                });
             CHECK(outcome.has_value() && prepares == 0 && commits.empty());
         }
         {
             std::array<size_t, 2> estimates{1, 2};
-            auto outcome = bd::run_ordered(3, 2, estimates, 1 << 20, [&](size_t) -> sub::result<void> { ++prepares; return {}; }, [&](size_t index) -> sub::result<void> {commits.push_back(index);return {}; });
+            auto outcome = bd::run_ordered(
+                3, 2, estimates, 1 << 20,
+                [&](size_t) -> sub::result<void> {
+                    ++prepares;
+                    return {};
+                },
+                [&](size_t index) -> sub::result<void> {
+                    commits.push_back(index);
+                    return {};
+                });
             CHECK(!outcome && outcome.error().code == sub::error_code::invalid_options);
         }
         // threads=1 keeps prepare and commit on the calling thread (serial reference behavior).
@@ -389,13 +422,27 @@ namespace {
             std::array<size_t, 3> estimates{5, 10, 15};
             auto caller = std::this_thread::get_id();
             bool same_thread = true;
-            auto outcome = bd::run_ordered(3, 1, estimates, size_t(1) << 40, [&](size_t) -> sub::result<void> {same_thread=same_thread&&std::this_thread::get_id()==caller;return {}; }, [&](size_t) -> sub::result<void> {same_thread=same_thread&&std::this_thread::get_id()==caller;return {}; });
+            auto outcome = bd::run_ordered(
+                3, 1, estimates, size_t(1) << 40,
+                [&](size_t) -> sub::result<void> {
+                    same_thread = same_thread && std::this_thread::get_id() == caller;
+                    return {};
+                },
+                [&](size_t) -> sub::result<void> {
+                    same_thread = same_thread && std::this_thread::get_id() == caller;
+                    return {};
+                });
             CHECK(outcome.has_value() && same_thread);
         }
         {
             std::array<size_t, 3> estimates{5, 10, 15};
             commits.clear();
-            auto outcome = bd::run_ordered(3, 0, estimates, size_t(1) << 40, [&](size_t) -> sub::result<void> { return {}; }, [&](size_t index) -> sub::result<void> {commits.push_back(index);return {}; });
+            auto outcome = bd::run_ordered(
+                3, 0, estimates, size_t(1) << 40, [&](size_t) -> sub::result<void> { return {}; },
+                [&](size_t index) -> sub::result<void> {
+                    commits.push_back(index);
+                    return {};
+                });
             CHECK(!outcome && outcome.error().code == sub::error_code::invalid_options && commits.empty());
         }
     }
@@ -454,7 +501,8 @@ namespace {
         if (again) {
             CHECK(encode_payload(*again) == reference);
         }
-        deren::vk_test::write_line("threads 1/2/12: byte-identical payload, {} groups, {} rounds", serial->asset.data().groups.size(), serial->report.rounds);
+        deren::vk_test::write_line("threads 1/2/12: byte-identical payload, {} groups, {} rounds",
+                                   serial->asset.data().groups.size(), serial->report.rounds);
         // A 1000-thread request is accepted and budgeted down to the task count; payloads still match.
         sub::execution_options many;
         many.threads = 1000;
@@ -467,7 +515,8 @@ namespace {
             CHECK(encode_payload(*capped) == reference);
         }
     }
-    // ------------------------------------------------------------------ builder: rejected candidates must not consume later IDs
+    // ------------------------------------------------------------------ builder: rejected candidates must not consume later
+    // IDs
     void build_rejected_candidates_conserve_ids() {
         auto source = grid_with_island(40);
         sub::build_options options;
@@ -492,7 +541,8 @@ namespace {
             CHECK(built->asset.data().groups.size() == serial->asset.data().groups.size());
             CHECK(built->report.cross_group_repartitions == serial->report.cross_group_repartitions);
         }
-        deren::vk_test::write_line("adjacent rejection: {} rejected candidates, payload/IDs unchanged", rejected_total(serial->report));
+        deren::vk_test::write_line("adjacent rejection: {} rejected candidates, payload/IDs unchanged",
+                                   rejected_total(serial->report));
     }
     // ------------------------------------------------------------------ builder: workspace budget shrink
     void build_workspace_budget_shrinks_concurrency_without_changing_reductions() {
@@ -539,7 +589,8 @@ namespace {
             auto built = sub::build(source, options, execution);
             CHECK(!built && built.error().code == sub::error_code::capacity);
         }
-        deren::vk_test::write_line("budget shrink: planned concurrency {} -> {} with identical payload", witnessed.empty() ? 0 : witnessed.front(), witnessed.empty() ? 0 : witnessed.back());
+        deren::vk_test::write_line("budget shrink: planned concurrency {} -> {} with identical payload",
+                                   witnessed.empty() ? 0 : witnessed.front(), witnessed.empty() ? 0 : witnessed.back());
     }
     // ------------------------------------------------------------------ builder: stage profile structure
     void build_stage_profile_structure() {
@@ -562,7 +613,8 @@ namespace {
         if (unchanged) {
             check_stage_profile(unchanged->report, 1, {}, &unchanged->asset.data());
         }
-        deren::vk_test::write_line("stage profile: {} stages, accumulated {:.6f} ms, wall {:.6f} ms", built->report.stages.size(), built->report.accumulated_ms, built->report.wall_ms);
+        deren::vk_test::write_line("stage profile: {} stages, accumulated {:.6f} ms, wall {:.6f} ms",
+                                   built->report.stages.size(), built->report.accumulated_ms, built->report.wall_ms);
     }
     // ------------------------------------------------------------------ builder: invalid thread requests and repeatability
     void build_invalid_thread_requests_and_repeatability() {
@@ -613,14 +665,16 @@ namespace {
         for (uint32_t threads : {1u, 2u, 12u}) {
             tool::conversion_options options;
             options.execution.threads = threads;
-            auto report = tool::convert_file(dir / "multi.glb", dir / deren::utility::vessel::format("multi-{}.glb", threads).c_str(), options);
+            auto report = tool::convert_file(dir / "multi.glb",
+                                             dir / deren::utility::vessel::format("multi-{}.glb", threads).c_str(), options);
             CHECK(report);
             if (report) {
                 CHECK(report->converted == 3);
                 CHECK(report->reused == 0);
                 multi_outputs.push_back(read_file(dir / deren::utility::vessel::format("multi-{}.glb", threads).c_str()));
             }
-            auto single_report = tool::convert_file(dir / "single.glb", dir / deren::utility::vessel::format("single-{}.glb", threads).c_str(), options);
+            auto single_report = tool::convert_file(
+                dir / "single.glb", dir / deren::utility::vessel::format("single-{}.glb", threads).c_str(), options);
             CHECK(single_report);
             if (single_report) {
                 CHECK(single_report->converted == 1);
@@ -636,7 +690,8 @@ namespace {
             CHECK(single_outputs[i] == single_outputs[0]);
         }
         CHECK(!multi_outputs.empty() && multi_outputs[0] != single_outputs[0]);
-        deren::vk_test::write_line("converter parallel: 3-primitive and same-mesh 2-instance GLBs byte-identical for threads 1/2/12");
+        deren::vk_test::write_line(
+            "converter parallel: 3-primitive and same-mesh 2-instance GLBs byte-identical for threads 1/2/12");
     }
     // ------------------------------------------------------------------ converter: CLI threads and report structure
     void converter_cli_threads_and_report(tool::path const& dir) {
@@ -645,7 +700,8 @@ namespace {
         auto input = (dir / "cli-input.glb").generic_string();
         auto threaded_output = (dir / "cli-threaded.glb").generic_string();
         auto threaded_report = (dir / "cli-threaded.json").generic_string();
-        std::array<std::string_view, 8> threaded_args{"build", input, "-o", threaded_output, "--threads", "12", "--report", threaded_report};
+        std::array<std::string_view, 8> threaded_args{"build",     input, "-o",       threaded_output,
+                                                      "--threads", "12",  "--report", threaded_report};
         auto threaded = tool::parse_arguments(threaded_args);
         CHECK(threaded);
         if (!threaded) {
@@ -724,7 +780,8 @@ namespace {
         CHECK(!check_threads("0"));
         CHECK(!check_threads("-2"));
         CHECK(!check_threads("x"));
-        deren::vk_test::write_line("CLI: --threads 12 accepted and reported, default clamped to <=12, zero/negative/non-numeric refused");
+        deren::vk_test::write_line(
+            "CLI: --threads 12 accepted and reported, default clamped to <=12, zero/negative/non-numeric refused");
     }
 } // namespace
 

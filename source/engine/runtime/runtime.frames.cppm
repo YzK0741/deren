@@ -53,9 +53,13 @@ namespace deren::engine {
     // through `mapped()`, and a backend handed the first without the bytes would allocate a buffer nobody
     // described. The panic is loud on purpose - the alternative, a silently empty allocation, is the class
     // of failure this migration is removing.
-    [[nodiscard]] rhi::buffer_desc make_buffer_desc(std::uint64_t const size, rhi::buffer_usage const usage, rhi::buffer_flags const flags, std::span<std::byte const> const initial_bytes) noexcept {
+    [[nodiscard]] rhi::buffer_desc make_buffer_desc(std::uint64_t const size, rhi::buffer_usage const usage,
+                                                    rhi::buffer_flags const flags,
+                                                    std::span<std::byte const> const initial_bytes) noexcept {
         if (initial_bytes.size() > size) {
-            deren::utility::panic(std::source_location::current(), "contract violation: buffer descriptor: {} initial bytes for a {} B buffer", initial_bytes.size(), size);
+            deren::utility::panic(std::source_location::current(),
+                                  "contract violation: buffer descriptor: {} initial bytes for a {} B buffer",
+                                  initial_bytes.size(), size);
         }
         return rhi::buffer_desc{
             .size = size,
@@ -65,7 +69,9 @@ namespace deren::engine {
         };
     }
 
-    void create_buffer(rhi::api_core& device, rhi::buffer_usage const usage, rhi::buffer_flags const flags, std::span<std::byte const> const initial_bytes, std::string_view const what, rhi::unique_object<rhi::buffer>& output, void** const mapped) {
+    void create_buffer(rhi::api_core& device, rhi::buffer_usage const usage, rhi::buffer_flags const flags,
+                       std::span<std::byte const> const initial_bytes, std::string_view const what,
+                       rhi::unique_object<rhi::buffer>& output, void** const mapped) {
         // THE FACTORY IS CALLED THROUGH THE CONTRACT INTERFACE, not through `core`: a call on the concrete
         // class emits an undefined symbol in this half that the backend defines (it JOINS the boundary
         // worklist), while a virtual call through `rhi::api_core&` loads the vptr and emits none. `core`
@@ -74,7 +80,8 @@ namespace deren::engine {
         // THE OUTPUT IS THE CONCRETE OBJECT, not the handle: an `unique_object` is move-only and null-on-move, so the
         // reference the factory hands over is taken by the manager and released by ITS destructor - on every
         // path out, which is the whole reason the type exists.
-        output = rhi::unique_object<rhi::buffer>{static_cast<rhi::api_core&>(device).resources->create_buffer(make_buffer_desc(initial_bytes.size(), usage, flags, initial_bytes))};
+        output = rhi::unique_object<rhi::buffer>{static_cast<rhi::api_core&>(device).resources->create_buffer(
+            make_buffer_desc(initial_bytes.size(), usage, flags, initial_bytes))};
         if (!output) {
             deren::utility::panic(std::source_location::current(), "environment: failed to create {}", what);
         }
@@ -83,11 +90,15 @@ namespace deren::engine {
         }
     }
 
-    void create_buffers(rhi::api_core& device, deren::utility::vessel::vector<rhi::unique_object<rhi::buffer>>& outputs, rhi::buffer_usage const usage, rhi::buffer_flags const flags, std::span<std::byte const> const initial_bytes, std::string_view const what, deren::utility::vessel::vector<void*>* const mapped) {
+    void create_buffers(rhi::api_core& device, deren::utility::vessel::vector<rhi::unique_object<rhi::buffer>>& outputs,
+                        rhi::buffer_usage const usage, rhi::buffer_flags const flags,
+                        std::span<std::byte const> const initial_bytes, std::string_view const what,
+                        deren::utility::vessel::vector<void*>* const mapped) {
         for (int32_t slot = 0; slot < static_cast<int32_t>(device.frames->walk_frames()->slot_count()); ++slot) {
             outputs.emplace_back();
             void* slot_mapped = nullptr;
-            create_buffer(device, usage, flags, initial_bytes, what, outputs.back(), mapped != nullptr ? &slot_mapped : nullptr);
+            create_buffer(device, usage, flags, initial_bytes, what, outputs.back(),
+                          mapped != nullptr ? &slot_mapped : nullptr);
             if (mapped != nullptr) {
                 mapped->push_back(slot_mapped);
             }
@@ -109,7 +120,8 @@ namespace deren::engine {
         return deren::engine::buffer_address(this->core_face, buffer);
     }
 
-    bool runtime::write_heap_buffer(rhi::buffer const& buffer, uint32_t const slot, std::uint64_t const size, rhi::descriptor_type const type) const {
+    bool runtime::write_heap_buffer(rhi::buffer const& buffer, uint32_t const slot, std::uint64_t const size,
+                                    rhi::descriptor_type const type) const {
         return contract_write_descriptor_buffer(this->rhi_face(), slot, buffer, size, type);
     }
 
@@ -137,7 +149,8 @@ namespace deren::engine {
         this->graph_recorded = false;
         this->main_graph_frame = false;
         this->post_graph_output = {};
-        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings, deren::engine::profiling::cpu_phase::pace};
+        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings,
+                                                                    deren::engine::profiling::cpu_phase::pace};
         if (!this->shared_heap_ready) {
             return frame_status::acquire_failed; // No frame may read a descriptor update whose rollback failed.
         }
@@ -164,7 +177,8 @@ namespace deren::engine {
         // The deadline moves by exactly one period, so overrunning a frame resyncs to now instead of
         // accumulating debt that would be paid back as a burst.
         if (this->max_fps > 0.0) {
-            auto const period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(1.0 / this->max_fps));
+            auto const period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                std::chrono::duration<double>(1.0 / this->max_fps));
             auto const now = std::chrono::steady_clock::now();
             this->next_frame_deadline += period;
             if (this->next_frame_deadline > now) {
@@ -172,7 +186,10 @@ namespace deren::engine {
                 // alone cannot hit a sub-millisecond target, and spinning alone reaches it but burns a
                 // whole core doing nothing. Splitting it costs about a millisecond of spin per frame
                 // (6% of a core at 60 fps) and still lands on the deadline to within microseconds.
-                deren::utility::sleep_for_nanoseconds(std::chrono::duration_cast<std::chrono::nanoseconds>(this->next_frame_deadline - std::chrono::milliseconds(1) - std::chrono::steady_clock::now()).count()); // portable: Win32 waitable timer / POSIX nanosleep
+                deren::utility::sleep_for_nanoseconds(
+                    std::chrono::duration_cast<std::chrono::nanoseconds>(
+                        this->next_frame_deadline - std::chrono::milliseconds(1) - std::chrono::steady_clock::now())
+                        .count()); // portable: Win32 waitable timer / POSIX nanosleep
                 while (std::chrono::steady_clock::now() < this->next_frame_deadline) {
                     std::this_thread::yield();
                 }
@@ -214,8 +231,9 @@ namespace deren::engine {
                 deren::utility::fast_panic("environment: frame open: host memory exhausted");
             }
             if (open_failure.code == rhi::error::device_lost || open_failure.code == rhi::error::out_of_device_memory) {
-                deren::utility::panic(deren::utility::vessel::format("environment: frame open is fatal ({}): {}", std::to_underlying(open_failure.code),
-                                                                     open_failure.message.empty() ? std::string_view{"no message"} : open_failure.message),
+                deren::utility::panic(deren::utility::vessel::format(
+                                          "environment: frame open is fatal ({}): {}", std::to_underlying(open_failure.code),
+                                          open_failure.message.empty() ? std::string_view{"no message"} : open_failure.message),
                                       open_failure.where);
             }
             if (open_failure.code == rhi::error::out_of_date) {
@@ -251,7 +269,8 @@ namespace deren::engine {
                 static bool logged_page_upload_failure = false;
                 if (!logged_page_upload_failure) {
                     logged_page_upload_failure = true;
-                    deren::utility::log("subtilis pages: upload completion failed ({}); retaining the upload and retrying", static_cast<std::uint32_t>(completed.result));
+                    deren::utility::log("subtilis pages: upload completion failed ({}); retaining the upload and retrying",
+                                        static_cast<std::uint32_t>(completed.result));
                 }
             }
             if (completed.installed != 0u) {
@@ -276,7 +295,8 @@ namespace deren::engine {
         ++this->subtilis_page_sequence;
         auto const frame_budget = this->subtilis_page_upload_budget;
         auto const staging_limit = frame_budget * this->frame_ring().slot_count();
-        auto const staging_free = this->subtilis_page_upload_bytes < staging_limit ? staging_limit - this->subtilis_page_upload_bytes : 0;
+        auto const staging_free =
+            this->subtilis_page_upload_bytes < staging_limit ? staging_limit - this->subtilis_page_upload_bytes : 0;
         this->subtilis_page_budget_left = std::min(frame_budget, staging_free);
         // wait_and_acquire succeeded: only this completed slot's former generation can be released/reset.
         this->submitted_resource_views[frame_slot] = {};
@@ -295,7 +315,9 @@ namespace deren::engine {
             uint64_t const direct_fallbacks = this->mesh_indirect_direct_fallbacks.load(std::memory_order_relaxed);
             if (!logged_mesh_indirect && (indirect_dispatches != 0u || direct_fallbacks != 0u)) {
                 logged_mesh_indirect = true;
-                deren::utility::log("mesh indirect: {} meshlet dispatch(es) went through the INDIRECT entry point, {} through the direct call", indirect_dispatches, direct_fallbacks);
+                deren::utility::log(
+                    "mesh indirect: {} meshlet dispatch(es) went through the INDIRECT entry point, {} through the direct call",
+                    indirect_dispatches, direct_fallbacks);
             }
         }
 
@@ -311,15 +333,22 @@ namespace deren::engine {
         // A game that shows the scene in a sub-rectangle of the window (the editor's viewport image)
         // overrides the aspect: the projection must match the shape the image is stretched to, not
         // the window's. The render extent stays window-sized either way.
-        this->current_aspect = this->scene_aspect_override.value_or(static_cast<float>(output.width) / static_cast<float>(output.height));
-        this->current_ubo = this->camera_override ? *this->camera_override : make_orbit_camera_ubo(this->camera.yaw, this->camera.pitch, this->camera.distance, this->camera.target, this->scene_extent_radius, this->current_aspect, this->camera.vertical_fov_degrees);
+        this->current_aspect =
+            this->scene_aspect_override.value_or(static_cast<float>(output.width) / static_cast<float>(output.height));
+        this->current_ubo =
+            this->camera_override
+                ? *this->camera_override
+                : make_orbit_camera_ubo(this->camera.yaw, this->camera.pitch, this->camera.distance, this->camera.target,
+                                        this->scene_extent_radius, this->current_aspect, this->camera.vertical_fov_degrees);
         // Motion-vector support: the G-buffer computes its vectors from the UNJITTERED pair, and the
         // previous matrix is the one THIS swapchain image's history was rendered with (not simply the
         // last frame's: several images are in rotation, so the last frame's camera is not what that
         // history shows).
         this->current_ubo.view_proj_unjittered = this->current_ubo.proj * this->current_ubo.view;
         this->current_proj_unjittered = this->current_ubo.proj; // before the jitter below
-        this->current_ubo.prev_view_proj = this->current_image_index < this->image_view_proj.size() ? this->image_view_proj[this->current_image_index] : this->current_ubo.view_proj_unjittered;
+        this->current_ubo.prev_view_proj = this->current_image_index < this->image_view_proj.size()
+                                               ? this->image_view_proj[this->current_image_index]
+                                               : this->current_ubo.view_proj_unjittered;
         // TAA jitter: offset the projection by a sub-pixel amount so consecutive frames sample the
         // image at different positions. The offset lands in the projection's z-row (the only place a
         // perspective matrix carries an NDC translation), in NDC units derived from pixels, and it is
@@ -341,7 +370,8 @@ namespace deren::engine {
         // inverse must be the projection actually used to render that depth (jitter included).
         this->current_inv_view_proj = glm::inverse(this->current_ubo.proj * this->current_ubo.view);
         // ... and only now is the frame's camera UBO complete: upload it.
-        if (this->upload_scene_constant(frame_slot, render_resource::resource_id::camera_ubo, std::as_bytes(std::span(&this->current_ubo, 1))) != rhi::error::ok) {
+        if (this->upload_scene_constant(frame_slot, render_resource::resource_id::camera_ubo,
+                                        std::as_bytes(std::span(&this->current_ubo, 1))) != rhi::error::ok) {
             deren::utility::panic("environment: managed camera constants: upload to completed slot failed");
         }
         // Same for the light UBO: copy the CPU-side light_state into THIS slot's light
@@ -363,7 +393,10 @@ namespace deren::engine {
             // after the settings are applied, which is where this flag was first lost) resets fields of
             // this struct. Recomposing it makes the flag authoritative - the lighting stage reads exactly
             // what the passes below will do this frame.
-            this->light_state->rt_shadows = (this->rt_shadows && this->pass_ready("rt_shadow") && runtime_detail::ray_query_available_of(this->rhi_face())) ? 1.0f : 0.0f;
+            this->light_state->rt_shadows =
+                (this->rt_shadows && this->pass_ready("rt_shadow") && runtime_detail::ray_query_available_of(this->rhi_face()))
+                    ? 1.0f
+                    : 0.0f;
             // the furnace mode still wins: it is a verification mode that turns the sun off entirely
             this->light_state->sun_intensity = (this->furnace ? 0.0f : 1.0f) * this->sun_intensity;
             this->light_state->furnace_level = this->furnace ? 1.0f : 0.0f;
@@ -376,8 +409,12 @@ namespace deren::engine {
             //      the swapchain has an extent) disables the pass for that frame: shade_surface() then
             //      loop every light, which is always correct - just slower.
             {
-                this->cluster_tiles_x = std::min((this->render_extent().width + deren::engine::cluster_tile_size - 1) / deren::engine::cluster_tile_size, deren::engine::max_cluster_tiles_x);
-                this->cluster_tiles_y = std::min((this->render_extent().height + deren::engine::cluster_tile_size - 1) / deren::engine::cluster_tile_size, deren::engine::max_cluster_tiles_y);
+                this->cluster_tiles_x = std::min((this->render_extent().width + deren::engine::cluster_tile_size - 1) /
+                                                     deren::engine::cluster_tile_size,
+                                                 deren::engine::max_cluster_tiles_x);
+                this->cluster_tiles_y = std::min((this->render_extent().height + deren::engine::cluster_tile_size - 1) /
+                                                     deren::engine::cluster_tile_size,
+                                                 deren::engine::max_cluster_tiles_y);
                 glm::mat4 const base_proj = this->current_proj_unjittered;
                 bool const degenerate = !(this->current_aspect > 0.0f) || std::abs(base_proj[2][2]) < 1e-6f;
                 float cluster_near = 0.1f;
@@ -385,38 +422,45 @@ namespace deren::engine {
                 if (!degenerate) {
                     float const camera_near = base_proj[3][2] / base_proj[2][2];
                     float const camera_far = base_proj[2][2] * camera_near / (1.0f + base_proj[2][2]);
-                    float const scene_far = glm::distance(glm::vec3(this->current_ubo.camera_pos), this->shadow_scene_center) + this->scene_extent_radius;
+                    float const scene_far = glm::distance(glm::vec3(this->current_ubo.camera_pos), this->shadow_scene_center) +
+                                            this->scene_extent_radius;
                     cluster_near = std::max(camera_near, 0.05f);
                     cluster_far = std::max(std::min(camera_far, scene_far), cluster_near * 2.0f);
                 }
-                bool const clustered = this->clustered_lights && this->pass_ready("cluster") && !degenerate && this->cluster_tiles_x > 0 && this->cluster_tiles_y > 0;
-                this->light_state->cluster_grid = glm::vec4(static_cast<float>(this->cluster_tiles_x),
-                                                            static_cast<float>(this->cluster_tiles_y),
-                                                            static_cast<float>(deren::engine::cluster_slice_count),
-                                                            clustered ? 1.0f : 0.0f);
-                this->light_state->cluster_depth = glm::vec4(cluster_near,
-                                                             cluster_far,
-                                                             static_cast<float>(this->render_extent().width),
-                                                             static_cast<float>(this->render_extent().height));
+                bool const clustered = this->clustered_lights && this->pass_ready("cluster") && !degenerate &&
+                                       this->cluster_tiles_x > 0 && this->cluster_tiles_y > 0;
+                this->light_state->cluster_grid =
+                    glm::vec4(static_cast<float>(this->cluster_tiles_x), static_cast<float>(this->cluster_tiles_y),
+                              static_cast<float>(deren::engine::cluster_slice_count), clustered ? 1.0f : 0.0f);
+                this->light_state->cluster_depth =
+                    glm::vec4(cluster_near, cluster_far, static_cast<float>(this->render_extent().width),
+                              static_cast<float>(this->render_extent().height));
             }
-            if (this->upload_scene_constant(frame_slot, render_resource::resource_id::light_ubo, std::as_bytes(std::span(this->light_state.get(), 1))) != rhi::error::ok) {
+            if (this->upload_scene_constant(frame_slot, render_resource::resource_id::light_ubo,
+                                            std::as_bytes(std::span(this->light_state.get(), 1))) != rhi::error::ok) {
                 deren::utility::panic("environment: managed light constants: upload to completed slot failed");
             }
         }
         // Reset managed scratch after the completed-slot wait and after updating this frame's light facts.
         // No clustered dispatch means no count clear, matching the former feature-gated memset.
-        deren::utility::vessel::array<render_resource::resource_id, 1> constexpr preserved_counts = {render_resource::resource_id::cluster_counts};
-        std::span<render_resource::resource_id const> const preserved = this->active_features().clustered ? std::span<render_resource::resource_id const>{} : std::span<render_resource::resource_id const>{preserved_counts};
+        deren::utility::vessel::array<render_resource::resource_id, 1> constexpr preserved_counts = {
+            render_resource::resource_id::cluster_counts};
+        std::span<render_resource::resource_id const> const preserved =
+            this->active_features().clustered ? std::span<render_resource::resource_id const>{}
+                                              : std::span<render_resource::resource_id const>{preserved_counts};
         if ((this->frame_chain != nullptr && this->frame_chain->begin_frame(frame_slot, preserved) != rhi::error::ok) ||
             this->shared_resource_fallback.begin_frame(frame_slot, preserved) != rhi::error::ok) {
-            deren::utility::panic("internal invariant: managed resources: acquired frame slot is outside the prepared resource set");
+            deren::utility::panic(
+                "internal invariant: managed resources: acquired frame slot is outside the prepared resource set");
         }
         // THE HEAD FRAMES RIDE THE SAME SLOT RULE, and for the same reason: they can change every frame on a model
         // whose head turns, so the paced slot gets its copy and a frame in flight keeps reading the one it
         // started with. `head_states` is only ever written by set_head_basis, which is an arbitrary-time call -
         // this is where those values reach the GPU, exactly as the light's does.
         if (this->head_buffers.size() > static_cast<std::size_t>(frame_slot)) {
-            if (this->upload_scene_constant(frame_slot, render_resource::resource_id::head_ubo, std::as_bytes(std::span(this->head_states.data(), this->head_states.size()))) != rhi::error::ok) {
+            if (this->upload_scene_constant(frame_slot, render_resource::resource_id::head_ubo,
+                                            std::as_bytes(std::span(this->head_states.data(), this->head_states.size()))) !=
+                rhi::error::ok) {
                 deren::utility::panic("environment: managed head constants: upload to completed slot failed");
             }
         }
@@ -445,16 +489,17 @@ namespace deren::engine {
             return;
         }
         for (scene_tree::scene_node const& root : this->bound_scene->roots) {
-            scene_tree::visit_primitives(root, this->scene_transform, [this, published](scene_tree::scene_node const& node, glm::mat4 const& world) {
-                uint32_t const index = node.primitive_leaf->motion_slot();
-                if (index == scene_tree::no_motion_slot || index >= deren::engine::scene_motion_capacity) {
-                    return; // instanced (filled at setup) or out of range: nothing to advance
-                }
-                // Publish what this leaf looked like one frame ago, THEN remember this frame's world
-                // matrix - so the next frame publishes the matrix this frame is about to draw with.
-                published[index] = this->motion_previous[index];
-                this->motion_previous[index] = world;
-            });
+            scene_tree::visit_primitives(
+                root, this->scene_transform, [this, published](scene_tree::scene_node const& node, glm::mat4 const& world) {
+                    uint32_t const index = node.primitive_leaf->motion_slot();
+                    if (index == scene_tree::no_motion_slot || index >= deren::engine::scene_motion_capacity) {
+                        return; // instanced (filled at setup) or out of range: nothing to advance
+                    }
+                    // Publish what this leaf looked like one frame ago, THEN remember this frame's world
+                    // matrix - so the next frame publishes the matrix this frame is about to draw with.
+                    published[index] = this->motion_previous[index];
+                    this->motion_previous[index] = world;
+                });
         }
     }
 
@@ -486,7 +531,8 @@ namespace deren::engine {
     }
 
     frame_status runtime::begin_recording() {
-        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings, deren::engine::profiling::cpu_phase::begin};
+        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings,
+                                                                    deren::engine::profiling::cpu_phase::begin};
         rhi::api_core& vk = this->core_face; // the heap calls below take the contract face itself, not a native handle
         if (this->bound_scene == nullptr) {
             deren::utility::panic("contract violation: runtime::begin_recording() called before set_scene() bound a scene");
@@ -532,7 +578,8 @@ namespace deren::engine {
         if (rhi::command_buffer* const frame_commands = this->rhi_face().frames->begin_commands(); frame_commands != nullptr) {
             rhi::error const opened = frame_commands->begin_gpu_timing();
             if (opened != rhi::error::ok && opened != rhi::error::unsupported) {
-                deren::utility::log("runtime: opening the GPU timing range was refused ({})", static_cast<std::uint32_t>(opened));
+                deren::utility::log("runtime: opening the GPU timing range was refused ({})",
+                                    static_cast<std::uint32_t>(opened));
             }
         }
         this->gpu_mark(gpu_mark_id::frame_begin);
@@ -555,14 +602,18 @@ namespace deren::engine {
                 // all six faces, transfer_destination -> shader_read): the layer count is 6 rather than the
                 // recipes' single layer, and the handle is the CONTRACT image the escape used to derive a native
                 // one from.
-                rhi::subresource_range constexpr six_faces{.base_mip = 0u, .mip_count = 1u, .base_layer = 0u, .layer_count = 6u};
+                rhi::subresource_range constexpr six_faces{
+                    .base_mip = 0u, .mip_count = 1u, .base_layer = 0u, .layer_count = 6u};
                 bool const to_transfer = frame_commands->barrier(rhi::image_barrier{
                                              .resource = this->furnace_cube_image.get(),
                                              .from = rhi::image_use::undefined,
                                              .to = rhi::image_use::transfer_destination,
                                              .range = six_faces,
                                          }) == rhi::error::ok;
-                bool const cleared = to_transfer && frame_commands->clear_color_image(*this->furnace_cube_image, deren::utility::vessel::array<float, 4>{1.0f, 1.0f, 1.0f, 1.0f}, six_faces) == rhi::error::ok;
+                bool const cleared = to_transfer && frame_commands->clear_color_image(
+                                                        *this->furnace_cube_image,
+                                                        deren::utility::vessel::array<float, 4>{1.0f, 1.0f, 1.0f, 1.0f},
+                                                        six_faces) == rhi::error::ok;
                 bool const to_sampling = cleared && frame_commands->barrier(rhi::image_barrier{
                                                         .resource = this->furnace_cube_image.get(),
                                                         .from = rhi::image_use::transfer_destination,
@@ -573,7 +624,8 @@ namespace deren::engine {
                     // NAMED AND NOT FATAL, exactly like the raw sequence this replaced: the cube keeps its
                     // DESCRIPTOR (write_ibl_bindings republishes the same address every frame), so a refusal
                     // leaves a stale environment rather than skipping the frame.
-                    deren::utility::log("runtime: the furnace cube's clear was refused through the contract; the environment cube stays as it was");
+                    deren::utility::log("runtime: the furnace cube's clear was refused through the contract; the environment "
+                                        "cube stays as it was");
                 }
             }
             this->furnace_cube_ready = true;
@@ -688,7 +740,8 @@ namespace deren::engine {
             bool const skin_changed = this->skin_matrix_hash != this->cull_skin_hash;
             std::span<glm::mat4 const> const skin_matrices =
                 this->active_slot < this->skin_current.size()
-                    ? std::span<glm::mat4 const>(this->skin_current[this->active_slot].data(), this->skin_current[this->active_slot].size())
+                    ? std::span<glm::mat4 const>(this->skin_current[this->active_slot].data(),
+                                                 this->skin_current[this->active_slot].size())
                     : std::span<glm::mat4 const>{};
 
             if (scene_changed_this_frame || !this->cull_bvh.has_value()) {
@@ -698,7 +751,8 @@ namespace deren::engine {
                 for (primitive const* leaf : frame_leaves) {
                     if (leaf->has_bounds && !leaf->deforming()) {
                         auto const [wmin, wmax] = leaf->world_aabb();
-                        boxes.push_back(deren::utility::aabb_box<primitive>{.min = wmin, .max = wmax, .extra_data = const_cast<primitive*>(leaf)});
+                        boxes.push_back(deren::utility::aabb_box<primitive>{
+                            .min = wmin, .max = wmax, .extra_data = const_cast<primitive*>(leaf)});
                     }
                 }
                 if (!boxes.empty()) {
@@ -734,7 +788,8 @@ namespace deren::engine {
                         visible.push_back(leaf);
                         continue;
                     }
-                    if (leaf->skin_joint_count == 0u || skin_matrices.size() < static_cast<std::size_t>(leaf->push.skin_base) + leaf->skin_joint_count) {
+                    if (leaf->skin_joint_count == 0u ||
+                        skin_matrices.size() < static_cast<std::size_t>(leaf->push.skin_base) + leaf->skin_joint_count) {
                         // The pose upload has not reached this block yet: drawing it is cheaper
                         // than risking a missing body for one frame.
                         visible.push_back(leaf);
@@ -790,7 +845,8 @@ namespace deren::engine {
                 } else {
                     if (!this->shadow_heuristic_logged) {
                         this->shadow_heuristic_logged = true;
-                        deren::utility::log("shadow caster culling: scene exceeds {} leaves - shadow casters are the camera-visible plus shadow-frustum sets",
+                        deren::utility::log("shadow caster culling: scene exceeds {} leaves - shadow casters are the "
+                                            "camera-visible plus shadow-frustum sets",
                                             full_scene_shadow_leaf_limit);
                     }
                     fill_shadow_casters(this->cull_visible);
@@ -806,8 +862,10 @@ namespace deren::engine {
                         // every cascade's frustum: a caster that only shadows the far range must still
                         // be drawn, so the union over the cascades is the exact caster set (a cull per
                         // cascade is cheap against the BVH)
-                        for (uint32_t cascade = 0; cascade < std::clamp(this->shadow_cascades, 1u, deren::engine::max_shadow_cascades); ++cascade) {
-                            deren::utility::frustum const light_frustum = deren::utility::make_frustum(this->light_state->light_view_proj[cascade]);
+                        for (uint32_t cascade = 0;
+                             cascade < std::clamp(this->shadow_cascades, 1u, deren::engine::max_shadow_cascades); ++cascade) {
+                            deren::utility::frustum const light_frustum =
+                                deren::utility::make_frustum(this->light_state->light_view_proj[cascade]);
                             auto const in_light = this->cull_bvh->frustum_cull(light_frustum);
                             this->shadow_casters.reserve(this->shadow_casters.size() + in_light.size());
                             for (auto const* node : in_light) {
@@ -883,10 +941,9 @@ namespace deren::engine {
                     this->frame_character.push_back(m);
                 }
             }
-            std::ranges::sort(this->frame_transparent,
-                              [&distance_to](primitive const* const a, primitive const* const b) {
-                                  return distance_to(a) > distance_to(b); // far first
-                              });
+            std::ranges::sort(this->frame_transparent, [&distance_to](primitive const* const a, primitive const* const b) {
+                return distance_to(a) > distance_to(b); // far first
+            });
         }
         this->cpu_timings.add(deren::engine::profiling::cpu_phase::cull, std::chrono::steady_clock::now() - cull_started);
         return frame_status::proceed;
@@ -905,7 +962,8 @@ namespace deren::engine {
         };
         uint64_t signature = static_cast<uint64_t>(this->shadow_casters.size());
         for (primitive const* caster : this->shadow_casters) {
-            uint64_t const matrix = deren::utility::xxh3_64bits({reinterpret_cast<uint8_t const*>(&caster->push.model), sizeof(glm::mat4)});
+            uint64_t const matrix =
+                deren::utility::xxh3_64bits({reinterpret_cast<uint8_t const*>(&caster->push.model), sizeof(glm::mat4)});
             signature = fold(signature, matrix);
         }
         return fold(fold(signature, this->skin_matrix_hash), this->morph_revision.load(std::memory_order_relaxed));
@@ -922,7 +980,8 @@ namespace deren::engine {
             if (can_cull) {
                 light_frusta[cascade] = deren::utility::make_frustum(this->light_state->light_view_proj[cascade]);
                 for (glm::vec4& plane : light_frusta[cascade].planes) {
-                    if (!std::isfinite(plane.x) || !std::isfinite(plane.y) || !std::isfinite(plane.z) || !std::isfinite(plane.w)) {
+                    if (!std::isfinite(plane.x) || !std::isfinite(plane.y) || !std::isfinite(plane.z) ||
+                        !std::isfinite(plane.w)) {
                         // Treat an invalid plane as open so it cannot reject a caster.
                         plane = glm::vec4(0.0f);
                     }
@@ -943,13 +1002,13 @@ namespace deren::engine {
             glm::vec3 max = {};
             if (test_bounds) {
                 auto const [world_min, world_max] = caster->world_aabb();
-                test_bounds = glm::all(glm::lessThanEqual(world_min, world_max)) &&
-                              std::isfinite(world_min.x) && std::isfinite(world_min.y) && std::isfinite(world_min.z) &&
-                              std::isfinite(world_max.x) && std::isfinite(world_max.y) && std::isfinite(world_max.z);
+                test_bounds = glm::all(glm::lessThanEqual(world_min, world_max)) && std::isfinite(world_min.x) &&
+                              std::isfinite(world_min.y) && std::isfinite(world_min.z) && std::isfinite(world_max.x) &&
+                              std::isfinite(world_max.y) && std::isfinite(world_max.z);
                 if (test_bounds) {
                     // Leave room for roundoff between the CPU AABB and the shader projection.
-                    glm::vec3 const pad = glm::vec3(0.001f) +
-                                          glm::max(glm::abs(world_min), glm::abs(world_max)) * (8.0f * std::numeric_limits<float>::epsilon());
+                    glm::vec3 const pad = glm::vec3(0.001f) + glm::max(glm::abs(world_min), glm::abs(world_max)) *
+                                                                  (8.0f * std::numeric_limits<float>::epsilon());
                     min = world_min - pad;
                     max = world_max + pad;
                 }
@@ -971,7 +1030,8 @@ namespace deren::engine {
     }
 
     void runtime::prepare_scene_recording() {
-        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings, deren::engine::profiling::cpu_phase::prepare};
+        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings,
+                                                                    deren::engine::profiling::cpu_phase::prepare};
         if (!this->frame_command_buffer()) {
             return; // no frame is open (see begin_recording): there is nothing to record into
         }
@@ -988,10 +1048,11 @@ namespace deren::engine {
         // freeze, and the freeze itself only adds the graph's conditions.
         render_features const features = this->active_features();
         uint64_t const geometry_signature = this->shadow_geometry_signature();
-        bool const shadow_reuse =
-            this->shadow_rendered_version[frame_slot] == this->shadow_content_version && this->shadow_rendered_models[frame_slot] == geometry_signature;
-        this->graph_shadow_frame = this->main_graph_frame && features.shadow && !shadow_reuse && this->shadow_allocated_layers != 0 &&
-                                   this->shadow_pass[0] != nullptr && frame_slot < this->shadow_images.size() &&
+        bool const shadow_reuse = this->shadow_rendered_version[frame_slot] == this->shadow_content_version &&
+                                  this->shadow_rendered_models[frame_slot] == geometry_signature;
+        this->graph_shadow_frame = this->main_graph_frame && features.shadow && !shadow_reuse &&
+                                   this->shadow_allocated_layers != 0 && this->shadow_pass[0] != nullptr &&
+                                   frame_slot < this->shadow_images.size() &&
                                    static_cast<bool>(this->shadow_images[frame_slot]);
         if (this->graph_shadow_frame) {
             this->prepare_shadow_cascade_casters();
@@ -1006,19 +1067,26 @@ namespace deren::engine {
         // lane is then one function of (switch, verdict). A refused or disabled frame records the GEOMETRY lane for
         // every leaf - there is no partial frame.
         this->visibility_admission_frame = this->visibility_frame_admission(this->main_graph_frame);
-        this->visibility_lane_frame = deren::engine::visibility::choose_opaque_lane(this->visibility_buffer_on, this->visibility_admission_frame);
-        this->subtilis_active_frame = this->subtilis_on && this->visibility_lane_frame == deren::engine::visibility::opaque_lane::visibility;
-        this->software_raster_active_frame = this->software_raster_on && this->subtilis_active_frame && this->software_raster_resources_ready &&
-                                             this->software_visibility && this->software_visibility->ready() && this->software_merge && this->software_merge->ready();
+        this->visibility_lane_frame =
+            deren::engine::visibility::choose_opaque_lane(this->visibility_buffer_on, this->visibility_admission_frame);
+        this->subtilis_active_frame =
+            this->subtilis_on && this->visibility_lane_frame == deren::engine::visibility::opaque_lane::visibility;
+        this->software_raster_active_frame = this->software_raster_on && this->subtilis_active_frame &&
+                                             this->software_raster_resources_ready && this->software_visibility &&
+                                             this->software_visibility->ready() && this->software_merge &&
+                                             this->software_merge->ready();
         if (this->subtilis_on) {
             this->subtilis_peak_items = std::max(this->subtilis_peak_items, static_cast<uint32_t>(this->frame_visible.size()));
-            if (this->visibility_admission_frame == visibility::admission::item_overflow || this->visibility_admission_frame == visibility::admission::meshlet_overflow) {
+            if (this->visibility_admission_frame == visibility::admission::item_overflow ||
+                this->visibility_admission_frame == visibility::admission::meshlet_overflow) {
                 ++this->subtilis_capacity_frames;
             }
         }
-        if (this->visibility_buffer_on && this->visibility_lane_frame == deren::engine::visibility::opaque_lane::geometry && !this->visibility_fallback_logged) {
+        if (this->visibility_buffer_on && this->visibility_lane_frame == deren::engine::visibility::opaque_lane::geometry &&
+            !this->visibility_fallback_logged) {
             this->visibility_fallback_logged = true;
-            deren::utility::log("visibility buffer: frame NOT admitted ({}), so the geometry lane records it - the fallback is whole-frame and announced once per session",
+            deren::utility::log("visibility buffer: frame NOT admitted ({}), so the geometry lane records it - the fallback is "
+                                "whole-frame and announced once per session",
                                 deren::engine::visibility::describe(this->visibility_admission_frame));
         }
         // THE G-BUFFER DEBUG VIEW'S LANE: a debug frame records through the graph with the debug view INSTEAD of the
@@ -1030,8 +1098,10 @@ namespace deren::engine {
         // ray-tracing stage and the lighting lane declares the sampled read, so the graph schedules the write -> hand-off
         // pair the removed legacy record issued. The pass records only when its feature is on and its pipeline
         // exists.
-        this->graph_rt_frame = this->main_graph_frame && this->active_features().rt_shadow && this->rt_shadow_pass[0] != nullptr;
-        this->graph_rt_reflection_frame = this->main_graph_frame && this->active_features().rt_reflection && this->rt_reflection_pass[0] != nullptr;
+        this->graph_rt_frame =
+            this->main_graph_frame && this->active_features().rt_shadow && this->rt_shadow_pass[0] != nullptr;
+        this->graph_rt_reflection_frame =
+            this->main_graph_frame && this->active_features().rt_reflection && this->rt_reflection_pass[0] != nullptr;
         // THE GRAPH IS THE ONLY RECORDER NOW (cleanup after the flip): an ineligible frame records NOTHING
         // here - no legacy cluster sort, no legacy shadow pass, no legacy scene - and record_graph_content
         // reports the refusal once (see main_graph_candidate's readiness conditions).
@@ -1078,7 +1148,8 @@ namespace deren::engine {
             // frame and a caster's world matrix can change (animation, a moved node), so the instance list
             // is frame data like any other. On the frame that builds the bottom levels it runs right after them;
             // from the next frame on it is the structure a shadow ray will traverse.
-            if (auto const updated = this->structures.update(*this->frame_command_buffer(), structures_frame_slot, inputs); !updated) {
+            if (auto const updated = this->structures.update(*this->frame_command_buffer(), structures_frame_slot, inputs);
+                !updated) {
                 deren::utility::log("runtime: {}", updated.error().message);
                 if (updated.error().disable_skin_bake) {
                     this->rt_skin_bake = false;
@@ -1094,7 +1165,8 @@ namespace deren::engine {
             // be resolved here to read the TLAS address out of it (see write_rt_structure_binding: it asks
             // `device_address()` / `size_bytes()`).
             deren::promise::rhi::acceleration_structure* const tlas = this->structures.handle(structures_frame_slot);
-            if (structures_frame_slot < this->rt_binding_written.size() && this->rt_binding_written[structures_frame_slot] != tlas) {
+            if (structures_frame_slot < this->rt_binding_written.size() &&
+                this->rt_binding_written[structures_frame_slot] != tlas) {
                 this->write_rt_structure_binding(tlas, structures_frame_slot);
                 this->rt_binding_written[structures_frame_slot] = tlas;
             }
@@ -1116,10 +1188,12 @@ namespace deren::engine {
                 .stage = deren::promise::rhi::stage_hint::none,
                 .has_memory = false,
                 .memory = {},
-                .acceleration_structures = std::span<deren::promise::rhi::acceleration_structure_barrier const>{&traversable, 1},
+                .acceleration_structures =
+                    std::span<deren::promise::rhi::acceleration_structure_barrier const>{&traversable, 1},
             };
             if (this->frame_command_buffer()->barrier(traversable_group) != deren::promise::rhi::error::ok) {
-                deren::utility::log("ray-traced shadows: the build-to-traversal barrier was refused; shaders may read an unpublished structure");
+                deren::utility::log("ray-traced shadows: the build-to-traversal barrier was refused; shaders may read an "
+                                    "unpublished structure");
             }
         }
         // GPU timing: the structures' builds end here. Written UNCONDITIONALLY, like every other mark -
@@ -1149,7 +1223,9 @@ namespace deren::engine {
         // AND unchanged caster geometry (hash). The maps stay in SHADER_READ_ONLY and the descriptor
         // set still points at them, so there is nothing to record - not even the read barriers.
         if (features.shadow && !shadow_reuse) {
-            deren::engine::profiling::cpu_phase_timer const shadow_timer{this->cpu_timings, deren::engine::profiling::cpu_phase::shadow}; // the sub-phase of scene that records every cascade
+            deren::engine::profiling::cpu_phase_timer const shadow_timer{
+                this->cpu_timings,
+                deren::engine::profiling::cpu_phase::shadow}; // the sub-phase of scene that records every cascade
             if (static_cast<bool>(this->shadow_images[static_cast<std::size_t>(frame_slot)])) {
                 // Secondary: inherit only the depth attachment (dynamic rendering 1.3). The
                 // shadow map is single-sampled; viewMask 0 = no multiview. The rendering
@@ -1195,7 +1271,10 @@ namespace deren::engine {
                         .resource = this->shadow_images[static_cast<std::size_t>(frame_slot)].get(),
                         .from = rhi::image_use::undefined,
                         .to = rhi::image_use::depth_read,
-                        .range = rhi::subresource_range{.base_mip = 0u, .mip_count = 1u, .base_layer = 0u, .layer_count = this->shadow_allocated_layers},
+                        .range = rhi::subresource_range{.base_mip = 0u,
+                                                        .mip_count = 1u,
+                                                        .base_layer = 0u,
+                                                        .layer_count = this->shadow_allocated_layers},
                     });
                 }
             }
@@ -1224,7 +1303,9 @@ namespace deren::engine {
     // (`create_shadow_resources`). What is left here is what the pass genuinely cannot know: which secondaries to
     // record into, and what a caster's draw state is (the scene block, the live depth-bias state, the two-sided
     // policy, the secondary's begin info) - so that arrives as a callback, and the map's edge with it.
-    bool runtime::record_shadow_cascade(void* const parent, rhi::mergeable_command_buffer_ref const& secondary, uint32_t const cascade_index, rhi::pipeline* const pipeline, bool const mesh_stage, bool const meshlets) {
+    bool runtime::record_shadow_cascade(void* const parent, rhi::mergeable_command_buffer_ref const& secondary,
+                                        uint32_t const cascade_index, rhi::pipeline* const pipeline, bool const mesh_stage,
+                                        bool const meshlets) {
         runtime* const self = static_cast<runtime*>(parent);
         // The secondary inherits ONLY the depth attachment (no colour one): dynamic rendering 1.3, single-sampled,
         // viewMask 0 - and the DESCRIPTOR HEAPS, which the BACKEND derives from its heap state when it
@@ -1251,7 +1332,8 @@ namespace deren::engine {
             .next = &inheritance.header,
         };
         if (secondary->begin_recording(begin) != rhi::error::ok) {
-            deren::utility::log("runtime: shadow secondary command buffer begin failed - cascade {} skipped this frame", cascade_index);
+            deren::utility::log("runtime: shadow secondary command buffer begin failed - cascade {} skipped this frame",
+                                cascade_index);
             return false;
         }
         // which cascade these casters are projected into: the vertex stage indexes the light UBO's matrix array with
@@ -1270,7 +1352,8 @@ namespace deren::engine {
         // secondary is not executable - which is a cascade this frame must not execute (that is a VUID), so
         // the false answer skips it rather than recording a broken execution.
         if (secondary->end_recording() != rhi::error::ok) {
-            deren::utility::log("runtime: shadow secondary command buffer end failed - cascade {} is not executable this frame", cascade_index);
+            deren::utility::log("runtime: shadow secondary command buffer end failed - cascade {} is not executable this frame",
+                                cascade_index);
             return false;
         }
         return true;
@@ -1297,8 +1380,9 @@ namespace deren::engine {
         auto const counts = this->cluster_resource_view.find(render_resource::resource_id::cluster_counts);
         auto const indices = this->cluster_resource_view.find(render_resource::resource_id::cluster_indices);
         auto const slot = this->frame_ring().position();
-        return counts && indices && counts->device.get() == this->core_lifetime.get() && indices->device.get() == this->core_lifetime.get() &&
-               slot < counts->objects.size() && slot < indices->objects.size() && counts->objects[slot].buffer && indices->objects[slot].buffer;
+        return counts && indices && counts->device.get() == this->core_lifetime.get() &&
+               indices->device.get() == this->core_lifetime.get() && slot < counts->objects.size() &&
+               slot < indices->objects.size() && counts->objects[slot].buffer && indices->objects[slot].buffer;
     }
 
     // Move the scene pass's attachments into their render layouts; see the declaration for why this
@@ -1332,7 +1416,8 @@ namespace deren::engine {
             .min_depth = 0.0f,
             .max_depth = 1.0f,
         };
-        rhi::rect const full_scissor = {.offset_x = 0, .offset_y = 0, .width = this->render_extent().width, .height = this->render_extent().height};
+        rhi::rect const full_scissor = {
+            .offset_x = 0, .offset_y = 0, .width = this->render_extent().width, .height = this->render_extent().height};
         {
             // unique lock: mutating every cached pipeline's viewport/scissor while parallel
             // recording workers may read them through their environments
@@ -1403,7 +1488,9 @@ namespace deren::engine {
     // scene casts shadows). Pure bind/push/draw commands - the caller supplies the barriers and
     // the depth-only rendering instance around it. Recorded inline today; stage 2 records the
     // same content into a per-slot secondary command buffer for parallel pass recording.
-    void runtime::record_shadow_content(recording_target secondary, uint32_t const cascade_index, deren::promise::rhi::pipeline* const pipeline, bool const mesh_stage, bool const meshlets) const {
+    void runtime::record_shadow_content(recording_target secondary, uint32_t const cascade_index,
+                                        deren::promise::rhi::pipeline* const pipeline, bool const mesh_stage,
+                                        bool const meshlets) const {
         // THE SESSION'S BUFFER IS THE CONTRACT HANDLE (abi 20/21), and here it is the CASCADE'S secondary: the
         // shadow pass hands this callback that buffer and everything this session records goes into it - which is
         // why the handle has to be the same object the pass began and will execute. THE PIPELINE IS THE CONTRACT
@@ -1418,7 +1505,8 @@ namespace deren::engine {
         // depth bias is dynamic state on the shadow pipeline: record the live-tunable values
         // (gui-adjustable) before the depth-only draw. THE CONTRACT'S VERB (abi 21), which is `void` - there is
         // nothing for the frame to check - and so the native handle is no longer derived here at all.
-        secondary.set_depth_bias(this->shadow_depth_bias_constant, this->shadow_depth_bias_slope, this->shadow_depth_bias_clamp);
+        secondary.set_depth_bias(this->shadow_depth_bias_constant, this->shadow_depth_bias_slope,
+                                 this->shadow_depth_bias_clamp);
         // Shadow pass render_environment: every leaf draws into the DEPTH-ONLY shadow map, so
         // the binder ignores the requested pipeline name and always binds the shadow pipeline -
         // whatever a custom leaf would draw in the main pass, its geometry still casts the same
@@ -1435,7 +1523,8 @@ namespace deren::engine {
         // already has.
         env.bind = [this, pipeline](recording_target const& session, std::string_view const /*name*/) {
             if (pipeline == nullptr || session.bind_pipeline(*pipeline) != deren::promise::rhi::error::ok) {
-                deren::utility::log("runtime: the shadow session could not bind its pipeline - this cascade's casters are skipped");
+                deren::utility::log(
+                    "runtime: the shadow session could not bind its pipeline - this cascade's casters are skipped");
                 return;
             }
             constexpr float origin = 0.0f;
@@ -1447,7 +1536,8 @@ namespace deren::engine {
                 .min_depth = origin,
                 .max_depth = 1.0f,
             });
-            session.set_scissor(deren::promise::rhi::rect{.offset_x = 0, .offset_y = 0, .width = this->shadow_map_size, .height = this->shadow_map_size});
+            session.set_scissor(deren::promise::rhi::rect{
+                .offset_x = 0, .offset_y = 0, .width = this->shadow_map_size, .height = this->shadow_map_size});
         };
         // The shadow pass MUST write depth for every caster: its env always records depth-write
         // ENABLED (VK_TRUE) regardless of what a leaf requests - the first leaf's
@@ -1468,9 +1558,7 @@ namespace deren::engine {
         // THE CONTRACT'S ENUM CROSSES HERE (plan X5 B3.4): the lambda used to take `VkCullModeFlags` and
         // map NONE/FRONT/BACK/FRONT_AND_BACK by hand; the environment decides in `rhi::cull_mode` now, so the
         // mapping is gone and `set_cull_mode` gets exactly what was decided.
-        env.set_cull_mode_fn = [](recording_target const& session, rhi::cull_mode const mode) {
-            session.set_cull_mode(mode);
-        };
+        env.set_cull_mode_fn = [](recording_target const& session, rhi::cull_mode const mode) { session.set_cull_mode(mode); };
         // The shadow session's endpoint (see render_environment::push_block). `this` is const here because the
         // method is; the endpoint only records into the command buffer, so the cast is a formality.
         env.push_source = const_cast<runtime*>(this);
@@ -1517,43 +1605,46 @@ namespace deren::engine {
     // stage, same primitives, same scene set, same instancing/skinning/morphing. What changes is
     // where the fragments go (three 1x targets + a 1x depth image instead of the scene color)
     // and that nothing is lit - see source/shaders/scene/gbuffer.slang.
-    std::expected<void, deren::utility::vessel::string> runtime::make_gbuffer_pipeline(std::span<uint8_t const> const fragment_shader_code,
-                                                                                       std::span<uint8_t const> const mesh_vertex_shader_code, std::span<uint8_t const> const meshlet_vertex_shader_code) {
+    std::expected<void, deren::utility::vessel::string>
+    runtime::make_gbuffer_pipeline(std::span<uint8_t const> const fragment_shader_code,
+                                   std::span<uint8_t const> const mesh_vertex_shader_code,
+                                   std::span<uint8_t const> const meshlet_vertex_shader_code) {
         // ---- THE VERTEX FORM IS GONE (docs/mesh_shaders.md step 4): the G-buffer pass's surface write is fed by a
         // MESH stage, which is why the mesh module is required here and its refusal is an ERROR rather than a log
         // line - with no vertex stage there is nothing to fall back to. (The caller disables the deferred path and
         // says so; a device without the extension never gets this far, the runtime refuses to start.)
         if (mesh_vertex_shader_code.empty()) {
-            return std::unexpected(deren::utility::vessel::string("no mesh stage for the G-buffer pass, and its vertex form is gone (docs/mesh_shaders.md step 4)"));
+            return std::unexpected(deren::utility::vessel::string(
+                "no mesh stage for the G-buffer pass, and its vertex form is gone (docs/mesh_shaders.md step 4)"));
         }
         if (!this->evaluate_mesh_shaders(nullptr)) {
-            return std::unexpected(deren::utility::vessel::string("the device cannot run the mesh stage the G-buffer pass now requires"));
+            return std::unexpected(
+                deren::utility::vessel::string("the device cannot run the mesh stage the G-buffer pass now requires"));
         }
         // All five targets belong to the nearest opaque surface. Emissive must overwrite too:
         // adding would keep a farther emitter when a nearer non-emissive fragment wins depth later.
         // 深度写入仍由绘制时的动态状态控制，mesh/meshlet 共用同一份创建配方。
         auto const build_gbuffer = [this, fragment_shader_code](std::span<uint8_t const> const stage_code) {
             deren::utility::vessel::array<rhi::image_format, gbuffer_pass_attachment_count> constexpr formats = {
-                deren::engine::render_layout::gbuffer_formats[0],
-                deren::engine::render_layout::gbuffer_formats[1],
-                deren::engine::render_layout::gbuffer_formats[2],
-                deren::engine::render_layout::gbuffer_velocity_format,
+                deren::engine::render_layout::gbuffer_formats[0], deren::engine::render_layout::gbuffer_formats[1],
+                deren::engine::render_layout::gbuffer_formats[2], deren::engine::render_layout::gbuffer_velocity_format,
                 deren::engine::render_layout::hdr_format,
             };
             deren::utility::vessel::array<rhi::blend_mode, gbuffer_pass_attachment_count> constexpr blends = {
-                rhi::blend_mode::opaque,
-                rhi::blend_mode::opaque,
-                rhi::blend_mode::opaque,
-                rhi::blend_mode::opaque,
-                rhi::blend_mode::opaque,
+                rhi::blend_mode::opaque, rhi::blend_mode::opaque, rhi::blend_mode::opaque,
+                rhi::blend_mode::opaque, rhi::blend_mode::opaque,
             };
-            auto built = pipelines::make_graphics_pipeline(this->rhi_face(), formats, rhi::image_format::depth,
-                                                           stage_code, fragment_shader_code, 1u, true,
-                                                           0.0f, 0.0f, 0.0f, blends, rhi::shader_stage::mesh,
-                                                           rhi::depth_compare::less_or_equal, "G-buffer");
+            auto built = pipelines::make_graphics_pipeline(
+                this->rhi_face(), formats, rhi::image_format::depth, stage_code, fragment_shader_code, 1u, true, 0.0f, 0.0f,
+                0.0f, blends, rhi::shader_stage::mesh, rhi::depth_compare::less_or_equal, "G-buffer");
             if (built) {
                 rhi::image_extent const extent = this->render_extent();
-                built->viewport = rhi::viewport{.x = 0.0f, .y = 0.0f, .width = static_cast<float>(extent.width), .height = static_cast<float>(extent.height), .min_depth = 0.0f, .max_depth = 1.0f};
+                built->viewport = rhi::viewport{.x = 0.0f,
+                                                .y = 0.0f,
+                                                .width = static_cast<float>(extent.width),
+                                                .height = static_cast<float>(extent.height),
+                                                .min_depth = 0.0f,
+                                                .max_depth = 1.0f};
                 built->scissor = rhi::rect{.offset_x = 0, .offset_y = 0, .width = (extent).width, .height = (extent).height};
             }
             return built;
@@ -1572,7 +1663,8 @@ namespace deren::engine {
                 this->gbuffer_pipeline_meshlet = std::move(meshlet_result).value();
                 deren::utility::log("SUCCESS: G-buffer MESHLET pipeline created (one workgroup per meshlet, camera-culled)");
             } else {
-                deren::utility::log("G-buffer MESHLET pipeline refused ({}), so the pass keeps the mesh form", meshlet_result.error());
+                deren::utility::log("G-buffer MESHLET pipeline refused ({}), so the pass keeps the mesh form",
+                                    meshlet_result.error());
             }
         }
         return {};
@@ -1642,7 +1734,8 @@ namespace deren::engine {
             if (!this->pass_ready("taa")) {
                 this->warn_missing_feature("taa", "TAA has no effect: the taa pipeline was not created (see the startup log)");
             } else if (!this->deferred_lit_active()) {
-                this->warn_missing_feature("taa", "TAA has no effect: the G-buffer pass or its lighting stage was not created (see the startup log)");
+                this->warn_missing_feature(
+                    "taa", "TAA has no effect: the G-buffer pass or its lighting stage was not created (see the startup log)");
             }
         }
         bool const turned_on = enabled && !was_on;
@@ -1705,7 +1798,8 @@ namespace deren::engine {
                 return;
             }
         }
-        this->registered_shaders.emplace_back(deren::utility::vessel::string(name), deren::utility::vessel::vector<uint8_t>(bytecode.begin(), bytecode.end()));
+        this->registered_shaders.emplace_back(deren::utility::vessel::string(name),
+                                              deren::utility::vessel::vector<uint8_t>(bytecode.begin(), bytecode.end()));
     }
 
     void runtime::create_passes() {
@@ -1758,12 +1852,13 @@ namespace deren::engine {
                 // cannot draw the scene at all. Saying so here, once, with the reason, is the whole of the fallback
                 // that is left - and it happens BEFORE any pass is created.
                 deren::utility::panic(std::source_location::current(),
-                                      "environment: mesh shaders are required and this device does not offer them: {} (docs/mesh_shaders.md step 4)",
+                                      "environment: mesh shaders are required and this device does not offer them: {} "
+                                      "(docs/mesh_shaders.md step 4)",
                                       this->mesh_shaders_unavailable_reason);
             }
-            deren::utility::log("mesh shaders: REQUIRED and available - every geometry stage is dispatched (push block {} B, within {} B shader parameter capacity)",
-                                deren::engine::mesh_stage_block_size,
-                                push_constants);
+            deren::utility::log("mesh shaders: REQUIRED and available - every geometry stage is dispatched (push block {} B, "
+                                "within {} B shader parameter capacity)",
+                                deren::engine::mesh_stage_block_size, push_constants);
         }
         pass::pass_context const build = this->make_pass_context();
         // ONE CREATE STEP OVER EVERY PASS, in the order the chain carries them (see the member block in the
@@ -1774,7 +1869,8 @@ namespace deren::engine {
         pass::pass_chain& recorded = *this->frame_chain; // the chain the application handed over (see set_pass_chain)
         pass::run_report const created = recorded.init(build);
         if (!created.rejected.empty()) {
-            deren::utility::log("pass '{}': its declaration was refused by the validator, so it does not run", created.rejected);
+            deren::utility::log("pass '{}': its declaration was refused by the validator, so it does not run",
+                                created.rejected);
         }
         // THE TWO JOBS, and they are created HERE rather than by the application: neither is a frame pass (see
         // their headers - one runs once inside the structure-build command buffer, the other per frame from a
@@ -1783,11 +1879,13 @@ namespace deren::engine {
         // could not name a resource the renderer publishes; now it asks (see publish_pass_resources).
         // mask_bake_result, not created: `created` above is in scope and MSVC /W4 reports C4456 (an error under /WX).
         if (auto const mask_bake_result = this->mask_bake.create(build); !mask_bake_result) {
-            deren::utility::log("alphaMode MASK bake unavailable: {} (the any-hit stage still cuts masked geometry per hit)", mask_bake_result.error());
+            deren::utility::log("alphaMode MASK bake unavailable: {} (the any-hit stage still cuts masked geometry per hit)",
+                                mask_bake_result.error());
         }
         // compute_skin_result, not created: same C4456 rule as the mask-bake job above - the outer `created` is in scope.
         if (auto const compute_skin_result = this->compute_skin.create(build); !compute_skin_result) {
-            deren::utility::log("skinned shadow refit unavailable: {} (a traced shadow keeps the bind pose)", compute_skin_result.error());
+            deren::utility::log("skinned shadow refit unavailable: {} (a traced shadow keeps the bind pose)",
+                                compute_skin_result.error());
         }
         if (auto const cut_result = this->cut_job.create(build); !cut_result) {
             deren::utility::log("GPU subtilis cut unavailable: {} (the CPU cut remains active)", cut_result.error());
@@ -1836,7 +1934,9 @@ namespace deren::engine {
             return unavailable("the device has no mesh shader feature");
         }
         if (push_constants < deren::engine::mesh_stage_block_size) {
-            return unavailable(deren::utility::vessel::format("the shader parameter budget is {} B, under the {} B block a mesh stage needs", push_constants, deren::engine::mesh_stage_block_size));
+            return unavailable(
+                deren::utility::vessel::format("the shader parameter budget is {} B, under the {} B block a mesh stage needs",
+                                               push_constants, deren::engine::mesh_stage_block_size));
         }
         if (reason != nullptr) {
             reason->clear();
@@ -1844,7 +1944,8 @@ namespace deren::engine {
         return true;
     }
 
-    pass::pass_context runtime::make_pass_context() noexcept { // THE ONE CONSTRUCTION SITE for a pass's create-time context, and it is a method rather than a block
+    pass::pass_context runtime::make_pass_context() noexcept { // THE ONE CONSTRUCTION SITE for a pass's create-time context,
+                                                               // and it is a method rather than a block
         // because there were two of them: `create_passes()` built one for the stages, and the two jobs that are
         // not frame passes (the MASK bake, the compute-skinning job) each built their copy. A second copy of
         // this struct is how a per-pass entry point per job appears, which is what the pass filter exists to
@@ -1854,14 +1955,15 @@ namespace deren::engine {
             // reaches a native device through the escape when it needs an allocated entry point (pass::native_device).
             .face = &this->rhi_face(),
             .swap_chain_format = this->swap_chain_image_format,
-            .shader = [](void* parent, std::string_view const name) { return static_cast<runtime*>(parent)->registered_shader(name); },
+            .shader = [](void* parent,
+                         std::string_view const name) { return static_cast<runtime*>(parent)->registered_shader(name); },
             // The SBT numbers a tracing pass builds its table against, straight from the capability query (see
             // device_capabilities): zeroed here on a device that has no ray-tracing pipeline.
             .ray_tracing_properties = runtime_detail::ray_tracing_properties_of(this->rhi_face()),
             // ... and the parent's buffer factory: the pass gets a handle and a device address, the runtime keeps
             // the allocation for the generation (see `pass_upload_buffers`).
-            .create_upload_buffer =
-                [](void* parent, void const* data, uint64_t const bytes, rhi::buffer_flags const flags, uint64_t* const out_address) -> rhi::buffer* {
+            .create_upload_buffer = [](void* parent, void const* data, uint64_t const bytes, rhi::buffer_flags const flags,
+                                       uint64_t* const out_address) -> rhi::buffer* {
                 runtime* const self = static_cast<runtime*>(parent);
                 // THE CALLER'S FLAGS GO STRAIGHT THROUGH (abi 24): the hook speaks the contract's bit set now, so
                 // the Vulkan-usage switch that stood here - and the named panic for a bit its mapping did not
@@ -1909,7 +2011,8 @@ namespace deren::engine {
                 [](void* parent, render_resource::resource_id const id, uint32_t const element) {
                     runtime* const self = static_cast<runtime*>(parent);
                     resource_handles const handles = self->pass_resources.resource(id, element);
-                    return pass::resolved_binding{.image_handle = handles.image, .view_handle = handles.view, .buffer_handle = handles.buffer};
+                    return pass::resolved_binding{
+                        .image_handle = handles.image, .view_handle = handles.view, .buffer_handle = handles.buffer};
                 },
             .frames_in_flight = this->frame_ring().slot_count(),
             .parent = this,
@@ -1923,13 +2026,16 @@ namespace deren::engine {
         // are created once and only rewritten; the skin matrix buffers are created once and rewritten per slot),
         // which is what makes them safe for a pass to name at create time.
         if (this->material_mapped != nullptr) {
-            this->pass_resources.register_resource(render_resource::resource_id::material_table, 0, resource_handles{.buffer = &*this->material_buffer});
+            this->pass_resources.register_resource(render_resource::resource_id::material_table, 0,
+                                                   resource_handles{.buffer = &*this->material_buffer});
         }
         if (!this->scene_texture_views.empty()) {
-            this->pass_resources.register_resource(render_resource::resource_id::scene_textures, 0, resource_handles{.view = &*this->scene_texture_views[0]});
+            this->pass_resources.register_resource(render_resource::resource_id::scene_textures, 0,
+                                                   resource_handles{.view = &*this->scene_texture_views[0]});
         }
         for (uint32_t slot = 0; slot < this->skin_buffers.size(); ++slot) {
-            this->pass_resources.register_resource(render_resource::resource_id::skin_matrices, slot, resource_handles{.buffer = &*this->skin_buffers[slot]});
+            this->pass_resources.register_resource(render_resource::resource_id::skin_matrices, slot,
+                                                   resource_handles{.buffer = &*this->skin_buffers[slot]});
         }
     }
 
@@ -1971,9 +2077,8 @@ namespace deren::engine {
         // Every other per-image group is engine-created and published instance by instance (`family`).
         // One resource that exists once (a device-wide image): the instance is still the schema's (0 for
         // device-wide, the slot for a per-frame-slot buffer that happens to exist once).
-        auto const single = [&table](render_resource::resource_id const id, uint32_t const element, uint32_t const instance, pass::resolved_binding const& binding) {
-            table.publish(id, element, instance, binding);
-        };
+        auto const single = [&table](render_resource::resource_id const id, uint32_t const element, uint32_t const instance,
+                                     pass::resolved_binding const& binding) { table.publish(id, element, instance, binding); };
         // One buffer: the RAII wrapper carries a handle and the descriptor needs the VkBuffer behind it, so the
         // lookup goes through vma exactly where the renderer's binding writes do.
         auto const buffer = [&table](render_resource::resource_id const id, uint32_t const instance, auto const& resource) {
@@ -1995,7 +2100,8 @@ namespace deren::engine {
         // escape. `find()` answers exactly what the family form answered; the family form itself needs a
         // CONTIGUOUS run of `VkImageView`s, which an array of `unique_object`s is not - and a local run
         // would dangle, because the table stores the span rather than copying it.
-        auto const family = [&table](render_resource::resource_id const id, uint32_t const element, auto const& images, auto const& views) {
+        auto const family = [&table](render_resource::resource_id const id, uint32_t const element, auto const& images,
+                                     auto const& views) {
             for (std::size_t instance = 0; instance < rhi::max_swapchain_images; ++instance) {
                 if (!static_cast<bool>(images[instance]) || !static_cast<bool>(views[instance])) {
                     continue;
@@ -2017,10 +2123,12 @@ namespace deren::engine {
         if (rhi::image* const frame_image = this->rhi_face().frames->frame_image(); frame_image != nullptr) {
             std::size_t const slot = static_cast<std::size_t>(this->frame_ring().position());
             if (slot < this->frame_swapchain_views.size()) {
-                this->frame_swapchain_views[slot] = rhi::unique_object<rhi::image_view>{frame_image->make_view(rhi::image_view_desc{})};
+                this->frame_swapchain_views[slot] =
+                    rhi::unique_object<rhi::image_view>{frame_image->make_view(rhi::image_view_desc{})};
                 if (this->frame_swapchain_views[slot]) {
                     single(render_resource::resource_id::swapchain_image, 0, this->current_image_index,
-                           pass::resolved_binding{.image_handle = frame_image, .view_handle = &*this->frame_swapchain_views[slot]});
+                           pass::resolved_binding{.image_handle = frame_image,
+                                                  .view_handle = &*this->frame_swapchain_views[slot]});
                 }
             }
         }
@@ -2053,7 +2161,8 @@ namespace deren::engine {
         // The three stored surface targets are a RUN of targets (`count = 3`), never an `separate` binding: no
         // `local_per_image` is filled for them, so the instance-by-instance form is exact here too.
         for (std::size_t target = 0; target < this->gbuffer_images.size(); ++target) {
-            family(render_resource::resource_id::gbuffer_targets, static_cast<uint32_t>(target), this->gbuffer_images[target], this->gbuffer_image_views[target]);
+            family(render_resource::resource_id::gbuffer_targets, static_cast<uint32_t>(target), this->gbuffer_images[target],
+                   this->gbuffer_image_views[target]);
         }
         for (uint32_t level = 0; level < deren::engine::render_layout::bloom_level_count; ++level) {
             family(render_resource::resource_id::bloom, level, this->bloom_images[level], this->bloom_image_views[level]);
@@ -2103,7 +2212,8 @@ namespace deren::engine {
                 continue;
             }
             single(render_resource::resource_id::rt_shadow_visibility, 0, static_cast<uint32_t>(slot),
-                   pass::resolved_binding{.image_handle = &*this->rt_shadow_images[slot], .view_handle = &*this->rt_shadow_image_views[slot]});
+                   pass::resolved_binding{.image_handle = &*this->rt_shadow_images[slot],
+                                          .view_handle = &*this->rt_shadow_image_views[slot]});
         }
         // ... and the reflection lane's per-frame-slot images, published the same way so the passes' barrier
         // declarations and the graph's imports both resolve. The denoiser's eight images follow the raw target.
@@ -2116,20 +2226,35 @@ namespace deren::engine {
                        pass::resolved_binding{.image_handle = &*images[slot], .view_handle = &*views[slot]});
             }
         };
-        publish_reflection_slot(render_resource::resource_id::rt_reflection, this->rt_reflection_images, this->rt_reflection_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_denoised, this->rt_reflection_denoised_images, this->rt_reflection_denoised_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_reprojected, this->rt_reflection_reprojected_images, this->rt_reflection_reprojected_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_average, this->rt_reflection_average_images, this->rt_reflection_average_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_moments, this->rt_reflection_moments_images, this->rt_reflection_moments_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_moments_prefiltered, this->rt_reflection_moments_prefiltered_images, this->rt_reflection_moments_prefiltered_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_moments_history, this->rt_reflection_moments_history_images, this->rt_reflection_moments_history_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_surface_history, this->rt_reflection_surface_history_images, this->rt_reflection_surface_history_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_depth_history, this->rt_reflection_depth_history_images, this->rt_reflection_depth_history_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_average_history, this->rt_reflection_average_history_images, this->rt_reflection_average_history_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_prefiltered, this->rt_reflection_prefiltered_images, this->rt_reflection_prefiltered_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_denoised_history, this->rt_reflection_denoised_history_images, this->rt_reflection_denoised_history_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_surface_current, this->rt_reflection_surface_current_images, this->rt_reflection_surface_current_image_views);
-        publish_reflection_slot(render_resource::resource_id::rt_reflection_depth_current, this->rt_reflection_depth_current_images, this->rt_reflection_depth_current_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection, this->rt_reflection_images,
+                                this->rt_reflection_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_denoised, this->rt_reflection_denoised_images,
+                                this->rt_reflection_denoised_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_reprojected, this->rt_reflection_reprojected_images,
+                                this->rt_reflection_reprojected_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_average, this->rt_reflection_average_images,
+                                this->rt_reflection_average_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_moments, this->rt_reflection_moments_images,
+                                this->rt_reflection_moments_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_moments_prefiltered,
+                                this->rt_reflection_moments_prefiltered_images,
+                                this->rt_reflection_moments_prefiltered_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_moments_history,
+                                this->rt_reflection_moments_history_images, this->rt_reflection_moments_history_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_surface_history,
+                                this->rt_reflection_surface_history_images, this->rt_reflection_surface_history_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_depth_history,
+                                this->rt_reflection_depth_history_images, this->rt_reflection_depth_history_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_average_history,
+                                this->rt_reflection_average_history_images, this->rt_reflection_average_history_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_prefiltered, this->rt_reflection_prefiltered_images,
+                                this->rt_reflection_prefiltered_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_denoised_history,
+                                this->rt_reflection_denoised_history_images, this->rt_reflection_denoised_history_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_surface_current,
+                                this->rt_reflection_surface_current_images, this->rt_reflection_surface_current_image_views);
+        publish_reflection_slot(render_resource::resource_id::rt_reflection_depth_current,
+                                this->rt_reflection_depth_current_images, this->rt_reflection_depth_current_image_views);
         // The shadow map's family elements are the CASCADES (see render_resource::shadow_io): the image is one
         // layered depth array per slot and the pass renders one layer at a time, so every layer the image
         // currently HAS is published, by cascade index, with the image behind it for the layer's barrier.
@@ -2139,7 +2264,8 @@ namespace deren::engine {
             }
             for (std::size_t layer = 0; layer < this->shadow_layer_views[slot].size(); ++layer) {
                 single(render_resource::resource_id::shadow_map, static_cast<uint32_t>(layer), static_cast<uint32_t>(slot),
-                       pass::resolved_binding{.image_handle = &*this->shadow_images[slot], .view_handle = &*this->shadow_layer_views[slot][layer]});
+                       pass::resolved_binding{.image_handle = &*this->shadow_images[slot],
+                                              .view_handle = &*this->shadow_layer_views[slot][layer]});
             }
         }
         // The per-slot buffers, each into its instance: a frame in flight reads its copy, which is the
@@ -2177,13 +2303,15 @@ namespace deren::engine {
 
         // ---- device-wide: the probe grid's eight elements, its geometry, the cubes and the textures ----
         if (static_cast<bool>(this->furnace_cube_image) && static_cast<bool>(this->furnace_cube_view)) {
-            single(render_resource::resource_id::furnace_cube, 0, 0,
-                   pass::resolved_binding{.image_handle = &*this->furnace_cube_image, .view_handle = &*this->furnace_cube_view});
+            single(
+                render_resource::resource_id::furnace_cube, 0, 0,
+                pass::resolved_binding{.image_handle = &*this->furnace_cube_image, .view_handle = &*this->furnace_cube_view});
         }
         // The white fallback and the array it is element 0 of. The array is BINDLESS (one binding, N descriptors),
         // which the declaration vocabulary cannot index element by element yet - so what is published is the one
         // element that always exists, which is also the one every declaration can name (element 0).
-        if (this->white_texture_index < this->scene_textures.size() && this->white_texture_index < this->scene_texture_views.size()) {
+        if (this->white_texture_index < this->scene_textures.size() &&
+            this->white_texture_index < this->scene_texture_views.size()) {
             pass::resolved_binding white = image(this->scene_textures[this->white_texture_index]);
             single(render_resource::resource_id::white_texture, 0, 0, white);
             single(render_resource::resource_id::scene_textures, 0, 0, white);
@@ -2202,10 +2330,12 @@ namespace deren::engine {
                    pass::resolved_binding{.structure_handle = this->structures.handle(slot)});
         }
         if (this->post_lut_image && this->post_lut_view) {
-            single(render_resource::resource_id::post_lut, 0, 0, {.image_handle = this->post_lut_image.get(), .view_handle = this->post_lut_view.get()});
+            single(render_resource::resource_id::post_lut, 0, 0,
+                   {.image_handle = this->post_lut_image.get(), .view_handle = this->post_lut_view.get()});
         }
         if (this->goo_fgd_image && this->goo_fgd_view) {
-            single(render_resource::resource_id::goo_fgd_lut, 0, 0, {.image_handle = this->goo_fgd_image.get(), .view_handle = this->goo_fgd_view.get()});
+            single(render_resource::resource_id::goo_fgd_lut, 0, 0,
+                   {.image_handle = this->goo_fgd_image.get(), .view_handle = this->goo_fgd_view.get()});
         }
     }
 
@@ -2215,7 +2345,8 @@ namespace deren::engine {
         uint32_t checked = 0;
         uint32_t mismatched = 0;
         auto const as_pointer = [](auto const handle) { return static_cast<void const*>(handle); };
-        auto const check = [&](render_resource::resource_id const id, uint32_t const element, pass::resolved_binding const& resolved, std::string_view const channel) {
+        auto const check = [&](render_resource::resource_id const id, uint32_t const element,
+                               pass::resolved_binding const& resolved, std::string_view const channel) {
             render_resource::resource_info const* const info = render_resource::find(id);
             if (info == nullptr) {
                 return;
@@ -2224,17 +2355,20 @@ namespace deren::engine {
             pass::resolved_binding const published = table.find(id, element, pass::instance_for(info->scope, io.frame));
             // THE CHECK COMPARES THE CONTRACT LANE (plan X5 B2): it is the lane the table publishes and the lane
             // the passes record through, so a comparison is a statement about what a pass actually receives.
-            if (published.view_handle == resolved.view_handle && published.buffer_handle == resolved.buffer_handle && published.image_handle == resolved.image_handle && published.structure_handle == resolved.structure_handle) {
+            if (published.view_handle == resolved.view_handle && published.buffer_handle == resolved.buffer_handle &&
+                published.image_handle == resolved.image_handle && published.structure_handle == resolved.structure_handle) {
                 return;
             }
             ++mismatched;
             // Bounded, and only while the check's window is open: a wrong entry is a finding to fix, not a reason
             // to fill the log of every frame.
             if (this->resource_check_frames < 3 && this->resource_check_mismatched + mismatched <= 10) {
-                deren::utility::log("resource table: pass '{}' {} (resource {}, element {}) resolved as [view {}, buffer {}, image {}] but published as [view {}, buffer {}, image {}]",
-                                    decl.name, channel, static_cast<int32_t>(id), element,
-                                    as_pointer(resolved.view_handle), as_pointer(resolved.buffer_handle), as_pointer(resolved.image_handle),
-                                    as_pointer(published.view_handle), as_pointer(published.buffer_handle), as_pointer(published.image_handle));
+                deren::utility::log("resource table: pass '{}' {} (resource {}, element {}) resolved as [view {}, buffer {}, "
+                                    "image {}] but published as [view {}, buffer {}, image {}]",
+                                    decl.name, channel, static_cast<int32_t>(id), element, as_pointer(resolved.view_handle),
+                                    as_pointer(resolved.buffer_handle), as_pointer(resolved.image_handle),
+                                    as_pointer(published.view_handle), as_pointer(published.buffer_handle),
+                                    as_pointer(published.image_handle));
             }
         };
         // The dedicated bindings, indexed by their binding number: the validator requires those to be contiguous
@@ -2338,7 +2472,10 @@ namespace deren::engine {
         }
         // the secondaries inherit the instance's attachments: the three surface targets in order, the velocity
         // target, and the scene colour - the same order the pass's declaration lists them in
-        this->scene_color_formats = {deren::engine::render_layout::gbuffer_formats[0], deren::engine::render_layout::gbuffer_formats[1], deren::engine::render_layout::gbuffer_formats[2], deren::engine::render_layout::gbuffer_velocity_format, deren::engine::render_layout::hdr_format};
+        this->scene_color_formats = {
+            deren::engine::render_layout::gbuffer_formats[0], deren::engine::render_layout::gbuffer_formats[1],
+            deren::engine::render_layout::gbuffer_formats[2], deren::engine::render_layout::gbuffer_velocity_format,
+            deren::engine::render_layout::hdr_format};
         return pass::scene_frame{
             .leaves = this->frame_visible,
             .segments = this->scene_segment_view,
@@ -2385,7 +2522,8 @@ namespace deren::engine {
         env.default_name = selection.default_name;
         bool const gbuffer_mesh = selection.mesh;
         bool const gbuffer_meshlet = selection.meshlet;
-        env.bind = [&self, &env, gbuffer, gbuffer_mesh, gbuffer_meshlet](recording_target const& session, std::string_view const name) {
+        env.bind = [&self, &env, gbuffer, gbuffer_mesh, gbuffer_meshlet](recording_target const& session,
+                                                                         std::string_view const name) {
             // NO NATIVE HANDLE IS DERIVED HERE ANY MORE (this batch): the bind and the stored viewport/scissor are
             // the record series' verbs (`pipeline_handle::begin_pipeline`), and the session IS the contract
             // buffer they take.
@@ -2412,7 +2550,9 @@ namespace deren::engine {
                 // a leaf with explicit pipeline semantics cannot draw in the G-buffer instance (the named
                 // pipelines declare the single HDR attachment): say so once per leaf instead of issuing a draw
                 // that would be a validation error
-                deren::utility::log("runtime: leaf requests pipeline '{}' during the G-buffer pass - draw skipped (only default-semantics leaves write the G-buffer)", name);
+                deren::utility::log("runtime: leaf requests pipeline '{}' during the G-buffer pass - draw skipped (only "
+                                    "default-semantics leaves write the G-buffer)",
+                                    name);
                 return;
             }
             // THE FORWARD/TRANSPARENT SESSIONS BIND BY NAME, so WHICH FORM was bound is decided HERE rather than per
@@ -2436,7 +2576,8 @@ namespace deren::engine {
                     }
                 }
             }
-            if (auto const meshlet = self.meshlet_pipelines.find(name); self.meshlet_table_complete && meshlet != self.meshlet_pipelines.end()) {
+            if (auto const meshlet = self.meshlet_pipelines.find(name);
+                self.meshlet_table_complete && meshlet != self.meshlet_pipelines.end()) {
                 bind_pipeline_on(session, meshlet->second);
                 env.mesh_stage = true;
                 env.meshlets = true;
@@ -2480,7 +2621,8 @@ namespace deren::engine {
             env.mesh_stage = false;
             env.meshlets = false;
             if (auto const it = self.pipelines.find(name); it != self.pipelines.end()) {
-                bind_pipeline_on(session, it->second); // a non-geometry named pipeline (none today: kept for the registry's sake)
+                bind_pipeline_on(session,
+                                 it->second); // a non-geometry named pipeline (none today: kept for the registry's sake)
             } else {
                 deren::utility::log("runtime: main pass references unknown pipeline '{}' - draw skipped", name);
             }
@@ -2492,9 +2634,7 @@ namespace deren::engine {
         };
         // single-sided materials keep back-face culling here (the shadow pass overrides it with env.two_sided;
         // the main pass must not, or double-sided handling would cost fill rate)
-        env.set_cull_mode_fn = [](recording_target const& session, rhi::cull_mode const mode) {
-            session.set_cull_mode(mode);
-        };
+        env.set_cull_mode_fn = [](recording_target const& session, rhi::cull_mode const mode) { session.set_cull_mode(mode); };
         // THE HEAP PUSH (see render_environment::push_block): every draw in this session sends its block through
         // the SCENE endpoint, which appends the two heap indices and leaves the optional third lane verbatim. It
         // must NOT be push_stage_block: that one resolves the third lane into a post-chain source slot, and a
@@ -2543,7 +2683,8 @@ namespace deren::engine {
         // over (the pass begins, records and executes it through the contract); no native handle is derived
         // here at all any more - the pass has the escape and does that itself, which is what keeps this
         // frame free of the recording mechanism.
-        rhi::mergeable_command_buffer_ref const& transparent = secondaries[static_cast<std::size_t>(secondary_pass::transparent)];
+        rhi::mergeable_command_buffer_ref const& transparent =
+            secondaries[static_cast<std::size_t>(secondary_pass::transparent)];
         return pass::transparent_frame{
             .leaves = this->frame_transparent,
             .secondary = transparent,
@@ -2559,7 +2700,8 @@ namespace deren::engine {
         this->gaussian_instances.clear();
     }
 
-    void runtime::add_gaussian_asset(std::shared_ptr<gaussian_splatting::raster_asset const> asset, glm::mat4 const& model, std::uint64_t stable_id) noexcept {
+    void runtime::add_gaussian_asset(std::shared_ptr<gaussian_splatting::raster_asset const> asset, glm::mat4 const& model,
+                                     std::uint64_t stable_id) noexcept {
         if (!asset) {
             return;
         }
@@ -2572,7 +2714,8 @@ namespace deren::engine {
         });
     }
 
-    void runtime::set_gaussian_asset(std::shared_ptr<gaussian_splatting::raster_asset const> asset, glm::mat4 const& model) noexcept {
+    void runtime::set_gaussian_asset(std::shared_ptr<gaussian_splatting::raster_asset const> asset,
+                                     glm::mat4 const& model) noexcept {
         this->gaussian_instances.clear();
         this->gaussian_gpu_unavailable = false;
         this->gaussian_path_reported = false;
@@ -2597,7 +2740,8 @@ namespace deren::engine {
         }
         // THIS SLOT'S SNAPSHOT, and the slot is the ring's position - which is the only index under which reusing
         // one snapshot per frame is correct (see the member's note: the swapchain image index is NOT it).
-        std::shared_ptr<gaussian_splatting::raster_frame>& slot = this->gaussian_frames[static_cast<std::size_t>(this->frame_ring().position()) % this->gaussian_frames.size()];
+        std::shared_ptr<gaussian_splatting::raster_frame>& slot =
+            this->gaussian_frames[static_cast<std::size_t>(this->frame_ring().position()) % this->gaussian_frames.size()];
         if (this->gaussian_instances.empty()) {
             slot.reset();
             return {};
@@ -2614,13 +2758,17 @@ namespace deren::engine {
         // the contract's `mapped()` is the write for a `storage_coherent` buffer, and this slot's frame has
         // completed by the time the ring comes round again, which is the rule that comment states.
         auto const started = std::chrono::steady_clock::now();
-        auto const frame = gaussian_splatting::prepare_raster_frame(this->rhi_face(), this->gaussian_instances, camera, gaussian_splatting::foundation_limits{}, slot.get(), this->core_lifetime);
-        this->gaussian_cpu_prepare_ms[static_cast<std::size_t>(this->frame_ring().position())] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+        auto const frame =
+            gaussian_splatting::prepare_raster_frame(this->rhi_face(), this->gaussian_instances, camera,
+                                                     gaussian_splatting::foundation_limits{}, slot.get(), this->core_lifetime);
+        this->gaussian_cpu_prepare_ms[static_cast<std::size_t>(this->frame_ring().position())] =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
         if (!frame) {
             // THE FRAME IS SKIPPED, NOT FAKED, and the reason is the error's: the pass records nothing this frame
             // and the mesh rendering that surrounds it is untouched (the design's failure rule).
-            deren::utility::log("gaussian: this frame's snapshot was refused (error {}); the splats are skipped and the meshes render as usual",
-                                static_cast<int32_t>(frame.error().code));
+            deren::utility::log(
+                "gaussian: this frame's snapshot was refused (error {}); the splats are skipped and the meshes render as usual",
+                static_cast<int32_t>(frame.error().code));
             slot.reset();
             return {};
         }
@@ -2658,7 +2806,8 @@ namespace deren::engine {
             return {};
         }
         if (!pipelines_ready) {
-            deren::utility::log("gaussian GPU initialization: {} preparation pipelines unavailable", forced ? "FAIL" : "CPU fallback:");
+            deren::utility::log("gaussian GPU initialization: {} preparation pipelines unavailable",
+                                forced ? "FAIL" : "CPU fallback:");
             this->gaussian_gpu_unavailable = true;
             return {};
         }
@@ -2667,10 +2816,13 @@ namespace deren::engine {
         camera.position = glm::vec3(glm::inverse(this->current_ubo.view)[3]);
         camera.extent = this->render_extent();
         auto const started = std::chrono::steady_clock::now();
-        auto prepared = gaussian_splatting::prepare_gpu_frame(this->rhi_face(), this->gaussian_instances, camera, {}, slot.get(), this->core_lifetime);
-        this->gaussian_cpu_prepare_ms[index] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+        auto prepared = gaussian_splatting::prepare_gpu_frame(this->rhi_face(), this->gaussian_instances, camera, {},
+                                                              slot.get(), this->core_lifetime);
+        this->gaussian_cpu_prepare_ms[index] =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
         if (!prepared) {
-            deren::utility::log("gaussian GPU initialization: {} {}", forced ? "FAIL" : "CPU fallback:", prepared.error().message);
+            deren::utility::log("gaussian GPU initialization: {} {}",
+                                forced ? "FAIL" : "CPU fallback:", prepared.error().message);
             slot.reset();
             this->gaussian_gpu_unavailable = true;
             return {};
@@ -2689,7 +2841,8 @@ namespace deren::engine {
                     total_bytes += frame->byte_size();
                 }
             }
-            deren::utility::log("gaussian GPU memory: slot {} bytes {}, total completed-slot resources {} bytes", index, slot->byte_size(), total_bytes);
+            deren::utility::log("gaussian GPU memory: slot {} bytes {}, total completed-slot resources {} bytes", index,
+                                slot->byte_size(), total_bytes);
         }
         return slot;
     }
@@ -2708,7 +2861,8 @@ namespace deren::engine {
         // contract on `character_forward_frame::overlay_pipeline_name`.
         bool const overlay_ready = [&] {
             std::shared_lock const lock(this->access_mutex);
-            return this->mesh_pipelines.contains(overlay_pipeline_name) || this->meshlet_pipelines.contains(overlay_pipeline_name);
+            return this->mesh_pipelines.contains(overlay_pipeline_name) ||
+                   this->meshlet_pipelines.contains(overlay_pipeline_name);
         }();
         // ---- WHICH SHADING MODEL THIS FRAME DRAWS WITH (see runtime::set_goo_toon / set_game_toon) ----
         //
@@ -2725,7 +2879,8 @@ namespace deren::engine {
         // asks for one model at a time; both-on is therefore a precedence rule, not a second feature.
         bool const game_toon_ready = [&] {
             std::shared_lock const lock(this->access_mutex);
-            return this->mesh_pipelines.contains(game_toon_pipeline_name) || this->meshlet_pipelines.contains(game_toon_pipeline_name);
+            return this->mesh_pipelines.contains(game_toon_pipeline_name) ||
+                   this->meshlet_pipelines.contains(game_toon_pipeline_name);
         }();
         std::string_view const toon_pipeline_name =
             (this->game_toon_on && game_toon_ready) ? game_toon_pipeline_name : character_forward_pipeline_name;
@@ -2735,7 +2890,8 @@ namespace deren::engine {
         // for a build failure the pass should simply not draw through.
         bool const outline_ready = [&] {
             std::shared_lock const lock(this->access_mutex);
-            return this->mesh_pipelines.contains(outline_pipeline_name) || this->meshlet_pipelines.contains(outline_pipeline_name);
+            return this->mesh_pipelines.contains(outline_pipeline_name) ||
+                   this->meshlet_pipelines.contains(outline_pipeline_name);
         }();
         // ---- AND THE OUTLINE LEAVES: THE PER-MATERIAL GATE, WHICH IS NOT THE MESH ----
         //
@@ -2747,9 +2903,9 @@ namespace deren::engine {
         // for a culled leaf would be an unoccluded shell over the whole frame (see `frame_outline`).
         //
         // THE WIDTH IS READ OFF THE PRIMITIVE (`primitive::outline_width`) rather than out of the material's
-        // colour lane, because the lane lives in the GPU table (`deren::engine::render_layout::heap_slots::toon_colours`) and the frame
-        // cannot read it without a readback. That mirror is filled from the same `toon_inputs` the shader's lane
-        // is built from, so this gate and the mesh stage's `w > 0` cannot drift apart.
+        // colour lane, because the lane lives in the GPU table (`deren::engine::render_layout::heap_slots::toon_colours`) and
+        // the frame cannot read it without a readback. That mirror is filled from the same `toon_inputs` the shader's lane is
+        // built from, so this gate and the mesh stage's `w > 0` cannot drift apart.
         //
         // THE ORDER IS `frame_visible`'S, for the same reason `frame_overlay` keeps the scene tree's: two hulls
         // that overlap must compose in the order the asset authored them.
@@ -2803,7 +2959,8 @@ namespace deren::engine {
             // The cloth reflection's strength, zero whenever the trace is not actually running this frame.
             // The pass quantizes it into the push block's spare lane (0 == off, so the toon output is unchanged).
             .rt_reflection_strength = this->rt_reflections_active() ? this->rt_reflection_strength : 0.0f,
-            .color_format = deren::engine::render_layout::hdr_format, // one HDR target, and NOT the swapchain format - see the pass
+            .color_format =
+                deren::engine::render_layout::hdr_format, // one HDR target, and NOT the swapchain format - see the pass
             .depth_format = rhi::image_format::depth,
             .extent = this->render_extent(),
         };
@@ -2852,10 +3009,11 @@ namespace deren::engine {
             .record = &runtime::draw_overlay_after,
             .finish = &runtime::finish_overlay_after,
             .parent = const_cast<runtime*>(this),
-            .has_recording = [](void* parent) noexcept {
-                auto const& self = *static_cast<runtime*>(parent);
-                return self.overlay_segment || self.output_overlay_segment;
-            },
+            .has_recording =
+                [](void* parent) noexcept {
+                    auto const& self = *static_cast<runtime*>(parent);
+                    return self.overlay_segment || self.output_overlay_segment;
+                },
         };
     }
 
@@ -2874,12 +3032,14 @@ namespace deren::engine {
     camera_ubo runtime::frame_camera() const noexcept {
         // The frame's own expression (see the `current_ubo` snapshot): a cube capture's override wins while it is
         // active, otherwise the orbit camera over the scene's bounds.
-        return this->camera_override ? *this->camera_override
-                                     : make_orbit_camera_ubo(this->camera.yaw, this->camera.pitch, this->camera.distance,
-                                                             this->camera.target, this->scene_extent_radius, this->current_aspect, this->camera.vertical_fov_degrees);
+        return this->camera_override
+                   ? *this->camera_override
+                   : make_orbit_camera_ubo(this->camera.yaw, this->camera.pitch, this->camera.distance, this->camera.target,
+                                           this->scene_extent_radius, this->current_aspect, this->camera.vertical_fov_degrees);
     }
 
-    runtime::frame_services runtime::make_frame_services() noexcept { // Capture-less lambdas: each one casts the parent back and calls the builder it names, so the parent never
+    runtime::frame_services runtime::make_frame_services() noexcept { // Capture-less lambdas: each one casts the parent back
+                                                                      // and calls the builder it names, so the parent never
         // sees a member function of this class - it sees the frame. THREE builders, not eleven: the rest of the
         // frames are composed by their passes from the published facts (see frame_pass::prepare_frame).
         return frame_services{
@@ -2887,17 +3047,23 @@ namespace deren::engine {
             .make_shadow_frame = [](void* parent) { return static_cast<runtime*>(parent)->make_shadow_frame(); },
             .make_scene_frame = [](void* parent) { return static_cast<runtime*>(parent)->make_scene_frame(); },
             .make_transparent_frame = [](void* parent) { return static_cast<runtime*>(parent)->make_transparent_frame(); },
-            .make_character_forward_frame = [](void* parent) { return static_cast<runtime*>(parent)->make_character_forward_frame(); },
+            .make_character_forward_frame =
+                [](void* parent) { return static_cast<runtime*>(parent)->make_character_forward_frame(); },
             .make_gaussian_frame = [](void* parent) { return static_cast<runtime*>(parent)->make_gaussian_frame(); },
-            .make_gaussian_gpu_frame = [](void* parent, bool ready) { return static_cast<runtime*>(parent)->make_gaussian_gpu_frame(ready); },
-            .gaussian_timing = [](void* parent) { return gaussian_splatting::gpu_frame_timing{
-                                                      parent,
-                                                      [](void* context, std::uint32_t phase) {
-                                                          if (phase < 3u) {
-                                                              static_cast<runtime*>(context)->gpu_mark(static_cast<gpu_mark_id>(static_cast<std::uint32_t>(gpu_mark_id::gaussian_prepare_end) + phase));
-                                                          }
-                                                      },
-                                                  }; },
+            .make_gaussian_gpu_frame = [](void* parent,
+                                          bool ready) { return static_cast<runtime*>(parent)->make_gaussian_gpu_frame(ready); },
+            .gaussian_timing =
+                [](void* parent) {
+                    return gaussian_splatting::gpu_frame_timing{
+                        parent,
+                        [](void* context, std::uint32_t phase) {
+                            if (phase < 3u) {
+                                static_cast<runtime*>(context)->gpu_mark(static_cast<gpu_mark_id>(
+                                    static_cast<std::uint32_t>(gpu_mark_id::gaussian_prepare_end) + phase));
+                            }
+                        },
+                    };
+                },
         };
     }
 
@@ -2987,7 +3153,8 @@ namespace deren::engine {
             this->frame_wiring.collect(this->frame_wiring.parent, stage, results);
         }
         if (results.gaussian_record_error != rhi::error::ok) {
-            deren::utility::log("gaussian recording: FAIL error {}; this frame's splats were skipped", static_cast<std::uint32_t>(results.gaussian_record_error));
+            deren::utility::log("gaussian recording: FAIL error {}; this frame's splats were skipped",
+                                static_cast<std::uint32_t>(results.gaussian_record_error));
         }
         // WHAT THE FRAME LOOP DECIDES ON, once per stage that reports: the composite's GI weight is a frame
         // CONSTANT (the composite reads it while recording), and the two flags are the renderer's per-image
@@ -3016,7 +3183,8 @@ namespace deren::engine {
         return rhi::image_extent{extent.width, extent.height};
     }
 
-    rhi::image_extent runtime::resolve_resource_extent(render_resource::resource_id const id, uint32_t const element) const noexcept {
+    rhi::image_extent runtime::resolve_resource_extent(render_resource::resource_id const id,
+                                                       uint32_t const element) const noexcept {
         switch (id) {
         case pass::resource_id::bloom: {
             // A bloom level is HALF the previous one, created at `max(1, render >> (level + 1))` - and this
@@ -3079,8 +3247,10 @@ namespace deren::engine {
             // lanes name the same referenced handle by construction.
             .cmd = this->frame_command_buffer(),
             .list = this->rhi_face().frames->begin_commands(),
-            .extent_of = [](void* parent, render_resource::resource_id id, uint32_t element) { return static_cast<runtime*>(parent)->resolve_resource_extent(id, element); },
-            .pipeline = [](void* parent, std::string_view name) { return static_cast<runtime*>(parent)->resolve_pipeline(name); },
+            .extent_of = [](void* parent, render_resource::resource_id id,
+                            uint32_t element) { return static_cast<runtime*>(parent)->resolve_resource_extent(id, element); },
+            .pipeline = [](void* parent,
+                           std::string_view name) { return static_cast<runtime*>(parent)->resolve_pipeline(name); },
             .parent = this,
         };
     }
@@ -3123,10 +3293,13 @@ namespace deren::engine {
             // vkCmdPushDataEXT, because no heap pipeline has a layout to hold push constants.
             .push_block = {.parent = this, .push = &runtime::push_pass_stage_block},
             .context = this,
-            .resolve = [](void* context, pass::frame_pass const& pass, pass::resolved_io& out) { return static_cast<runtime*>(context)->resolve_pass(pass, out); },
-            .apply_behaviour = [](void* context, pass::frame_pass const& pass, pass::resolved_io const& io) {
-                (void)context;
-                runtime::apply_pass_behaviour(pass, io); },
+            .resolve = [](void* context, pass::frame_pass const& pass,
+                          pass::resolved_io& out) { return static_cast<runtime*>(context)->resolve_pass(pass, out); },
+            .apply_behaviour =
+                [](void* context, pass::frame_pass const& pass, pass::resolved_io const& io) {
+                    (void)context;
+                    runtime::apply_pass_behaviour(pass, io);
+                },
         };
     }
 
@@ -3141,7 +3314,8 @@ namespace deren::engine {
         // left of the renderer's knowledge is the table's CONTENTS (`publish_frame_resources`) and the frame's
         // constants, which is exactly the split this migration was for: a pass cannot reach a resource its
         // declaration does not name, and the renderer no longer knows which pass wants which image.
-        out.constants = this->frame_facts; // THE PER-IMAGE TARGET DESCRIPTORS ARE (RE)WRITTEN EVERY FRAME, and that is a MEASURED requirement
+        out.constants = this->frame_facts; // THE PER-IMAGE TARGET DESCRIPTORS ARE (RE)WRITTEN EVERY FRAME, and that is a
+                                           // MEASURED requirement
         // rather than belt-and-braces: a heap IMAGE descriptor written while its image is still in
         // VK_IMAGE_LAYOUT_UNDEFINED - which is exactly what the creation loops do, in the same breath as
         // vkCreateImage - NEVER RESOLVES. Re-writing the SAME descriptor once the image has been transitioned
@@ -3153,8 +3327,9 @@ namespace deren::engine {
             if (image == nullptr) {
                 return;
             }
-            [[maybe_unused]] bool const written = contract_write_descriptor_image(this->rhi_face(), slot,
-                                                                                  *image, rhi::image_view_desc{.layer_count = 0, .mip_count = 0}, rhi::descriptor_type::sampled_image);
+            [[maybe_unused]] bool const written = contract_write_descriptor_image(
+                this->rhi_face(), slot, *image, rhi::image_view_desc{.layer_count = 0, .mip_count = 0},
+                rhi::descriptor_type::sampled_image);
         };
         auto const target_image = [](auto const& resource) -> rhi::image const* { return resource.get(); };
         std::size_t const heap_image = static_cast<std::size_t>(this->current_image_index);
@@ -3163,15 +3338,24 @@ namespace deren::engine {
             // THE G-BUFFER CLUSTER IS THE ENGINE'S (③-D/E A1.4), so every handle below comes through the
             // contract's escape; an empty manager writes nothing, which is what the null-image early return
             // inside `write_sampled_target` already means.
-            write_sampled_target(deren::engine::render_layout::heap_slots::gbuffer_albedo + image_slot, target_image(this->gbuffer_images[0][heap_image]));
-            write_sampled_target(deren::engine::render_layout::heap_slots::gbuffer_normal + image_slot, target_image(this->gbuffer_images[1][heap_image]));
-            write_sampled_target(deren::engine::render_layout::heap_slots::gbuffer_material + image_slot, target_image(this->gbuffer_images[2][heap_image]));
-            write_sampled_target(deren::engine::render_layout::heap_slots::gbuffer_depth + image_slot, target_image(this->gbuffer_depth_images[heap_image]));
-            write_sampled_target(deren::engine::render_layout::heap_slots::gbuffer_velocity + image_slot, target_image(this->velocity_images[heap_image]));
-            write_sampled_target(deren::engine::render_layout::heap_slots::visibility + image_slot, target_image(this->visibility_images[heap_image]));
-            write_sampled_target(deren::engine::render_layout::heap_slots::taa_current + image_slot, target_image(this->scene_color_images[heap_image]));
-            write_sampled_target(deren::engine::render_layout::heap_slots::post_color + image_slot, target_image(this->hdr_images[heap_image]));
-            write_sampled_target(deren::engine::render_layout::heap_slots::display_color + image_slot, target_image(this->ldr_images[heap_image]));
+            write_sampled_target(deren::engine::render_layout::heap_slots::gbuffer_albedo + image_slot,
+                                 target_image(this->gbuffer_images[0][heap_image]));
+            write_sampled_target(deren::engine::render_layout::heap_slots::gbuffer_normal + image_slot,
+                                 target_image(this->gbuffer_images[1][heap_image]));
+            write_sampled_target(deren::engine::render_layout::heap_slots::gbuffer_material + image_slot,
+                                 target_image(this->gbuffer_images[2][heap_image]));
+            write_sampled_target(deren::engine::render_layout::heap_slots::gbuffer_depth + image_slot,
+                                 target_image(this->gbuffer_depth_images[heap_image]));
+            write_sampled_target(deren::engine::render_layout::heap_slots::gbuffer_velocity + image_slot,
+                                 target_image(this->velocity_images[heap_image]));
+            write_sampled_target(deren::engine::render_layout::heap_slots::visibility + image_slot,
+                                 target_image(this->visibility_images[heap_image]));
+            write_sampled_target(deren::engine::render_layout::heap_slots::taa_current + image_slot,
+                                 target_image(this->scene_color_images[heap_image]));
+            write_sampled_target(deren::engine::render_layout::heap_slots::post_color + image_slot,
+                                 target_image(this->hdr_images[heap_image]));
+            write_sampled_target(deren::engine::render_layout::heap_slots::display_color + image_slot,
+                                 target_image(this->ldr_images[heap_image]));
             // ---- THE VISIBILITY RESOLVE'S FIVE STORAGE TARGETS (visibility-buffer v0.4c) ----
             // The SAME images the old G-buffer pass draws into, published as STORAGE descriptors because the resolve
             // is a compute stage and no heap descriptor is both sampled and storage. Written HERE, every frame, for
@@ -3185,8 +3369,8 @@ namespace deren::engine {
                 }
                 rhi::image_view_desc range{};
                 range.role = rhi::view_role::storage;
-                [[maybe_unused]] bool const written = contract_write_descriptor_image(this->rhi_face(), slot,
-                                                                                      *image, range, rhi::descriptor_type::storage_image);
+                [[maybe_unused]] bool const written =
+                    contract_write_descriptor_image(this->rhi_face(), slot, *image, range, rhi::descriptor_type::storage_image);
             };
             // ---- ONLY ON A FRAME THAT RUNS THE RESOLVE (item 4's cleanup half): five descriptor writes per
             // frame were issued on EVERY frame, but the only reader is the visibility resolve lane and the
@@ -3194,22 +3378,30 @@ namespace deren::engine {
             // the write cannot be observed, so it is the first thing the cleanup removes - measured: OFF and ON
             // pixels unchanged (the writes are descriptor state, not rendering), see the review record.
             if (this->visibility_lane_frame == deren::engine::visibility::opaque_lane::visibility) {
-                write_storage_target(deren::engine::render_layout::heap_slots::gbuffer_albedo_storage + image_slot, target_image(this->gbuffer_images[0][heap_image]));
-                write_storage_target(deren::engine::render_layout::heap_slots::gbuffer_normal_storage + image_slot, target_image(this->gbuffer_images[1][heap_image]));
-                write_storage_target(deren::engine::render_layout::heap_slots::gbuffer_material_storage + image_slot, target_image(this->gbuffer_images[2][heap_image]));
-                write_storage_target(deren::engine::render_layout::heap_slots::gbuffer_velocity_storage + image_slot, target_image(this->velocity_images[heap_image]));
-                write_storage_target(deren::engine::render_layout::heap_slots::scene_color_storage + image_slot,
-                                     target_image(this->graph_taa_frame ? this->scene_color_images[heap_image] : this->hdr_images[heap_image]));
+                write_storage_target(deren::engine::render_layout::heap_slots::gbuffer_albedo_storage + image_slot,
+                                     target_image(this->gbuffer_images[0][heap_image]));
+                write_storage_target(deren::engine::render_layout::heap_slots::gbuffer_normal_storage + image_slot,
+                                     target_image(this->gbuffer_images[1][heap_image]));
+                write_storage_target(deren::engine::render_layout::heap_slots::gbuffer_material_storage + image_slot,
+                                     target_image(this->gbuffer_images[2][heap_image]));
+                write_storage_target(deren::engine::render_layout::heap_slots::gbuffer_velocity_storage + image_slot,
+                                     target_image(this->velocity_images[heap_image]));
+                write_storage_target(
+                    deren::engine::render_layout::heap_slots::scene_color_storage + image_slot,
+                    target_image(this->graph_taa_frame ? this->scene_color_images[heap_image] : this->hdr_images[heap_image]));
             }
             // THE TAA HISTORY IMAGE IS THE ENGINE'S (③-D/E A1.1): the raw handle comes through the
             // contract's escape, and the guard is the fixed-size array's VALIDITY rather than a vector's
             // length - `heap_image` is the acquired image index, already inside the rhi::max_swapchain_images
             // bound the frame's end_recording checks.
             if (heap_image < rhi::max_swapchain_images && static_cast<bool>(this->taa_history_images[heap_image])) {
-                write_sampled_target(deren::engine::render_layout::heap_slots::taa_history + image_slot, this->taa_history_images[heap_image].get());
+                write_sampled_target(deren::engine::render_layout::heap_slots::taa_history + image_slot,
+                                     this->taa_history_images[heap_image].get());
             }
             for (uint32_t level = 0; level < deren::engine::render_layout::bloom_level_count; ++level) {
-                write_sampled_target(deren::engine::render_layout::heap_slots::bloom_l0 + level * deren::engine::render_layout::heap_image_capacity + image_slot, target_image(this->bloom_images[level][heap_image]));
+                write_sampled_target(deren::engine::render_layout::heap_slots::bloom_l0 +
+                                         level * deren::engine::render_layout::heap_image_capacity + image_slot,
+                                     target_image(this->bloom_images[level][heap_image]));
             }
         }
 
@@ -3247,7 +3439,12 @@ namespace deren::engine {
             // resource's), so a fullscreen pass gets a viewport that matches the target it declared.
             // BOTH HALVES ARE THE CONTRACT'S NOW (this batch): the two values are the contract's PODs and the two
             // commands are the record series' verbs on the frame's buffer.
-            rhi::viewport const viewport = {.x = 0.0f, .y = 0.0f, .width = static_cast<float>(io.extent.width), .height = static_cast<float>(io.extent.height), .min_depth = 0.0f, .max_depth = 1.0f};
+            rhi::viewport const viewport = {.x = 0.0f,
+                                            .y = 0.0f,
+                                            .width = static_cast<float>(io.extent.width),
+                                            .height = static_cast<float>(io.extent.height),
+                                            .min_depth = 0.0f,
+                                            .max_depth = 1.0f};
             rhi::rect const scissor = {.offset_x = 0, .offset_y = 0, .width = io.extent.width, .height = io.extent.height};
             io.cmd->set_viewport(viewport);
             io.cmd->set_scissor(scissor);
@@ -3259,11 +3456,13 @@ namespace deren::engine {
         // its pipeline (the frame's bind is what makes a pass's draws legal).
         for (deren::promise::rhi::pipeline* const contract : io.pipelines) {
             if (contract == nullptr) {
-                deren::utility::log("runtime: the pass declared a pipeline that resolved to nothing - its record may miss its pipeline");
+                deren::utility::log(
+                    "runtime: the pass declared a pipeline that resolved to nothing - its record may miss its pipeline");
                 continue;
             }
             if (io.list->bind_pipeline(*contract) != deren::promise::rhi::error::ok) {
-                deren::utility::log("runtime: bind_pipeline refused a contract pipeline the pass declared - its record may miss its pipeline");
+                deren::utility::log(
+                    "runtime: bind_pipeline refused a contract pipeline the pass declared - its record may miss its pipeline");
             }
         }
     }
@@ -3297,7 +3496,8 @@ namespace deren::engine {
         }
     }
 
-    bool runtime::record_compute_skin_pass(deren::promise::rhi::command_buffer& commands, std::span<ray_tracing::caster_level const> const casters) {
+    bool runtime::record_compute_skin_pass(deren::promise::rhi::command_buffer& commands,
+                                           std::span<ray_tracing::caster_level const> const casters) {
         // The knob and the frame slot are the RENDERER's; the dispatches and the barrier the acceleration
         // structure build needs after them are the JOB's (vulkan.pass.compute_skin_job). "Is there anything
         // skinned at all" is NOT asked here any more: the structure set contains that answer (its map), and it only
@@ -3326,8 +3526,7 @@ namespace deren::engine {
     // the command stream, because the separate stages carry no marks (`make_pass_host` leaves the mark pair
     // null), so nothing is emitted between them.
 
-    void runtime::record_overlay_if_enabled(rhi::command_buffer const& commands,
-                                            rhi::command_buffer_begin_info const& begin) {
+    void runtime::record_overlay_if_enabled(rhi::command_buffer const& commands, rhi::command_buffer_begin_info const& begin) {
         (void)commands;
         this->overlay_segment = {};
         this->output_overlay_segment = this->output_overlay_record
@@ -3521,13 +3720,15 @@ namespace deren::engine {
             deren::utility::log("runtime: the fallback HDR-target transition was refused through the contract");
             return;
         }
-        if (frame_commands->clear_color_image(*this->hdr_images[index], deren::utility::vessel::array<float, 4>{}, one_layer) != rhi::error::ok) {
+        if (frame_commands->clear_color_image(*this->hdr_images[index], deren::utility::vessel::array<float, 4>{}, one_layer) !=
+            rhi::error::ok) {
             deren::utility::log("runtime: the fallback HDR-target clear was refused through the contract");
         }
     }
 
     frame_status runtime::record_graph() {
-        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings, deren::engine::profiling::cpu_phase::scene};
+        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings,
+                                                                    deren::engine::profiling::cpu_phase::scene};
         if (!this->frame_command_buffer()) {
             return frame_status::recording_failed; // no frame is open: there is nothing to record into
         }
@@ -3556,7 +3757,8 @@ namespace deren::engine {
             // frame (and the independent review of this cleanup measured that the alternative - returning false without
             // a status - presented an UNDEFINED image as a successful frame).
             if (!this->main_graph_not_ready_reported) {
-                deren::utility::log("main graph: the frame has no recordable scene (the G-buffer pipeline is missing); presenting the cleared background");
+                deren::utility::log("main graph: the frame has no recordable scene (the G-buffer pipeline is missing); "
+                                    "presenting the cleared background");
                 this->main_graph_not_ready_reported = true;
             }
             auto* const commands = this->frame_command_buffer();
@@ -3565,11 +3767,16 @@ namespace deren::engine {
             if (commands == nullptr || image == nullptr) {
                 return false;
             }
-            if (commands->barrier(rhi::image_barrier{.resource = image, .from = rhi::image_use::undefined, .to = rhi::image_use::color_attachment, .range = whole}) != rhi::error::ok) {
+            if (commands->barrier(rhi::image_barrier{.resource = image,
+                                                     .from = rhi::image_use::undefined,
+                                                     .to = rhi::image_use::color_attachment,
+                                                     .range = whole}) != rhi::error::ok) {
                 return false;
             }
             if (commands->clear_color_image(*image,
-                                            deren::utility::vessel::array<float, 4>{this->background_color.r, this->background_color.g, this->background_color.b, 1.0f},
+                                            deren::utility::vessel::array<float, 4>{this->background_color.r,
+                                                                                    this->background_color.g,
+                                                                                    this->background_color.b, 1.0f},
                                             whole) != rhi::error::ok) {
                 return false;
             }
@@ -3591,7 +3798,8 @@ namespace deren::engine {
         return this->bloom_graph_error == rhi::error::ok;
     }
     frame_status runtime::end_recording() {
-        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings, deren::engine::profiling::cpu_phase::post};
+        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings,
+                                                                    deren::engine::profiling::cpu_phase::post};
         rhi::api_core& vk = this->core_face;
         if (!this->frame_command_buffer()) {
             return frame_status::end_recording_failed; // no frame is open: there is nothing to close
@@ -3624,7 +3832,8 @@ namespace deren::engine {
                 // which is the failure class task-148 measured). A refused first barrier skips the copy:
                 // there is no point recording a copy whose entry barrier never happened.
                 deren::promise::rhi::error const to_source =
-                    commands->use(*frame_image, deren::promise::rhi::image_use::color_attachment, deren::promise::rhi::image_use::transfer_source);
+                    commands->use(*frame_image, deren::promise::rhi::image_use::color_attachment,
+                                  deren::promise::rhi::image_use::transfer_source);
                 deren::promise::rhi::error copied = to_source;
                 deren::promise::rhi::error hand_back = deren::promise::rhi::error::ok;
                 if (to_source == deren::promise::rhi::error::ok) {
@@ -3632,17 +3841,20 @@ namespace deren::engine {
                     // The image gets its render-target role back even when the copy was refused: the
                     // present transition below assumes the frame's state, and the refusal is reported
                     // rather than swallowed.
-                    hand_back = commands->use(*frame_image, deren::promise::rhi::image_use::transfer_source, deren::promise::rhi::image_use::color_attachment);
+                    hand_back = commands->use(*frame_image, deren::promise::rhi::image_use::transfer_source,
+                                              deren::promise::rhi::image_use::color_attachment);
                 }
 
                 if (to_source != deren::promise::rhi::error::ok) {
                     // The capture is dropped for this frame; the request stays pending, so the next frame
                     // retries - and the refusal is on the record instead of being silently ignored.
-                    deren::utility::log("screenshot: the read-back's first barrier was refused ({}); this frame's capture is dropped",
-                                        static_cast<std::uint32_t>(to_source));
+                    deren::utility::log(
+                        "screenshot: the read-back's first barrier was refused ({}); this frame's capture is dropped",
+                        static_cast<std::uint32_t>(to_source));
                 } else if (hand_back != deren::promise::rhi::error::ok) {
-                    deren::utility::log("screenshot: the read-back's hand-back barrier was refused ({}); this frame's capture is dropped",
-                                        static_cast<std::uint32_t>(hand_back));
+                    deren::utility::log(
+                        "screenshot: the read-back's hand-back barrier was refused ({}); this frame's capture is dropped",
+                        static_cast<std::uint32_t>(hand_back));
                 } else if (copied == deren::promise::rhi::error::ok) {
                     this->screenshot_pending = true;
                     this->screenshot_requested = false; // served
@@ -3674,12 +3886,12 @@ namespace deren::engine {
         // past the bound is a broken invariant, and it is a PANIC carrying both numbers rather than a silent
         // out-of-range read, a clamp or a wrap.
         if (this->current_image_index >= rhi::max_swapchain_images) {
-            deren::utility::panic(std::source_location::current(),
-                                  "internal invariant: runtime: the acquired image index {} is at or past rhi::max_swapchain_images ({}) - "
-                                  "the per-image arrays are sized by the contract's bound, so this is a broken invariant "
-                                  "rather than something to clamp",
-                                  this->current_image_index,
-                                  rhi::max_swapchain_images);
+            deren::utility::panic(
+                std::source_location::current(),
+                "internal invariant: runtime: the acquired image index {} is at or past rhi::max_swapchain_images ({}) - "
+                "the per-image arrays are sized by the contract's bound, so this is a broken invariant "
+                "rather than something to clamp",
+                this->current_image_index, rhi::max_swapchain_images);
         }
         // color_attachment -> present when the post chain wrote the swapchain, undefined -> present when it
         // was skipped (the two recipes the raw presentation barrier chose between). The image is the frame's
@@ -3703,7 +3915,8 @@ namespace deren::engine {
         // THE OTHER END OF THE LIFECYCLE (abi 26): `end_recording()` closes the buffer the BEGIN opened above,
         // and the backend performs `vkEndCommandBuffer` - so no `VK_SUCCESS` stands between the frame's last
         // mark and the present transition any more.
-        if (auto const frame_commands = this->frame_command_buffer(); !frame_commands || frame_commands->end_recording() != rhi::error::ok) {
+        if (auto const frame_commands = this->frame_command_buffer();
+            !frame_commands || frame_commands->end_recording() != rhi::error::ok) {
             return frame_status::end_recording_failed;
         }
         return frame_status::proceed;
@@ -3723,13 +3936,13 @@ namespace deren::engine {
         ++this->resource_check_frames;
         if (!this->resource_check_reported && this->resource_check_frames >= 3) {
             this->resource_check_reported = true;
-            deren::utility::log("resource table: {} entries published, {} declaration handle checks against the resolvers, {} mismatch(es) over {} frame(s)",
-                                this->frame_resources.size(),
-                                this->resource_check_checked,
-                                this->resource_check_mismatched,
+            deren::utility::log("resource table: {} entries published, {} declaration handle checks against the resolvers, {} "
+                                "mismatch(es) over {} frame(s)",
+                                this->frame_resources.size(), this->resource_check_checked, this->resource_check_mismatched,
                                 this->resource_check_frames);
         }
-        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings, deren::engine::profiling::cpu_phase::submit};
+        deren::engine::profiling::cpu_phase_timer const phase_timer{this->cpu_timings,
+                                                                    deren::engine::profiling::cpu_phase::submit};
 
         // SUBMIT + PRESENT GO THROUGH THE CONTRACT (abi 14): the frame verb the contract was missing
         // is here, so the engine no longer names the backend's submission primitive. The list is the
@@ -3794,7 +4007,8 @@ namespace deren::engine {
             }
         }
         this->submitted_fallback_views[this->frame_ring().position()] = this->shared_resource_fallback.resources().snapshot();
-        this->cpu_timings.add(deren::engine::profiling::cpu_phase::submit_queue, std::chrono::steady_clock::now() - submit_started);
+        this->cpu_timings.add(deren::engine::profiling::cpu_phase::submit_queue,
+                              std::chrono::steady_clock::now() - submit_started);
         auto const present_started = std::chrono::steady_clock::now();
         // THE PRESENT LADDER GOES THROUGH THE ERROR MECHANISM: `present()` answers the contract's
         // vocabulary, and the translation is the backend's at the present call site - SUBOPTIMAL is
@@ -3803,7 +4017,8 @@ namespace deren::engine {
         // and never names the image: the backend presents the image its acquire took.
         rhi::error presented = preceding_present;
         auto* const overlap = this->async_present_enabled
-                                  ? static_cast<rhi::async_presentation*>(this->rhi_face().query_extension(rhi::extension_kind::async_presentation))
+                                  ? static_cast<rhi::async_presentation*>(
+                                        this->rhi_face().query_extension(rhi::extension_kind::async_presentation))
                                   : nullptr;
         if (presented == rhi::error::ok && overlap != nullptr) {
             if (!this->async_present_reported) {
@@ -3836,7 +4051,8 @@ namespace deren::engine {
         // THE RING ADVANCES THROUGH THE FACE (today's to_next_frame, walked, not poked).
         auto const now = std::chrono::steady_clock::now();
         if (this->gaussian_last_present != std::chrono::steady_clock::time_point{}) {
-            this->gaussian_frame_wall_ms[static_cast<std::size_t>(this->frame_ring().position())] = std::chrono::duration<double, std::milli>(now - this->gaussian_last_present).count();
+            this->gaussian_frame_wall_ms[static_cast<std::size_t>(this->frame_ring().position())] =
+                std::chrono::duration<double, std::milli>(now - this->gaussian_last_present).count();
         }
         this->gaussian_last_present = now;
         if (std::getenv("DEREN_GAUSSIAN_RESIZE_TRACE")) {

@@ -22,8 +22,7 @@ import deren.promise.rhi;
 #include <limits>
 namespace sub = deren::engine::subtilis;
 namespace wire = deren::asset::subtilis;
-template <class T>
-using vector = deren::utility::vessel::vector<T>;
+template <class T> using vector = deren::utility::vessel::vector<T>;
 namespace {
     struct observing_drawable : deren::gltf::drawable_iterator {
         uint32_t* observations = nullptr;
@@ -183,7 +182,11 @@ int main() {
         if (loaded) {
             auto materials = deren::gltf::resolve_materials(*loaded);
             uint32_t observations = 0;
-            auto perform = [&]() { return runtime.import_scene(loaded->nodes_begin(), deren::gltf::scene_node_iterator{}, observing_drawable(*loaded, materials, observations), observing_drawable{}, glm::vec3(0)); };
+            auto perform = [&]() {
+                return runtime.import_scene(loaded->nodes_begin(), deren::gltf::scene_node_iterator{},
+                                            observing_drawable(*loaded, materials, observations), observing_drawable{},
+                                            glm::vec3(0));
+            };
             auto off = perform();
             CHECK(off.primitive_count == 2 && off.subtilis_imported == 0 && off.subtilis_fallback_lod0 == 0);
             CHECK(observations == 0);
@@ -213,7 +216,11 @@ int main() {
                     view.selection.target_error_px = 100;
                     vector<deren::engine::meshlet> records;
                     uint32_t published = 0;
-                    auto run = sub::prepare_item(*first, {}, view, records, {}, [&](auto base, auto data) {CHECK(base==first->meshlet_base);published=static_cast<uint32_t>(data.size());return true; });
+                    auto run = sub::prepare_item(*first, {}, view, records, {}, [&](auto base, auto data) {
+                        CHECK(base == first->meshlet_base);
+                        published = static_cast<uint32_t>(data.size());
+                        return true;
+                    });
                     CHECK(run.source == sub::run_source::visible && published == run.count && run.count < first->meshlet_count);
                 }
             }
@@ -221,7 +228,8 @@ int main() {
             invalid->profile_attributes = true;
             loaded->scene[0].nodes[0].meshes[0].primitives[0].subtilis = invalid;
             auto mixed = perform();
-            CHECK(mixed.subtilis_imported == 1 && mixed.subtilis_fallback_lod0 == 1 && mixed.subtilis_failures[static_cast<size_t>(sub::import_failure::invalid_payload)] == 1);
+            CHECK(mixed.subtilis_imported == 1 && mixed.subtilis_fallback_lod0 == 1 &&
+                  mixed.subtilis_failures[static_cast<size_t>(sub::import_failure::invalid_payload)] == 1);
         }
         auto growth = growing_cut();
         auto imported = sub::import_payload(growth.input());
@@ -249,10 +257,15 @@ int main() {
                 // reject the very cut the bound claims is reachable.
                 auto const reachable = info.subtilis_import->hierarchy().maximum_selected_bound();
                 vector<deren::engine::meshlet> bounded;
-                CHECK(sub::select_cut(info.subtilis_import->hierarchy(), view.selection, reachable, bounded) && bounded.size() == records.size());
+                CHECK(sub::select_cut(info.subtilis_import->hierarchy(), view.selection, reachable, bounded) &&
+                      bounded.size() == records.size());
                 bool wrote = false;
-                auto run = sub::prepare_item(*leaf, {}, view, records, {}, [&](auto, auto) {wrote=true;return true; });
-                CHECK(!wrote && records.empty() && run.source == sub::run_source::shared && run.count == 4 && run.reason == sub::fallback_reason::capacity);
+                auto run = sub::prepare_item(*leaf, {}, view, records, {}, [&](auto, auto) {
+                    wrote = true;
+                    return true;
+                });
+                CHECK(!wrote && records.empty() && run.source == sub::run_source::shared && run.count == 4 &&
+                      run.reason == sub::fallback_reason::capacity);
             }
         }
     }
@@ -322,7 +335,8 @@ int main() {
         }
         CHECK(a->cache_key().payload_hash == wire::sha256(std::as_bytes(std::span(f.payload))));
         for (auto const& c : a->hierarchy().clusters()) {
-            CHECK(c.record.base_vertex == 0 && c.record.page_id == 0 && c.record.axis_x == 0 && c.record.axis_y == 0 && c.record.axis_z == 0 && c.record.cone_cos == 0);
+            CHECK(c.record.base_vertex == 0 && c.record.page_id == 0 && c.record.axis_x == 0 && c.record.axis_y == 0 &&
+                  c.record.axis_z == 0 && c.record.cone_cos == 0);
         }
         auto repeated = sub::import_payload(f.input());
         CHECK(repeated && repeated->cache_key() == a->cache_key());
@@ -333,7 +347,10 @@ int main() {
         CHECK(second->vertices()[0] == before);
         f.vertices[0] ^= 1;
     }
-    auto reject = [&](sub::import_input const& input, sub::import_failure reason) {auto r=sub::import_payload(input);CHECK(!r && r.error()==reason); };
+    auto reject = [&](sub::import_input const& input, sub::import_failure reason) {
+        auto r = sub::import_payload(input);
+        CHECK(!r && r.error() == reason);
+    };
     auto bad = f.input();
     bad.version = 2;
     reject(bad, sub::import_failure::invalid_payload);
@@ -430,11 +447,13 @@ int main() {
     wire::payload oversized;
     oversized.build_meta = "{}";
     oversized.indices = {0, 1, 2};
-    oversized.clusters.assign(static_cast<size_t>(sub::import_record_limit) + 1, wire::cluster_record{0, 3, wire::none, wire::none, {0, 0, 0, 2}});
+    oversized.clusters.assign(static_cast<size_t>(sub::import_record_limit) + 1,
+                              wire::cluster_record{0, 3, wire::none, wire::none, {0, 0, 0, 2}});
     oversized.leaves = {0};
     oversized.roots = {0};
     replace_payload(tiny, oversized);
     reject(tiny.input(), sub::import_failure::capacity_item);
-    deren::vk_test::write_line("import fallback coverage: invalid_payload/profile/material/source/DAG/LOD0-only/item capacity; table/frame policy follows in runtime tasks");
+    deren::vk_test::write_line("import fallback coverage: invalid_payload/profile/material/source/DAG/LOD0-only/item capacity; "
+                               "table/frame policy follows in runtime tasks");
     return deren::vk_test::finish("subtilis_import");
 }

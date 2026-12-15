@@ -58,11 +58,14 @@ namespace deren::vulkan {
      *        argument evaluates at the CALL site, which would name the engine)
      * @return the filled error_info (trivially copyable; api is this backend's graphics_api::vulkan)
      */
-    export [[nodiscard]] constexpr deren::promise::rhi::error_info failed(deren::promise::rhi::error const code,
-                                                                          std::int32_t const native_code = 0,
-                                                                          std::string_view const message = {},
-                                                                          std::source_location const where = std::source_location::current()) noexcept {
-        return {.code = code, .api = deren::promise::rhi::graphics_api::vulkan, .native_code = native_code, .message = message, .where = where};
+    export [[nodiscard]] constexpr deren::promise::rhi::error_info
+    failed(deren::promise::rhi::error const code, std::int32_t const native_code = 0, std::string_view const message = {},
+           std::source_location const where = std::source_location::current()) noexcept {
+        return {.code = code,
+                .api = deren::promise::rhi::graphics_api::vulkan,
+                .native_code = native_code,
+                .message = message,
+                .where = where};
     }
 
     /// The rows the three tables share, in the order the contract's zones read: the suboptimal

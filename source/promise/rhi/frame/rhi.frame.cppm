@@ -163,7 +163,8 @@ export namespace deren::promise::rhi {
         /// one stage's name and duration. `name` / `duration_ns` are caller-provided stores and may be
         /// nullptr individually (ask only what you need); the name is the static text the mark carried,
         /// valid as long as the process runs (the backend is never unloaded - invariant 4).
-        [[nodiscard]] virtual error get_stage_info(std::uint32_t index, std::string_view* name, std::uint64_t* duration_ns) const noexcept = 0;
+        [[nodiscard]] virtual error get_stage_info(std::uint32_t index, std::string_view* name,
+                                                   std::uint64_t* duration_ns) const noexcept = 0;
     };
 
     /// Resource creation interface reached by pointer. Empty products mean creation was refused/failed.
@@ -174,8 +175,10 @@ export namespace deren::promise::rhi {
     struct frame_context {
         frame_context() noexcept = default;
         virtual ~frame_context() noexcept = default;
-        frame_context(frame_context const&) = delete ("frame_context is an interface reached by pointer; use the pointer the runtime supplies");
-        frame_context& operator=(frame_context const&) = delete ("frame_context is an interface reached by pointer; use the pointer the runtime supplies");
+        frame_context(frame_context const&) =
+            delete ("frame_context is an interface reached by pointer; use the pointer the runtime supplies");
+        frame_context& operator=(frame_context const&) =
+            delete ("frame_context is an interface reached by pointer; use the pointer the runtime supplies");
         /// Current frame's primary, or null outside recording. Read until frame submission.
         [[nodiscard]] virtual command_buffer* begin_commands() = 0;
         /// Last acquired image; null before first acquire, valid through submit until the next acquire.

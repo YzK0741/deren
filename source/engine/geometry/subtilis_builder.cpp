@@ -43,7 +43,8 @@ namespace deren::engine::subtilis {
                 }
                 group.error = old.error;
                 auto const& b = node.bounds;
-                group.lod = {static_cast<float>(b.center[0]), static_cast<float>(b.center[1]), static_cast<float>(b.center[2]), 0};
+                group.lod = {static_cast<float>(b.center[0]), static_cast<float>(b.center[1]), static_cast<float>(b.center[2]),
+                             0};
                 double dx = b.center[0] - group.lod.x;
                 double dy = b.center[1] - group.lod.y;
                 double dz = b.center[2] - group.lod.z;
@@ -75,10 +76,10 @@ namespace deren::engine::subtilis {
             return dag_asset::make(clusters, groups, refs, leaves, roots, lod0, total);
         }
         bool valid_options(build_options const& o) {
-            return o.group_size >= 2 && o.group_size <= 32 && o.max_depth <= 32 &&
-                   std::isfinite(o.target_ratio) && o.target_ratio > 0 && o.target_ratio < 1 &&
-                   std::isfinite(o.max_error) && o.max_error >= 0 && std::isfinite(o.normal_weight) && o.normal_weight >= 0 &&
-                   std::isfinite(o.uv_weight) && o.uv_weight >= 0 && o.max_output_bytes > 0;
+            return o.group_size >= 2 && o.group_size <= 32 && o.max_depth <= 32 && std::isfinite(o.target_ratio) &&
+                   o.target_ratio > 0 && o.target_ratio < 1 && std::isfinite(o.max_error) && o.max_error >= 0 &&
+                   std::isfinite(o.normal_weight) && o.normal_weight >= 0 && std::isfinite(o.uv_weight) && o.uv_weight >= 0 &&
+                   o.max_output_bytes > 0;
         }
         std::uint64_t fingerprint(build_input const& in, bd::source const& data, build_options const& o) {
             XXH3_state_t state{};
@@ -124,7 +125,8 @@ namespace deren::engine::subtilis {
                 in.uv_offset > g.vertex_stride || 8 > g.vertex_stride - in.uv_offset ||
                 static_cast<std::uint64_t>(g.vertex_count) * g.vertex_stride > g.vertex_data.size() ||
                 static_cast<std::uint64_t>(g.first_index) * g.index_width > g.index_data.size() ||
-                static_cast<std::uint64_t>(g.index_count) * g.index_width > g.index_data.size() - static_cast<std::uint64_t>(g.first_index) * g.index_width) {
+                static_cast<std::uint64_t>(g.index_count) * g.index_width >
+                    g.index_data.size() - static_cast<std::uint64_t>(g.first_index) * g.index_width) {
                 return std::unexpected(build_error::invalid_input);
             }
             std::uint64_t vertex_bytes = static_cast<std::uint64_t>(g.vertex_count) * g.vertex_stride;
@@ -184,7 +186,8 @@ namespace deren::engine::subtilis {
             return result;
         }
     } // namespace
-    std::expected<meshlet, build_error> bd::make_record(source const& data, std::span<std::uint32_t const> indices, std::uint32_t first) {
+    std::expected<meshlet, build_error> bd::make_record(source const& data, std::span<std::uint32_t const> indices,
+                                                        std::uint32_t first) {
         if (indices.empty() || indices.size() > meshlet_max_indices || indices.size() % 3) {
             return std::unexpected(build_error::invalid_geometry);
         }
@@ -205,7 +208,8 @@ namespace deren::engine::subtilis {
         double radius = 0;
         for (auto index : indices) {
             auto const& p = data.positions[index];
-            radius = std::max(radius, std::hypot(static_cast<double>(p[0]) - center[0], static_cast<double>(p[1]) - center[1], static_cast<double>(p[2]) - center[2]));
+            radius = std::max(radius, std::hypot(static_cast<double>(p[0]) - center[0], static_cast<double>(p[1]) - center[1],
+                                                 static_cast<double>(p[2]) - center[2]));
         }
         float rounded = static_cast<float>(radius);
         if (static_cast<double>(rounded) < radius) {
@@ -281,16 +285,21 @@ namespace deren::engine::subtilis {
         bd::vector<group_record> groups;
         bd::vector<meshlet> records;
         bd::vector<std::uint32_t> payload = source.indices;
-        std::uint64_t bytes = source.vertices.size() + static_cast<std::uint64_t>(payload.size()) * 4 + static_cast<std::uint64_t>(roots.size()) * 4 + sizeof(build_statistics) + sizeof(build_options) + static_cast<std::uint64_t>(stats.level_triangles.size()) * 8;
+        std::uint64_t bytes = source.vertices.size() + static_cast<std::uint64_t>(payload.size()) * 4 +
+                              static_cast<std::uint64_t>(roots.size()) * 4 + sizeof(build_statistics) + sizeof(build_options) +
+                              static_cast<std::uint64_t>(stats.level_triangles.size()) * 8;
         if (bytes > options.max_output_bytes) {
             return std::unexpected(build_error::capacity);
         }
         for (std::size_t level = levels.size(); level > 0; --level) {
             for (auto id : levels[level - 1]) {
                 auto const& node = nodes[id];
-                std::uint64_t addition = sizeof(validated_group) + static_cast<std::uint64_t>(node.records.size()) * sizeof(meshlet) + (node.children.empty() ? 0 : static_cast<std::uint64_t>(node.indices.size()) * 4);
+                std::uint64_t addition = sizeof(validated_group) +
+                                         static_cast<std::uint64_t>(node.records.size()) * sizeof(meshlet) +
+                                         (node.children.empty() ? 0 : static_cast<std::uint64_t>(node.indices.size()) * 4);
                 if (bytes > options.max_output_bytes || addition > options.max_output_bytes - bytes ||
-                    payload.size() > std::numeric_limits<std::uint32_t>::max() || node.indices.size() > std::numeric_limits<std::uint32_t>::max() - payload.size()) {
+                    payload.size() > std::numeric_limits<std::uint32_t>::max() ||
+                    node.indices.size() > std::numeric_limits<std::uint32_t>::max() - payload.size()) {
                     return std::unexpected(build_error::capacity);
                 }
                 bytes += addition;
@@ -318,7 +327,8 @@ namespace deren::engine::subtilis {
             packed_roots.push_back(mapping[root]);
             stats.coarse_triangles += nodes[root].indices.size() / 3;
         }
-        auto validated = asset::make({records, groups, packed_roots, static_cast<std::uint32_t>(source.indices.size()), static_cast<std::uint32_t>(payload.size())});
+        auto validated = asset::make({records, groups, packed_roots, static_cast<std::uint32_t>(source.indices.size()),
+                                      static_cast<std::uint32_t>(payload.size())});
         if (!validated) {
             return std::unexpected(build_error::invalid_geometry);
         }
@@ -328,13 +338,16 @@ namespace deren::engine::subtilis {
         stats.depth = levels.empty() ? 0 : static_cast<std::uint32_t>(levels.size() - 1);
         stats.payload_bytes = bytes;
         built_geometry result(std::move(source.vertices), std::move(payload), std::move(*validated), options, std::move(stats),
-                              source.positions.empty() ? 0 : input.geometry.vertex_stride, static_cast<std::uint32_t>(source.positions.size()), static_cast<std::uint32_t>(source.indices.size()));
+                              source.positions.empty() ? 0 : input.geometry.vertex_stride,
+                              static_cast<std::uint32_t>(source.positions.size()),
+                              static_cast<std::uint32_t>(source.indices.size()));
         if (!result.hierarchy_.clusters().empty()) {
             auto dag = wrap_forest(result.hierarchy_, result.lod0_count_, static_cast<std::uint32_t>(result.indices_.size()));
             if (!dag) {
                 return std::unexpected(build_error::invalid_geometry);
             }
-            auto extra = dag->clusters().size_bytes() + dag->groups().size_bytes() + dag->references().size_bytes() + dag->leaves().size_bytes() + dag->roots().size_bytes() + dag->lod0_clusters().size_bytes();
+            auto extra = dag->clusters().size_bytes() + dag->groups().size_bytes() + dag->references().size_bytes() +
+                         dag->leaves().size_bytes() + dag->roots().size_bytes() + dag->lod0_clusters().size_bytes();
             if (extra > options.max_output_bytes - result.statistics_.payload_bytes) {
                 return std::unexpected(build_error::capacity);
             }

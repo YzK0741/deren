@@ -36,8 +36,11 @@ namespace deren::utility::detail::trace_native {
             // No unwind, dladdr, stdio, allocation or child process on a signal stack.
             char line[256];
             std::size_t used = 0;
-            auto text = [&](char const* p) { while (*p && used < sizeof(line)){ line[used++] = *p++;
-} };
+            auto text = [&](char const* p) {
+                while (*p && used < sizeof(line)) {
+                    line[used++] = *p++;
+                }
+            };
             auto number = [&](std::uintptr_t value, unsigned radix) {
                 char digits[3 * sizeof(value)];
                 unsigned count = 0;
@@ -116,8 +119,8 @@ namespace deren::utility::detail::trace_native {
     }
 
     process_status symbolize_group(char const* executable, char const* module, std::uintptr_t const* offsets,
-                                   std::uint32_t count, bool inlines, char* output, std::size_t cap,
-                                   std::size_t& written, std::uint32_t timeout_ms) noexcept {
+                                   std::uint32_t count, bool inlines, char* output, std::size_t cap, std::size_t& written,
+                                   std::uint32_t timeout_ms) noexcept {
         written = 0;
         if (!executable || !module || !offsets || !output || !count || count > capacity || !cap || !timeout_ms) {
             return process_status::failed;
@@ -194,9 +197,8 @@ namespace deren::utility::detail::trace_native {
         pipes[0] = above_stdio(pipes[0]);
         pipes[1] = above_stdio(pipes[1]);
         null_fd = above_stdio(open("/dev/null", O_RDWR | O_CLOEXEC));
-        if (pipes[0] < 0 || pipes[1] < 0 || null_fd < 0 ||
-            fcntl(pipes[0], F_SETFD, FD_CLOEXEC) < 0 || fcntl(pipes[1], F_SETFD, FD_CLOEXEC) < 0 ||
-            fcntl(pipes[0], F_SETFL, O_NONBLOCK) < 0) {
+        if (pipes[0] < 0 || pipes[1] < 0 || null_fd < 0 || fcntl(pipes[0], F_SETFD, FD_CLOEXEC) < 0 ||
+            fcntl(pipes[1], F_SETFD, FD_CLOEXEC) < 0 || fcntl(pipes[0], F_SETFL, O_NONBLOCK) < 0) {
             cleanup();
             return process_status::failed;
         }
@@ -204,14 +206,12 @@ namespace deren::utility::detail::trace_native {
         attributes_ready = posix_spawnattr_init(&attributes) == 0;
         sigset_t mask;
         sigemptyset(&mask);
-        if (!actions_ready || !attributes_ready ||
-            posix_spawn_file_actions_adddup2(&actions, null_fd, STDIN_FILENO) ||
+        if (!actions_ready || !attributes_ready || posix_spawn_file_actions_adddup2(&actions, null_fd, STDIN_FILENO) ||
             posix_spawn_file_actions_adddup2(&actions, null_fd, STDERR_FILENO) ||
             posix_spawn_file_actions_adddup2(&actions, pipes[1], STDOUT_FILENO) ||
-            posix_spawn_file_actions_addclose(&actions, pipes[0]) ||
-            posix_spawn_file_actions_addclose(&actions, pipes[1]) ||
-            posix_spawn_file_actions_addclose(&actions, null_fd) ||
-            posix_spawnattr_setpgroup(&attributes, 0) || posix_spawnattr_setsigmask(&attributes, &mask) ||
+            posix_spawn_file_actions_addclose(&actions, pipes[0]) || posix_spawn_file_actions_addclose(&actions, pipes[1]) ||
+            posix_spawn_file_actions_addclose(&actions, null_fd) || posix_spawnattr_setpgroup(&attributes, 0) ||
+            posix_spawnattr_setsigmask(&attributes, &mask) ||
             posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK)) {
             cleanup();
             return process_status::failed;

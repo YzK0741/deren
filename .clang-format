@@ -11,8 +11,8 @@ ContinuationIndentWidth: 4
 TabWidth: 4
 UseTab: Never
 
-# 不强制列宽限制，保留现有长行（如 Vulkan 初始化代码）
-ColumnLimit: 0
+# 128-column hard limit: code, comments and string concatenations beyond it are wrapped.
+ColumnLimit: 128
 
 # 指针/引用贴合左侧类型（char* 而非 char *）
 PointerAlignment: Left

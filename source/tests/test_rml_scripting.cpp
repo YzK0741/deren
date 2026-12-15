@@ -7,9 +7,7 @@ import deren.ui.rml_scripting;
 int main() {
     using namespace deren::scripting;
     using namespace deren::ui;
-    auto view = [](std::string const& value) -> utf8_view {
-        return {value.data(), static_cast<std::uint32_t>(value.size())};
-    };
+    auto view = [](std::string const& value) -> utf8_view { return {value.data(), static_cast<std::uint32_t>(value.size())}; };
     std::filesystem::path const demo = VR_RMLUI_DEMO_DIR;
     auto markup = (demo / "hud.rml").generic_string();
     auto font = (demo / "LatoLatin-Regular.ttf").generic_string();

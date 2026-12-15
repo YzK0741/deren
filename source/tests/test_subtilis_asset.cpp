@@ -33,7 +33,10 @@ int main() {
         CHECK(asset->clusters()[0].radius == .1f); // copied the input, so the caller's clusters are not aliased
         clusters[0].radius = .1f;
     }
-    auto rejects = [&](sub::asset_error error) {auto bad=sub::asset::make(description);CHECK(!bad && bad.error()==error); };
+    auto rejects = [&](sub::asset_error error) {
+        auto bad = sub::asset::make(description);
+        CHECK(!bad && bad.error() == error);
+    };
     groups[2].children = {1, 2};
     rejects(sub::asset_error::invalid_hierarchy);
     groups[2].children = {0, 2};
@@ -100,7 +103,8 @@ int main() {
     description.clusters = over;
     rejects(sub::asset_error::capacity);
     // Three levels; child error must not decrease at its parent.
-    std::array<sub::group_record, 4> three_levels{groups[0], groups[1], sub::group_record{{2, 1}, {0, 2}, 1}, sub::group_record{{3, 1}, {2, 1}, .5f}};
+    std::array<sub::group_record, 4> three_levels{groups[0], groups[1], sub::group_record{{2, 1}, {0, 2}, 1},
+                                                  sub::group_record{{3, 1}, {2, 1}, .5f}};
     std::array<unsigned, 1> top{3};
     description = {std::span(over).first(4), three_levels, top, 6, 9};
     rejects(sub::asset_error::invalid_error);

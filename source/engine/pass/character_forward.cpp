@@ -61,8 +61,10 @@ namespace deren::engine::pass {
     }
 
     rhi::error character_forward_pass::record_content(resolved_io const& io) noexcept {
-        if (this->pass_frame.make_environment == nullptr || this->pass_frame.pipeline_name.empty() || io.targets.size() < 2 || io.list == nullptr ||
-            (this->pass_frame.leaves.empty() && this->pass_frame.overlay_leaves.empty() && this->pass_frame.outline_leaves.empty())) {
+        if (this->pass_frame.make_environment == nullptr || this->pass_frame.pipeline_name.empty() || io.targets.size() < 2 ||
+            io.list == nullptr ||
+            (this->pass_frame.leaves.empty() && this->pass_frame.overlay_leaves.empty() &&
+             this->pass_frame.outline_leaves.empty())) {
             return rhi::error::invalid_argument; // the record step resolves this or does not record the pass at all
         }
         // LOAD on both attachments: the lit frame and the opaque surface are what this pass draws OVER.
@@ -70,7 +72,8 @@ namespace deren::engine::pass {
         // no `secondary_contents` bit - this pass records straight into the primary, which is the whole point of
         // its note (see the file's header).
         deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {
-            rhi::color_attachment{.view = io.targets[0].view_handle, .load = rhi::load_op::load, .store = rhi::store_op::store, .clear = {}},
+            rhi::color_attachment{
+                .view = io.targets[0].view_handle, .load = rhi::load_op::load, .store = rhi::store_op::store, .clear = {}},
         };
         rhi::depth_attachment const depth = {
             .view = io.targets[1].view_handle,
@@ -83,7 +86,10 @@ namespace deren::engine::pass {
         };
         rhi::rendering_info const rendering_info{
             .struct_size = sizeof(rhi::rendering_info),
-            .area = {.offset_x = 0, .offset_y = 0, .width = this->pass_frame.extent.width, .height = this->pass_frame.extent.height},
+            .area = {.offset_x = 0,
+                     .offset_y = 0,
+                     .width = this->pass_frame.extent.width,
+                     .height = this->pass_frame.extent.height},
             .layer_count = 1, // the raw make_rendering_info's layerCount, which is 1 at every site in this engine
             .colors = colors,
             .depth = depth,

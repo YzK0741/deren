@@ -32,8 +32,8 @@ extern "C" std::int32_t utility_shared_claim_log_rotation() {
         // `Local\` is per SESSION; the process id is what makes it per process (two runs of the
         // executable must each rotate their deren-debug.log; two images of one process must not).
         wchar_t name[64] = {};
-        std::int32_t const written = ::swprintf(name, 64, L"Local\\deren.debug.log.rotation.%lu",
-                                                static_cast<unsigned long>(GetCurrentProcessId()));
+        std::int32_t const written =
+            ::swprintf(name, 64, L"Local\\deren.debug.log.rotation.%lu", static_cast<unsigned long>(GetCurrentProcessId()));
         if (written <= 0) {
             return std::int32_t{1}; // cannot name the object: fall back to the single-image behaviour
         }

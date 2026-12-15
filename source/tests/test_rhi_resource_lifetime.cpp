@@ -31,7 +31,8 @@ template <class T>
 concept heap_push_limit = requires { &T::max_push_data; };
 static_assert(!heap_push_limit<rhi::descriptor_heap_properties>);
 static_assert(rhi::validate_push_constants_range(0, 4, 4) == rhi::error::ok);
-static_assert(rhi::validate_push_constants_range(4, std::numeric_limits<std::uint64_t>::max(), 8) == rhi::error::invalid_argument);
+static_assert(rhi::validate_push_constants_range(4, std::numeric_limits<std::uint64_t>::max(), 8) ==
+              rhi::error::invalid_argument);
 template <class T>
 concept reserved_query_factory = requires { &T::create_query; };
 template <class T>
@@ -62,7 +63,8 @@ namespace {
     static_assert(!frame_argument<rhi::command_buffer>);
     static_assert(requires(rhi::frame_context& frame) { frame.submit(); });
     template <class T>
-    concept merge_receiver = requires(T& commands, std::span<rhi::mergeable_command_buffer_ref const> batch) { commands.execute(batch); };
+    concept merge_receiver =
+        requires(T& commands, std::span<rhi::mergeable_command_buffer_ref const> batch) { commands.execute(batch); };
     static_assert(std::derived_from<rhi::command_buffer, rhi::command_recorder>);
     static_assert(std::derived_from<rhi::mergeable_command_buffer, rhi::command_recorder>);
     static_assert(!std::derived_from<rhi::mergeable_command_buffer, rhi::command_buffer>);
@@ -108,7 +110,8 @@ namespace {
         rhi::unique_object<rhi::pipeline> create_pipeline(rhi::pipeline_desc const&) override {
             return {};
         }
-        rhi::unique_object<rhi::acceleration_structure> create_acceleration_structure(rhi::acceleration_structure_desc const&) override {
+        rhi::unique_object<rhi::acceleration_structure>
+        create_acceleration_structure(rhi::acceleration_structure_desc const&) override {
             return {};
         }
         rhi::unique_object<rhi::micromap> create_micromap(rhi::micromap_desc const&) override {
@@ -201,7 +204,8 @@ int main() {
     {
         member_probe first, second;
         CHECK(first.resources && first.commands && first.frames);
-        CHECK(first.resources.get() == &first.factory && first.commands.get() == &first.command && first.frames.get() == &first.frame);
+        CHECK(first.resources.get() == &first.factory && first.commands.get() == &first.command &&
+              first.frames.get() == &first.frame);
         CHECK(first.resources.get() != second.resources.get());
         CHECK(!first.resources->create_buffer({}));
         CHECK(first.factory.calls == 1 && second.factory.calls == 0);

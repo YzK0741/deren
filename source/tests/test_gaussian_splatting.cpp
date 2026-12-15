@@ -139,7 +139,11 @@ namespace {
         }
     }
     void test_invalid_packing() {
-        auto check = [](auto mutate) {auto a=sample();mutate(a);CHECK(!gs::pack_asset(a)); };
+        auto check = [](auto mutate) {
+            auto a = sample();
+            mutate(a);
+            CHECK(!gs::pack_asset(a));
+        };
         float const nan = std::numeric_limits<float>::quiet_NaN();
         check([nan](auto& a) { a.particles[0].center[0] = nan; });
         check([](auto& a) { a.particles[0].scale[0] = 0; });
@@ -157,7 +161,8 @@ namespace {
         CHECK(gs::packed_byte_size(1, {1, 240}));
         CHECK(!gs::packed_byte_size(1, {1, 239}));
         CHECK(!gs::packed_byte_size(2, {1, 1000}));
-        CHECK(!gs::packed_byte_size(std::numeric_limits<std::uint64_t>::max(), {std::numeric_limits<std::uint64_t>::max(), std::numeric_limits<std::uint64_t>::max()}));
+        CHECK(!gs::packed_byte_size(std::numeric_limits<std::uint64_t>::max(),
+                                    {std::numeric_limits<std::uint64_t>::max(), std::numeric_limits<std::uint64_t>::max()}));
         CHECK(!gs::pack_asset(sample(), {1, 239}));
         CHECK(gs::pack_asset(sample(), {1, 240}));
     }
@@ -207,7 +212,8 @@ void test_sorting() {
     a.particles[0].center = {0, 0, -1};
     a.particles.push_back(a.particles[0]);
     a.particles[1].center[2] = -3;
-    deren::utility::vessel::array<gs::sort_instance, 2> instances = {gs::sort_instance{&a, glm::mat4{1}, 20}, gs::sort_instance{&a, glm::translate(glm::mat4{1}, glm::vec3{0, 0, -1}), 10}};
+    deren::utility::vessel::array<gs::sort_instance, 2> instances = {
+        gs::sort_instance{&a, glm::mat4{1}, 20}, gs::sort_instance{&a, glm::translate(glm::mat4{1}, glm::vec3{0, 0, -1}), 10}};
     auto sorted = gs::sort_draw_references(instances, {});
     CHECK(sorted && sorted->size() == 4);
     if (sorted && sorted->size() == 4) {
@@ -346,7 +352,8 @@ struct upload_probe : rhi::api_core, rhi::resource_factory, rhi::command_context
         copy.initial_bytes = {};
         descriptors.push_back(copy);
         bytes.emplace_back(desc.initial_bytes.begin(), desc.initial_bytes.end());
-        return rhi::unique_object<rhi::buffer>{new probe_buffer(calls, releases, calls == undersized_at ? desc.size - 1 : desc.size)};
+        return rhi::unique_object<rhi::buffer>{
+            new probe_buffer(calls, releases, calls == undersized_at ? desc.size - 1 : desc.size)};
     }
     /// abi 35: this probe records no batches - the two slots exist so the class stays concrete; the
     /// probe's batch semantics live in source/tests/probe_backend.cpp.
@@ -360,7 +367,8 @@ struct upload_probe : rhi::api_core, rhi::resource_factory, rhi::command_context
     rhi::unique_object<rhi::image> create_image(rhi::image_desc const&) override {
         return nullptr;
     }
-    rhi::unique_object<rhi::acceleration_structure> create_acceleration_structure(rhi::acceleration_structure_desc const&) override {
+    rhi::unique_object<rhi::acceleration_structure>
+    create_acceleration_structure(rhi::acceleration_structure_desc const&) override {
         return nullptr;
     }
     rhi::unique_object<rhi::micromap> create_micromap(rhi::micromap_desc const&) override {
@@ -426,8 +434,7 @@ auto upload_with_device(upload_probe& probe, asset_type&& asset, gs::foundation_
     return gs::upload_asset(probe, std::forward<asset_type>(asset), limits, rhi::shared_object<rhi::api_core>{&probe});
 }
 
-template <typename Asset>
-void check_asset_storage(Asset const& asset) {
+template <typename Asset> void check_asset_storage(Asset const& asset) {
     if constexpr (requires { asset.resources(); }) {
         CHECK(asset.resources().size() == 2);
     } else {
@@ -514,7 +521,14 @@ void test_upload() {
     }
     CHECK(empty.calls == 0);
     result->reset(); // The empty asset's handle points at `empty`, so release it while that probe is valid.
-    auto bad = [&](auto mutate) {auto p=*packed;mutate(p);upload_probe check;auto invalid=upload_with_device(check,p);CHECK(!invalid && invalid.error().code==gs::error_code::invalid_argument);CHECK(check.calls==0); };
+    auto bad = [&](auto mutate) {
+        auto p = *packed;
+        mutate(p);
+        upload_probe check;
+        auto invalid = upload_with_device(check, p);
+        CHECK(!invalid && invalid.error().code == gs::error_code::invalid_argument);
+        CHECK(check.calls == 0);
+    };
     bad([](auto& p) { p.sh.clear(); });
     bad([](auto& p) { p.sh_degree = 4; });
     bad([](auto& p) { p.geometry[0].center_opacity[3] = 2; });
@@ -536,7 +550,10 @@ void test_upload() {
         CHECK((*rebuilt)->bounds_min() == packed->bounds_min);
         CHECK((*rebuilt)->bounds_max() == packed->bounds_max);
     }
-    bad([](auto& p) { p.geometry[0].covariance_x = {1,0,0,0}; p.geometry[0].covariance_yz = {1e-6f,9e-4f,1e-6f,0}; });
+    bad([](auto& p) {
+        p.geometry[0].covariance_x = {1, 0, 0, 0};
+        p.geometry[0].covariance_yz = {1e-6f, 9e-4f, 1e-6f, 0};
+    });
     upload_probe limited;
     failed = upload_with_device(limited, *packed, {1, 239});
     CHECK(!failed && failed.error().code == gs::error_code::limit_exceeded);

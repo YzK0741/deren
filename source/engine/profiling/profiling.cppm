@@ -45,18 +45,9 @@ namespace deren::engine::profiling {
     };
 
     /// phase names in cpu_phase order; the trailing '*' marks a sub-phase (see cpu_phase)
-    export constexpr deren::utility::vessel::array<std::string_view, static_cast<std::size_t>(cpu_phase::count)> cpu_phase_names = {
-        "pace",
-        "begin",
-        "prepare",
-        "cull*",
-        "scene",
-        "cluster*",
-        "shadow*",
-        "post",
-        "submit",
-        "submit-queue*",
-        "present*",
+    export constexpr deren::utility::vessel::array<std::string_view, static_cast<std::size_t>(cpu_phase::count)>
+        cpu_phase_names = {
+            "pace", "begin", "prepare", "cull*", "scene", "cluster*", "shadow*", "post", "submit", "submit-queue*", "present*",
     };
 
     /**
@@ -103,7 +94,8 @@ namespace deren::engine::profiling {
             if (index >= this->frame.size()) {
                 return;
             }
-            double const elapsed_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(); // NOLINT
+            double const elapsed_ms =
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(); // NOLINT
             this->frame[index] += elapsed_ms;
             if (this->stage_sink != nullptr) {
                 this->stage_sink(this->stage_context, cpu_phase_names[index], elapsed_ms);
@@ -122,16 +114,19 @@ namespace deren::engine::profiling {
             if (++this->window_frames < window_length) {
                 return;
             }
-            deren::utility::vessel::string report = deren::utility::vessel::format("cpu frame phases (avg of {} frames):", window_length);
+            deren::utility::vessel::string report =
+                deren::utility::vessel::format("cpu frame phases (avg of {} frames):", window_length);
             double const pace_mean = this->sum[static_cast<std::size_t>(cpu_phase::pace)] / static_cast<double>(window_length);
-            double const record_mean = (this->sum[static_cast<std::size_t>(cpu_phase::begin)] +
-                                        this->sum[static_cast<std::size_t>(cpu_phase::prepare)] +
-                                        this->sum[static_cast<std::size_t>(cpu_phase::scene)] +
-                                        this->sum[static_cast<std::size_t>(cpu_phase::post)]) /
-                                       static_cast<double>(window_length);
-            double const submit_mean = this->sum[static_cast<std::size_t>(cpu_phase::submit)] / static_cast<double>(window_length);
-            deren::utility::vessel::string label = deren::utility::vessel::format(
-                "cpu ({}f): pace/wait {:.2f} ms\nrecord {:.2f} | submit/present {:.2f} ms", window_length, pace_mean, record_mean, submit_mean);
+            double const record_mean =
+                (this->sum[static_cast<std::size_t>(cpu_phase::begin)] +
+                 this->sum[static_cast<std::size_t>(cpu_phase::prepare)] +
+                 this->sum[static_cast<std::size_t>(cpu_phase::scene)] + this->sum[static_cast<std::size_t>(cpu_phase::post)]) /
+                static_cast<double>(window_length);
+            double const submit_mean =
+                this->sum[static_cast<std::size_t>(cpu_phase::submit)] / static_cast<double>(window_length);
+            deren::utility::vessel::string label =
+                deren::utility::vessel::format("cpu ({}f): pace/wait {:.2f} ms\nrecord {:.2f} | submit/present {:.2f} ms",
+                                               window_length, pace_mean, record_mean, submit_mean);
             double total = 0.0;
             for (std::size_t i = 0; i < this->sum.size(); ++i) {
                 double const mean = this->sum[i] / static_cast<double>(window_length);
@@ -169,8 +164,10 @@ namespace deren::engine::profiling {
 
     private:
         bool enabled = true;
-        deren::utility::vessel::array<double, static_cast<std::size_t>(cpu_phase::count)> frame = {}; // the frame being measured
-        deren::utility::vessel::array<double, static_cast<std::size_t>(cpu_phase::count)> sum = {};   // the window being accumulated
+        deren::utility::vessel::array<double, static_cast<std::size_t>(cpu_phase::count)> frame =
+            {}; // the frame being measured
+        deren::utility::vessel::array<double, static_cast<std::size_t>(cpu_phase::count)> sum =
+            {}; // the window being accumulated
         std::uint32_t window_frames = 0;
         deren::utility::vessel::string report_label = {};
         stage_callback stage_sink = nullptr;
@@ -193,10 +190,13 @@ namespace deren::engine::profiling {
             this->phases->end(this->phase, this->start);
         }
 
-        cpu_phase_timer(cpu_phase_timer const&) = delete ("cpu_phase_timer is non-copyable: construct it in place and keep its identity");
+        cpu_phase_timer(cpu_phase_timer const&) =
+            delete ("cpu_phase_timer is non-copyable: construct it in place and keep its identity");
         cpu_phase_timer& operator=(cpu_phase_timer const&) = delete ("cpu_phase_timer is non-copyable: configure it in place");
-        cpu_phase_timer(cpu_phase_timer&&) = delete ("cpu_phase_timer is non-movable: its resources are tied to the current address");
-        cpu_phase_timer& operator=(cpu_phase_timer&&) = delete ("cpu_phase_timer is non-movable: its resources are tied to the current address");
+        cpu_phase_timer(cpu_phase_timer&&) =
+            delete ("cpu_phase_timer is non-movable: its resources are tied to the current address");
+        cpu_phase_timer&
+        operator=(cpu_phase_timer&&) = delete ("cpu_phase_timer is non-movable: its resources are tied to the current address");
 
     private:
         cpu_phases* phases = nullptr;

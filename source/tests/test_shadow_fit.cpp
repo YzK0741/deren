@@ -22,7 +22,8 @@ namespace {
     // A camera at the origin looking down -z, an object 5 units away, and a sun from the side.
     // This is the shape the renderer's orbit camera produces (RH_ZO, y-flip included), which
     // matters: the fit reads near/far out of the projection's z row.
-    deren::engine::shadow_fit::fit_params make_params(uint32_t const cascades, float const scene_radius, bool const log_summary = false) {
+    deren::engine::shadow_fit::fit_params make_params(uint32_t const cascades, float const scene_radius,
+                                                      bool const log_summary = false) {
         deren::engine::shadow_fit::fit_params params = {};
         params.proj = glm::perspective(glm::radians(45.0f), 1.0f, near_plane, far_plane);
         params.view = glm::lookAt(glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, -1.0f), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -109,7 +110,8 @@ namespace {
     // are 100 units away, nowhere near the near cascade's slice).
     void test_each_cascade_contains_its_depth_slice() {
         deren::engine::shadow_fit::fit_params params = make_params(3, 1.5f);
-        deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> const casters = {box_at(glm::vec3(0.0f, 0.0f, -5.0f), 1.0f)};
+        deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> const casters = {
+            box_at(glm::vec3(0.0f, 0.0f, -5.0f), 1.0f)};
         bool unbounded = false;
         auto const light_boxes = deren::engine::shadow_fit::fit_casters(casters, glm::vec3(params.light_dir), unbounded);
         params.caster_boxes = light_boxes;
@@ -161,7 +163,8 @@ namespace {
     void test_distant_caster_does_not_coarsen_the_cascade() {
         deren::engine::shadow_fit::fit_params base = make_params(1, 1.5f);
         bool unbounded = false;
-        deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> const in_view = {box_at(glm::vec3(0.0f, 0.0f, -5.0f), 0.5f)};
+        deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> const in_view = {
+            box_at(glm::vec3(0.0f, 0.0f, -5.0f), 0.5f)};
         // named locals, not an inline call: fit_casters returns by value, so binding the span to the
         // temporary would dangle by the time fit() reads it (and -Werror says so)
         auto const base_boxes = deren::engine::shadow_fit::fit_casters(in_view, glm::vec3(base.light_dir), unbounded);
@@ -169,7 +172,8 @@ namespace {
         deren::engine::shadow_fit::fit_result const tight = deren::engine::shadow_fit::fit(base);
 
         // same fit, plus a caster 1000 units away in x (its light-space xy is far outside the cone)
-        deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> const with_far = {in_view[0], box_at(glm::vec3(1000.0f, 0.0f, -5.0f), 5.0f)};
+        deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> const with_far = {
+            in_view[0], box_at(glm::vec3(1000.0f, 0.0f, -5.0f), 5.0f)};
         deren::engine::shadow_fit::fit_params widened = make_params(1, 1.5f);
         auto const widened_boxes = deren::engine::shadow_fit::fit_casters(with_far, glm::vec3(widened.light_dir), unbounded);
         widened.caster_boxes = widened_boxes;
@@ -193,7 +197,8 @@ namespace {
     // and the sun leaks through - the exact failure the fallback exists to prevent.
     void test_unbounded_caster_extends_only_the_depth_range() {
         deren::engine::shadow_fit::fit_params params = make_params(1, 5.0f);
-        deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> const in_view = {box_at(glm::vec3(0.0f, 0.0f, -5.0f), 0.2f)};
+        deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> const in_view = {
+            box_at(glm::vec3(0.0f, 0.0f, -5.0f), 0.2f)};
         bool unbounded = false;
         auto const boxes = deren::engine::shadow_fit::fit_casters(in_view, glm::vec3(params.light_dir), unbounded);
         params.caster_boxes = boxes;
@@ -252,7 +257,8 @@ namespace {
     // fit_casters rotates world AABBs into light space; the result must be the light-space extent of
     // the same box, which for an axis-aligned box seen along an axis is just a permutation.
     void test_fit_casters_projects_into_light_space() {
-        deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> const world = {box_at(glm::vec3(2.0f, 0.0f, -3.0f), 1.0f)};
+        deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> const world = {
+            box_at(glm::vec3(2.0f, 0.0f, -3.0f), 1.0f)};
         bool unbounded = true;
         // light straight down -z: light space keeps x/y and measures depth along -z
         auto const light = deren::engine::shadow_fit::fit_casters(world, glm::vec3(0.0f, 0.0f, -1.0f), unbounded);
@@ -289,7 +295,8 @@ namespace {
                 auto params = make_params(count, 5.0f);
                 params.cascade_blend = blend;
                 params.proj = glm::perspective(glm::radians(45.f), 16.f / 9.f, near_plane, far_plane);
-                params.light_dir = glm::vec4(glm::normalize(glm::vec3(std::sin(glm::radians(40.f)), .125f, std::cos(glm::radians(40.f)))), 1);
+                params.light_dir =
+                    glm::vec4(glm::normalize(glm::vec3(std::sin(glm::radians(40.f)), .125f, std::cos(glm::radians(40.f)))), 1);
                 auto const fitted = deren::engine::shadow_fit::fit(params);
                 for (uint32_t cascade = 1; cascade < count; ++cascade) {
                     float const boundary = fitted.cascade_splits[cascade - 1];
@@ -298,12 +305,17 @@ namespace {
                         float const depth = std::max(near_plane, boundary - band * fraction);
                         float const k = std::tan(glm::radians(22.5f));
                         for (int corner = 0; corner < 4; ++corner) {
-                            glm::vec3 const p((corner & 1 ? 1.f : -1.f) * depth * k * 16.f / 9.f, (corner & 2 ? 1.f : -1.f) * depth * k, -depth);
-                            for (auto const normal : {glm::vec3(params.light_dir), glm::vec3(1, 0, 0), glm::vec3(-1, 0, 0), glm::vec3(0, 1, 0), glm::vec3(0, -1, 0), glm::vec3(0, 0, 1), glm::vec3(0, 0, -1)}) {
-                                auto const clip = fitted.light_view_proj[cascade] * glm::vec4(p + normal * (2 * fitted.cascade_texel_world[cascade]), 1);
+                            glm::vec3 const p((corner & 1 ? 1.f : -1.f) * depth * k * 16.f / 9.f,
+                                              (corner & 2 ? 1.f : -1.f) * depth * k, -depth);
+                            for (auto const normal :
+                                 {glm::vec3(params.light_dir), glm::vec3(1, 0, 0), glm::vec3(-1, 0, 0), glm::vec3(0, 1, 0),
+                                  glm::vec3(0, -1, 0), glm::vec3(0, 0, 1), glm::vec3(0, 0, -1)}) {
+                                auto const clip = fitted.light_view_proj[cascade] *
+                                                  glm::vec4(p + normal * (2 * fitted.cascade_texel_world[cascade]), 1);
                                 auto const ndc = glm::vec3(clip) / clip.w;
                                 float const filter_margin = 3.0f / params.map_size;
-                                CHECK(std::abs(ndc.x) + filter_margin <= 1 && std::abs(ndc.y) + filter_margin <= 1 && ndc.z >= 0 && ndc.z <= 1);
+                                CHECK(std::abs(ndc.x) + filter_margin <= 1 && std::abs(ndc.y) + filter_margin <= 1 &&
+                                      ndc.z >= 0 && ndc.z <= 1);
                             }
                         }
                     }

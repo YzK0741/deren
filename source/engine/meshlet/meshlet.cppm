@@ -110,7 +110,8 @@ namespace deren::engine {
     static_assert(offsetof(meshlet, radius) == 28);
     static_assert(offsetof(meshlet, axis_x) == 32);
     static_assert(offsetof(meshlet, cone_cos) == 44);
-    static_assert(sizeof(meshlet) == 48, "a meshlet is 48 bytes: the window, the sphere, and the normal cone - each 16-byte block matching the shader's std430 layout");
+    static_assert(sizeof(meshlet) == 48, "a meshlet is 48 bytes: the window, the sphere, and the normal cone - each 16-byte "
+                                         "block matching the shader's std430 layout");
 
     /**
      * @ingroup engine_meshlet
@@ -172,14 +173,16 @@ namespace deren::engine {
         }
         // the window must lie inside the index buffer (the caller's contract, re-checked because a read past it
         // would be indistinguishable from a wrong meshlet)
-        std::size_t const needed_indices = static_cast<std::size_t>(input.first_index) + static_cast<std::size_t>(triangles) * 3u;
+        std::size_t const needed_indices =
+            static_cast<std::size_t>(input.first_index) + static_cast<std::size_t>(triangles) * 3u;
         if (input.index_data.size() < needed_indices * input.index_width) {
             return meshlets;
         }
 
         /// one index of the window, as an uint32_t value (the same two cases the mesh stage's fetch has)
         auto const index_at = [&input](std::uint32_t const i) -> std::uint32_t {
-            std::uint8_t const* const at = input.index_data.data() + static_cast<std::size_t>(input.first_index + i) * input.index_width;
+            std::uint8_t const* const at =
+                input.index_data.data() + static_cast<std::size_t>(input.first_index + i) * input.index_width;
             if (input.index_width == 2u) {
                 std::uint16_t value = 0;
                 std::memcpy(&value, at, sizeof(value));
@@ -200,8 +203,10 @@ namespace deren::engine {
 
         for (std::uint32_t first_triangle = 0; first_triangle < triangles; first_triangle += meshlet_max_triangles) {
             std::uint32_t const meshlet_triangles = std::min(meshlet_max_triangles, triangles - first_triangle);
-            float low[3] = {std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity()};
-            float high[3] = {-std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity()};
+            float low[3] = {std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity(),
+                            std::numeric_limits<float>::infinity()};
+            float high[3] = {-std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(),
+                             -std::numeric_limits<float>::infinity()};
             std::uint32_t positions = 0;
             for (std::uint32_t corner = 0; corner < meshlet_triangles * 3u; ++corner) {
                 float position[3] = {};
@@ -241,12 +246,14 @@ namespace deren::engine {
                 float b[3] = {};
                 float c[3] = {};
                 std::uint32_t const base = (first_triangle + triangle) * 3u;
-                if (!position_at(index_at(base), a) || !position_at(index_at(base + 1u), b) || !position_at(index_at(base + 2u), c)) {
+                if (!position_at(index_at(base), a) || !position_at(index_at(base + 1u), b) ||
+                    !position_at(index_at(base + 2u), c)) {
                     continue;
                 }
                 float const e0[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
                 float const e1[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
-                float const n[3] = {e0[1] * e1[2] - e0[2] * e1[1], e0[2] * e1[0] - e0[0] * e1[2], e0[0] * e1[1] - e0[1] * e1[0]};
+                float const n[3] = {e0[1] * e1[2] - e0[2] * e1[1], e0[2] * e1[0] - e0[0] * e1[2],
+                                    e0[0] * e1[1] - e0[1] * e1[0]};
                 float const length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
                 if (length <= 0.0f) {
                     continue; // degenerate: it contributes no direction and no statement
@@ -267,7 +274,8 @@ namespace deren::engine {
                     out.axis_z = axis[2] / length;
                     float worst = 1.0f;
                     for (std::uint32_t normal = 0; normal < normal_count; ++normal) {
-                        worst = std::min(worst, normals[normal][0] * out.axis_x + normals[normal][1] * out.axis_y + normals[normal][2] * out.axis_z);
+                        worst = std::min(worst, normals[normal][0] * out.axis_x + normals[normal][1] * out.axis_y +
+                                                    normals[normal][2] * out.axis_z);
                     }
                     out.cone_cos = std::max(-1.0f, worst); // clamped: a dot product can only round below -1
                 }

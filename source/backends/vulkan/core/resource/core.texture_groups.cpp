@@ -49,9 +49,12 @@ namespace deren::vulkan {
             return rhi::error::operation_failed;
         }
         auto const& image = *static_cast<core::image const*>(dummy.get());
-        VkImageViewCreateInfo const info = make_image_view_info(image.native_handle, image.resolved_format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, 1, 1);
-        if (!resource.descriptor_heaps.write_image(static_cast<VkDeviceSize>(texture_group_state::texture_base) * 64, info, VK_IMAGE_LAYOUT_GENERAL) ||
-            !resource.descriptor_heaps.write_buffer(base, resource.address_view.buffer_address(*records, 0), records->size(), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER)) {
+        VkImageViewCreateInfo const info = make_image_view_info(image.native_handle, image.resolved_format,
+                                                                VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, 1, 1);
+        if (!resource.descriptor_heaps.write_image(static_cast<VkDeviceSize>(texture_group_state::texture_base) * 64, info,
+                                                   VK_IMAGE_LAYOUT_GENERAL) ||
+            !resource.descriptor_heaps.write_buffer(base, resource.address_view.buffer_address(*records, 0), records->size(),
+                                                    VK_DESCRIPTOR_TYPE_STORAGE_BUFFER)) {
             return rhi::error::operation_failed;
         }
         resource.texture_groups.records = std::move(records);
@@ -63,7 +66,8 @@ namespace deren::vulkan {
 
     rhi::error core::validate_texture_group_pipeline(rhi::pipeline_desc const& desc) {
         auto const& binding = desc.texture_group;
-        if (rhi::validate_push_constants_range(binding.push_byte_offset, 4, this->device.capabilities_view.max_push_constants_size()) != rhi::error::ok) {
+        if (rhi::validate_push_constants_range(binding.push_byte_offset, 4,
+                                               this->device.capabilities_view.max_push_constants_size()) != rhi::error::ok) {
             return rhi::error::invalid_argument;
         }
         if (binding.profile != rhi::texture_group_profile::sampled_2d_16 || !desc.ray_tracing_stages.empty()) {
@@ -170,9 +174,12 @@ namespace deren::vulkan {
             }
             fresh->slot = free;
             auto const& image = static_cast<core::image const&>(texture);
-            VkImageViewCreateInfo const view_info = make_image_view_info(image.native_handle, image.resolved_format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, image.mip_levels, 1);
-            if (!resource.descriptor_heaps.write_image((static_cast<VkDeviceSize>(texture_group_state::texture_base) + fresh->slot) * 64,
-                                                       view_info, VK_IMAGE_LAYOUT_GENERAL)) {
+            VkImageViewCreateInfo const view_info =
+                make_image_view_info(image.native_handle, image.resolved_format, VK_IMAGE_VIEW_TYPE_2D,
+                                     VK_IMAGE_ASPECT_COLOR_BIT, image.mip_levels, 1);
+            if (!resource.descriptor_heaps.write_image(
+                    (static_cast<VkDeviceSize>(texture_group_state::texture_base) + fresh->slot) * 64, view_info,
+                    VK_IMAGE_LAYOUT_GENERAL)) {
                 return rhi::error::operation_failed;
             }
             resource.texture_groups.set_texture_slot_live(free, true);

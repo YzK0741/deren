@@ -26,8 +26,10 @@ namespace deren::engine {
 
     public:
         geometry_buffer() = default;
-        geometry_buffer(geometry_buffer const&) = delete ("geometry_buffer is non-copyable: pass it by reference or construct a new instance");
-        geometry_buffer& operator=(geometry_buffer const&) = delete ("geometry_buffer is non-copyable: modify the existing instance instead");
+        geometry_buffer(geometry_buffer const&) =
+            delete ("geometry_buffer is non-copyable: pass it by reference or construct a new instance");
+        geometry_buffer&
+        operator=(geometry_buffer const&) = delete ("geometry_buffer is non-copyable: modify the existing instance instead");
         geometry_buffer(geometry_buffer&& other) noexcept
             : view(std::exchange(other.view, nullptr))
             , parent(std::move(other.parent)) {
@@ -118,7 +120,8 @@ namespace deren::engine {
         bool spot = false;                                       // false = point light (omni)
         glm::vec3 spot_direction = glm::vec3(0.0f, -1.0f, 0.0f); // spot axis (normalized when spot)
         float spot_outer_cos = -0.2f;                            // cos of the outer cone half-angle (spot only)
-        std::optional<float> spot_inner_cos = std::nullopt;      // cos of the inner cone half-angle (spot only); nullopt = legacy mix(outer, 1, 0.6)
+        std::optional<float> spot_inner_cos =
+            std::nullopt; // cos of the inner cone half-angle (spot only); nullopt = legacy mix(outer, 1, 0.6)
         // Captured GameToon viewer rig payload, carried through the existing point_light lanes:
         // colour.w = mode (0 wrap, 2 specular, 3 rim), spot_dir.w = nprData.x, position.w = nprData.y,
         // and for a POINT light params.z/params.w = nprData.z/ nprData.w (a spot keeps its cone cosines there).
@@ -152,7 +155,8 @@ namespace deren::engine {
         glm::vec4 position = {}; // xyz: world position (w unused)
         glm::vec4 color = {};    // xyz: linear color * intensity (w unused)
         glm::vec4 spot_dir = {}; // xyz: spot axis, normalized when the light is a spot (w unused)
-        glm::vec4 params = {};   // x = range (0 = infinite), y = 0 point / 1 spot, z = cos(outer cone), w = cos(inner cone, spot only)
+        glm::vec4 params =
+            {}; // x = range (0 = infinite), y = 0 point / 1 spot, z = cos(outer cone), w = cos(inner cone, spot only)
     };
 
     /**
@@ -305,7 +309,8 @@ namespace deren::engine {
         /// x = the backlight compensation's weight, y = `_NoFStrength`, z = `_NoFPowStrength`,
         /// w = `_RampColorNoLStrength`
         glm::vec4 misc = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
-        /// x = THE TOON SHADOW SOFTNESS LEVEL (`[render] toon_shadow_softness`, 0..4); y/z/w are optional nose reduction, hair width and hair shift.
+        /// x = THE TOON SHADOW SOFTNESS LEVEL (`[render] toon_shadow_softness`, 0..4); y/z/w are optional nose reduction, hair
+        /// width and hair shift.
         ///
         /// 0 IS THE SHIPPED PATH AND NOT ONE TAP MORE: the character chain's shadow then takes the same single
         /// 3x3 hardware-PCF lookup it always has, so a config that omits the key renders byte-identically. The
@@ -346,10 +351,10 @@ namespace deren::engine {
      */
     export struct light_ubo {
         deren::utility::vessel::array<glm::mat4, max_shadow_cascades> light_view_proj = {}; // world -> light clip, per cascade
-        glm::vec4 light_dir = {};                                                           // xyz: normalized light direction (sun), w: 1 / shadow map size
-        glm::vec4 cascade_splits = {};                                                      // view-space FAR distance of each cascade
-        glm::vec4 cascade_texel_world = {};                                                 // world size of one shadow-map texel, per cascade
-        float shadow_enabled = 0.0f;                                                        // 1.0 samples the shadow map, 0.0 skips shadows
+        glm::vec4 light_dir = {};           // xyz: normalized light direction (sun), w: 1 / shadow map size
+        glm::vec4 cascade_splits = {};      // view-space FAR distance of each cascade
+        glm::vec4 cascade_texel_world = {}; // world size of one shadow-map texel, per cascade
+        float shadow_enabled = 0.0f;        // 1.0 samples the shadow map, 0.0 skips shadows
         // Selectable BRDF models (set via runtime::set_brdf_model / set_diffuse_model, gui
         // combos). Rides the std140 padding of this block - the shader reads them as floats:
         //   brdf_model:   0 = GGX + joint Smith (default), 1 = GGX + height-correlated Smith,
@@ -367,7 +372,8 @@ namespace deren::engine {
                                     // light_count on its 16-byte boundary.
         float sun_intensity = 1.0f; // 1.0 normally; 0.0 in the furnace mode, which turns the sun off
         float furnace_level = 0.0f; // 0.0 normally; the constant environment level in the furnace mode
-        glm::vec4 light_count = {}; // x = active punctual light count (shader: numeric float), y = exposure, z = toon shading steps (0 = PBR), w = toon band softness
+        glm::vec4 light_count = {}; // x = active punctual light count (shader: numeric float), y = exposure, z = toon shading
+                                    // steps (0 = PBR), w = toon band softness
         deren::utility::vessel::array<point_light, max_punctual_lights> punctual_lights = {};
         // Clustered light culling (M5), APPENDED after the light array so the array's offset (352)
         // stays what every shader and the earlier static_asserts already encode:
@@ -399,7 +405,7 @@ namespace deren::engine {
         //                 READS (`calc_shadow_area`): a world-space radius, not an angle.
         glm::vec4 area_light = {};
         glm::vec4 area_light_axis = {};
-        glm::vec4 environment = {1, 0, 1, 0};                           // cos(yaw), sin(yaw), relative strength, background mode
+        glm::vec4 environment = {1, 0, 1, 0}; // cos(yaw), sin(yaw), relative strength, background mode
         glm::vec4 environment_background = {0.18f, 0.18f, 0.18f, 0.5f}; // linear RGB, blur
         glm::vec4 probe_position_gain = {};
         glm::vec4 probe_min_fade = {};
@@ -414,14 +420,20 @@ namespace deren::engine {
     static_assert(offsetof(light_ubo, cascade_texel_world) == max_shadow_cascades * sizeof(glm::mat4) + 2 * sizeof(glm::vec4));
     static_assert(offsetof(light_ubo, light_count) == max_shadow_cascades * sizeof(glm::mat4) + 5 * sizeof(glm::vec4));
     static_assert(offsetof(light_ubo, punctual_lights) == max_shadow_cascades * sizeof(glm::mat4) + 6 * sizeof(glm::vec4));
-    static_assert(offsetof(light_ubo, cluster_grid) == max_shadow_cascades * sizeof(glm::mat4) + 6 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
-    static_assert(offsetof(light_ubo, cluster_depth) == max_shadow_cascades * sizeof(glm::mat4) + 7 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
+    static_assert(offsetof(light_ubo, cluster_grid) ==
+                  max_shadow_cascades * sizeof(glm::mat4) + 6 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
+    static_assert(offsetof(light_ubo, cluster_depth) ==
+                  max_shadow_cascades * sizeof(glm::mat4) + 7 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
     // The area light is APPENDED, so its offsets are the OLD end of the block: area_light starts where
     // sizeof(light_ubo) used to end (8 * sizeof(glm::vec4)), and each new vec4 adds one more.
-    static_assert(offsetof(light_ubo, area_light) == max_shadow_cascades * sizeof(glm::mat4) + 8 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
-    static_assert(offsetof(light_ubo, area_light_axis) == max_shadow_cascades * sizeof(glm::mat4) + 9 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
-    static_assert(offsetof(light_ubo, environment) == max_shadow_cascades * sizeof(glm::mat4) + 10 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
-    static_assert(sizeof(light_ubo) == max_shadow_cascades * sizeof(glm::mat4) + 15 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
+    static_assert(offsetof(light_ubo, area_light) ==
+                  max_shadow_cascades * sizeof(glm::mat4) + 8 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
+    static_assert(offsetof(light_ubo, area_light_axis) ==
+                  max_shadow_cascades * sizeof(glm::mat4) + 9 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
+    static_assert(offsetof(light_ubo, environment) ==
+                  max_shadow_cascades * sizeof(glm::mat4) + 10 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
+    static_assert(sizeof(light_ubo) ==
+                  max_shadow_cascades * sizeof(glm::mat4) + 15 * sizeof(glm::vec4) + max_punctual_lights * sizeof(point_light));
     static_assert(sizeof(light_ubo) <= 16384, "the light UBO must stay inside the guaranteed maxUniformBufferRange (16 KB)");
     static_assert(sizeof(point_light) == 64);
     // Byte-addressed GameToon light reads share this std140 wire layout.
@@ -548,7 +560,9 @@ namespace deren::engine {
         out.valid = true;
         // Converting a mutable shared_ptr to const does not prevent writes through other aliases.
         // Only an explicitly immutable source opts into sharing; other inputs get their own snapshot.
-        if constexpr (requires { { image.parent } -> std::same_as<decltype(out.parent) const&>; }) {
+        if constexpr (requires {
+                          { image.parent } -> std::same_as<decltype(out.parent) const&>;
+                      }) {
             out.parent = image.parent;
         }
         return out;

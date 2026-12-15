@@ -255,9 +255,8 @@ namespace deren::engine::animation {
      * leg bones (their property keyframe says so).  Driving the FK keys alone leaves the feet riding
      * along with the centre bone, so the character floats and bobs instead of dancing on the floor.
      */
-    export mmd_two_bone_solution solve_two_bone(glm::vec3 const& hip, glm::vec3 const& knee,
-                                                glm::vec3 const& ankle, glm::vec3 const& target,
-                                                glm::vec3 const& pole);
+    export mmd_two_bone_solution solve_two_bone(glm::vec3 const& hip, glm::vec3 const& knee, glm::vec3 const& ankle,
+                                                glm::vec3 const& target, glm::vec3 const& pole);
     /** @brief the local rotations a leg chain needs so its ankle reaches the IK target */
     export struct mmd_ik_result {
         glm::quat hip_local = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
@@ -283,9 +282,8 @@ namespace deren::engine::animation {
      * @param pole_world  which way the knee should bend; pass the FK knee's direction so the
      *                    knee keeps the facing the animator gave it instead of guessing an axis
      */
-    export mmd_ik_result solve_leg_ik(glm::quat const& hip_local, glm::vec3 const& knee_offset,
-                                      glm::quat const& knee_local, glm::vec3 const& ankle_offset,
-                                      glm::quat const& parent_world, glm::vec3 const& hip_world,
+    export mmd_ik_result solve_leg_ik(glm::quat const& hip_local, glm::vec3 const& knee_offset, glm::quat const& knee_local,
+                                      glm::vec3 const& ankle_offset, glm::quat const& parent_world, glm::vec3 const& hip_world,
                                       glm::vec3 const& target_world, glm::vec3 const& pole_world);
     /** @brief how finely to sample a motion when turning it into a playable clip */
     export struct mmd_bake_options {
@@ -311,7 +309,6 @@ namespace deren::engine::animation {
      * Morphs are not carried: a weights channel addresses one node's morph targets, and the models
      * this engine loads have none.
      */
-    export clip bake_mmd_clip(mmd_motion const& motion, mmd_retarget const& retarget,
-                              mmd_bake_options const& options = {});
+    export clip bake_mmd_clip(mmd_motion const& motion, mmd_retarget const& retarget, mmd_bake_options const& options = {});
 
 } // namespace deren::engine::animation

@@ -7,7 +7,9 @@ import deren.utility.shared;
 namespace deren::engine::gaussian_splatting {
     namespace rhi = deren::promise::rhi;
     std::expected<std::uint32_t, foundation_error> run_gpu_sort_probe(rhi::api_core& core) {
-        auto fail = [](deren::utility::vessel::string message) { return std::unexpected(foundation_error{error_code::invalid_argument, std::move(message)}); };
+        auto fail = [](deren::utility::vessel::string message) {
+            return std::unexpected(foundation_error{error_code::invalid_argument, std::move(message)});
+        };
         auto* ability = rhi::query_extension<rhi::gpu_sorting>(core);
         if (!ability) {
             return fail("GPU sorting capability unavailable");
@@ -53,20 +55,24 @@ namespace deren::engine::gaussian_splatting {
                     return rhi::unique_object<rhi::buffer>{core.resources->create_buffer(desc)};
                 };
                 auto requirements = sorter->requirements(count);
-                auto kb = make(keys, static_cast<std::uint64_t>(count) * 4u, rhi::to_bits(rhi::buffer_flag::storage) | rhi::to_bits(rhi::buffer_flag::indirect));
+                auto kb = make(keys, static_cast<std::uint64_t>(count) * 4u,
+                               rhi::to_bits(rhi::buffer_flag::storage) | rhi::to_bits(rhi::buffer_flag::indirect));
                 auto vb = make(values, static_cast<std::uint64_t>(count) * 4u, rhi::to_bits(rhi::buffer_flag::storage));
                 auto scratch = make({}, requirements.scratch_bytes, requirements.scratch_flags);
                 auto commands = core.commands->make_command_buffer({.kind = rhi::command_buffer_kind::primary});
                 if (!kb || !vb || !scratch || !commands) {
                     return fail("GPU sort probe allocation failed");
                 }
-                if (sorter->record(*commands, {}) != rhi::error::not_ready || commands->draw_indirect(*kb, 0u, 0u, 16u) != rhi::error::not_ready) {
+                if (sorter->record(*commands, {}) != rhi::error::not_ready ||
+                    commands->draw_indirect(*kb, 0u, 0u, 16u) != rhi::error::not_ready) {
                     return fail("GPU recording verbs accepted an unopened command buffer");
                 }
-                if (commands->begin_recording({.usage = rhi::to_bits(rhi::command_buffer_usage::one_time_submit)}) != rhi::error::ok) {
+                if (commands->begin_recording({.usage = rhi::to_bits(rhi::command_buffer_usage::one_time_submit)}) !=
+                    rhi::error::ok) {
                     return fail("GPU sort probe begin failed");
                 }
-                rhi::radix_sort_info const info{.element_count = count, .keys = kb.get(), .values = vb.get(), .scratch = scratch.get()};
+                rhi::radix_sort_info const info{
+                    .element_count = count, .keys = kb.get(), .values = vb.get(), .scratch = scratch.get()};
                 if (count != 0u) {
                     auto invalid = info;
                     invalid.keys_offset = 1u;
@@ -89,7 +95,8 @@ namespace deren::engine::gaussian_splatting {
                 }
                 if (auto* completion = rhi::query_extension<rhi::command_submission>(core)) {
                     auto submitted = completion->submit(*commands);
-                    if (!submitted || completion->wait(*submitted, std::numeric_limits<std::uint64_t>::max()) != rhi::error::ok) {
+                    if (!submitted ||
+                        completion->wait(*submitted, std::numeric_limits<std::uint64_t>::max()) != rhi::error::ok) {
                         return fail("GPU sort probe submission/completion failed");
                     }
                 } else {
@@ -109,7 +116,9 @@ namespace deren::engine::gaussian_splatting {
                     std::memcpy(&key, km.data() + i * 4ull, 4);
                     std::memcpy(&value, vm.data() + i * 4ull, 4);
                     if (value != expected[i] || key != keys[expected[i]]) {
-                        return fail("GPU stable sort mismatch at count " + deren::utility::vessel::to_string(count) + ", mode " + deren::utility::vessel::to_string(mode) + ", index " + deren::utility::vessel::to_string(i));
+                        return fail("GPU stable sort mismatch at count " + deren::utility::vessel::to_string(count) +
+                                    ", mode " + deren::utility::vessel::to_string(mode) + ", index " +
+                                    deren::utility::vessel::to_string(i));
                     }
                 }
                 ++cases;

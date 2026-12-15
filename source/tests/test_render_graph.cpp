@@ -58,7 +58,8 @@ namespace {
             auto image = *b.import_texture({1, 1}, initial, "output");
             b.export_resource(image);
             auto plan = b.compile();
-            CHECK(initial == rg::initial_contents::defined ? plan && plan->execution_order.empty() : !plan && plan.error().code == rg::error_code::undefined_export);
+            CHECK(initial == rg::initial_contents::defined ? plan && plan->execution_order.empty()
+                                                           : !plan && plan.error().code == rg::error_code::undefined_export);
         }
         {
             rg::builder b;
@@ -84,7 +85,8 @@ namespace {
 } // namespace
 namespace {
     bool has_edge(rg::compiled_graph const& graph, uint32_t from, uint32_t to, rg::dependency_reason reason) {
-        return std::any_of(graph.dependencies.begin(), graph.dependencies.end(), [&](auto const& edge) { return edge.from == from && edge.to == to && edge.reason == reason; });
+        return std::any_of(graph.dependencies.begin(), graph.dependencies.end(),
+                           [&](auto const& edge) { return edge.from == from && edge.to == to && edge.reason == reason; });
     }
     void hazard_tests() {
         {
@@ -210,7 +212,8 @@ namespace {
             }
             b.export_resource(previous);
             auto deep = b.compile();
-            CHECK(deep && deep->execution_order.size() == 20000 && deep->execution_order.front() == 0 && deep->execution_order.back() == 19999);
+            CHECK(deep && deep->execution_order.size() == 20000 && deep->execution_order.front() == 0 &&
+                  deep->execution_order.back() == 19999);
             if (deep) {
                 CHECK(deep->resources.back().last_producer == 19999 && deep->reads.back().producer == 19998);
             }
@@ -251,10 +254,12 @@ int main(int argc, char** argv) {
     auto foreign = other.import_texture({1, 7}, rg::initial_contents::defined, "foreign");
     std::array invalid{rg::resource_access{*foreign, rg::content_access::read}};
     CHECK(!b.add_pass("foreign", invalid));
-    std::array duplicate{rg::resource_access{*image, rg::content_access::read}, rg::resource_access{*alias, rg::content_access::read}};
+    std::array duplicate{rg::resource_access{*image, rg::content_access::read},
+                         rg::resource_access{*alias, rg::content_access::read}};
     auto pass = b.add_pass("read", duplicate, {.side_effect = true});
     CHECK(pass && pass->index() == 0);
-    std::array conflict{rg::resource_access{*image, rg::content_access::read}, rg::resource_access{*image, rg::content_access::discard_write}};
+    std::array conflict{rg::resource_access{*image, rg::content_access::read},
+                        rg::resource_access{*image, rg::content_access::discard_write}};
     CHECK(!b.add_pass("conflict", conflict));
     CHECK(b.export_resource(*image));
     auto plan = b.compile();

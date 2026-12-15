@@ -5,26 +5,27 @@ export import deren.vstd;
 import deren.utility.shared;
 import deren.promise.rhi;
 export namespace deren::promise::rhi::recording {
-    enum class operation_kind : std::uint8_t { pipeline,
-                                               vertex,
-                                               index,
-                                               resource_group,
-                                               texture_group,
-                                               push,
-                                               viewport,
-                                               scissor,
-                                               cull,
-                                               depth_write,
-                                               depth_bias,
-                                               draw,
-                                               draw_indexed,
-                                               dispatch,
-                                               mesh,
-                                               trace,
-                                               draw_indirect,
-                                               dispatch_indirect,
-                                               mesh_indirect,
-                                               count,
+    enum class operation_kind : std::uint8_t {
+        pipeline,
+        vertex,
+        index,
+        resource_group,
+        texture_group,
+        push,
+        viewport,
+        scissor,
+        cull,
+        depth_write,
+        depth_bias,
+        draw,
+        draw_indexed,
+        dispatch,
+        mesh,
+        trace,
+        draw_indirect,
+        dispatch_indirect,
+        mesh_indirect,
+        count,
     };
     using words = deren::utility::vessel::array<std::uint64_t, 16>;
     inline constexpr std::uint64_t bit(operation_kind kind) noexcept {
@@ -42,8 +43,8 @@ export namespace deren::promise::rhi::recording {
             return kind() >= operation_kind::draw;
         }
         [[nodiscard]] bool operator==(render_operation const& other) const noexcept {
-            return kind() == other.kind() && data == other.data && bytes == other.bytes &&
-                   resources == other.resources && textures == other.textures;
+            return kind() == other.kind() && data == other.data && bytes == other.bytes && resources == other.resources &&
+                   textures == other.textures;
         }
         [[nodiscard]] std::uint64_t reads() const noexcept {
             switch (kind()) {
@@ -61,42 +62,47 @@ export namespace deren::promise::rhi::recording {
             }
         }
     };
-    template <operation_kind Kind>
-    struct operation final : render_operation {
+    template <operation_kind Kind> struct operation final : render_operation {
         [[nodiscard]] operation_kind kind() const noexcept override {
             return Kind;
         }
     };
-    using operation_value = std::variant<operation<operation_kind::pipeline>, operation<operation_kind::vertex>, operation<operation_kind::index>, operation<operation_kind::resource_group>, operation<operation_kind::texture_group>, operation<operation_kind::push>, operation<operation_kind::viewport>, operation<operation_kind::scissor>, operation<operation_kind::cull>, operation<operation_kind::depth_write>, operation<operation_kind::depth_bias>, operation<operation_kind::draw>, operation<operation_kind::draw_indexed>, operation<operation_kind::dispatch>, operation<operation_kind::mesh>, operation<operation_kind::trace>, operation<operation_kind::draw_indirect>, operation<operation_kind::dispatch_indirect>, operation<operation_kind::mesh_indirect>>;
+    using operation_value = std::variant<
+        operation<operation_kind::pipeline>, operation<operation_kind::vertex>, operation<operation_kind::index>,
+        operation<operation_kind::resource_group>, operation<operation_kind::texture_group>, operation<operation_kind::push>,
+        operation<operation_kind::viewport>, operation<operation_kind::scissor>, operation<operation_kind::cull>,
+        operation<operation_kind::depth_write>, operation<operation_kind::depth_bias>, operation<operation_kind::draw>,
+        operation<operation_kind::draw_indexed>, operation<operation_kind::dispatch>, operation<operation_kind::mesh>,
+        operation<operation_kind::trace>, operation<operation_kind::draw_indirect>,
+        operation<operation_kind::dispatch_indirect>, operation<operation_kind::mesh_indirect>>;
     [[nodiscard]] inline render_operation& base(operation_value& value) noexcept {
         return std::visit([](auto& item) -> render_operation& { return item; }, value);
     }
     [[nodiscard]] inline render_operation const& base(operation_value const& value) noexcept {
         return std::visit([](auto const& item) -> render_operation const& { return item; }, value);
     }
-    template <typename T>
-    [[nodiscard]] words pack(T const& value) noexcept {
+    template <typename T> [[nodiscard]] words pack(T const& value) noexcept {
         static_assert(std::is_trivially_copyable_v<T> && sizeof(T) <= sizeof(words));
         words result{};
         std::memcpy(result.data(), &value, sizeof(T));
         return result;
     }
-    template <typename T>
-    [[nodiscard]] T unpack(words const& value) noexcept {
+    template <typename T> [[nodiscard]] T unpack(words const& value) noexcept {
         static_assert(std::is_trivially_copyable_v<T> && sizeof(T) <= sizeof(words));
         T result{};
         std::memcpy(&result, value.data(), sizeof(T));
         return result;
     }
-    inline void simplify_selection(deren::utility::vessel::vector<render_operation const*>& result, bool final, bool optimize = true);
+    inline void simplify_selection(deren::utility::vessel::vector<render_operation const*>& result, bool final,
+                                   bool optimize = true);
     class operation_stream {
         // Contiguous slots inside this stream; no virtual object is allocated separately.
         deren::utility::vessel::vector<operation_value> storage;
 
     public:
         template <operation_kind Kind>
-        render_operation& append(words data = {}, std::span<std::byte const> bytes = {},
-                                 resource_group_ref resources = {}, texture_group_ref textures = {}) {
+        render_operation& append(words data = {}, std::span<std::byte const> bytes = {}, resource_group_ref resources = {},
+                                 texture_group_ref textures = {}) {
             auto& value = storage.emplace_back(std::in_place_type<operation<Kind>>);
             auto& item = base(value);
             item.data = data;
@@ -178,7 +184,8 @@ export namespace deren::promise::rhi::recording {
             storage.clear();
         }
         /// The pointers point into this stream and stay valid until the stream is modified. Reuse caller capacity.
-        void simplify_into(deren::utility::vessel::vector<render_operation const*>& result, bool final, bool optimize = true) const {
+        void simplify_into(deren::utility::vessel::vector<render_operation const*>& result, bool final,
+                           bool optimize = true) const {
             result.clear();
             result.reserve(storage.size());
             for (auto const& value : storage) {

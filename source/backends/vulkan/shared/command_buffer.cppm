@@ -94,7 +94,8 @@ export namespace deren::vulkan {
     inline constexpr std::string_view mergeable_command_buffer_name = "deren_mergeable_command_buffer_vulkan";
 
     /// @brief whether @p commands is one of THIS backend's mergeable recording targets
-    [[nodiscard]] inline bool is_mergeable_command_buffer(deren::promise::rhi::mergeable_command_buffer const& commands) noexcept {
+    [[nodiscard]] inline bool
+    is_mergeable_command_buffer(deren::promise::rhi::mergeable_command_buffer const& commands) noexcept {
         return deren::promise::rhi::is_concrete(commands, mergeable_command_buffer_name);
     }
 

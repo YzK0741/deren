@@ -39,7 +39,8 @@ namespace {
                    "id = \"alpha\"\nname = \"Alpha\"\ntype = \"pbr\"\nmodel = \"alpha.glb\"\ntags = [\"pbr\"]\n");
         write_file(root / "alpha" / "alpha.glb", "glb");
         write_file(root / "nested" / "beta" / "asset.toml",
-                   "id = \"beta\"\nname = \"Beta\"\ntype = \"toon\"\nmodel = \"beta.glb\"\n[toon]\ngame_toon = true\nprofile = \"game_toon\"\n");
+                   "id = \"beta\"\nname = \"Beta\"\ntype = \"toon\"\nmodel = \"beta.glb\"\n[toon]\ngame_toon = true\nprofile = "
+                   "\"game_toon\"\n");
         write_file(root / "nested" / "beta" / "beta.glb", "glb");
 
         deren::asset_library::asset_library const library = deren::asset_library::asset_library::scan(root);
@@ -145,17 +146,15 @@ namespace {
                    "[toon]\ngame_toon = true\n");
         write_file(root / "toon" / "toon.glb", "glb");
         write_file(root / "toon" / "toon.glb.toon.tsv", "profile\n");
-        write_file(root / "no-sidecar" / "asset.toml",
-                   "id = \"no-sidecar\"\ntype = \"toon\"\nmodel = \"no-sidecar.glb\"\n"
-                   "pipelines = [\"game_toon\", \"pbr\"]\n[toon]\ngame_toon = true\n");
+        write_file(root / "no-sidecar" / "asset.toml", "id = \"no-sidecar\"\ntype = \"toon\"\nmodel = \"no-sidecar.glb\"\n"
+                                                       "pipelines = [\"game_toon\", \"pbr\"]\n[toon]\ngame_toon = true\n");
         write_file(root / "no-sidecar" / "no-sidecar.glb", "glb");
         write_file(root / "explicit" / "asset.toml",
                    "id = \"explicit\"\ntype = \"pbr\"\nmodel = \"explicit.glb\"\n"
                    "pipelines = [\"unlit\", \"bogus\", \"pbr\", \"unlit\"]\ndefault_pipeline = \"unlit\"\n");
         write_file(root / "explicit" / "explicit.glb", "glb");
-        write_file(root / "bad-default" / "asset.toml",
-                   "id = \"bad-default\"\ntype = \"pbr\"\nmodel = \"bad-default.glb\"\n"
-                   "pipelines = [\"unlit\"]\ndefault_pipeline = \"game_toon\"\n");
+        write_file(root / "bad-default" / "asset.toml", "id = \"bad-default\"\ntype = \"pbr\"\nmodel = \"bad-default.glb\"\n"
+                                                        "pipelines = [\"unlit\"]\ndefault_pipeline = \"game_toon\"\n");
         write_file(root / "bad-default" / "bad-default.glb", "glb");
         write_file(root / "splat" / "asset.toml", "id = \"splat\"\ntype = \"gaussian\"\nmodel = \"splat.glb\"\n");
         write_file(root / "splat" / "splat.glb", "glb");

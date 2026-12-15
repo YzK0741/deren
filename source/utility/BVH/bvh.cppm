@@ -32,7 +32,8 @@ export import :data_block;
  * @param t_max maximum hit distance
  * @return true if the ray hits the AABB within [t_min, t_max]
  */
-bool hit(glm::vec3 const& min, glm::vec3 const& max, glm::vec3 const& start, glm::vec3 const& direction, float t_min = 0.01f, float t_max = std::numeric_limits<float>::infinity());
+bool hit(glm::vec3 const& min, glm::vec3 const& max, glm::vec3 const& start, glm::vec3 const& direction, float t_min = 0.01f,
+         float t_max = std::numeric_limits<float>::infinity());
 
 namespace deren::utility {
     /**
@@ -40,8 +41,7 @@ namespace deren::utility {
      * @brief axis-aligned bounding box with an optional user data pointer
      * @tparam T type of the attached user data
      */
-    export template <typename T>
-    struct aabb_box {
+    export template <typename T> struct aabb_box {
         glm::vec3 min = {};
         glm::vec3 max = {};
         T* extra_data = nullptr;
@@ -120,15 +120,15 @@ namespace deren::utility {
      * @param scale quantization scale per axis
      * @return morton_code on success, error message if midpoint is out of [0, 1]
      */
-    std::expected<morton_code, deren::utility::vessel::string> generate_morton_from_midpoint(glm::vec3 const& midpoint, float scale);
+    std::expected<morton_code, deren::utility::vessel::string> generate_morton_from_midpoint(glm::vec3 const& midpoint,
+                                                                                             float scale);
 
     /**
      * @ingroup bvh
      * @brief node of the BVH tree; leaves and internal nodes are stored in the containing bvh
      * @tparam T type of the attached user data
      */
-    export template <typename T>
-    struct bvh_node {
+    export template <typename T> struct bvh_node {
         bvh_node* left = nullptr;
         bvh_node* right = nullptr;
         morton_code code = {};
@@ -204,8 +204,7 @@ namespace deren::utility {
      *      - get_hit() collects hit leaves along a ray
      *      - frustum_cull() returns leaves inside a frustum
      */
-    export template <typename T>
-    class bvh {
+    export template <typename T> class bvh {
         // Leaf storage is a DEQUE, not a vector: internal (heap) nodes point at leaf elements,
         // and add() inserts new leaves without invalidating those addresses. A vector would
         // reallocate on growth and leave every internal node dangling until the next rebuild -
@@ -258,11 +257,10 @@ namespace deren::utility {
          * @param scale normalization scale (1 / scene extent)
          * @return the root node on success, error message on failure
          */
-        static std::expected<bvh_node<T>*, deren::utility::vessel::string> build_from_leaves( // NOLINT(*-function-cognitive-complexity)
-            deren::utility::vessel::deque<bvh_node<T>>& leaves,
-            deren::utility::vessel::vector<bvh_node<T>>& nodes,
-            glm::vec3 const& origin,
-            glm::vec3 const& scale) {
+        static std::expected<bvh_node<T>*, deren::utility::vessel::string>
+        build_from_leaves( // NOLINT(*-function-cognitive-complexity)
+            deren::utility::vessel::deque<bvh_node<T>>& leaves, deren::utility::vessel::vector<bvh_node<T>>& nodes,
+            glm::vec3 const& origin, glm::vec3 const& scale) {
             using fail = std::unexpected<deren::utility::vessel::string>;
             // Reserve the exact upper bound before any node address is published. `emplace_back`
             // below never reallocates after this, so every child pointer stays valid.
@@ -434,7 +432,9 @@ namespace deren::utility {
          * @param t_max maximum hit distance
          * @return the hit leaf nodes (unsorted; compute the exact entry distance per hit if needed)
          */
-        deren::utility::vessel::vector<bvh_node<T>*> get_hit(glm::vec3 const& start, glm::vec3 const& direction, float t_min = 0.01f, float t_max = std::numeric_limits<float>::infinity()) const {
+        deren::utility::vessel::vector<bvh_node<T>*> get_hit(glm::vec3 const& start, glm::vec3 const& direction,
+                                                             float t_min = 0.01f,
+                                                             float t_max = std::numeric_limits<float>::infinity()) const {
             deren::utility::vessel::vector<bvh_node<T>*> hits;
             bvh_node<T>* root = this->root;
             if (root == nullptr) {
@@ -519,7 +519,8 @@ namespace deren::utility {
     };
 } // namespace deren::utility
 
-bool hit(glm::vec3 const& min, glm::vec3 const& max, glm::vec3 const& start, glm::vec3 const& direction, float const t_min, float const t_max) {
+bool hit(glm::vec3 const& min, glm::vec3 const& max, glm::vec3 const& start, glm::vec3 const& direction, float const t_min,
+         float const t_max) {
     float near = t_min;
     float far = t_max;
 
@@ -574,7 +575,8 @@ namespace {
 
 namespace deren::utility {
 
-    std::expected<morton_code, deren::utility::vessel::string> generate_morton_from_midpoint(glm::vec3 const& midpoint, float const scale) {
+    std::expected<morton_code, deren::utility::vessel::string> generate_morton_from_midpoint(glm::vec3 const& midpoint,
+                                                                                             float const scale) {
         using fail = std::unexpected<deren::utility::vessel::string>;
 
         // NaN must be rejected explicitly: every "<" and ">" below is FALSE for a NaN operand, so a
@@ -589,7 +591,8 @@ namespace deren::utility {
         if (!all_finite(midpoint) || !std::isfinite(scale) || scale <= 0.0f) {
             return fail("midpoint must be finite and scale a positive finite number");
         }
-        if (midpoint.x < 0.0 || midpoint.y < 0.0 || midpoint.z < 0.0 || midpoint.x > 1.0 || midpoint.y > 1.0 || midpoint.z > 1.0) {
+        if (midpoint.x < 0.0 || midpoint.y < 0.0 || midpoint.z < 0.0 || midpoint.x > 1.0 || midpoint.y > 1.0 ||
+            midpoint.z > 1.0) {
             return fail("position must be in [0, 1]");
         }
 

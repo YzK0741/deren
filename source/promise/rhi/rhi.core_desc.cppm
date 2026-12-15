@@ -22,7 +22,8 @@
 // WHAT MAY APPEAR IN IT, and what may not (§4.2's rule for everything that crosses): PODs, spans and
 // opaque handles. In particular:
 //
-//   - the title is `char const*` (UTF-8, NUL-terminated) and NOT `deren::utility::vessel::string`: a `deren::utility::vessel::string` here
+//   - the title is `char const*` (UTF-8, NUL-terminated) and NOT `deren::utility::vessel::string`: a
+//   `deren::utility::vessel::string` here
 //     would make "same standard library, same allocator" a premise of the boundary, and the backend
 //     copies the text into the window system's storage at construction anyway. It is READ
 //     ONLY UNTIL THE CALL RETURNS - a caller passing a temporary's `.c_str()` is the bug this note

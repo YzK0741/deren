@@ -29,8 +29,7 @@ namespace deren::engine::gaussian_splatting {
         /// Every worker holds one index and one half-open range, so nothing is shared but the range boundaries: each
         /// writes into its storage and the caller decides what the order between them means. That is what keeps a
         /// parallel pass byte-for-byte the same as the serial one where the order is observable (the draw order).
-        template <typename F>
-        void run_in_parallel(std::size_t const workers, std::size_t const count, F const& work) {
+        template <typename F> void run_in_parallel(std::size_t const workers, std::size_t const count, F const& work) {
             if (workers <= 1u) {
                 work(std::size_t{0}, std::size_t{0}, count);
                 return;
@@ -55,7 +54,9 @@ namespace deren::engine::gaussian_splatting {
             }
         }
     } // namespace
-    std::expected<std::shared_ptr<raster_asset const>, foundation_error> make_raster_asset(rhi::api_core& core, deren::gaussian::asset input, foundation_limits const& limits, rhi::shared_object<rhi::api_core> device_root) {
+    std::expected<std::shared_ptr<raster_asset const>, foundation_error>
+    make_raster_asset(rhi::api_core& core, deren::gaussian::asset input, foundation_limits const& limits,
+                      rhi::shared_object<rhi::api_core> device_root) {
         if (device_root && device_root.get() != &core) {
             return failure(error_code::invalid_argument, "Gaussian asset device handle was created for another core");
         }
@@ -79,7 +80,10 @@ namespace deren::engine::gaussian_splatting {
         result->geometry = std::move(packed_handle->geometry);
         return std::shared_ptr<raster_asset const>{std::move(result)};
     }
-    std::expected<std::shared_ptr<raster_frame const>, foundation_error> prepare_raster_frame(rhi::api_core& core, std::span<raster_instance const> inputs, raster_camera const& camera, foundation_limits const& limits, raster_frame* const reuse, rhi::shared_object<rhi::api_core> device_root) {
+    std::expected<std::shared_ptr<raster_frame const>, foundation_error>
+    prepare_raster_frame(rhi::api_core& core, std::span<raster_instance const> inputs, raster_camera const& camera,
+                         foundation_limits const& limits, raster_frame* const reuse,
+                         rhi::shared_object<rhi::api_core> device_root) {
         if (device_root && device_root.get() != &core) {
             return failure(error_code::invalid_argument, "Raster device handle was created for another core");
         }
@@ -87,7 +91,8 @@ namespace deren::engine::gaussian_splatting {
             return failure(error_code::invalid_argument, "Raster frame belongs to another core");
         }
         if (reuse && device_root && !reuse->device_root && reuse->storage_view.size()) {
-            return failure(error_code::invalid_argument, "Legacy raster storage cannot gain a shared device handle; prepare a new frame");
+            return failure(error_code::invalid_argument,
+                           "Legacy raster storage cannot gain a shared device handle; prepare a new frame");
         }
         auto const frame_started = std::chrono::steady_clock::now();
         auto sort_view = validate_raster_camera(camera);
@@ -161,7 +166,8 @@ namespace deren::engine::gaussian_splatting {
                     saved_assets.swap(working_assets);
                 }
             }
-        } workspace{reuse != nullptr, target->staging_reference_data, result->reference_data, target->staging_handles, result->cached_assets};
+        } workspace{reuse != nullptr, target->staging_reference_data, result->reference_data, target->staging_handles,
+                    result->cached_assets};
         if (device_root) {
             target->device_root = std::move(device_root);
         }
@@ -207,7 +213,8 @@ namespace deren::engine::gaussian_splatting {
             for (std::size_t i = begin; i < end; ++i) {
                 auto const& reference = (*sorted)[i];
                 auto const& input = inputs[reference.instance_index];
-                auto projected = project_splat(input.asset->geometry_records()[reference.local_gaussian_index], input.model, camera);
+                auto projected =
+                    project_splat(input.asset->geometry_records()[reference.local_gaussian_index], input.model, camera);
                 if (!projected) {
                     chunk.failure = projected.error();
                     return;
@@ -243,9 +250,12 @@ namespace deren::engine::gaussian_splatting {
         }
         result->push.visible_count = static_cast<std::uint32_t>(result->reference_data.size());
         if (std::getenv("DEREN_GAUSSIAN_CPU_TRACE")) {
-            deren::utility::log("gaussian frame cost: gather {:.1f} ms, sort {:.1f} ms, project+SH {:.1f} ms ({} visible of {})",
-                                std::chrono::duration<double, std::milli>(sort_started - frame_started).count(), std::chrono::duration<double, std::milli>(sorted_at - sort_started).count(),
-                                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - sorted_at).count(), result->reference_data.size(), sorted->size());
+            deren::utility::log(
+                "gaussian frame cost: gather {:.1f} ms, sort {:.1f} ms, project+SH {:.1f} ms ({} visible of {})",
+                std::chrono::duration<double, std::milli>(sort_started - frame_started).count(),
+                std::chrono::duration<double, std::milli>(sorted_at - sort_started).count(),
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - sorted_at).count(),
+                result->reference_data.size(), sorted->size());
         }
         if (result->push.visible_count == 0) {
             return publish();
@@ -272,7 +282,8 @@ namespace deren::engine::gaussian_splatting {
         }
         namespace managed = render_resource::instances;
         deren::utility::vessel::array<managed::request, 2> requests;
-        deren::utility::vessel::array ids{render_resource::resource_id::gaussian_instances, render_resource::resource_id::gaussian_references};
+        deren::utility::vessel::array ids{render_resource::resource_id::gaussian_instances,
+                                          render_resource::resource_id::gaussian_references};
         deren::utility::vessel::array sizes{instance_bytes, reference_bytes};
         bool rebuild = false;
         for (std::size_t i = 0; i < requests.size(); ++i) {
@@ -318,7 +329,8 @@ namespace deren::engine::gaussian_splatting {
                 return failure(error_code::invalid_argument, "Raster frame storage requires a shared device handle");
             }
             auto root = target->device_root;
-            if (target->storage_chain.prepare_resources(root, managed::resource_context{.frame_slots = 1, .output_images = 1}, admit) != rhi::error::ok) {
+            if (target->storage_chain.prepare_resources(root, managed::resource_context{.frame_slots = 1, .output_images = 1},
+                                                        admit) != rhi::error::ok) {
                 return failure(admission_code, admission_message);
             }
             pending = target->storage_chain.resources().snapshot();

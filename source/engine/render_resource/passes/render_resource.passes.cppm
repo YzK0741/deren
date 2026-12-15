@@ -39,10 +39,34 @@ export namespace deren::engine::render_resource {
      */
     inline constexpr deren::utility::vessel::array<pass_binding, 4> taa_bindings = {
         {
-            {.binding = 0, .parent = binding_scope::local, .kind = binding_kind::sampled_image, .resource = resource_id::scene_color, .access = binding_access::read, .sampler = sampler_hint::taa, .stages = stage_flag::fragment},
-            {.binding = 1, .parent = binding_scope::local, .kind = binding_kind::sampled_image, .resource = resource_id::taa_history, .access = binding_access::read, .sampler = sampler_hint::taa, .stages = stage_flag::fragment},
-            {.binding = 2, .parent = binding_scope::local, .kind = binding_kind::sampled_image, .resource = resource_id::velocity, .access = binding_access::read, .sampler = sampler_hint::taa, .stages = stage_flag::fragment},
-            {.binding = 3, .parent = binding_scope::local, .kind = binding_kind::sampled_image, .resource = resource_id::gbuffer_depth, .access = binding_access::read, .sampler = sampler_hint::taa, .stages = stage_flag::fragment},
+            {.binding = 0,
+             .parent = binding_scope::local,
+             .kind = binding_kind::sampled_image,
+             .resource = resource_id::scene_color,
+             .access = binding_access::read,
+             .sampler = sampler_hint::taa,
+             .stages = stage_flag::fragment},
+            {.binding = 1,
+             .parent = binding_scope::local,
+             .kind = binding_kind::sampled_image,
+             .resource = resource_id::taa_history,
+             .access = binding_access::read,
+             .sampler = sampler_hint::taa,
+             .stages = stage_flag::fragment},
+            {.binding = 2,
+             .parent = binding_scope::local,
+             .kind = binding_kind::sampled_image,
+             .resource = resource_id::velocity,
+             .access = binding_access::read,
+             .sampler = sampler_hint::taa,
+             .stages = stage_flag::fragment},
+            {.binding = 3,
+             .parent = binding_scope::local,
+             .kind = binding_kind::sampled_image,
+             .resource = resource_id::gbuffer_depth,
+             .access = binding_access::read,
+             .sampler = sampler_hint::taa,
+             .stages = stage_flag::fragment},
         },
     };
 
@@ -401,13 +425,20 @@ export namespace deren::engine::render_resource {
      */
     /// the levels' named target and source lists: a `pass_io` stores SPANS, so every list it names has to outlive
     /// it (a brace-initialized array inside the initializer would be a temporary the span dangles on)
-    inline constexpr deren::utility::vessel::array<render_target, 1> post_bloom_0_target = {{render_target{.resource = resource_id::bloom, .element = 0, .kind = target_kind::color}}};
-    inline constexpr deren::utility::vessel::array<render_target, 1> post_bloom_1_target = {{render_target{.resource = resource_id::bloom, .element = 1, .kind = target_kind::color}}};
-    inline constexpr deren::utility::vessel::array<render_target, 1> post_bloom_2_target = {{render_target{.resource = resource_id::bloom, .element = 2, .kind = target_kind::color}}};
-    inline constexpr deren::utility::vessel::array<render_target, 1> post_bloom_3_target = {{render_target{.resource = resource_id::bloom, .element = 3, .kind = target_kind::color}}};
-    inline constexpr deren::utility::vessel::array<barrier_image, 1> post_bloom_1_source = {{barrier_image{.resource = resource_id::bloom, .element = 0}}};
-    inline constexpr deren::utility::vessel::array<barrier_image, 1> post_bloom_2_source = {{barrier_image{.resource = resource_id::bloom, .element = 1}}};
-    inline constexpr deren::utility::vessel::array<barrier_image, 1> post_bloom_3_source = {{barrier_image{.resource = resource_id::bloom, .element = 2}}};
+    inline constexpr deren::utility::vessel::array<render_target, 1> post_bloom_0_target = {
+        {render_target{.resource = resource_id::bloom, .element = 0, .kind = target_kind::color}}};
+    inline constexpr deren::utility::vessel::array<render_target, 1> post_bloom_1_target = {
+        {render_target{.resource = resource_id::bloom, .element = 1, .kind = target_kind::color}}};
+    inline constexpr deren::utility::vessel::array<render_target, 1> post_bloom_2_target = {
+        {render_target{.resource = resource_id::bloom, .element = 2, .kind = target_kind::color}}};
+    inline constexpr deren::utility::vessel::array<render_target, 1> post_bloom_3_target = {
+        {render_target{.resource = resource_id::bloom, .element = 3, .kind = target_kind::color}}};
+    inline constexpr deren::utility::vessel::array<barrier_image, 1> post_bloom_1_source = {
+        {barrier_image{.resource = resource_id::bloom, .element = 0}}};
+    inline constexpr deren::utility::vessel::array<barrier_image, 1> post_bloom_2_source = {
+        {barrier_image{.resource = resource_id::bloom, .element = 1}}};
+    inline constexpr deren::utility::vessel::array<barrier_image, 1> post_bloom_3_source = {
+        {barrier_image{.resource = resource_id::bloom, .element = 2}}};
 
     inline constexpr deren::utility::vessel::array<pass_io, 4> post_bloom_io = {
         {
@@ -447,7 +478,8 @@ export namespace deren::engine::render_resource {
     };
 
     /// @brief what the composite RENDERS INTO by declaration: the swapchain (the FXAA-off case; see its comment)
-    inline constexpr deren::utility::vessel::array<render_target, 1> post_composite_targets = {{render_target{.resource = resource_id::swapchain_image, .element = 0, .kind = target_kind::color}}};
+    inline constexpr deren::utility::vessel::array<render_target, 1> post_composite_targets = {
+        {render_target{.resource = resource_id::swapchain_image, .element = 0, .kind = target_kind::color}}};
 
     /**
      * @brief the composite's declaration: HDR plus the weighted bloom levels, tonemapped to the display
@@ -473,10 +505,12 @@ export namespace deren::engine::render_resource {
     };
 
     /// @brief what the FXAA pass RENDERS INTO by declaration: the swapchain, which it is the last writer of
-    inline constexpr deren::utility::vessel::array<render_target, 1> fxaa_targets = {{render_target{.resource = resource_id::swapchain_image, .element = 0, .kind = target_kind::color}}};
+    inline constexpr deren::utility::vessel::array<render_target, 1> fxaa_targets = {
+        {render_target{.resource = resource_id::swapchain_image, .element = 0, .kind = target_kind::color}}};
 
     /// @brief the image the FXAA pass reads and therefore has to move to a sampled layout: the composite's LDR output
-    inline constexpr deren::utility::vessel::array<barrier_image, 1> fxaa_barriers = {{barrier_image{.resource = resource_id::ldr, .element = 0}}};
+    inline constexpr deren::utility::vessel::array<barrier_image, 1> fxaa_barriers = {
+        {barrier_image{.resource = resource_id::ldr, .element = 0}}};
 
     /**
      * @brief the FXAA pass's declaration: the gamma-encoded LDR image -> the anti-aliased swapchain
@@ -512,11 +546,13 @@ export namespace deren::engine::render_resource {
 
     /// @brief what the UPSCALE pass RENDERS INTO by declaration: the swapchain, i.e. the OUTPUT image whose
     ///        extent is the one thing this pass asks for that is not the frame's
-    inline constexpr deren::utility::vessel::array<render_target, 1> upscale_targets = {{render_target{.resource = resource_id::swapchain_image, .element = 0, .kind = target_kind::color}}};
+    inline constexpr deren::utility::vessel::array<render_target, 1> upscale_targets = {
+        {render_target{.resource = resource_id::swapchain_image, .element = 0, .kind = target_kind::color}}};
 
     /// @brief the image the upscale pass reads and therefore has to move to a sampled layout: the composite's LDR
     ///        output - the same image FXAA reads, which is why the two passes are mutually exclusive
-    inline constexpr deren::utility::vessel::array<barrier_image, 1> upscale_barriers = {{barrier_image{.resource = resource_id::ldr, .element = 0}}};
+    inline constexpr deren::utility::vessel::array<barrier_image, 1> upscale_barriers = {
+        {barrier_image{.resource = resource_id::ldr, .element = 0}}};
 
     /**
      * @brief the UPSCALE pass's declaration: the display-referred LDR image -> the presented swapchain, by a
@@ -557,7 +593,8 @@ export namespace deren::engine::render_resource {
 
     /// @brief what the debug view RENDERS INTO: the HDR target, which is the image it actually writes - so unlike
     ///        the deferred stage's and the composite's, this declaration carries no deviation
-    inline constexpr deren::utility::vessel::array<render_target, 1> gbuffer_debug_targets = {{render_target{.resource = resource_id::hdr, .element = 0, .kind = target_kind::color}}};
+    inline constexpr deren::utility::vessel::array<render_target, 1> gbuffer_debug_targets = {
+        {render_target{.resource = resource_id::hdr, .element = 0, .kind = target_kind::color}}};
 
     /// @brief the four images it moves to a sampled layout: the three stored surface targets and the motion vectors
     inline constexpr deren::utility::vessel::array<barrier_image, 4> gbuffer_debug_barriers = {
@@ -601,7 +638,8 @@ export namespace deren::engine::render_resource {
     /// cascade, which is exactly a run of elements. The count is the schema's four (the family's count), and
     /// the FRAME caps it: `create_shadow_resources` allocates the layers the cascade knob asks for, and only
     /// those layers are published - so a one-cascade frame resolves one target and a three-cascade frame three.
-    inline constexpr deren::utility::vessel::array<render_target, 1> shadow_targets = {{render_target{.resource = resource_id::shadow_map, .element = 0, .kind = target_kind::depth, .count = 4}}};
+    inline constexpr deren::utility::vessel::array<render_target, 1> shadow_targets = {
+        {render_target{.resource = resource_id::shadow_map, .element = 0, .kind = target_kind::depth, .count = 4}}};
     /**
      * @brief the shadow pass's declaration: the scene's depth from the light, one cascade at a time
      *

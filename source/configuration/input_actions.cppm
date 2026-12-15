@@ -20,11 +20,7 @@ export namespace deren::input {
         space = ' '
     };
 
-    enum action_flag : std::uint8_t {
-        down = 1,
-        pressed = 2,
-        released = 4
-    };
+    enum action_flag : std::uint8_t { down = 1, pressed = 2, released = 4 };
 
     struct action_binding {
         utility::vessel::string name;
@@ -35,8 +31,17 @@ export namespace deren::input {
         if (name.size() == 1 && ((name[0] >= 'a' && name[0] <= 'z') || (name[0] >= '0' && name[0] <= '9'))) {
             return static_cast<key>(name[0]);
         }
-        constexpr std::pair<std::string_view, key> names[]{
-            {"space", space}, {"left", left}, {"right", right}, {"up", up}, {"down", down_arrow}, {"enter", enter}, {"tab", tab}, {"left_shift", left_shift}, {"right_shift", right_shift}, {"left_control", left_control}, {"right_control", right_control}};
+        constexpr std::pair<std::string_view, key> names[]{{"space", space},
+                                                           {"left", left},
+                                                           {"right", right},
+                                                           {"up", up},
+                                                           {"down", down_arrow},
+                                                           {"enter", enter},
+                                                           {"tab", tab},
+                                                           {"left_shift", left_shift},
+                                                           {"right_shift", right_shift},
+                                                           {"left_control", left_control},
+                                                           {"right_control", right_control}};
         for (auto const& [label, value] : names) {
             if (label == name) {
                 return value;

@@ -74,7 +74,8 @@ export namespace deren::engine::render_graph::detail {
         case resource_usage::color_attachment:
             return kind == resource_kind::texture && aspect == 1 && !readonly && scope.stages == pipeline_stage::color_output;
         case resource_usage::depth_stencil_attachment:
-            return kind == resource_kind::texture && !(aspect & 1) && !readonly && scope.stages == pipeline_stage::depth_stencil;
+            return kind == resource_kind::texture && !(aspect & 1) && !readonly &&
+                   scope.stages == pipeline_stage::depth_stencil;
         case resource_usage::depth_stencil_read:
             return kind == resource_kind::texture && !(aspect & 1) && readonly && scope.stages == pipeline_stage::depth_stencil;
         case resource_usage::transfer_source:
@@ -92,21 +93,25 @@ export namespace deren::engine::render_graph::detail {
             return false;
         }
     }
-    inline bool valid_initial_state(resource_kind kind, resource_shape const& shape, initial_contents contents, resource_state state) noexcept {
+    inline bool valid_initial_state(resource_kind kind, resource_shape const& shape, initial_contents contents,
+                                    resource_state state) noexcept {
         if (bits(state.access) > 3 || (bits(state.stages) & ~2047U)) {
             return false;
         }
         if (state.layout == resource_layout::undefined) {
-            return contents == initial_contents::undefined && state.access == memory_access::none && state.stages == pipeline_stage::none;
+            return contents == initial_contents::undefined && state.access == memory_access::none &&
+                   state.stages == pipeline_stage::none;
         }
-        if (state.layout == resource_layout::present && state.access == memory_access::none && state.stages == pipeline_stage::none) {
+        if (state.layout == resource_layout::present && state.access == memory_access::none &&
+            state.stages == pipeline_stage::none) {
             return kind == resource_kind::texture && bits(std::get<texture_shape>(shape).aspects) == 1;
         }
         if (state.access == memory_access::none || state.stages == pipeline_stage::none) {
             return false;
         }
         if (kind == resource_kind::buffer) {
-            return state.layout == resource_layout::general && !(bits(state.stages) & ~(7U | 32U | 64U | 128U | 256U | 512U | 1024U));
+            return state.layout == resource_layout::general &&
+                   !(bits(state.stages) & ~(7U | 32U | 64U | 128U | 256U | 512U | 1024U));
         }
         if (bits(state.stages) & ~(63U | 256U | 512U | 1024U)) {
             return false;
@@ -144,10 +149,11 @@ export namespace deren::engine::render_graph::detail {
         return current;
     }
     inline std::expected<void, graph_error> plan_synchronization(compiled_graph& graph) {
-        auto fail = [&](error_code code, std::uint32_t resource, std::uint32_t pass = invalid_index, std::optional<resource_range> range = std::nullopt) {
-            return std::unexpected(graph_error{code, pass, resource,
-                                               pass == invalid_index ? deren::utility::vessel::string{} : graph.passes[pass].name,
-                                               graph.resources[resource].name, std::move(range)});
+        auto fail = [&](error_code code, std::uint32_t resource, std::uint32_t pass = invalid_index,
+                        std::optional<resource_range> range = std::nullopt) {
+            return std::unexpected(graph_error{
+                code, pass, resource, pass == invalid_index ? deren::utility::vessel::string{} : graph.passes[pass].name,
+                graph.resources[resource].name, std::move(range)});
         };
         deren::utility::vessel::vector<std::uint8_t> needed(graph.resources.size(), 0);
         deren::utility::vessel::vector<std::uint32_t> extra_image_stages(graph.resources.size(), 0);
@@ -182,7 +188,8 @@ export namespace deren::engine::render_graph::detail {
                 return fail(error_code::missing_initial_state, r);
             }
             auto state = *resource.initial_state;
-            states[r].push_back({full_range(resource.shape), state, writes(state.access) ? std::optional(state) : std::nullopt, pipeline_stage::none});
+            states[r].push_back({full_range(resource.shape), state, writes(state.access) ? std::optional(state) : std::nullopt,
+                                 pipeline_stage::none});
         }
         for (auto p : graph.execution_order) {
             for (auto const& access : graph.passes[p].accesses) {
@@ -194,17 +201,22 @@ export namespace deren::engine::render_graph::detail {
                     auto transition = kind == resource_kind::texture && cell.current.layout != target.layout;
                     auto write = writes(target.access);
                     auto visibility = cell.writer && (cell.visible & target.stages) != target.stages;
-                    auto memory = write ? cell.current.access != memory_access::none || cell.writer.has_value() : visibility || (transition && cell.writer.has_value());
+                    auto memory = write ? cell.current.access != memory_access::none || cell.writer.has_value()
+                                        : visibility || (transition && cell.writer.has_value());
                     auto destination = target;
                     // A semantic transition may become a native transition that writes memory.
                     // Without a logical writer to track, expose it to the baseline image
                     // stages and this graph's optional task/mesh consumers. Cross-graph
                     // task/mesh consumers need explicit boundary coverage.
                     if (transition && !write && !cell.writer && target.layout != resource_layout::present) {
-                        destination.stages = pipeline_stage::vertex_shader | pipeline_stage::fragment_shader | pipeline_stage::compute_shader | pipeline_stage::color_output | pipeline_stage::depth_stencil | pipeline_stage::transfer | static_cast<pipeline_stage>(extra_image_stages[access.resource]);
+                        destination.stages = pipeline_stage::vertex_shader | pipeline_stage::fragment_shader |
+                                             pipeline_stage::compute_shader | pipeline_stage::color_output |
+                                             pipeline_stage::depth_stencil | pipeline_stage::transfer |
+                                             static_cast<pipeline_stage>(extra_image_stages[access.resource]);
                     }
                     if (transition || memory) {
-                        graph.barriers.push_back({access.resource, p, cell.range, join_writer(cell.current, cell.writer), destination, transition, memory || transition});
+                        graph.barriers.push_back({access.resource, p, cell.range, join_writer(cell.current, cell.writer),
+                                                  destination, transition, memory || transition});
                     }
                     if (write) {
                         cell.current = target;

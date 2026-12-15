@@ -72,7 +72,8 @@ namespace {
         if (!result.has_value()) {
             return;
         }
-        deren::utility::vessel::vector<deren::gltf::resolved_material> const materials = deren::gltf::resolve_materials(*result);
+        deren::utility::vessel::vector<deren::gltf::resolved_material> const materials =
+            deren::gltf::resolve_materials(*result);
         deren::gltf::drawable_iterator it(*result, materials);
         CHECK(it != deren::gltf::drawable_iterator());
         if (!(it != deren::gltf::drawable_iterator())) {
@@ -359,7 +360,8 @@ void test_the_head_frame_from_a_bone_and_when_there_is_none() {
     // AN IDENTITY BONE. `row3` is `+Z` and `row1` is `+X`, so the frame is the fallback's - and it must come
     // back flagged as a REAL frame rather than as the fallback, because those two are different answers that look
     // identical.
-    deren::gltf::head_basis const identity = deren::gltf::head_basis_from_axes(glm::vec3(0.0f, 0.0f, 1.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+    deren::gltf::head_basis const identity =
+        deren::gltf::head_basis_from_axes(glm::vec3(0.0f, 0.0f, 1.0f), glm::vec3(1.0f, 0.0f, 0.0f));
     CHECK(identity.from_skeleton);
     CHECK(identity.front == glm::vec3(0.0f, 0.0f, 1.0f));
     CHECK(identity.right == glm::vec3(-1.0f, 0.0f, 0.0f));
@@ -373,7 +375,8 @@ void test_the_head_frame_from_a_bone_and_when_there_is_none() {
 
     // A NON-ORTHOGONAL BONE IS RE-ORTHOGONALISED rather than taken as it is: the returned frame's three axes
     // have to BE a frame, because the SDF's angle is taken between the light and them.
-    deren::gltf::head_basis const skewed = deren::gltf::head_basis_from_axes(glm::vec3(0.0f, 0.0f, 1.0f), glm::vec3(1.0f, 0.0f, 0.5f));
+    deren::gltf::head_basis const skewed =
+        deren::gltf::head_basis_from_axes(glm::vec3(0.0f, 0.0f, 1.0f), glm::vec3(1.0f, 0.0f, 0.5f));
     CHECK(skewed.from_skeleton);
     CHECK(std::abs(glm::dot(skewed.front, skewed.right)) < 1e-4f);
     CHECK(std::abs(glm::dot(skewed.front, skewed.up)) < 1e-4f);
@@ -622,7 +625,8 @@ void test_subtilis_extraction() {
         auto materials = deren::gltf::resolve_materials(*on);
         deren::gltf::drawable_iterator it(*on, materials);
         auto payload = it.get_subtilis();
-        CHECK(payload.present && payload.version == 1 && payload.profile == "shared-vertices" && payload.profile_attributes && !payload.bytes.empty());
+        CHECK(payload.present && payload.version == 1 && payload.profile == "shared-vertices" && payload.profile_attributes &&
+              !payload.bytes.empty());
         std::ifstream in(VR_TEST_SOURCE_DIR "/source/tests/fixtures/subtilis/cross_dag.payload", std::ios::binary);
         std::string expected((std::istreambuf_iterator<char>(in)), {});
         CHECK(payload.bytes.size() == expected.size());
@@ -648,8 +652,13 @@ void test_subtilis_extraction() {
     CHECK(!deren::gltf::drawable_iterator{}.get_subtilis().present);
     std::ifstream file(path, std::ios::binary);
     std::string raw((std::istreambuf_iterator<char>(file)), {});
-    auto u32 = [&](size_t at) {uint32_t v=0;for(unsigned i=0;i<4;++i){v|=uint32_t(static_cast<uint8_t>(raw[at+i]))<<(i*8);
-}return v; };
+    auto u32 = [&](size_t at) {
+        uint32_t v = 0;
+        for (unsigned i = 0; i < 4; ++i) {
+            v |= uint32_t(static_cast<uint8_t>(raw[at + i])) << (i * 8);
+        }
+        return v;
+    };
     CHECK(raw.size() >= 28);
     if (raw.size() < 28) {
         return;
@@ -659,7 +668,8 @@ void test_subtilis_extraction() {
     if (json_length > raw.size() - 28) {
         return;
     }
-    auto dir = std::filesystem::current_path() / std::format("subtilis-loader-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+    auto dir = std::filesystem::current_path() /
+               std::format("subtilis-loader-{}", std::chrono::steady_clock::now().time_since_epoch().count());
     std::error_code ec;
     std::filesystem::create_directory(dir, ec);
     CHECK(!ec);
@@ -675,7 +685,8 @@ void test_subtilis_extraction() {
         auto* root = yyjson_mut_doc_get_root(doc);
         auto* buffer = yyjson_mut_arr_get_first(yyjson_mut_obj_get(root, "buffers"));
         yyjson_mut_obj_add_str(doc, buffer, "uri", "shared%20data.bin");
-        auto* primitive = yyjson_mut_arr_get_first(yyjson_mut_obj_get(yyjson_mut_arr_get_first(yyjson_mut_obj_get(root, "meshes")), "primitives"));
+        auto* primitive = yyjson_mut_arr_get_first(
+            yyjson_mut_obj_get(yyjson_mut_arr_get_first(yyjson_mut_obj_get(root, "meshes")), "primitives"));
         edit(doc, root, primitive);
         size_t size = 0;
         auto* text = yyjson_mut_write(doc, 0, &size);
@@ -687,18 +698,38 @@ void test_subtilis_extraction() {
         yyjson_mut_doc_free(doc);
         return deren::gltf::load_model((dir / "variant.gltf").generic_string(), {true});
     };
-    auto check_view = [&](auto& scene, auto check) {CHECK(scene);if(scene){auto m=deren::gltf::resolve_materials(*scene);deren::gltf::drawable_iterator it(*scene,m);check(it.get_subtilis());} };
+    auto check_view = [&](auto& scene, auto check) {
+        CHECK(scene);
+        if (scene) {
+            auto m = deren::gltf::resolve_materials(*scene);
+            deren::gltf::drawable_iterator it(*scene, m);
+            check(it.get_subtilis());
+        }
+    };
     auto external = variant([](auto*, auto*, auto*) {});
     check_view(external, [&](auto p) { CHECK(p.present && p.profile_attributes && !p.bytes.empty()); });
-    auto out_of_range = variant([](auto*, auto*, auto* primitive) {auto* ext=yyjson_mut_obj_get(yyjson_mut_obj_get(primitive,"extensions"),"DEREN_subtilis");yyjson_mut_set_uint(yyjson_mut_obj_get(ext,"bufferView"),std::numeric_limits<std::uint32_t>::max()); });
+    auto out_of_range = variant([](auto*, auto*, auto* primitive) {
+        auto* ext = yyjson_mut_obj_get(yyjson_mut_obj_get(primitive, "extensions"), "DEREN_subtilis");
+        yyjson_mut_set_uint(yyjson_mut_obj_get(ext, "bufferView"), std::numeric_limits<std::uint32_t>::max());
+    });
     check_view(out_of_range, [&](auto p) { CHECK(p.present && p.bytes.empty()); });
-    auto malformed = variant([](auto* d, auto*, auto* primitive) {auto* ext=yyjson_mut_obj_get(primitive,"extensions");yyjson_mut_obj_remove_key(ext,"DEREN_subtilis");yyjson_mut_obj_add_str(d,ext,"DEREN_subtilis","malformed metadata"); });
+    auto malformed = variant([](auto* d, auto*, auto* primitive) {
+        auto* ext = yyjson_mut_obj_get(primitive, "extensions");
+        yyjson_mut_obj_remove_key(ext, "DEREN_subtilis");
+        yyjson_mut_obj_add_str(d, ext, "DEREN_subtilis", "malformed metadata");
+    });
     check_view(malformed, [&](auto p) { CHECK(p.present && p.version == 0 && p.bytes.empty()); });
-    auto attributes = variant([](auto* d, auto*, auto* primitive) { yyjson_mut_obj_add_uint(d, yyjson_mut_obj_get(primitive, "attributes"), "_CUSTOM", 1); });
+    auto attributes = variant([](auto* d, auto*, auto* primitive) {
+        yyjson_mut_obj_add_uint(d, yyjson_mut_obj_get(primitive, "attributes"), "_CUSTOM", 1);
+    });
     check_view(attributes, [&](auto p) { CHECK(p.present && !p.profile_attributes); });
-    auto absent = variant([](auto*, auto*, auto* primitive) { yyjson_mut_obj_remove_key(yyjson_mut_obj_get(primitive, "extensions"), "DEREN_subtilis"); });
+    auto absent = variant([](auto*, auto*, auto* primitive) {
+        yyjson_mut_obj_remove_key(yyjson_mut_obj_get(primitive, "extensions"), "DEREN_subtilis");
+    });
     check_view(absent, [&](auto p) { CHECK(!p.present); });
-    auto unknown = variant([](auto* d, auto* root, auto*) { yyjson_mut_arr_add_str(d, yyjson_mut_obj_get(root, "extensionsUsed"), "VENDOR_optional"); });
+    auto unknown = variant([](auto* d, auto* root, auto*) {
+        yyjson_mut_arr_add_str(d, yyjson_mut_obj_get(root, "extensionsUsed"), "VENDOR_optional");
+    });
     check_view(unknown, [&](auto p) { CHECK(p.present && !p.bytes.empty()); });
     std::filesystem::remove_all(dir, ec);
     CHECK(!ec);
@@ -942,22 +973,7 @@ void test_a_two_channel_image_converts_to_rgba() {
     CHECK(albedo.width == 2 && albedo.height == 2);
     CHECK(albedo.mip_levels == 2); // 2x2 then 1x1
     std::uint8_t const expected[] = {
-        16,
-        16,
-        16,
-        0,
-        128,
-        128,
-        128,
-        64,
-        255,
-        255,
-        255,
-        128,
-        192,
-        192,
-        192,
-        255,
+        16, 16, 16, 0, 128, 128, 128, 64, 255, 255, 255, 128, 192, 192, 192, 255,
     };
     CHECK(albedo.data.size() >= sizeof(expected));
     if (albedo.data.size() >= sizeof(expected)) {

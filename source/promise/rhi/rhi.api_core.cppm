@@ -128,8 +128,7 @@ export namespace deren::promise::rhi {
     /// Read-only binding to an interface the core creates and destroys. Only api_core may bind it during
     /// construction. No allocation, release, reset, rebinding, or implicit pointer conversion.
     /// Arrow access requires a fully constructed/bound core. Const freezes binding, not device activity.
-    template <class T>
-    class context_view final {
+    template <class T> class context_view final {
         T* target = nullptr;
         friend struct api_core;
         context_view() noexcept = default;
@@ -138,8 +137,10 @@ export namespace deren::promise::rhi {
         }
 
     public:
-        context_view(context_view const&) = delete ("context_view is bound once to the api_core it points into and cannot be copied");
-        context_view& operator=(context_view const&) = delete ("context_view is bound once to the api_core it points into and cannot be reassigned");
+        context_view(context_view const&) =
+            delete ("context_view is bound once to the api_core it points into and cannot be copied");
+        context_view& operator=(context_view const&) =
+            delete ("context_view is bound once to the api_core it points into and cannot be reassigned");
         [[nodiscard]] T* operator->() const noexcept {
             return target;
         }
@@ -227,8 +228,7 @@ export namespace deren::promise::rhi {
 
     /// Checks the extension identity on a valid object that has completed the ABI handshake; it cannot
     /// validate a dangling pointer or an untrusted backend.
-    template <typename ability>
-    [[nodiscard]] ability* query_extension(api_core& core) noexcept {
+    template <typename ability> [[nodiscard]] ability* query_extension(api_core& core) noexcept {
         extension* const result = core.query_extension(ability::extension_id);
         if (result == nullptr || result->kind() != ability::extension_id) {
             return nullptr;

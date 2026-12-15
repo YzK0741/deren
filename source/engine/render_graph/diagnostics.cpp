@@ -5,8 +5,7 @@ import deren.vstd;
 namespace deren::engine::render_graph {
     namespace {
         namespace vessel = deren::utility::vessel;
-        template <typename E, std::size_t N>
-        std::string_view enum_name(E value, char const* const (&names)[N]) noexcept {
+        template <typename E, std::size_t N> std::string_view enum_name(E value, char const* const (&names)[N]) noexcept {
             auto index = static_cast<std::uint32_t>(value);
             return index < N ? names[index] : "unknown";
         }
@@ -23,11 +22,31 @@ namespace deren::engine::render_graph {
             return enum_name(value, names);
         }
         std::string_view label(resource_usage value) noexcept {
-            static constexpr char const* names[] = {"unspecified", "sampled", "storage", "color_attachment", "depth_stencil_attachment", "depth_stencil_read", "transfer_source", "transfer_destination", "uniform_buffer", "vertex_buffer", "index_buffer", "indirect_buffer", "present"};
+            static constexpr char const* names[] = {"unspecified",
+                                                    "sampled",
+                                                    "storage",
+                                                    "color_attachment",
+                                                    "depth_stencil_attachment",
+                                                    "depth_stencil_read",
+                                                    "transfer_source",
+                                                    "transfer_destination",
+                                                    "uniform_buffer",
+                                                    "vertex_buffer",
+                                                    "index_buffer",
+                                                    "indirect_buffer",
+                                                    "present"};
             return enum_name(value, names);
         }
         std::string_view label(resource_layout value) noexcept {
-            static constexpr char const* names[] = {"undefined", "general", "shader_read_only", "color_attachment", "depth_stencil_attachment", "depth_stencil_read_only", "transfer_source", "transfer_destination", "present"};
+            static constexpr char const* names[] = {"undefined",
+                                                    "general",
+                                                    "shader_read_only",
+                                                    "color_attachment",
+                                                    "depth_stencil_attachment",
+                                                    "depth_stencil_read_only",
+                                                    "transfer_source",
+                                                    "transfer_destination",
+                                                    "present"};
             return enum_name(value, names);
         }
         std::string_view label(dependency_reason value) noexcept {
@@ -35,7 +54,11 @@ namespace deren::engine::render_graph {
             return enum_name(value, names);
         }
         std::string_view label(error_code value) noexcept {
-            static constexpr char const* names[] = {"invalid_identity", "foreign_ref", "invalid_ref", "conflicting_import", "conflicting_access", "undefined_read", "undefined_export", "cycle", "frozen_builder", "capacity_exceeded", "invalid_shape", "invalid_range", "invalid_scope", "missing_scope", "missing_initial_state", "unsupported_access"};
+            static constexpr char const* names[] = {
+                "invalid_identity",   "foreign_ref",       "invalid_ref",           "conflicting_import",
+                "conflicting_access", "undefined_read",    "undefined_export",      "cycle",
+                "frozen_builder",     "capacity_exceeded", "invalid_shape",         "invalid_range",
+                "invalid_scope",      "missing_scope",     "missing_initial_state", "unsupported_access"};
             return enum_name(value, names);
         }
         struct writer {
@@ -69,7 +92,8 @@ namespace deren::engine::render_graph {
                     auto c = static_cast<std::uint8_t>(text[i]);
                     if (c < 0x80) {
                         ++i;
-                        switch (c) { // NOLINT(bugprone-branch-clone): the cases emit different escapes; the module AST misreports them.
+                        switch (c) { // NOLINT(bugprone-branch-clone): the cases emit different escapes; the module AST
+                                     // misreports them.
                         case '"':    // NOLINT(bugprone-branch-clone): CLion anchors the switch diagnostic on the first case.
                             raw("\\\"");
                             break;
@@ -111,7 +135,8 @@ namespace deren::engine::render_graph {
                     }
                     if (valid) {
                         auto second = static_cast<std::uint8_t>(text[i + 1]);
-                        valid = !(c == 0xe0 && second < 0xa0) && !(c == 0xed && second >= 0xa0) && !(c == 0xf0 && second < 0x90) && !(c == 0xf4 && second >= 0x90);
+                        valid = !(c == 0xe0 && second < 0xa0) && !(c == 0xed && second >= 0xa0) &&
+                                !(c == 0xf0 && second < 0x90) && !(c == 0xf4 && second >= 0x90);
                     }
                     if (valid) {
                         raw(text.substr(i, width));
@@ -123,8 +148,7 @@ namespace deren::engine::render_graph {
                 }
                 raw("\"");
             }
-            template <typename Range, typename F>
-            void array(Range const& values, F emit) {
+            template <typename Range, typename F> void array(Range const& values, F emit) {
                 raw("[");
                 bool first = true;
                 for (auto const& value : values) {
@@ -136,8 +160,7 @@ namespace deren::engine::render_graph {
                 }
                 raw("]");
             }
-            template <typename T, typename F>
-            void optional(std::optional<T> const& value, F emit) {
+            template <typename T, typename F> void optional(std::optional<T> const& value, F emit) {
                 if (value) {
                     emit(*value);
                 } else {
@@ -145,7 +168,9 @@ namespace deren::engine::render_graph {
                 }
             }
             void stages(pipeline_stage value) {
-                constexpr std::array names{"vertex_shader", "fragment_shader", "compute_shader", "color_output", "depth_stencil", "transfer", "vertex_input", "draw_indirect", "task_shader", "mesh_shader"};
+                constexpr std::array names{"vertex_shader", "fragment_shader", "compute_shader", "color_output",
+                                           "depth_stencil", "transfer",        "vertex_input",   "draw_indirect",
+                                           "task_shader",   "mesh_shader"};
                 raw("[");
                 bool first = true;
                 for (std::uint32_t bit = 0; bit < names.size(); ++bit) {
@@ -278,7 +303,13 @@ namespace deren::engine::render_graph {
                 raw(",\"ranges\":");
                 array(value.final_ranges, [&](auto const& v) { contents(v); });
                 raw("},\"use_interval\":");
-                optional(use, [&](auto const& v) { raw("{\"first\":"); number(v.first); raw(",\"last\":"); number(v.last); raw("}"); });
+                optional(use, [&](auto const& v) {
+                    raw("{\"first\":");
+                    number(v.first);
+                    raw(",\"last\":");
+                    number(v.last);
+                    raw("}");
+                });
                 raw("}");
             }
             void pass(pass_record const& value, std::size_t i) {
@@ -455,15 +486,25 @@ namespace deren::engine::render_graph {
         w.raw("execution_order: ");
         w.array(graph.execution_order, [&](auto v) { w.index(v); });
         w.raw("\n");
-        auto line = [&](std::string_view name, std::size_t i, auto emit) { w.raw(name); w.raw("["); w.number(i); w.raw("]: "); emit(); w.raw("\n"); };
+        auto line = [&](std::string_view name, std::size_t i, auto emit) {
+            w.raw(name);
+            w.raw("[");
+            w.number(i);
+            w.raw("]: ");
+            emit();
+            w.raw("\n");
+        };
         for (std::size_t i = 0; i < graph.resources.size(); ++i) {
             line("resource", i, [&] { w.resource(graph.resources[i], i, uses[i]); });
         }
         for (std::size_t i = 0; i < graph.passes.size(); ++i) {
             line("pass", i, [&] { w.pass(graph.passes[i], i); });
         }
-        auto lines = [&](std::string_view name, auto const& values, auto emit) { for (std::size_t i = 0; i < values.size(); ++i) { line(name, i, [&] { emit(values[i]); }); 
-} };
+        auto lines = [&](std::string_view name, auto const& values, auto emit) {
+            for (std::size_t i = 0; i < values.size(); ++i) {
+                line(name, i, [&] { emit(values[i]); });
+            }
+        };
         lines("dependency", graph.dependencies, [&](auto const& v) { w.edge(v); });
         lines("read", graph.reads, [&](auto const& v) { w.read(v); });
         lines("output", graph.outputs, [&](auto const& v) { w.exported(v); });

@@ -3,15 +3,13 @@ export module deren.engine.render_graph:parameters;
 export import deren.vstd;
 export import :types;
 export namespace deren::engine::render_graph {
-    template <content_access Mode>
-    struct texture_parameter {
+    template <content_access Mode> struct texture_parameter {
         static_assert(Mode >= content_access::read && Mode <= content_access::invalidate);
         texture_ref resource;
         texture_range range = {};
         access_scope scope = {};
     };
-    template <content_access Mode>
-    struct buffer_parameter {
+    template <content_access Mode> struct buffer_parameter {
         static_assert(Mode >= content_access::read && Mode <= content_access::invalidate);
         buffer_ref resource;
         buffer_range range = {};
@@ -43,32 +41,26 @@ export namespace deren::engine::render_graph {
         }
 
     public:
-        template <content_access Mode>
-        void operator()(texture_parameter<Mode> const& field) noexcept {
+        template <content_access Mode> void operator()(texture_parameter<Mode> const& field) noexcept {
             accesses.emplace_back(field.resource, Mode, field.range, field.scope);
         }
-        template <content_access Mode>
-        void operator()(buffer_parameter<Mode> const& field) noexcept {
+        template <content_access Mode> void operator()(buffer_parameter<Mode> const& field) noexcept {
             accesses.emplace_back(field.resource, Mode, field.range, field.scope);
         }
-        template <pass_parameters T>
-        void operator()(T const& nested) noexcept {
+        template <pass_parameters T> void operator()(T const& nested) noexcept {
             nested.visit_resources(*this);
         }
-        template <typename T>
-        void operator()(std::optional<T> const& field) noexcept {
+        template <typename T> void operator()(std::optional<T> const& field) noexcept {
             if (field) {
                 (*this)(*field);
             }
         }
-        template <typename T, std::size_t N>
-        void operator()(std::array<T, N> const& fields) noexcept {
+        template <typename T, std::size_t N> void operator()(std::array<T, N> const& fields) noexcept {
             for (auto const& field : fields) {
                 (*this)(field);
             }
         }
-        template <typename T, std::size_t N>
-        void operator()(std::span<T, N> fields) noexcept {
+        template <typename T, std::size_t N> void operator()(std::span<T, N> fields) noexcept {
             for (auto const& field : fields) {
                 (*this)(field);
             }

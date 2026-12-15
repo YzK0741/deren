@@ -61,9 +61,8 @@ struct boolean_recorder {
 };
 static_assert(!ex::graph_appender<reference_appender> && !ex::pass_recorder<boolean_recorder, parameters>);
 template <class F>
-concept bindable = requires(ex::builder& frame, rg::pass_ref pass, F&& fn) {
-    frame.bind_pass<parameters>(pass, std::forward<F>(fn));
-};
+concept bindable =
+    requires(ex::builder& frame, rg::pass_ref pass, F&& fn) { frame.bind_pass<parameters>(pass, std::forward<F>(fn)); };
 static_assert(bindable<move_only> && !bindable<move_only&>);
 int main() {
     auto core = deren::vk_test::probe_make_core({}, rhi::abi_version, true);
@@ -79,7 +78,11 @@ int main() {
         auto a = frame.import_texture(image, {}, "image");
         auto b = frame.import_texture(image, {}, "alias");
         CHECK(a && b && *a == *b);
-        CHECK(!frame.import_texture(image, {rg::initial_contents::defined, {rg::resource_layout::shader_read_only, rg::pipeline_stage::fragment_shader, rg::memory_access::read}}, "conflict"));
+        CHECK(!frame.import_texture(
+            image,
+            {rg::initial_contents::defined,
+             {rg::resource_layout::shader_read_only, rg::pipeline_stage::fragment_shader, rg::memory_access::read}},
+            "conflict"));
         CHECK(!frame.prepare());
     }
     unsigned calls = 0;
@@ -88,32 +91,34 @@ int main() {
         ex::builder frame(core);
         auto payload = std::make_shared<int>(7);
         weak = payload;
-        auto passes = frame.append([](rg::builder& graph) noexcept -> std::expected<std::array<rg::pass_ref, 2>, rg::graph_error> {
-            auto a = graph.add_pass("first", parameters{1}, {true});
-            auto b = graph.add_pass("second", parameters{2}, {true});
-            if (!a) {
-                return std::unexpected(a.error());
-            }
-            if (!b) {
-                return std::unexpected(b.error());
-            }
-            auto order = graph.order_after(*a, *b);
-            if (!order) {
-                return std::unexpected(order.error());
-            }
-            auto dead = graph.add_pass("dead", parameters{3});
-            if (!dead) {
-                return std::unexpected(dead.error());
-            }
-            return std::array{*a, *b};
-        });
+        auto passes =
+            frame.append([](rg::builder& graph) noexcept -> std::expected<std::array<rg::pass_ref, 2>, rg::graph_error> {
+                auto a = graph.add_pass("first", parameters{1}, {true});
+                auto b = graph.add_pass("second", parameters{2}, {true});
+                if (!a) {
+                    return std::unexpected(a.error());
+                }
+                if (!b) {
+                    return std::unexpected(b.error());
+                }
+                auto order = graph.order_after(*a, *b);
+                if (!order) {
+                    return std::unexpected(order.error());
+                }
+                auto dead = graph.add_pass("dead", parameters{3});
+                if (!dead) {
+                    return std::unexpected(dead.error());
+                }
+                return std::array{*a, *b};
+            });
         CHECK(passes);
         for (auto ref : *passes) {
-            CHECK(frame.bind_pass<parameters>(ref, [payload, &calls](parameters const& p, rhi::command_buffer&, ex::record_context const&) noexcept {
-                CHECK(*payload == 7 && p.tag == (calls == 0 ? 2 : 1));
-                ++calls;
-                return rhi::error::ok;
-            }));
+            CHECK(frame.bind_pass<parameters>(
+                ref, [payload, &calls](parameters const& p, rhi::command_buffer&, ex::record_context const&) noexcept {
+                    CHECK(*payload == 7 && p.tag == (calls == 0 ? 2 : 1));
+                    ++calls;
+                    return rhi::error::ok;
+                }));
         }
         auto result = frame.prepare();
         CHECK(!frame.prepare());
@@ -121,7 +126,9 @@ int main() {
     }();
     CHECK(prepared && !weak.expired());
     if (prepared) {
-        CHECK(prepared->record(*core->frames->begin_commands(), [](ex::record_context const&) noexcept { return rhi::error::ok; }) == rhi::error::invalid_argument);
+        CHECK(prepared->record(*core->frames->begin_commands(), [](ex::record_context const&) noexcept {
+            return rhi::error::ok;
+        }) == rhi::error::invalid_argument);
         CHECK(prepared->record(*core->frames->begin_commands()) == rhi::error::ok && calls == 2);
         auto state = prepared->shared_state();
         prepared = std::unexpected(ex::build_error{});
@@ -141,14 +148,16 @@ int main() {
             auto foreign = other.add_pass("foreign", parameters{1}, {true});
             CHECK(!frame.bind_pass<parameters>(*foreign, recorder{}));
         } else if (failure == 3) {
-            CHECK(frame.bind_pass<wrong_parameters>(*pass, [](wrong_parameters const&, rhi::command_buffer&, ex::record_context const&) noexcept { return rhi::error::ok; }));
+            CHECK(frame.bind_pass<wrong_parameters>(*pass, [](wrong_parameters const&, rhi::command_buffer&,
+                                                              ex::record_context const&) noexcept { return rhi::error::ok; }));
         } else if (failure == 4) {
             auto broken = frame.append([](rg::builder& graph) noexcept -> std::expected<void, rg::graph_error> {
                 auto orphan = graph.add_pass("orphan", parameters{9}, {true});
                 if (!orphan) {
                     return std::unexpected(orphan.error());
                 }
-                return std::unexpected(rg::graph_error{.code = rg::error_code::invalid_ref, .pass_name = {}, .resource_name = {}});
+                return std::unexpected(
+                    rg::graph_error{.code = rg::error_code::invalid_ref, .pass_name = {}, .resource_name = {}});
             });
             CHECK(!broken);
         }
@@ -160,7 +169,9 @@ int main() {
         ex::builder frame(core);
         auto void_append = frame.append([](rg::builder&) noexcept -> std::expected<void, rg::graph_error> { return {}; });
         CHECK(void_append);
-        auto pass = frame.append([](rg::builder& graph) noexcept { return graph.add_pass("boundary", std::span<rg::resource_access const>{}, {true}); });
+        auto pass = frame.append([](rg::builder& graph) noexcept {
+            return graph.add_pass("boundary", std::span<rg::resource_access const>{}, {true});
+        });
         CHECK(frame.bind_barrier_only(*pass));
         auto parent = std::make_shared<int>(1);
         std::weak_ptr<int> weak_handle = parent;
@@ -173,8 +184,14 @@ int main() {
         ex::builder frame(core);
         unsigned recorded = 0;
         for (unsigned i = 0; i < 2; ++i) {
-            auto pass = frame.append([&](rg::builder& graph) noexcept { return graph.add_pass("failure", parameters{static_cast<int>(i)}, {true}); });
-            CHECK(frame.bind_pass<parameters>(*pass, [&recorded](parameters const&, rhi::command_buffer&, ex::record_context const&) noexcept { ++recorded; return rhi::error::unsupported; }));
+            auto pass = frame.append([&](rg::builder& graph) noexcept {
+                return graph.add_pass("failure", parameters{static_cast<int>(i)}, {true});
+            });
+            CHECK(frame.bind_pass<parameters>(
+                *pass, [&recorded](parameters const&, rhi::command_buffer&, ex::record_context const&) noexcept {
+                    ++recorded;
+                    return rhi::error::unsupported;
+                }));
         }
         auto ready = frame.prepare();
         CHECK(ready && ready->record(*core->frames->begin_commands()) == rhi::error::unsupported && recorded == 1);
@@ -193,8 +210,12 @@ int main() {
     {
         ex::builder frame(core);
         auto ref = frame.import_texture(image, {}, "target");
-        auto pass = frame.append([&](rg::builder& graph) noexcept { return graph.add_pass("write", writer{{*ref, {}, {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}}); });
-        CHECK(frame.bind_pass<writer>(*pass, [](writer const&, rhi::command_buffer&, ex::record_context const&) noexcept { return rhi::error::ok; }));
+        auto pass = frame.append([&](rg::builder& graph) noexcept {
+            return graph.add_pass("write",
+                                  writer{{*ref, {}, {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}});
+        });
+        CHECK(frame.bind_pass<writer>(
+            *pass, [](writer const&, rhi::command_buffer&, ex::record_context const&) noexcept { return rhi::error::ok; }));
         CHECK(frame.export_resource(*ref));
         auto ready = frame.prepare();
         CHECK(ready && ready->record(*core->frames->begin_commands()) == rhi::error::ok);
@@ -206,8 +227,12 @@ int main() {
         ex::builder frame(core);
         auto ref = frame.import_buffer(buffer, {}, "buffer");
         CHECK(ref);
-        auto pass = frame.append([&](rg::builder& graph) noexcept { return graph.add_pass("buffer write", buffer_writer{{*ref, {}, {rg::resource_usage::storage, rg::pipeline_stage::compute_shader}}}); });
-        CHECK(frame.bind_pass<buffer_writer>(*pass, [](buffer_writer const&, rhi::command_buffer&, ex::record_context const&) noexcept { return rhi::error::ok; }));
+        auto pass = frame.append([&](rg::builder& graph) noexcept {
+            return graph.add_pass("buffer write",
+                                  buffer_writer{{*ref, {}, {rg::resource_usage::storage, rg::pipeline_stage::compute_shader}}});
+        });
+        CHECK(frame.bind_pass<buffer_writer>(*pass, [](buffer_writer const&, rhi::command_buffer&,
+                                                       ex::record_context const&) noexcept { return rhi::error::ok; }));
         CHECK(frame.export_resource(*ref));
         auto ready = frame.prepare();
         CHECK(ready && ready->record(*core->frames->begin_commands()) == rhi::error::ok);
@@ -235,7 +260,8 @@ int main() {
     {
         using function = rhi::error (*)(parameters const&, rhi::command_buffer&, ex::record_context const&) noexcept;
         ex::builder frame(core);
-        auto pass = frame.append([](rg::builder& graph) noexcept { return graph.add_pass("null callback", parameters{1}, {true}); });
+        auto pass =
+            frame.append([](rg::builder& graph) noexcept { return graph.add_pass("null callback", parameters{1}, {true}); });
         CHECK(!frame.bind_pass<parameters>(*pass, static_cast<function>(nullptr)));
         CHECK(!frame.prepare());
     }

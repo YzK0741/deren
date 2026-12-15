@@ -124,7 +124,8 @@ namespace deren::engine::shadow_fit {
      *       - so one rotation serves every cascade, and with it one caster pass per frame instead of
      *       one per cascade
      */
-    export deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>> fit_casters(std::span<std::pair<glm::vec3, glm::vec3> const> world_boxes, glm::vec3 light_dir, bool& unbounded);
+    export deren::utility::vessel::vector<std::pair<glm::vec3, glm::vec3>>
+    fit_casters(std::span<std::pair<glm::vec3, glm::vec3> const> world_boxes, glm::vec3 light_dir, bool& unbounded);
 
     /**
      * @ingroup engine_shadow_fit

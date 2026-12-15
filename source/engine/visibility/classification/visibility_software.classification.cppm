@@ -37,9 +37,9 @@ export namespace deren::engine::visibility::software {
     // ---- THE CSR TILE-LIST BUFFER'S BYTE LAYOUT (spec §3.4/§9 Q7): the single source for the host writer (Task 4),
     //      the shader walk (Task 3) and the buffer's creation size (their consumers). The order is:
     //      header[software_tiles_header_words] {tiles_x, tiles_y, entry_count, overflow, cluster_count, active_tile_count},
-    //      counts[tiles], offsets[tiles + 1] (exclusive prefix sum), active_tiles[active_tile_count], entries[entry_count] of 8 bytes
-    //      {item_index, meshlet_id}. Counts/offsets are uint32 words; entries are counted in tile_entry units.
-    //      NOTHING HERE IS A PER-TILE CAPACITY: the list is CSR, so only the global budget bounds a frame. ----
+    //      counts[tiles], offsets[tiles + 1] (exclusive prefix sum), active_tiles[active_tile_count], entries[entry_count] of 8
+    //      bytes {item_index, meshlet_id}. Counts/offsets are uint32 words; entries are counted in tile_entry units. NOTHING
+    //      HERE IS A PER-TILE CAPACITY: the list is CSR, so only the global budget bounds a frame. ----
     inline constexpr std::uint32_t software_tiles_word_bytes = 4u;
     inline constexpr std::uint32_t software_tiles_header_words = 6u;
     inline constexpr std::uint32_t software_tiles_entry_bytes = tile_entry_bytes;
@@ -69,8 +69,9 @@ export namespace deren::engine::visibility::software {
         return software_tiles_active_tiles_word(tiles) + tiles;
     }
     /// the BYTES a software_tiles buffer needs for an extent and a global entry budget (the creation size)
-    [[nodiscard]] constexpr std::uint64_t software_tiles_bytes(std::uint32_t const width, std::uint32_t const height,
-                                                               std::uint32_t const entry_budget = software_entry_budget) noexcept {
+    [[nodiscard]] constexpr std::uint64_t
+    software_tiles_bytes(std::uint32_t const width, std::uint32_t const height,
+                         std::uint32_t const entry_budget = software_entry_budget) noexcept {
         // tile arithmetic inline: tile_size is declared above, so the layout constants stay together at the top of
         // the module (the tile_grid type itself lives further down, beside the binning it serves)
         std::uint32_t const tiles_x = (width + tile_size - 1u) / tile_size;
@@ -92,9 +93,10 @@ export namespace deren::engine::visibility::software {
     /// the screen-space bounds of a projected sphere cannot be smaller than this (pixels); zero is legal (a point)
     inline constexpr float minimum_screen_radius_px = 0.0f;
 
-    enum class projection_kind { perspective,
-                                 orthographic,
-                                 unsupported,
+    enum class projection_kind {
+        perspective,
+        orthographic,
+        unsupported,
     };
 
     /// why the CPU front half refused an input; a refused tile list means "this frame runs the complete hardware path"
@@ -197,7 +199,8 @@ export namespace deren::engine::visibility::software {
      *       stricter, which is the conservative direction. Any other shape is refused, so an unclassifiable camera
      *       never moves a cluster to software.
      */
-    [[nodiscard]] inline std::expected<camera_metrics, software_error> prepare_camera(camera_parameters const& parameters) noexcept {
+    [[nodiscard]] inline std::expected<camera_metrics, software_error>
+    prepare_camera(camera_parameters const& parameters) noexcept {
         if (parameters.width == 0u || parameters.height == 0u) {
             return std::unexpected{software_error::invalid_extent};
         }
@@ -276,13 +279,12 @@ export namespace deren::engine::visibility::software {
         }
         double const scale = model_radius_scale(model);
         double const world_radius = static_cast<double>(record.radius) * scale;
-        std::array<double, 4> const world_center =
-            transform_point(model, {
-                                       static_cast<double>(record.center_x),
-                                       static_cast<double>(record.center_y),
-                                       static_cast<double>(record.center_z),
-                                       1.0,
-                                   });
+        std::array<double, 4> const world_center = transform_point(model, {
+                                                                              static_cast<double>(record.center_x),
+                                                                              static_cast<double>(record.center_y),
+                                                                              static_cast<double>(record.center_z),
+                                                                              1.0,
+                                                                          });
         if (!std::isfinite(world_center[0]) || !std::isfinite(world_center[1]) || !std::isfinite(world_center[2]) ||
             !std::isfinite(world_radius)) {
             return measurement;
@@ -342,7 +344,8 @@ export namespace deren::engine::visibility::software {
         result.diameter_upper_px = measurement.diameter_upper_px;
         result.world_radius = measurement.world_radius;
         result.view_depth = measurement.view_depth;
-        result.subpixel = measurement.finite && measurement.front_of_near && measurement.diameter_upper_px < static_cast<double>(threshold_px);
+        result.subpixel = measurement.finite && measurement.front_of_near &&
+                          measurement.diameter_upper_px < static_cast<double>(threshold_px);
         return result;
     }
 
@@ -372,8 +375,9 @@ export namespace deren::engine::visibility::software {
         };
     }
 
-    enum class routing_metric { cluster_diameter,
-                                triangle_edge,
+    enum class routing_metric {
+        cluster_diameter,
+        triangle_edge,
     };
 
     /// one record's conservative screen-space box and the inclusive tile range it covers (empty when off-screen)
@@ -398,9 +402,9 @@ export namespace deren::engine::visibility::software {
      *       raster applies), while the expansion is the same conservative bound the criterion used - so a record
      *       classified subpixel can only ever cover MORE tiles than its true footprint, never fewer.
      */
-    [[nodiscard]] inline projected_record project(meshlet const& record, std::array<float, 16> const& model,
-                                                  camera_metrics const& camera, tile_grid const& grid,
-                                                  double const object_max_edge = std::numeric_limits<double>::infinity()) noexcept {
+    [[nodiscard]] inline projected_record
+    project(meshlet const& record, std::array<float, 16> const& model, camera_metrics const& camera, tile_grid const& grid,
+            double const object_max_edge = std::numeric_limits<double>::infinity()) noexcept {
         projected_record result{};
         auto const measurement = measure_record(record, model, camera);
         result.finite = measurement.finite;
@@ -409,13 +413,12 @@ export namespace deren::engine::visibility::software {
         if (!measurement.finite) {
             return result;
         }
-        std::array<double, 4> const world_center =
-            transform_point(model, {
-                                       static_cast<double>(record.center_x),
-                                       static_cast<double>(record.center_y),
-                                       static_cast<double>(record.center_z),
-                                       1.0,
-                                   });
+        std::array<double, 4> const world_center = transform_point(model, {
+                                                                              static_cast<double>(record.center_x),
+                                                                              static_cast<double>(record.center_y),
+                                                                              static_cast<double>(record.center_z),
+                                                                              1.0,
+                                                                          });
         std::array<double, 4> const view_center = transform_point(camera.view, world_center);
         std::array<double, 4> const clip = transform_point(camera.proj, view_center);
         if (!std::isfinite(clip[0]) || !std::isfinite(clip[1]) || !std::isfinite(clip[2]) || !(clip[3] > 0.0)) {
@@ -445,9 +448,11 @@ export namespace deren::engine::visibility::software {
         }
         double const center_x = (ndc_x * 0.5 + 0.5) * static_cast<double>(camera.width);
         double const center_y = (ndc_y * 0.5 + 0.5) * static_cast<double>(camera.height);
-        double const radius_px = measurement.front_of_near ? std::max<double>(minimum_screen_radius_px,
-                                                                              std::nextafter(measurement.world_radius * projection_bound, std::numeric_limits<double>::infinity()))
-                                                           : std::numeric_limits<double>::infinity();
+        double const radius_px =
+            measurement.front_of_near
+                ? std::max<double>(minimum_screen_radius_px, std::nextafter(measurement.world_radius * projection_bound,
+                                                                            std::numeric_limits<double>::infinity()))
+                : std::numeric_limits<double>::infinity();
         if (!std::isfinite(radius_px) || !std::isfinite(center_x) || !std::isfinite(center_y)) {
             return result;
         }
@@ -471,7 +476,8 @@ export namespace deren::engine::visibility::software {
             double const low_tile = std::floor(low / static_cast<double>(tile_size));
             double const high_tile = std::floor(high / static_cast<double>(tile_size));
             auto const low_clamped = static_cast<std::int32_t>(std::clamp(low_tile, 0.0, static_cast<double>(tile_count - 1u)));
-            auto const high_clamped = static_cast<std::int32_t>(std::clamp(high_tile, 0.0, static_cast<double>(tile_count - 1u)));
+            auto const high_clamped =
+                static_cast<std::int32_t>(std::clamp(high_tile, 0.0, static_cast<double>(tile_count - 1u)));
             return std::array<std::int32_t, 2>{low_clamped, high_clamped};
         };
         auto const [tile_min_x, tile_max_x] = clamp_tiles(box_min_x, box_max_x, grid.tiles_x);
@@ -548,9 +554,11 @@ export namespace deren::engine::visibility::software {
             if (item.cached_projections.size() == item.records.size()) {
                 auto const& p = item.cached_projections[index];
                 subpixel = p.finite && p.front_of_near &&
-                           (metric == routing_metric::triangle_edge ? p.triangle_edge_upper_px : p.diameter_upper_px) < static_cast<double>(threshold_px);
+                           (metric == routing_metric::triangle_edge ? p.triangle_edge_upper_px : p.diameter_upper_px) <
+                               static_cast<double>(threshold_px);
             } else {
-                subpixel = metric == routing_metric::cluster_diameter && classify(item.records[index], item.model, camera, threshold_px).subpixel;
+                subpixel = metric == routing_metric::cluster_diameter &&
+                           classify(item.records[index], item.model, camera, threshold_px).subpixel;
             }
             if (subpixel) {
                 software[index] = 1u;

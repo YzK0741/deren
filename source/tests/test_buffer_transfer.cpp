@@ -50,12 +50,19 @@ int main(int argc, char** argv) {
         for (std::size_t i = 0; i < size; ++i) {
             sentinel[i] = std::byte((i * 17 + 3) & 255);
         }
-        auto zero = core->resources->create_buffer({.size = size, .usage = rhi::buffer_usage::staging_source, .initial_bytes = zeros});
-        auto input = core->resources->create_buffer({.size = size, .usage = rhi::buffer_usage::staging_source, .initial_bytes = sentinel});
+        auto zero =
+            core->resources->create_buffer({.size = size, .usage = rhi::buffer_usage::staging_source, .initial_bytes = zeros});
+        auto input = core->resources->create_buffer(
+            {.size = size, .usage = rhi::buffer_usage::staging_source, .initial_bytes = sentinel});
         std::array<rhi::unique_object<rhi::buffer>, 2> gpu, host;
         for (unsigned i = 0; i < 2; ++i) {
-            gpu[i] = core->resources->create_buffer({.size = size, .usage = rhi::buffer_usage::storage_gpu_only, .flags = rhi::to_bits(rhi::buffer_flag::transfer_source) | rhi::to_bits(rhi::buffer_flag::transfer_destination)});
-            host[i] = core->resources->create_buffer({.size = size, .usage = rhi::buffer_usage::uniform_cached, .flags = rhi::to_bits(rhi::buffer_flag::transfer_destination)});
+            gpu[i] = core->resources->create_buffer({.size = size,
+                                                     .usage = rhi::buffer_usage::storage_gpu_only,
+                                                     .flags = rhi::to_bits(rhi::buffer_flag::transfer_source) |
+                                                              rhi::to_bits(rhi::buffer_flag::transfer_destination)});
+            host[i] = core->resources->create_buffer({.size = size,
+                                                      .usage = rhi::buffer_usage::uniform_cached,
+                                                      .flags = rhi::to_bits(rhi::buffer_flag::transfer_destination)});
         }
         CHECK(zero && input && gpu[0] && gpu[1] && host[0] && host[1]);
         if (zero && input && gpu[0] && gpu[1] && host[0] && host[1]) {
@@ -68,10 +75,14 @@ int main(int argc, char** argv) {
                 }
                 CHECK(engine::feedback_readback::clear(*command, *gpu[slot], *zero, size) == rhi::error::ok);
                 if (frame < 2) {
-                    rhi::buffer_barrier before{.resource = gpu[slot].get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::transfer_destination};
+                    rhi::buffer_barrier before{.resource = gpu[slot].get(),
+                                               .from = rhi::buffer_use::shader_write,
+                                               .to = rhi::buffer_use::transfer_destination};
                     CHECK(command->barrier({.buffers = std::span(&before, 1)}) == rhi::error::ok);
                     CHECK(command->copy_buffer(*gpu[slot], *input, size, 0, 0) == rhi::error::ok);
-                    rhi::buffer_barrier after{.resource = gpu[slot].get(), .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::shader_write};
+                    rhi::buffer_barrier after{.resource = gpu[slot].get(),
+                                              .from = rhi::buffer_use::transfer_destination,
+                                              .to = rhi::buffer_use::shader_write};
                     CHECK(command->barrier({.buffers = std::span(&after, 1)}) == rhi::error::ok);
                 }
                 CHECK(engine::feedback_readback::publish(*command, *host[slot], *gpu[slot], size) == rhi::error::ok);
@@ -93,7 +104,10 @@ int main(int argc, char** argv) {
     }
     engine::buffer_transfer_service service(core);
     auto cluster = engine::resource_cluster::create(core);
-    auto allocation = cluster->create_buffer({.size = 64, .usage = rhi::buffer_usage::storage_gpu_only, .flags = rhi::to_bits(rhi::buffer_flag::transfer_source) | rhi::to_bits(rhi::buffer_flag::transfer_destination)});
+    auto allocation = cluster->create_buffer(
+        {.size = 64,
+         .usage = rhi::buffer_usage::storage_gpu_only,
+         .flags = rhi::to_bits(rhi::buffer_flag::transfer_source) | rhi::to_bits(rhi::buffer_flag::transfer_destination)});
     CHECK(allocation);
     if (!allocation) {
         return deren::vk_test::finish("test_buffer_transfer");
@@ -105,7 +119,8 @@ int main(int argc, char** argv) {
     }
     auto batch = service.make_batch();
     CHECK(batch.upload(target, 0, {}, {}, transfer_read) == rhi::error::invalid_argument);
-    CHECK(batch.upload(target, std::numeric_limits<std::uint64_t>::max(), bytes, {}, transfer_read) == rhi::error::invalid_argument);
+    CHECK(batch.upload(target, std::numeric_limits<std::uint64_t>::max(), bytes, {}, transfer_read) ==
+          rhi::error::invalid_argument);
     CHECK(batch.upload(target, 60, bytes, {}, transfer_read) == rhi::error::invalid_argument);
     CHECK(batch.upload(target, 0, bytes, {}, {}) == rhi::error::invalid_argument);
     CHECK(batch.upload(target, 8, bytes, {}, transfer_read) == rhi::error::ok);
@@ -158,8 +173,10 @@ int main(int argc, char** argv) {
     auto other = engine::load_api_core(desc);
     CHECK(other);
     if (other) {
-        auto buffer = other->resources->create_buffer({.size = 16, .flags = rhi::to_bits(rhi::buffer_flag::transfer_destination)});
-        auto forged = engine::resource_handle<rhi::buffer>::from_shared(core, rhi::shared_object<rhi::buffer>(std::move(buffer)));
+        auto buffer =
+            other->resources->create_buffer({.size = 16, .flags = rhi::to_bits(rhi::buffer_flag::transfer_destination)});
+        auto forged =
+            engine::resource_handle<rhi::buffer>::from_shared(core, rhi::shared_object<rhi::buffer>(std::move(buffer)));
         auto rejected = service.make_batch();
         CHECK(rejected.upload(forged, 0, bytes, {}, transfer_read) == rhi::error::invalid_argument);
     }
@@ -190,7 +207,9 @@ int main(int argc, char** argv) {
     {
         engine::buffer_transfer_service scoped(core);
         auto resources = engine::resource_cluster::create(core);
-        auto buffer = resources->create_buffer({.size = 16, .flags = rhi::to_bits(rhi::buffer_flag::transfer_destination) | rhi::to_bits(rhi::buffer_flag::transfer_source)});
+        auto buffer = resources->create_buffer(
+            {.size = 16,
+             .flags = rhi::to_bits(rhi::buffer_flag::transfer_destination) | rhi::to_bits(rhi::buffer_flag::transfer_source)});
         CHECK(buffer);
         if (buffer) {
             auto upload = scoped.make_batch();
@@ -202,7 +221,10 @@ int main(int argc, char** argv) {
                 survivor = *result;
             }
         }
-        release_gate = std::thread([&] { std::this_thread::sleep_for(std::chrono::milliseconds(20)); gate.release(); });
+        release_gate = std::thread([&] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            gate.release();
+        });
     }
     release_gate.join();
     CHECK(survivor.poll() == rhi::error::ok);

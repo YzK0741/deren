@@ -33,9 +33,11 @@ namespace deren::engine::pass {
             this->release_contract();
         }
         this->built_against = context.face;
-        std::span<std::uint8_t const> const spirv = context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const spirv =
+            context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
         if (spirv.empty()) {
-            return std::unexpected(deren::utility::vessel::string("subtilis cut: the parent has no ") + deren::utility::vessel::string(shader_name));
+            return std::unexpected(deren::utility::vessel::string("subtilis cut: the parent has no ") +
+                                   deren::utility::vessel::string(shader_name));
         }
         auto built = pipelines::build_subtilis_cut(*context.face, spirv);
         if (!built) {
@@ -46,8 +48,9 @@ namespace deren::engine::pass {
         return {};
     }
 
-    bool subtilis_cut_job::record(deren::promise::rhi::command_buffer& commands, std::uint64_t const items, std::uint32_t const item_count,
-                                  deren::promise::rhi::buffer& command_buffer, deren::promise::rhi::buffer& meshlet_table) const noexcept {
+    bool subtilis_cut_job::record(deren::promise::rhi::command_buffer& commands, std::uint64_t const items,
+                                  std::uint32_t const item_count, deren::promise::rhi::buffer& command_buffer,
+                                  deren::promise::rhi::buffer& meshlet_table) const noexcept {
         if (!this->ready() || item_count == 0u || this->pass_pipeline->contract == nullptr) {
             return false;
         }
@@ -68,12 +71,17 @@ namespace deren::engine::pass {
         // consumed by the mesh stage of the same draw.
         std::array<deren::promise::rhi::buffer_barrier, 2> const barriers{
             {
-                {.resource = &command_buffer, .from = deren::promise::rhi::buffer_use::shader_write, .to = deren::promise::rhi::buffer_use::indirect_read},
-                {.resource = &meshlet_table, .from = deren::promise::rhi::buffer_use::shader_write, .to = deren::promise::rhi::buffer_use::shader_read},
+                {.resource = &command_buffer,
+                 .from = deren::promise::rhi::buffer_use::shader_write,
+                 .to = deren::promise::rhi::buffer_use::indirect_read},
+                {.resource = &meshlet_table,
+                 .from = deren::promise::rhi::buffer_use::shader_write,
+                 .to = deren::promise::rhi::buffer_use::shader_read},
             },
         };
         if (commands.barrier(deren::promise::rhi::barrier_group{.buffers = barriers}) != deren::promise::rhi::error::ok) {
-            deren::utility::log("subtilis cut: the write-to-raster barrier was refused - the GPU cut would draw with stale records");
+            deren::utility::log(
+                "subtilis cut: the write-to-raster barrier was refused - the GPU cut would draw with stale records");
             return false;
         }
         return true;

@@ -11,7 +11,8 @@ export namespace deren::audio {
             return std::unexpected(bytes.error());
         }
         int error = 0;
-        std::unique_ptr<OggOpusFile, decltype(&op_free)> decoder(op_open_memory(bytes->data(), bytes->size(), &error), &op_free);
+        std::unique_ptr<OggOpusFile, decltype(&op_free)> decoder(op_open_memory(bytes->data(), bytes->size(), &error),
+                                                                 &op_free);
         if (!decoder) {
             return std::unexpected(audio_file_error::decoder_init_failed);
         }

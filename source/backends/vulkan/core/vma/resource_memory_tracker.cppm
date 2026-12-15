@@ -5,8 +5,7 @@ export import deren.vstd;
 
 export namespace deren::vulkan::detail {
     // No allocation or Vulkan call under this lock. One coherent counter snapshot covers both kinds.
-    template <class Snapshot>
-    class resource_memory_tracker {
+    template <class Snapshot> class resource_memory_tracker {
         mutable std::mutex mutex;
         Snapshot value{};
 

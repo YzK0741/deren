@@ -81,7 +81,8 @@ namespace deren::audio {
 } // namespace deren::audio
 
 export namespace deren::audio {
-    std::expected<std::shared_ptr<audio_buffer>, audio_file_error> load_audio_buffer_from_file(std::filesystem::path const& file) {
+    std::expected<std::shared_ptr<audio_buffer>, audio_file_error>
+    load_audio_buffer_from_file(std::filesystem::path const& file) {
         auto decoded = decode_audio_file(file);
         if (!decoded) {
             return std::unexpected(decoded.error());

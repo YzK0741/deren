@@ -29,40 +29,54 @@ namespace deren::engine {
             // Publish readiness only after every allocation and descriptor write succeeds. A failed
             // attempt leaves the pipeline empty so the next call retries initialization safely.
             auto feedback_pipeline = rhi_face().resources->create_pipeline(desc);
-            auto make_feedback = [&](std::uint64_t bytes, rhi::shared_object<rhi::buffer>& gpu, rhi::shared_object<rhi::buffer>& host) {
+            auto make_feedback = [&](std::uint64_t bytes, rhi::shared_object<rhi::buffer>& gpu,
+                                     rhi::shared_object<rhi::buffer>& host) {
                 gpu = rhi_face().resources->create_buffer({
                     .size = bytes,
                     .usage = progressive_textures ? rhi::buffer_usage::storage_gpu_only : rhi::buffer_usage::storage_coherent,
-                    .flags = rhi::to_bits(rhi::buffer_flag::device_address) | (progressive_textures ? rhi::to_bits(rhi::buffer_flag::transfer_source) | rhi::to_bits(rhi::buffer_flag::transfer_destination) : 0u),
+                    .flags = rhi::to_bits(rhi::buffer_flag::device_address) |
+                             (progressive_textures ? rhi::to_bits(rhi::buffer_flag::transfer_source) |
+                                                         rhi::to_bits(rhi::buffer_flag::transfer_destination)
+                                                   : 0u),
                 });
                 if (progressive_textures) {
-                    host = rhi_face().resources->create_buffer({.size = bytes, .usage = rhi::buffer_usage::uniform_cached, .flags = rhi::to_bits(rhi::buffer_flag::transfer_destination)});
+                    host = rhi_face().resources->create_buffer({.size = bytes,
+                                                                .usage = rhi::buffer_usage::uniform_cached,
+                                                                .flags = rhi::to_bits(rhi::buffer_flag::transfer_destination)});
                 }
                 return gpu && (!progressive_textures || host);
             };
             if (progressive_textures) {
                 std::array<std::byte, sizeof(texture_residency::mip_feedback)> zeros{};
-                feedback_zero_source = rhi_face().resources->create_buffer({.size = zeros.size(), .usage = rhi::buffer_usage::staging_source, .initial_bytes = zeros});
+                feedback_zero_source = rhi_face().resources->create_buffer(
+                    {.size = zeros.size(), .usage = rhi::buffer_usage::staging_source, .initial_bytes = zeros});
                 if (!feedback_zero_source) {
                     return rhi::error::operation_failed;
                 }
             }
             for (std::uint32_t slot = 0; slot < 2; ++slot) {
-                if (!feedback_pipeline || !make_feedback(sizeof(texture_residency::feedback), texture_feedback_slots[slot], texture_feedback_readback_slots[slot])) {
+                if (!feedback_pipeline || !make_feedback(sizeof(texture_residency::feedback), texture_feedback_slots[slot],
+                                                         texture_feedback_readback_slots[slot])) {
                     return rhi::error::operation_failed;
                 }
             }
             auto* descriptors = rhi::query_extension<rhi::descriptor_space>(rhi_face());
             for (std::uint32_t slot = 0; slot < 2; ++slot) {
-                auto result = descriptors ? descriptors->write_buffer({.slot = feedback_slot + slot, .resource = texture_feedback_slots[slot].get(), .size = sizeof(texture_residency::feedback)}) : rhi::error::unsupported;
+                auto result = descriptors ? descriptors->write_buffer({.slot = feedback_slot + slot,
+                                                                       .resource = texture_feedback_slots[slot].get(),
+                                                                       .size = sizeof(texture_residency::feedback)})
+                                          : rhi::error::unsupported;
                 if (result != rhi::error::ok) {
                     return result;
                 }
                 if (progressive_mips) {
-                    if (!make_feedback(sizeof(texture_residency::mip_feedback), mip_feedback_slots[slot], mip_feedback_readback_slots[slot])) {
+                    if (!make_feedback(sizeof(texture_residency::mip_feedback), mip_feedback_slots[slot],
+                                       mip_feedback_readback_slots[slot])) {
                         return rhi::error::operation_failed;
                     }
-                    result = descriptors->write_buffer({.slot = mip_feedback_slot + slot, .resource = mip_feedback_slots[slot].get(), .size = sizeof(texture_residency::mip_feedback)});
+                    result = descriptors->write_buffer({.slot = mip_feedback_slot + slot,
+                                                        .resource = mip_feedback_slots[slot].get(),
+                                                        .size = sizeof(texture_residency::mip_feedback)});
                     if (result != rhi::error::ok) {
                         return result;
                     }
@@ -74,10 +88,12 @@ namespace deren::engine {
         visibility_feedback_buffer = texture_feedback_slots[slot];
         if (progressive_textures && texture_feedback_pending[slot]) {
             // wait_and_acquire completed this slot before record_post_graph; no additional CPU wait.
-            std::memcpy(&progressive_feedback, texture_feedback_readback_slots[slot]->mapped().data(), sizeof(progressive_feedback));
+            std::memcpy(&progressive_feedback, texture_feedback_readback_slots[slot]->mapped().data(),
+                        sizeof(progressive_feedback));
             texture_feedback_pending[slot] = false;
             if (progressive_mips) {
-                std::memcpy(progressive_mip_feedback.get(), mip_feedback_readback_slots[slot]->mapped().data(), sizeof(*progressive_mip_feedback));
+                std::memcpy(progressive_mip_feedback.get(), mip_feedback_readback_slots[slot]->mapped().data(),
+                            sizeof(*progressive_mip_feedback));
             }
         }
         if (progressive_textures) {
@@ -85,9 +101,11 @@ namespace deren::engine {
             if (!commands) {
                 return rhi::error::not_ready;
             }
-            auto result = feedback_readback::clear(*commands, *visibility_feedback_buffer, *feedback_zero_source, sizeof(texture_residency::feedback));
+            auto result = feedback_readback::clear(*commands, *visibility_feedback_buffer, *feedback_zero_source,
+                                                   sizeof(texture_residency::feedback));
             if (result == rhi::error::ok && progressive_mips) {
-                result = feedback_readback::clear(*commands, *mip_feedback_slots[slot], *feedback_zero_source, sizeof(texture_residency::mip_feedback));
+                result = feedback_readback::clear(*commands, *mip_feedback_slots[slot], *feedback_zero_source,
+                                                  sizeof(texture_residency::mip_feedback));
             }
             return result;
         }
@@ -112,7 +130,12 @@ namespace deren::engine {
         if (result != rhi::error::ok) {
             return result;
         }
-        std::array<std::uint32_t, 6> push{frame_ring().position(), current_image_index, software_raster_active_frame ? 1u : 0u, feedback_slot + frame_ring().position(), material_count, visibility_recorded_item_count};
+        std::array<std::uint32_t, 6> push{frame_ring().position(),
+                                          current_image_index,
+                                          software_raster_active_frame ? 1u : 0u,
+                                          feedback_slot + frame_ring().position(),
+                                          material_count,
+                                          visibility_recorded_item_count};
         result = commands.push_constants(0, std::as_bytes(std::span(push)));
         if (result != rhi::error::ok) {
             return result;
@@ -120,14 +143,17 @@ namespace deren::engine {
         auto extent = render_extent();
         commands.dispatch((extent.width + 7) / 8, (extent.height + 7) / 8, 1);
         if (progressive_textures) {
-            result = feedback_readback::publish(commands, *texture_feedback_readback_slots[frame_ring().position()], *visibility_feedback_buffer, sizeof(texture_residency::feedback));
+            result = feedback_readback::publish(commands, *texture_feedback_readback_slots[frame_ring().position()],
+                                                *visibility_feedback_buffer, sizeof(texture_residency::feedback));
             if (result == rhi::error::ok) {
                 texture_feedback_pending[frame_ring().position()] = true;
             }
             return result;
         }
         // Original same-frame path: the checkpoint establishes execution completion.
-        rhi::buffer_barrier host{.resource = visibility_feedback_buffer.get(), .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::host_read};
+        rhi::buffer_barrier host{.resource = visibility_feedback_buffer.get(),
+                                 .from = rhi::buffer_use::shader_write,
+                                 .to = rhi::buffer_use::host_read};
         result = commands.barrier({.buffers = std::span(&host, 1)});
         if (result == rhi::error::ok) {
             texture_feedback_pending[frame_ring().position()] = true;
@@ -171,12 +197,17 @@ namespace deren::engine {
             bool const wanted = (*required)[i] != 0;
             if (entry.published != wanted) {
                 auto* image = wanted ? entry.image.get() : scene_textures[white_texture_index].get();
-                auto result = descriptors->write_image({.slot = render_layout::heap_slots::textures + frame_ring().position() * render_layout::heap_texture_bank_stride + static_cast<std::uint32_t>(i), .resource = image, .view = &view});
+                auto result = descriptors->write_image(
+                    {.slot = render_layout::heap_slots::textures +
+                             frame_ring().position() * render_layout::heap_texture_bank_stride + static_cast<std::uint32_t>(i),
+                     .resource = image,
+                     .view = &view});
                 if (result != rhi::error::ok) {
                     return result;
                 }
                 entry.published = wanted;
-                texture_bank_images[frame_ring().position()][i] = wanted ? rhi::shared_object<rhi::image>(entry.image) : scene_textures[white_texture_index];
+                texture_bank_images[frame_ring().position()][i] =
+                    wanted ? rhi::shared_object<rhi::image>(entry.image) : scene_textures[white_texture_index];
             }
             if (!wanted) {
                 auto result = entry.image->unload();
@@ -200,7 +231,9 @@ namespace deren::engine {
         }
         auto elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
         if (++texture_residency_updates <= 2 || uploaded_bytes || texture_residency_updates % 60 == 0) {
-            utility::log("texture residency: resident payload {} / {} bytes, pinned {} bytes, new demand {} bytes, deferred unload {}, update {} ms", resident_bytes, total_bytes, pinned_bytes, uploaded_bytes, deferred, elapsed);
+            utility::log("texture residency: resident payload {} / {} bytes, pinned {} bytes, new demand {} bytes, deferred "
+                         "unload {}, update {} ms",
+                         resident_bytes, total_bytes, pinned_bytes, uploaded_bytes, deferred, elapsed);
         }
         return rhi::error::ok;
     }
@@ -224,18 +257,25 @@ namespace deren::engine {
                 if (entry.source) {
                     selected = entry.high ? entry.high : entry.fallback;
                 } else if (entry.image) {
-                    selected = entry.published ? rhi::shared_object<rhi::image>(entry.image) : scene_textures[white_texture_index];
+                    selected =
+                        entry.published ? rhi::shared_object<rhi::image>(entry.image) : scene_textures[white_texture_index];
                 }
             }
             if (bank[i].get() == selected.get()) {
                 continue;
             }
-            auto result = descriptors->write_image({.slot = render_layout::heap_slots::textures + slot * render_layout::heap_texture_bank_stride + static_cast<std::uint32_t>(i), .resource = selected.get(), .view = &view});
+            auto result = descriptors->write_image({.slot = render_layout::heap_slots::textures +
+                                                            slot * render_layout::heap_texture_bank_stride +
+                                                            static_cast<std::uint32_t>(i),
+                                                    .resource = selected.get(),
+                                                    .view = &view});
             if (result != rhi::error::ok) {
                 return result;
             }
             bank[i] = std::move(selected);
-            bank_bytes[i] = i < streamed_textures.size() && streamed_textures[i].high.get() == bank[i].get() ? streamed_textures[i].resident_bytes : 0;
+            bank_bytes[i] = i < streamed_textures.size() && streamed_textures[i].high.get() == bank[i].get()
+                                ? streamed_textures[i].resident_bytes
+                                : 0;
         }
         return rhi::error::ok;
     }
@@ -255,7 +295,9 @@ namespace deren::engine {
         }
         std::vector<std::uint32_t> requested(streamed_textures.size()), targets(streamed_textures.size());
         if (progressive_mips && !all) {
-            for (std::size_t material = 0; material < std::min<std::size_t>(material_texture_edges.size(), texture_residency::material_capacity); ++material) {
+            for (std::size_t material = 0;
+                 material < std::min<std::size_t>(material_texture_edges.size(), texture_residency::material_capacity);
+                 ++material) {
                 if (!(progressive_feedback.materials[material / 32] & (1u << (material % 32)))) {
                     continue;
                 }
@@ -302,10 +344,13 @@ namespace deren::engine {
                 }
             }
             auto const& desc = entry.description;
-            auto target = progressive_mips && !all ? progressive_texture::target_mip(desc.extent.width, desc.extent.height, requested[i]) : 0;
+            auto target = progressive_mips && !all
+                              ? progressive_texture::target_mip(desc.extent.width, desc.extent.height, requested[i])
+                              : 0;
             targets[i] = std::min(entry.fallback_mip, target);
             auto resident = entry.high ? entry.resident_mip : entry.fallback_mip;
-            candidates[i] = {entry.bytes, entry.last_used, static_cast<bool>(entry.high) || entry.upload.valid(), visible && !entry.failed};
+            candidates[i] = {entry.bytes, entry.last_used, static_cast<bool>(entry.high) || entry.upload.valid(),
+                             visible && !entry.failed};
             mip_candidates[i] = {
                 desc.extent.width,
                 desc.extent.height,
@@ -332,7 +377,8 @@ namespace deren::engine {
         }
         for (std::size_t i = 0; i < streamed_textures.size(); ++i) {
             auto& entry = streamed_textures[i];
-            if (entry.source && !entry.pinned && (!selected[i] || (progressive_mips && entry.high && entry.resident_mip < selected_mips[i]))) {
+            if (entry.source && !entry.pinned &&
+                (!selected[i] || (progressive_mips && entry.high && entry.resident_mip < selected_mips[i]))) {
                 entry.high = {};
                 entry.resident_mip = entry.fallback_mip;
                 entry.resident_bytes = 0;
@@ -359,8 +405,10 @@ namespace deren::engine {
                              ? std::max(selected_mips[i], entry.resident_mip ? entry.resident_mip - 1 : 0)
                              : 0;
             auto const& original = entry.description;
-            auto bytes = progressive_texture::tier_bytes(original.extent.width, original.extent.height, original.mip_levels, first, original.format);
-            auto upload_budget = texture_streaming.restore_pending && jobs == 0 ? std::max(progressive_upload_budget, bytes) : progressive_upload_budget;
+            auto bytes = progressive_texture::tier_bytes(original.extent.width, original.extent.height, original.mip_levels,
+                                                         first, original.format);
+            auto upload_budget = texture_streaming.restore_pending && jobs == 0 ? std::max(progressive_upload_budget, bytes)
+                                                                                : progressive_upload_budget;
             if (!progressive_texture::can_start(bytes, pending_bytes, jobs, upload_budget, progressive_max_jobs)) {
                 continue;
             }
@@ -370,7 +418,8 @@ namespace deren::engine {
             entry.upload_mip = first;
             entry.upload_bytes = bytes;
             entry.upload = std::async(std::launch::async, [factory, description, source, first]() mutable {
-                if (auto suffix = progressive_texture::mip_range(description.extent.width, description.extent.height, description.mip_levels, first, description.format)) {
+                if (auto suffix = progressive_texture::mip_range(description.extent.width, description.extent.height,
+                                                                 description.mip_levels, first, description.format)) {
                     if (suffix->offset + suffix->bytes > source->size()) {
                         return rhi::shared_object<rhi::image>{};
                     }
@@ -379,10 +428,10 @@ namespace deren::engine {
                     description.mip_levels = suffix->levels;
                     description.initial_bytes = std::as_bytes(std::span(*source)).subspan(suffix->offset, suffix->bytes);
                 } else {
-                    std::optional<progressive_texture::fallback_image> generated = progressive_texture::resample(std::span(source->data(), source->size()),
-                                                                                                                 description.extent.width, description.extent.height,
-                                                                                                                 std::max(1u, description.extent.width >> first), std::max(1u, description.extent.height >> first),
-                                                                                                                 description.format == rhi::image_format::rgba8_srgb);
+                    std::optional<progressive_texture::fallback_image> generated = progressive_texture::resample(
+                        std::span(source->data(), source->size()), description.extent.width, description.extent.height,
+                        std::max(1u, description.extent.width >> first), std::max(1u, description.extent.height >> first),
+                        description.format == rhi::image_format::rgba8_srgb);
                     if (!generated) {
                         return rhi::shared_object<rhi::image>{};
                     }
@@ -437,10 +486,17 @@ namespace deren::engine {
         }
         double elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
         if (progressive_trace.is_open()) {
-            progressive_trace << texture_residency_updates << ',' << frame_ring().position() << ',' << high_bytes << ',' << floor_bytes << ',' << pending_bytes << ',' << jobs << ',' << wanted << ',' << ready << ',' << fallback << ',' << started << ',' << failures << ',' << high_bytes + retired_bytes << ',' << retired_bytes << ",0," << elapsed << ',' << target_ready << ',' << intermediate << ',' << full << ',' << uploaded_bytes << ',' << screen_requests << '\n';
+            progressive_trace << texture_residency_updates << ',' << frame_ring().position() << ',' << high_bytes << ','
+                              << floor_bytes << ',' << pending_bytes << ',' << jobs << ',' << wanted << ',' << ready << ','
+                              << fallback << ',' << started << ',' << failures << ',' << high_bytes + retired_bytes << ','
+                              << retired_bytes << ",0," << elapsed << ',' << target_ready << ',' << intermediate << ',' << full
+                              << ',' << uploaded_bytes << ',' << screen_requests << '\n';
         }
         if (texture_residency_updates <= 2 || texture_residency_updates % 60 == 0) {
-            utility::log("progressive textures: high {} / {} bytes, floor {}, pending {} bytes / {} jobs, wanted {}, ready {}, fallback {}, failed {}, target ready {}, intermediate {}", high_bytes, progressive_budget, floor_bytes, pending_bytes, jobs, wanted, ready, fallback, failures, target_ready, intermediate);
+            utility::log("progressive textures: high {} / {} bytes, floor {}, pending {} bytes / {} jobs, wanted {}, ready {}, "
+                         "fallback {}, failed {}, target ready {}, intermediate {}",
+                         high_bytes, progressive_budget, floor_bytes, pending_bytes, jobs, wanted, ready, fallback, failures,
+                         target_ready, intermediate);
         }
         return result;
     }

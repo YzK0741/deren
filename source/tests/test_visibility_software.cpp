@@ -110,9 +110,15 @@ namespace {
         return camera.value();
     }
 
-    meshlet record(float const cx, float const cy, float const cz, float const radius,
-                   std::uint32_t const index_count = 3u) {
-        return meshlet{.first_index = 0u, .index_count = index_count, .base_vertex = 0, .page_id = 0u, .center_x = cx, .center_y = cy, .center_z = cz, .radius = radius};
+    meshlet record(float const cx, float const cy, float const cz, float const radius, std::uint32_t const index_count = 3u) {
+        return meshlet{.first_index = 0u,
+                       .index_count = index_count,
+                       .base_vertex = 0,
+                       .page_id = 0u,
+                       .center_x = cx,
+                       .center_y = cy,
+                       .center_z = cz,
+                       .radius = radius};
     }
 
     bool nearly(double const a, double const b, double const tolerance = 1e-9) {
@@ -230,7 +236,8 @@ namespace {
         // an infinite/zero/negative threshold never classifies anything (the caller rejects those configs)
         CHECK(!sw::classify(record(0.0f, 0.0f, -10.0f, 0.0f), model, camera, 0.0f).subpixel);
         CHECK(!sw::classify(record(0.0f, 0.0f, -10.0f, 0.005f), model, camera, -1.0f).subpixel);
-        CHECK(!sw::classify(record(0.0f, 0.0f, -10.0f, 0.005f), model, camera, std::numeric_limits<float>::quiet_NaN()).subpixel);
+        CHECK(
+            !sw::classify(record(0.0f, 0.0f, -10.0f, 0.005f), model, camera, std::numeric_limits<float>::quiet_NaN()).subpixel);
     }
 
     void classification_orthographic() {
@@ -500,8 +507,7 @@ namespace {
         auto const mixed_plan = sw::build_tile_lists_measure(one_item, parameters, 1.0f, 8u);
         CHECK(mixed_plan.items[0].hardware_count == 2u && mixed_plan.items[0].software_count == 3u);
         CHECK(mixed_plan.cluster_count == 3u);
-        CHECK(entry_at(mixed_plan, 31u, 31u, 0u).item_index == 3u &&
-              entry_at(mixed_plan, 31u, 31u, 0u).meshlet_id == 2u);
+        CHECK(entry_at(mixed_plan, 31u, 31u, 0u).item_index == 3u && entry_at(mixed_plan, 31u, 31u, 0u).meshlet_id == 2u);
         CHECK(entry_at(mixed_plan, 31u, 31u, 1u).meshlet_id == 3u);
         CHECK(entry_at(mixed_plan, 31u, 31u, 2u).meshlet_id == 4u);
 
@@ -549,8 +555,8 @@ namespace {
         };
         auto const good = camera_parameters_for(perspective(1.0f, 1.0f, 1.0f), 64u, 64u);
         CHECK(sw::build_tile_lists_measure(items, good, 1.0f, 32u).cluster_count <= 1u);
-        auto const zero_extent = sw::build_tile_lists_measure(
-            items, camera_parameters_for(perspective(1.0f, 1.0f, 1.0f), 0u, 64u), 1.0f, 32u);
+        auto const zero_extent =
+            sw::build_tile_lists_measure(items, camera_parameters_for(perspective(1.0f, 1.0f, 1.0f), 0u, 64u), 1.0f, 32u);
         CHECK(zero_extent.grid.tiles_x == 0u && zero_extent.grid.tiles_y == 0u);
         CHECK(zero_extent.entry_count == 0u);
         auto const bad_threshold = sw::build_tile_lists(items, good, 0.0f, 32u);
@@ -560,11 +566,11 @@ namespace {
         // a zero GLOBAL budget is a capacity error (the CSR builder's only capacity; there is no per-tile number)
         auto const bad_budget = sw::build_tile_lists(items, good, 1.0f, 0u);
         CHECK(!bad_budget.has_value() && bad_budget.error() == sw::software_error::invalid_capacity);
-        auto const bad_extent = sw::build_tile_lists(
-            items, camera_parameters_for(perspective(1.0f, 1.0f, 1.0f), 0u, 64u), 1.0f, 32u);
+        auto const bad_extent =
+            sw::build_tile_lists(items, camera_parameters_for(perspective(1.0f, 1.0f, 1.0f), 0u, 64u), 1.0f, 32u);
         CHECK(!bad_extent.has_value() && bad_extent.error() == sw::software_error::invalid_extent);
-        auto const unsupported = sw::build_tile_lists(
-            items, camera_parameters_for(std::array<float, 16>{}, 64u, 64u), 1.0f, 32u);
+        auto const unsupported =
+            sw::build_tile_lists(items, camera_parameters_for(std::array<float, 16>{}, 64u, 64u), 1.0f, 32u);
         CHECK(!unsupported.has_value() && (unsupported.error() == sw::software_error::unsupported_projection ||
                                            unsupported.error() == sw::software_error::invalid_camera));
         // a NaN record is fail-open (hardware), not an error: the plan is still produced, the record is just not moved
@@ -623,13 +629,15 @@ namespace {
             CHECK(cached->counts == lists->counts);
             CHECK(cached->offsets == lists->offsets);
             CHECK(cached->entry_count == lists->entry_count);
-            CHECK(std::equal(cached->entries.begin(), cached->entries.end(), lists->entries.begin(),
-                             [](auto const& a, auto const& b) { return a.item_index == b.item_index && a.meshlet_id == b.meshlet_id; }));
+            CHECK(std::equal(
+                cached->entries.begin(), cached->entries.end(), lists->entries.begin(),
+                [](auto const& a, auto const& b) { return a.item_index == b.item_index && a.meshlet_id == b.meshlet_id; }));
         }
         deren::utility::vessel::vector<std::uint32_t> order_a, order_b;
         auto const split_a = sw::split_records(items[0], *metrics, 4.0f, order_a);
         auto const split_b = sw::split_records(cached_items[0], *metrics, 4.0f, order_b);
-        CHECK(order_a == order_b && split_a.hardware_count == split_b.hardware_count && split_a.software_count == split_b.software_count);
+        CHECK(order_a == order_b && split_a.hardware_count == split_b.hardware_count &&
+              split_a.software_count == split_b.software_count);
         std::array<sw::projected_record, 2> wrong_cache{};
         cached_items[0].cached_projections = wrong_cache;
         CHECK(!sw::build_tile_lists(cached_items, parameters, 4.0f, sw::software_entry_budget));
@@ -657,7 +665,9 @@ namespace {
                 CHECK(x->counts == y->counts && x->offsets == y->offsets);
                 CHECK(x->entries.size() == y->entries.size());
                 CHECK(std::equal(x->entries.begin(), x->entries.end(), y->entries.begin(),
-                                 [](auto const& left, auto const& right) { return left.item_index == right.item_index && left.meshlet_id == right.meshlet_id; }));
+                                 [](auto const& left, auto const& right) {
+                                     return left.item_index == right.item_index && left.meshlet_id == right.meshlet_id;
+                                 }));
             }
         }
         // the CSR invariants: counts are the range sizes, offsets the exclusive prefix sum, offset[0] == 0,
@@ -748,7 +758,8 @@ namespace {
         if (empty) {
             CHECK(empty->item_count == 0u && empty->cluster_count == 0u && empty->entry_count == 0u);
             CHECK(empty->counts.size() == tiles && empty->offsets.size() == tiles + 1u && empty->entries.empty());
-            CHECK(std::all_of(empty->offsets.begin(), empty->offsets.end(), [](std::uint32_t const offset) { return offset == 0u; }));
+            CHECK(std::all_of(empty->offsets.begin(), empty->offsets.end(),
+                              [](std::uint32_t const offset) { return offset == 0u; }));
         }
     }
 
@@ -814,22 +825,27 @@ namespace {
                 below = std::nextafter(below, 0.0f);
                 above = std::nextafter(above, 1.0f);
             }
-            auto const lower = sw::resolve_candidate(hardware, half, sw::software_pixel{.depth_bits = bits_of(below), .id = software_id->value});
+            auto const lower = sw::resolve_candidate(
+                hardware, half, sw::software_pixel{.depth_bits = bits_of(below), .id = software_id->value});
             CHECK(lower.source == sw::candidate_source::software);
             CHECK(lower.depth == below);
-            auto const higher = sw::resolve_candidate(hardware, half, sw::software_pixel{.depth_bits = bits_of(above), .id = software_id->value});
+            auto const higher = sw::resolve_candidate(
+                hardware, half, sw::software_pixel{.depth_bits = bits_of(above), .id = software_id->value});
             CHECK(higher.source == sw::candidate_source::hardware);
         }
         // empty software id -> hardware regardless of the software depth
         {
-            auto const chosen = sw::resolve_candidate(hardware, 0.5f, sw::software_pixel{.depth_bits = bits_of(0.1f), .id = 0u});
+            auto const chosen =
+                sw::resolve_candidate(hardware, 0.5f, sw::software_pixel{.depth_bits = bits_of(0.1f), .id = 0u});
             CHECK(chosen.source == sw::candidate_source::hardware);
-            auto const background_chosen = sw::resolve_candidate(background, 1.0f, sw::software_pixel{.depth_bits = bits_of(0.1f), .id = 0u});
+            auto const background_chosen =
+                sw::resolve_candidate(background, 1.0f, sw::software_pixel{.depth_bits = bits_of(0.1f), .id = 0u});
             CHECK(background_chosen.source == sw::candidate_source::hardware);
         }
         // unusable software depths are EMPTY, not "very near": NaN, +inf, negative and > 1 all keep hardware
         for (float const bad : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -0.5f, 1.5f}) {
-            auto const chosen = sw::resolve_candidate(background, 1.0f, sw::software_pixel{.depth_bits = bits_of(bad), .id = software_id->value});
+            auto const chosen = sw::resolve_candidate(background, 1.0f,
+                                                      sw::software_pixel{.depth_bits = bits_of(bad), .id = software_id->value});
             CHECK(chosen.source == sw::candidate_source::hardware);
             CHECK(!sw::software_pixel_usable(sw::software_pixel{.depth_bits = bits_of(bad), .id = software_id->value}));
         }
@@ -842,7 +858,8 @@ namespace {
         CHECK(sw::merged_depth_bits(bits_of(0.3f), valid_software) == bits_of(0.3f)); // hardware nearer
         CHECK(sw::merged_depth_bits(bits_of(0.4f), valid_software) == bits_of(0.4f)); // equal: same value
         CHECK(sw::merged_depth_bits(bits_of(0.5f), sw::software_pixel{.depth_bits = bits_of(0.1f), .id = 0u}) == bits_of(0.5f));
-        CHECK(sw::merged_depth_bits(bits_of(1.0f), sw::software_pixel{.depth_bits = bits_of(0.25f), .id = software_id->value}) == bits_of(0.25f));
+        CHECK(sw::merged_depth_bits(
+                  bits_of(1.0f), sw::software_pixel{.depth_bits = bits_of(0.25f), .id = software_id->value}) == bits_of(0.25f));
     }
 
     // ============================================================================================
@@ -851,8 +868,9 @@ namespace {
     // ============================================================================================
     /// a hand-built one-entry CSR list for the rasterizer-only edge cases (the builder cannot produce a triangle
     /// behind the eye: classification never moves such a cluster to software)
-    sw::software_tile_lists single_entry_plan(std::uint32_t const tiles_x, std::uint32_t const tiles_y, std::uint32_t const tile_x,
-                                              std::uint32_t const tile_y, sw::tile_entry const entry) {
+    sw::software_tile_lists single_entry_plan(std::uint32_t const tiles_x, std::uint32_t const tiles_y,
+                                              std::uint32_t const tile_x, std::uint32_t const tile_y,
+                                              sw::tile_entry const entry) {
         sw::software_tile_lists plan{};
         plan.grid = sw::tile_grid{.tiles_x = tiles_x, .tiles_y = tiles_y};
         plan.item_count = 1u;
@@ -931,15 +949,17 @@ namespace {
             items.push_back(fixture.item(fixture.records[0]));
             references.push_back(fixture.reference());
         }
-        auto const lists = sw::build_tile_lists(items, camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u), threshold_px, sw::software_entry_budget);
+        auto const lists = sw::build_tile_lists(items, camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
+                                                threshold_px, sw::software_entry_budget);
         CHECK(lists.has_value());
         if (!lists) {
             return {};
         }
-        auto const image = sw::rasterize_tiles(*lists, sw::reference_inputs{
-                                                           .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
-                                                           .items = std::span<sw::reference_item const>(references.data(), references.size()),
-                                                       });
+        auto const image =
+            sw::rasterize_tiles(*lists, sw::reference_inputs{
+                                            .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
+                                            .items = std::span<sw::reference_item const>(references.data(), references.size()),
+                                        });
         CHECK(image.has_value());
         return image.has_value() ? *image : sw::software_image{};
     }
@@ -963,17 +983,21 @@ namespace {
             auto plan = single_entry_plan(4, 4, 2, 2, {0, 0});
             auto reference = fixture.reference();
             reference.double_sided = false;
-            auto image = sw::rasterize_tiles(plan, {.camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64, 64), .items = {&reference, 1}});
+            auto image =
+                sw::rasterize_tiles(plan, {.camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64, 64),
+                                           .items = {&reference, 1}});
             CHECK(image && image->at(39, 39).id == 0); // positive screen area is a culled back face
             reference.double_sided = true;
-            image = sw::rasterize_tiles(plan, {.camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64, 64), .items = {&reference, 1}});
+            image = sw::rasterize_tiles(plan, {.camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64, 64),
+                                               .items = {&reference, 1}});
             CHECK(image && image->at(39, 39).id != 0);
         }
         auto const constant_depth = rasterize({fixture});
         auto const expected_id = deren::engine::visibility::pack_id(0u, 0u, 0u);
         CHECK(expected_id.has_value());
         if (!constant_depth.depth_bits.empty() && expected_id) {
-            sw::software_pixel const inside = constant_depth.at(39u, 39u); // inside the triangle and inside the listed tile (2,2)
+            sw::software_pixel const inside =
+                constant_depth.at(39u, 39u); // inside the triangle and inside the listed tile (2,2)
             CHECK(inside.id == expected_id->value);
             CHECK(inside.depth_bits == bits_of(0.5f));
             CHECK(constant_depth.at(30u, 45u).id == sw::software_id_empty); // outside the triangle
@@ -1009,8 +1033,8 @@ namespace {
             raster_fixture tied = planar_triangle(-7.75f, 0.0625f, 2u);
             tied.records.push_back(tied.records[0]); // same first_index/index_count: the same triangle twice
             std::vector<sw::item_records> const items = {tied.item(tied.records[0])};
-            auto const lists = sw::build_tile_lists(items, camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u), 1.0f,
-                                                    sw::software_entry_budget);
+            auto const lists = sw::build_tile_lists(
+                items, camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u), 1.0f, sw::software_entry_budget);
             // the item's single record is the only entry; give the SAME tile a second entry by hand so both ids
             // compete for the same pixels with identical depths
             CHECK(lists.has_value());
@@ -1027,10 +1051,11 @@ namespace {
                 plan.entries.insert(plan.entries.begin() + static_cast<std::ptrdiff_t>(plan.offsets[tile]) + 1,
                                     sw::tile_entry{.item_index = 2u, .meshlet_id = 1u});
                 std::vector<sw::reference_item> references = {tied.reference()};
-                auto const image = sw::rasterize_tiles(plan, sw::reference_inputs{
-                                                                 .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
-                                                                 .items = std::span<sw::reference_item const>(references.data(), references.size()),
-                                                             });
+                auto const image = sw::rasterize_tiles(
+                    plan, sw::reference_inputs{
+                              .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
+                              .items = std::span<sw::reference_item const>(references.data(), references.size()),
+                          });
                 CHECK(image.has_value());
                 auto const low = deren::engine::visibility::pack_id(2u, 0u, 0u);
                 auto const high = deren::engine::visibility::pack_id(2u, 1u, 0u);
@@ -1051,10 +1076,11 @@ namespace {
             behind.positions = {{0.2f, 0.2f, 0.5f}, {0.3f, 0.2f, 0.5f}, {0.2f, 0.3f, 0.5f}}; // eye-space z positive -> w<0
             std::vector<sw::reference_item> references = {behind.reference()};
             auto const plan = single_entry_plan(4u, 4u, 2u, 2u, sw::tile_entry{.item_index = 0u, .meshlet_id = 0u});
-            auto const image = sw::rasterize_tiles(plan, sw::reference_inputs{
-                                                             .camera = camera_parameters_for(perspective(1.0f, 1.0f, 1.0f), 64u, 64u),
-                                                             .items = std::span<sw::reference_item const>(references.data(), references.size()),
-                                                         });
+            auto const image = sw::rasterize_tiles(
+                plan, sw::reference_inputs{
+                          .camera = camera_parameters_for(perspective(1.0f, 1.0f, 1.0f), 64u, 64u),
+                          .items = std::span<sw::reference_item const>(references.data(), references.size()),
+                      });
             CHECK(image.has_value());
             if (image) {
                 CHECK(image->at(39u, 39u).id == sw::software_id_empty);
@@ -1067,10 +1093,11 @@ namespace {
             degenerate.positions = {{0.0f, 0.0f, -7.75f}, {0.0f, 0.0f, -7.75f}, {0.0f, 0.0f, -7.75f}};
             std::vector<sw::reference_item> references = {degenerate.reference()};
             auto const plan = single_entry_plan(4u, 4u, 2u, 2u, sw::tile_entry{.item_index = 0u, .meshlet_id = 0u});
-            auto const image = sw::rasterize_tiles(plan, sw::reference_inputs{
-                                                             .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
-                                                             .items = std::span<sw::reference_item const>(references.data(), references.size()),
-                                                         });
+            auto const image = sw::rasterize_tiles(
+                plan, sw::reference_inputs{
+                          .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
+                          .items = std::span<sw::reference_item const>(references.data(), references.size()),
+                      });
             CHECK(image.has_value());
             if (image) {
                 CHECK(image->at(39u, 39u).id == sw::software_id_empty);
@@ -1083,10 +1110,11 @@ namespace {
             raster_fixture clamped = planar_triangle(-0.5f, 0.0625f, 0u); // eye z inside the ortho near plane: NDC z < 0
             std::vector<sw::reference_item> references = {clamped.reference()};
             auto const plan = single_entry_plan(4u, 4u, 2u, 2u, sw::tile_entry{.item_index = 0u, .meshlet_id = 0u});
-            auto const image = sw::rasterize_tiles(plan, sw::reference_inputs{
-                                                             .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
-                                                             .items = std::span<sw::reference_item const>(references.data(), references.size()),
-                                                         });
+            auto const image = sw::rasterize_tiles(
+                plan, sw::reference_inputs{
+                          .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
+                          .items = std::span<sw::reference_item const>(references.data(), references.size()),
+                      });
             CHECK(image.has_value());
             if (image) {
                 sw::software_pixel const pixel = image->at(39u, 39u);
@@ -1099,26 +1127,29 @@ namespace {
         {
             std::vector<sw::reference_item> references = {planar_triangle(-7.75f, 0.0625f, 0u).reference()};
             auto const missing_item = single_entry_plan(4u, 4u, 2u, 2u, sw::tile_entry{.item_index = 7u, .meshlet_id = 0u});
-            auto const missing_result = sw::rasterize_tiles(missing_item, sw::reference_inputs{
-                                                                              .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
-                                                                              .items = std::span<sw::reference_item const>(references.data(), references.size()),
-                                                                          });
+            auto const missing_result = sw::rasterize_tiles(
+                missing_item, sw::reference_inputs{
+                                  .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
+                                  .items = std::span<sw::reference_item const>(references.data(), references.size()),
+                              });
             CHECK(!missing_result.has_value() && missing_result.error() == sw::software_error::invalid_reference);
             auto const bad_meshlet = single_entry_plan(4u, 4u, 2u, 2u, sw::tile_entry{.item_index = 0u, .meshlet_id = 9u});
-            auto const bad_meshlet_result = sw::rasterize_tiles(bad_meshlet, sw::reference_inputs{
-                                                                                 .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
-                                                                                 .items = std::span<sw::reference_item const>(references.data(), references.size()),
-                                                                             });
+            auto const bad_meshlet_result = sw::rasterize_tiles(
+                bad_meshlet, sw::reference_inputs{
+                                 .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
+                                 .items = std::span<sw::reference_item const>(references.data(), references.size()),
+                             });
             CHECK(!bad_meshlet_result.has_value() && bad_meshlet_result.error() == sw::software_error::invalid_reference);
             auto const wrong_offsets = [] {
                 auto plan = single_entry_plan(4u, 4u, 2u, 2u, sw::tile_entry{.item_index = 0u, .meshlet_id = 0u});
                 plan.offsets.pop_back();
                 return plan;
             }();
-            auto const wrong_result = sw::rasterize_tiles(wrong_offsets, sw::reference_inputs{
-                                                                             .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
-                                                                             .items = std::span<sw::reference_item const>(references.data(), references.size()),
-                                                                         });
+            auto const wrong_result = sw::rasterize_tiles(
+                wrong_offsets, sw::reference_inputs{
+                                   .camera = camera_parameters_for(orthographic(1.0f, 10.0f, 1.0f, 1.0f), 64u, 64u),
+                                   .items = std::span<sw::reference_item const>(references.data(), references.size()),
+                               });
             CHECK(!wrong_result.has_value() && wrong_result.error() == sw::software_error::invalid_reference);
         }
     }
@@ -1131,7 +1162,12 @@ namespace {
         }
         std::array<std::uint32_t, 4> flags{0u, 1u, 3u, 0u};
         std::array<meshlet, 1> hardware{candidates[3]};
-        sw::gpu_partition_item item{.item_index = 7u, .candidates = candidates, .flags = flags, .hardware = hardware, .primary_count = 1u, .recovery_count = 0u};
+        sw::gpu_partition_item item{.item_index = 7u,
+                                    .candidates = candidates,
+                                    .flags = flags,
+                                    .hardware = hardware,
+                                    .primary_count = 1u,
+                                    .recovery_count = 0u};
         std::array<sw::tile_entry, 2> software{{{7u, 0u}, {7u, 2u}}};
         CHECK(sw::validate_gpu_partition(software, std::span(&item, 1u)));
         auto duplicate = software;
@@ -1237,7 +1273,8 @@ namespace {
             CHECK(expected && expected->size() == entries.size());
             if (expected) {
                 for (std::size_t i = 0; i < std::min(expected->size(), entries.size()); ++i) {
-                    CHECK((*expected)[i].item_index == entries[i].item_index && (*expected)[i].meshlet_id == entries[i].meshlet_id);
+                    CHECK((*expected)[i].item_index == entries[i].item_index &&
+                          (*expected)[i].meshlet_id == entries[i].meshlet_id);
                 }
             }
         }

@@ -78,8 +78,7 @@ namespace deren::utility {
      *     - thread safe; a message that arrives while the sink is shutting down is dropped (see
      *       `deren.utility`'s `log()` doc for why that is the correct late-write behaviour)
      */
-    export void log_text(std::string_view text,
-                         std::source_location location = std::source_location::current()) noexcept;
+    export void log_text(std::string_view text, std::source_location location = std::source_location::current()) noexcept;
 
     /**
      * @ingroup utility
@@ -99,8 +98,7 @@ namespace deren::utility {
      * @note one asynchronous writer holds the ordinary log; failure falls back to deren-crash.log,
      *       never to stdout/stderr. Fatal reports use the independent emergency writer.
      */
-    export void error_text(std::string_view text,
-                           std::source_location location = std::source_location::current()) noexcept;
+    export void error_text(std::string_view text, std::source_location location = std::source_location::current()) noexcept;
 
     /**
      * @ingroup utility
@@ -175,20 +173,20 @@ export namespace deren::utility::memory {
     /// Shared project-allocator usable bytes (capacity/rounding included), not RSS or reserved pages.
     /// Individual fields are atomic samples; concurrent allocations can occur between field reads.
     [[nodiscard]] allocation_statistics statistics() noexcept;
-    enum class allocation_error { invalid_alignment,
-                                  size_overflow,
-                                  out_of_memory,
+    enum class allocation_error {
+        invalid_alignment,
+        size_overflow,
+        out_of_memory,
     };
 
-    [[nodiscard]] std::expected<void*, allocation_error> try_allocate(
-        std::size_t bytes, std::size_t alignment = alignof(std::max_align_t)) noexcept;
+    [[nodiscard]] std::expected<void*, allocation_error>
+    try_allocate(std::size_t bytes, std::size_t alignment = alignof(std::max_align_t)) noexcept;
     [[nodiscard]] void* allocate(std::size_t bytes, std::size_t alignment = alignof(std::max_align_t)) noexcept;
     void deallocate(void* pointer) noexcept;
     [[noreturn]] void allocation_failure(allocation_error error, std::size_t bytes, std::size_t alignment) noexcept;
 
     /** STL adapter: success returns storage; failure terminates without allocating a diagnostic. */
-    template <typename T>
-    class allocator {
+    template <typename T> class allocator {
     public:
         using value_type = T;
         using is_always_equal = std::true_type;
@@ -196,8 +194,7 @@ export namespace deren::utility::memory {
         using propagate_on_container_swap = std::true_type;
 
         allocator() noexcept = default;
-        template <typename U>
-        allocator(allocator<U> const&) noexcept {
+        template <typename U> allocator(allocator<U> const&) noexcept {
         }
 
         [[nodiscard]] static constexpr std::size_t max_size() noexcept {
@@ -214,8 +211,7 @@ export namespace deren::utility::memory {
         static void deallocate(T* pointer, std::size_t _) noexcept {
             memory::deallocate(pointer);
         }
-        template <typename U>
-        bool operator==([[maybe_unused]] allocator<U> const& other) const noexcept {
+        template <typename U> bool operator==([[maybe_unused]] allocator<U> const& other) const noexcept {
             return true;
         }
     };
@@ -226,14 +222,10 @@ export namespace deren::utility::vessel {
     [[nodiscard]] inline memory::allocation_statistics memory_statistics() noexcept {
         return memory::statistics();
     }
-    template <typename T, std::size_t N>
-    using array = std::array<T, N>;
-    template <typename T>
-    using vector = std::vector<T, memory::allocator<T>>;
-    template <typename T>
-    using deque = std::deque<T, memory::allocator<T>>;
-    template <typename T>
-    using list = std::list<T, memory::allocator<T>>;
+    template <typename T, std::size_t N> using array = std::array<T, N>;
+    template <typename T> using vector = std::vector<T, memory::allocator<T>>;
+    template <typename T> using deque = std::deque<T, memory::allocator<T>>;
+    template <typename T> using list = std::list<T, memory::allocator<T>>;
     template <typename Char, typename Traits = std::char_traits<Char>>
     using basic_string = std::basic_string<Char, Traits, memory::allocator<Char>>;
     using string = basic_string<char>;
@@ -246,8 +238,7 @@ export namespace deren::utility::vessel {
     using stringstream = std::basic_stringstream<char, std::char_traits<char>, memory::allocator<char>>;
 
     // Build the result directly in vessel storage instead of formatting a default-allocator string first.
-    template <typename... Args>
-    [[nodiscard]] string format(std::format_string<Args...> pattern, Args&&... args) {
+    template <typename... Args> [[nodiscard]] string format(std::format_string<Args...> pattern, Args&&... args) {
         string result;
         std::format_to(std::back_inserter(result), pattern, std::forward<Args>(args)...);
         return result;
@@ -270,10 +261,8 @@ export namespace deren::utility::vessel {
     using map = std::map<K, V, Compare, memory::allocator<std::pair<K const, V>>>;
     template <typename K, typename V, typename Compare = std::less<K>>
     using multimap = std::multimap<K, V, Compare, memory::allocator<std::pair<K const, V>>>;
-    template <typename K, typename Compare = std::less<K>>
-    using set = std::set<K, Compare, memory::allocator<K>>;
-    template <typename K, typename Compare = std::less<K>>
-    using multiset = std::multiset<K, Compare, memory::allocator<K>>;
+    template <typename K, typename Compare = std::less<K>> using set = std::set<K, Compare, memory::allocator<K>>;
+    template <typename K, typename Compare = std::less<K>> using multiset = std::multiset<K, Compare, memory::allocator<K>>;
     template <typename K, typename V, typename Hash = std::hash<K>, typename Equal = std::equal_to<K>>
     using unordered_map = std::unordered_map<K, V, Hash, Equal, memory::allocator<std::pair<K const, V>>>;
     template <typename K, typename V, typename Hash = std::hash<K>, typename Equal = std::equal_to<K>>
@@ -282,10 +271,8 @@ export namespace deren::utility::vessel {
     using unordered_set = std::unordered_set<K, Hash, Equal, memory::allocator<K>>;
     template <typename K, typename Hash = std::hash<K>, typename Equal = std::equal_to<K>>
     using unordered_multiset = std::unordered_multiset<K, Hash, Equal, memory::allocator<K>>;
-    template <typename T, typename Container = deque<T>>
-    using queue = std::queue<T, Container>;
-    template <typename T, typename Container = deque<T>>
-    using stack = std::stack<T, Container>;
+    template <typename T, typename Container = deque<T>> using queue = std::queue<T, Container>;
+    template <typename T, typename Container = deque<T>> using stack = std::stack<T, Container>;
     template <typename T, typename Container = vector<T>, typename Compare = std::less<T>>
     using priority_queue = std::priority_queue<T, Container, Compare>;
 } // namespace deren::utility::vessel
@@ -310,15 +297,16 @@ export namespace deren::utility::diagnostics {
     // Call at each external worker entry; the reserved overflow stack is per-thread.
     [[nodiscard]] bool prepare_crash_thread() noexcept;
     [[nodiscard]] bool install_crash_handler() noexcept;
-    enum class symbolizer_status { ok,
-                                   unavailable,
-                                   timeout,
-                                   output_limit,
-                                   failed,
+    enum class symbolizer_status {
+        ok,
+        unavailable,
+        timeout,
+        output_limit,
+        failed,
     };
     struct symbolizer_options {
-        std::string_view executable{};                                                 // Empty uses CMake's configured absolute tool path; "off" disables it.
-        std::uint32_t timeout_ms = 1000;                                               // Total child-process budget, clamped to 10 seconds.
+        std::string_view executable{};   // Empty uses CMake's configured absolute tool path; "off" disables it.
+        std::uint32_t timeout_ms = 1000; // Total child-process budget, clamped to 10 seconds.
         std::size_t max_symbolizer_output_bytes = static_cast<std::size_t>(64) * 1024; // Clamped to 1 MiB in total.
         bool inlines = true;
     };

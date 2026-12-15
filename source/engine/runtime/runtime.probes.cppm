@@ -39,7 +39,8 @@ namespace deren::engine {
         // queue family and the submission are the backend's now - the probe keeps what it always had, which is a
         // buffer that nothing else records into (the mask bake looked isolated too and turned out to
         // record into the frame's buffer; this one really is).
-        rhi::shared_object<rhi::command_buffer> commands = this->rhi_face().commands->make_command_buffer({.kind = rhi::command_buffer_kind::primary});
+        rhi::shared_object<rhi::command_buffer> commands =
+            this->rhi_face().commands->make_command_buffer({.kind = rhi::command_buffer_kind::primary});
         if (commands == nullptr) {
             deren::utility::log("descriptor heap: {} could not allocate a contract command buffer", what);
             return nullptr;
@@ -66,7 +67,8 @@ namespace deren::engine {
     }
 
     void runtime::run_heap_probe(uint32_t const texture_slot) const {
-        // ---- THE HEAP-NATIVE PROBE (see source/shaders/debug/heap_probe_comp.slang and docs/descriptor_heap_migration.md) ----
+        // ---- THE HEAP-NATIVE PROBE (see source/shaders/debug/heap_probe_comp.slang and docs/descriptor_heap_migration.md)
+        // ----
         //
         // The whole migration assumes four things about the native path, and this is where they stop being
         // assumptions: a pipeline created with VK_PIPELINE_CREATE_2_DESCRIPTOR_HEAP_BIT_EXT and NO layout, a
@@ -160,12 +162,10 @@ namespace deren::engine {
 
         uint32_t const readback = *reinterpret_cast<uint32_t const*>(answer_bytes.data());
         uint32_t const material_readback = reinterpret_cast<uint32_t const*>(answer_bytes.data())[1];
-        deren::utility::log("descriptor heap: the heap-native probe sampled grid slot {} through sampler slot {} and read back 0x{:08x} (texture red 0x{:04x}, alpha 0x{:04x}); the material table's DEFAULT record read 0x{:04x} (its white base colour is 0xffff)",
-                            texture_slot,
-                            sampler_slot,
-                            readback,
-                            readback & 0xFFFFu,
-                            readback >> 16u,
+        deren::utility::log("descriptor heap: the heap-native probe sampled grid slot {} through sampler slot {} and read back "
+                            "0x{:08x} (texture red 0x{:04x}, alpha 0x{:04x}); the material table's DEFAULT record read "
+                            "0x{:04x} (its white base colour is 0xffff)",
+                            texture_slot, sampler_slot, readback, readback & 0xFFFFu, readback >> 16u,
                             material_readback & 0xFFFFu);
     }
 
@@ -182,13 +182,15 @@ namespace deren::engine {
         // pipeline can be created heap-natively (the heap flag, a NULL layout) and dispatched with
         // vkCmdDrawMeshTasksEXT at all.
         rhi::api_core& vk = this->core_face;
-        std::span<uint8_t const> const vertex_code = this->registered_shader(mesh_shader ? "heap_probe.mesh.spv" : "heap_probe.vert.spv");
+        std::span<uint8_t const> const vertex_code =
+            this->registered_shader(mesh_shader ? "heap_probe.mesh.spv" : "heap_probe.vert.spv");
         std::span<uint8_t const> const fragment_code = this->registered_shader("heap_probe.frag.spv");
         if (!contract_descriptor_ready(vk) || vertex_code.empty() || fragment_code.empty()) {
             return;
         }
         constexpr rhi::image_format probe_format = rhi::image_format::rgba8_unorm;
-        auto const built = pipelines::build_heap_probe_graphics(vk, probe_format, vertex_code, fragment_code, mesh_shader ? rhi::shader_stage::mesh : rhi::shader_stage::vertex);
+        auto const built = pipelines::build_heap_probe_graphics(
+            vk, probe_format, vertex_code, fragment_code, mesh_shader ? rhi::shader_stage::mesh : rhi::shader_stage::vertex);
         if (!built.has_value()) {
             deren::utility::log("descriptor heap: the heap-native graphics probe's pipeline was refused: {}", built.error());
             return;
@@ -204,7 +206,8 @@ namespace deren::engine {
         // shape they cover (`rhi::image_content`), so the probe no longer computes
         // `extent * extent * 4` from a format assumption - the backend knows what it created.
         rhi::image_desc target_desc{};
-        target_desc.extent = rhi::image_extent{.width = pipelines::heap_probe_extent, .height = pipelines::heap_probe_extent, .depth = 1u};
+        target_desc.extent =
+            rhi::image_extent{.width = pipelines::heap_probe_extent, .height = pipelines::heap_probe_extent, .depth = 1u};
         target_desc.mip_levels = 1;
         target_desc.array_layers = 1;
         target_desc.format = probe_format;
@@ -229,7 +232,8 @@ namespace deren::engine {
         // through the `descriptor_heap` verbs, the rendering scope / dynamic state / pipeline bind / draw through
         // the record series (the MESH arm is `draw_mesh_tasks`, NOT a resolved entry point - the contract has that
         // verb, so no `vkGetDeviceProcAddr` is involved), and a contract submit + idle.
-        rhi::shared_object<rhi::command_buffer> const commands = this->make_probe_commands(mesh_shader ? "the heap-native MESH probe" : "the heap-native GRAPHICS probe");
+        rhi::shared_object<rhi::command_buffer> const commands =
+            this->make_probe_commands(mesh_shader ? "the heap-native MESH probe" : "the heap-native GRAPHICS probe");
         if (commands == nullptr) {
             return;
         }
@@ -240,7 +244,8 @@ namespace deren::engine {
         }
         rhi::descriptor_bind_info const heap_bind{.commands = commands.get()};
         if (heap->bind(heap_bind) != rhi::error::ok) {
-            deren::utility::log("descriptor heap: the heap-native graphics probe could not bind the heaps alone command buffer");
+            deren::utility::log(
+                "descriptor heap: the heap-native graphics probe could not bind the heaps alone command buffer");
             return;
         }
         // THE TARGET'S FIRST TRANSITION IS A CONTRACT ROLE PAIR: `undefined -> color_attachment` is what the raw
@@ -260,10 +265,17 @@ namespace deren::engine {
             deren::utility::log("descriptor heap: the heap-native graphics probe's target transition was refused");
             return;
         }
-        deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {rhi::color_attachment{.view = target_view.get(), .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {0.0f, 0.0f, 0.0f, 1.0f}}};
+        deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {
+            rhi::color_attachment{.view = target_view.get(),
+                                  .load = rhi::load_op::clear,
+                                  .store = rhi::store_op::store,
+                                  .clear = {0.0f, 0.0f, 0.0f, 1.0f}}};
         rhi::rendering_info const rendering = {
             .struct_size = sizeof(rhi::rendering_info),
-            .area = rhi::rect{.offset_x = 0, .offset_y = 0, .width = pipelines::heap_probe_extent, .height = pipelines::heap_probe_extent},
+            .area = rhi::rect{.offset_x = 0,
+                              .offset_y = 0,
+                              .width = pipelines::heap_probe_extent,
+                              .height = pipelines::heap_probe_extent},
             .layer_count = 1,
             .colors = colors,
             .depth = {},
@@ -278,14 +290,17 @@ namespace deren::engine {
         // declares viewport, scissor and cull mode dynamic for every recipe, so the probe states them - and it
         // states them through the record series now instead of through raw commands.
         constexpr float probe_edge = static_cast<float>(pipelines::heap_probe_extent);
-        commands->set_viewport(rhi::viewport{.x = 0.0f, .y = 0.0f, .width = probe_edge, .height = probe_edge, .min_depth = 0.0f, .max_depth = 1.0f});
-        commands->set_scissor(rhi::rect{.offset_x = 0, .offset_y = 0, .width = pipelines::heap_probe_extent, .height = pipelines::heap_probe_extent});
+        commands->set_viewport(rhi::viewport{
+            .x = 0.0f, .y = 0.0f, .width = probe_edge, .height = probe_edge, .min_depth = 0.0f, .max_depth = 1.0f});
+        commands->set_scissor(rhi::rect{
+            .offset_x = 0, .offset_y = 0, .width = pipelines::heap_probe_extent, .height = pipelines::heap_probe_extent});
         commands->set_cull_mode(rhi::cull_mode::none); // the probe's subject is the fragment stage reading the heap
         // The slot, THROUGH PUSH DATA: the pipeline has no layout (the flag requires that), so this is the only
         // way a parameter reaches the fragment stage - and running the probe with a wrong value here is the
         // negative proof (see the caller).
         deren::utility::vessel::array<uint32_t, 4> const push = {material_slot, 0u, 0u, 0u};
-        if (commands->push_constants(0u, std::as_bytes(std::span(push))) != rhi::error::ok || commands->bind_pipeline(*built->contract) != rhi::error::ok) {
+        if (commands->push_constants(0u, std::as_bytes(std::span(push))) != rhi::error::ok ||
+            commands->bind_pipeline(*built->contract) != rhi::error::ok) {
             deren::utility::log("descriptor heap: the heap-native graphics probe's push or pipeline bind was refused");
             return;
         }
@@ -325,7 +340,8 @@ namespace deren::engine {
         // the render's writes are visible to the host stage and the image is in GENERAL (the layout this
         // renderer keeps every image in). The region is the whole image, tightly packed.
         constexpr rhi::image_copy_region host_region = {
-            .extent = rhi::image_extent{.width = pipelines::heap_probe_extent, .height = pipelines::heap_probe_extent, .depth = 1u},
+            .extent =
+                rhi::image_extent{.width = pipelines::heap_probe_extent, .height = pipelines::heap_probe_extent, .depth = 1u},
             .mip_level = 0,
             .base_array_layer = 0,
             .array_layer_count = 1,
@@ -335,27 +351,24 @@ namespace deren::engine {
         };
         std::expected<rhi::image_content, rhi::error> const content = target->get_content(host_region);
         if (!content) {
-            deren::utility::log("descriptor heap: the heap-native {} probe's read-back failed (rhi::error {})", mesh_shader ? "MESH" : "GRAPHICS",
-                                static_cast<std::uint32_t>(content.error()));
+            deren::utility::log("descriptor heap: the heap-native {} probe's read-back failed (rhi::error {})",
+                                mesh_shader ? "MESH" : "GRAPHICS", static_cast<std::uint32_t>(content.error()));
             return;
         }
         std::span<std::byte const> const host_pixels = content->bytes;
         if (host_pixels.size() < 4u) {
-            deren::utility::log("descriptor heap: the heap-native {} probe's read-back came back short ({} bytes)", mesh_shader ? "MESH" : "GRAPHICS",
-                                host_pixels.size());
+            deren::utility::log("descriptor heap: the heap-native {} probe's read-back came back short ({} bytes)",
+                                mesh_shader ? "MESH" : "GRAPHICS", host_pixels.size());
             return;
         }
         auto const* const pixel = reinterpret_cast<std::uint8_t const*>(host_pixels.data());
-        deren::utility::log("descriptor heap: the heap-native {} probe rendered grid slot {} into a {}x{} target and read back rgba {},{},{},{} (the default material's white base colour is 255,255,255,255, so the WRONG slot proves the index selects the descriptor)",
-                            mesh_shader ? "MESH" : "GRAPHICS",
-                            material_slot,
-                            pipelines::heap_probe_extent,
-                            pipelines::heap_probe_extent,
-                            pixel[0],
-                            pixel[1],
-                            pixel[2],
-                            pixel[3]);
-        deren::utility::log("descriptor heap: the heap-native {} probe read that pixel back through the HOST IMAGE COPY (no staging buffer, no copy command)",
+        deren::utility::log("descriptor heap: the heap-native {} probe rendered grid slot {} into a {}x{} target and read back "
+                            "rgba {},{},{},{} (the default material's white base colour is 255,255,255,255, so the WRONG slot "
+                            "proves the index selects the descriptor)",
+                            mesh_shader ? "MESH" : "GRAPHICS", material_slot, pipelines::heap_probe_extent,
+                            pipelines::heap_probe_extent, pixel[0], pixel[1], pixel[2], pixel[3]);
+        deren::utility::log("descriptor heap: the heap-native {} probe read that pixel back through the HOST IMAGE COPY (no "
+                            "staging buffer, no copy command)",
                             mesh_shader ? "MESH" : "GRAPHICS");
     }
 
@@ -387,8 +400,10 @@ namespace deren::engine {
         }
         std::span<std::byte> const pyramid_bytes = this->hzb_probe_pyramid_readback->mapped();
         std::span<std::byte> const header_bytes = this->hzb_probe_header_readback->mapped();
-        std::uint64_t const required_words = static_cast<std::uint64_t>(this->hzb_probe_words) * deren::engine::visibility::hzb::hzb_word_bytes;
-        if (required_words == 0u || pyramid_bytes.size() < required_words || header_bytes.size() < pass::hzb_header_byte_capacity) {
+        std::uint64_t const required_words =
+            static_cast<std::uint64_t>(this->hzb_probe_words) * deren::engine::visibility::hzb::hzb_word_bytes;
+        if (required_words == 0u || pyramid_bytes.size() < required_words ||
+            header_bytes.size() < pass::hzb_header_byte_capacity) {
             deren::utility::log("hzb probe capture: FAIL unavailable readback");
             return;
         }
@@ -416,7 +431,8 @@ namespace deren::engine {
         std::string const header_path = std::string(prefix) + ".header.bin";
         {
             std::ofstream output(header_path, std::ios::binary | std::ios::trunc);
-            output.write(reinterpret_cast<char const*>(header_bytes.data()), static_cast<std::streamsize>(pass::hzb_header_byte_capacity));
+            output.write(reinterpret_cast<char const*>(header_bytes.data()),
+                         static_cast<std::streamsize>(pass::hzb_header_byte_capacity));
             if (!output) {
                 deren::utility::log("hzb probe capture: FAIL header file write");
                 return;
@@ -441,7 +457,8 @@ namespace deren::engine {
                 output << ']';
             };
             output << "{\n";
-            output << "  \"extent\": {\"width\": " << this->hzb_probe_extent.width << ", \"height\": " << this->hzb_probe_extent.height << "},\n";
+            output << "  \"extent\": {\"width\": " << this->hzb_probe_extent.width
+                   << ", \"height\": " << this->hzb_probe_extent.height << "},\n";
             output << "  \"level_count\": " << this->hzb_probe_levels << ",\n";
             output << "  \"frame_slot\": " << this->hzb_probe_frame_slot << ",\n";
             output << "  \"words_per_lane\": " << this->hzb_probe_words << ",\n";
@@ -462,14 +479,10 @@ namespace deren::engine {
                 return;
             }
         }
-        deren::utility::log("hzb probe capture: wrote {} ({} word(s) + 4-word file header), {} ({} B) and the {}x{} frame camera metadata ({})",
-                            pyramid_path,
-                            this->hzb_probe_words,
-                            header_path,
-                            pass::hzb_header_byte_capacity,
-                            this->hzb_probe_extent.width,
-                            this->hzb_probe_extent.height,
-                            metadata_path);
+        deren::utility::log(
+            "hzb probe capture: wrote {} ({} word(s) + 4-word file header), {} ({} B) and the {}x{} frame camera metadata ({})",
+            pyramid_path, this->hzb_probe_words, header_path, pass::hzb_header_byte_capacity, this->hzb_probe_extent.width,
+            this->hzb_probe_extent.height, metadata_path);
     }
 
     // =============================================================================================
@@ -509,11 +522,12 @@ namespace deren::engine {
             !this->hzb_cull_probe_survivors_readback) {
             // The lane never recorded its copies: either the screenshot frame had no cull lane (gate closed, or the
             // lane is unavailable). Say so once - a silently missing dump would look like a path typo.
-            deren::utility::log("hzb cull probe capture: skipped - no cull lane recorded its history/survivor copies on the screenshot frame");
+            deren::utility::log(
+                "hzb cull probe capture: skipped - no cull lane recorded its history/survivor copies on the screenshot frame");
             return;
         }
-        if (!this->hzb_cull_recorded_this_frame || this->hzb_results_mapped == nullptr || this->hzb_items_mapped == nullptr || this->meshlet_culled_mapped == nullptr ||
-            this->visibility_items_mapped == nullptr) {
+        if (!this->hzb_cull_recorded_this_frame || this->hzb_results_mapped == nullptr || this->hzb_items_mapped == nullptr ||
+            this->meshlet_culled_mapped == nullptr || this->visibility_items_mapped == nullptr) {
             deren::utility::log("hzb cull probe capture: skipped - a source table is not mapped this run");
             return;
         }
@@ -524,10 +538,12 @@ namespace deren::engine {
         std::span<std::byte> const pyramid_bytes = this->hzb_cull_probe_pyramid_readback->mapped();
         std::span<std::byte> const header_mapped = this->hzb_cull_probe_header_readback->mapped();
         std::span<std::byte> const survivors_mapped = this->hzb_cull_probe_survivors_readback->mapped();
-        std::uint64_t const required_pyramid = static_cast<std::uint64_t>(this->hzb_cull_probe_words) * deren::engine::visibility::hzb::hzb_word_bytes;
-        constexpr std::uint64_t required_survivors = static_cast<std::uint64_t>(pass::hzb_cull_candidate_capacity) * sizeof(deren::engine::meshlet);
-        if (required_pyramid == 0u || pyramid_bytes.size() < required_pyramid || header_mapped.size() < pass::hzb_header_byte_capacity ||
-            survivors_mapped.size() < required_survivors) {
+        std::uint64_t const required_pyramid =
+            static_cast<std::uint64_t>(this->hzb_cull_probe_words) * deren::engine::visibility::hzb::hzb_word_bytes;
+        constexpr std::uint64_t required_survivors =
+            static_cast<std::uint64_t>(pass::hzb_cull_candidate_capacity) * sizeof(deren::engine::meshlet);
+        if (required_pyramid == 0u || pyramid_bytes.size() < required_pyramid ||
+            header_mapped.size() < pass::hzb_header_byte_capacity || survivors_mapped.size() < required_survivors) {
             deren::utility::log("hzb cull probe capture: FAIL unavailable readback");
             return;
         }
@@ -535,14 +551,19 @@ namespace deren::engine {
         rhi::image_extent const extent = this->hzb_cull_probe_extent;
         pass::hzb_item const* const items = static_cast<pass::hzb_item const*>(this->hzb_items_mapped);
         std::uint32_t const* const results = static_cast<std::uint32_t const*>(this->hzb_results_mapped);
-        deren::engine::meshlet const* const candidates = static_cast<deren::engine::meshlet const*>(this->meshlet_culled_mapped);
-        deren::engine::visibility::draw_item const* const draw_items = static_cast<deren::engine::visibility::draw_item const*>(this->visibility_items_mapped);
-        deren::engine::meshlet const* const survivors = reinterpret_cast<deren::engine::meshlet const*>(survivors_mapped.data());
+        deren::engine::meshlet const* const candidates =
+            static_cast<deren::engine::meshlet const*>(this->meshlet_culled_mapped);
+        deren::engine::visibility::draw_item const* const draw_items =
+            static_cast<deren::engine::visibility::draw_item const*>(this->visibility_items_mapped);
+        deren::engine::meshlet const* const survivors =
+            reinterpret_cast<deren::engine::meshlet const*>(survivors_mapped.data());
         std::size_t const candidate_lane_base = static_cast<std::size_t>(slot) * deren::engine::meshlet_capacity;
         std::size_t const item_lane_base = static_cast<std::size_t>(slot) * pass::hzb_cull_item_capacity;
         std::size_t const draw_lane_base = static_cast<std::size_t>(slot) * deren::engine::visibility::id_item_capacity;
         std::size_t const results_lane_base = static_cast<std::size_t>(slot) * pass::hzb_results_words_per_lane;
-        auto const header_word = [&](std::size_t const index) { return reinterpret_cast<std::uint32_t const*>(header_mapped.data())[index]; };
+        auto const header_word = [&](std::size_t const index) {
+            return reinterpret_cast<std::uint32_t const*>(header_mapped.data())[index];
+        };
         auto const header_float = [&](std::size_t const index) { return std::bit_cast<float>(header_word(index)); };
         auto const write_float = [](std::ostream& output, float const value) {
             char text[32] = {};
@@ -561,7 +582,8 @@ namespace deren::engine {
         std::string const pyramid_path = std::string(prefix) + ".history.pyramid.bin";
         {
             constexpr std::uint32_t hzb_cull_pyramid_file_magic = 0x485A4342u; // "HZCB": HZB Cull, history pyramid
-            std::array<std::uint32_t, 4> const file_header{hzb_cull_pyramid_file_magic, extent.width, extent.height, this->hzb_cull_probe_levels};
+            std::array<std::uint32_t, 4> const file_header{hzb_cull_pyramid_file_magic, extent.width, extent.height,
+                                                           this->hzb_cull_probe_levels};
             std::ofstream output(pyramid_path, std::ios::binary | std::ios::trunc);
             output.write(reinterpret_cast<char const*>(file_header.data()), sizeof(file_header));
             output.write(reinterpret_cast<char const*>(pyramid_bytes.data()), static_cast<std::streamsize>(required_pyramid));
@@ -576,7 +598,8 @@ namespace deren::engine {
             return;
         }
         std::string const items_path = std::string(prefix) + ".items.bin";
-        if (!write_file(items_path, items + item_lane_base, static_cast<std::size_t>(pass::hzb_cull_item_capacity) * sizeof(pass::hzb_item))) {
+        if (!write_file(items_path, items + item_lane_base,
+                        static_cast<std::size_t>(pass::hzb_cull_item_capacity) * sizeof(pass::hzb_item))) {
             deren::utility::log("hzb cull probe capture: FAIL items file write");
             return;
         }
@@ -604,13 +627,15 @@ namespace deren::engine {
             return;
         }
         std::string const candidates_path = std::string(prefix) + ".candidates.bin";
-        std::size_t constexpr candidates_bytes = static_cast<std::size_t>(deren::engine::meshlet_capacity) * sizeof(deren::engine::meshlet);
+        std::size_t constexpr candidates_bytes =
+            static_cast<std::size_t>(deren::engine::meshlet_capacity) * sizeof(deren::engine::meshlet);
         if (!write_file(candidates_path, candidates + candidate_lane_base, candidates_bytes)) {
             deren::utility::log("hzb cull probe capture: FAIL candidates file write");
             return;
         }
         std::string const draw_items_path = std::string(prefix) + ".draw_items.bin";
-        std::size_t constexpr draw_items_bytes = static_cast<std::size_t>(deren::engine::visibility::id_item_capacity) * sizeof(deren::engine::visibility::draw_item);
+        std::size_t constexpr draw_items_bytes = static_cast<std::size_t>(deren::engine::visibility::id_item_capacity) *
+                                                 sizeof(deren::engine::visibility::draw_item);
         if (!write_file(draw_items_path, draw_items + draw_lane_base, draw_items_bytes)) {
             deren::utility::log("hzb cull probe capture: FAIL draw-items file write");
             return;
@@ -621,8 +646,10 @@ namespace deren::engine {
             return;
         }
         auto const* command_data = static_cast<rhi::mesh_task_command const*>(this->mesh_indirect_mapped);
-        std::size_t const command_base = static_cast<std::size_t>(slot) * runtime::mesh_command_capacity + runtime::visibility_command_run;
-        std::size_t const command_bytes = static_cast<std::size_t>(this->hzb_cull_probe_item_count) * rhi::mesh_task_command_size;
+        std::size_t const command_base =
+            static_cast<std::size_t>(slot) * runtime::mesh_command_capacity + runtime::visibility_command_run;
+        std::size_t const command_bytes =
+            static_cast<std::size_t>(this->hzb_cull_probe_item_count) * rhi::mesh_task_command_size;
         std::string const commands_path = std::string(prefix) + ".commands.bin";
         if (!write_file(commands_path, command_data + command_base, command_bytes)) {
             deren::utility::log("hzb cull probe capture: FAIL commands file write");
@@ -639,9 +666,11 @@ namespace deren::engine {
         if (recovery_probe) {
             current_pyramid = this->hzb_recovery_probe_pyramid_readback->mapped();
             current_header = this->hzb_recovery_probe_header_readback->mapped();
-            std::size_t const recovery_command_base = static_cast<std::size_t>(slot) * runtime::mesh_command_capacity + runtime::hzb_recovery_command_run;
+            std::size_t const recovery_command_base =
+                static_cast<std::size_t>(slot) * runtime::mesh_command_capacity + runtime::hzb_recovery_command_run;
             if (current_pyramid.size() < required_pyramid || current_header.size() < pass::hzb_header_byte_capacity ||
-                !write_file(current_pyramid_path, current_pyramid.data(), required_pyramid) || !write_file(current_header_path, current_header.data(), pass::hzb_header_byte_capacity) ||
+                !write_file(current_pyramid_path, current_pyramid.data(), required_pyramid) ||
+                !write_file(current_header_path, current_header.data(), pass::hzb_header_byte_capacity) ||
                 !write_file(counts2_path, results + results_lane_base + pass::hzb_results_pass2_count_offset, counts_bytes) ||
                 !write_file(commands2_path, command_data + recovery_command_base, command_bytes)) {
                 deren::utility::log("hzb recovery probe: FAIL current files");
@@ -650,8 +679,8 @@ namespace deren::engine {
         }
         // ---- THE IN-ENGINE VERIFICATION: THE SAME DATA, THE COMMITTED CPU REFERENCE ----
         namespace hzb = deren::engine::visibility::hzb;
-        bool const header_usable = header_word(0u) == pass::hzb_header_magic && header_word(1u) == extent.width && header_word(2u) == extent.height &&
-                                   header_word(3u) == this->hzb_cull_probe_levels;
+        bool const header_usable = header_word(0u) == pass::hzb_header_magic && header_word(1u) == extent.width &&
+                                   header_word(2u) == extent.height && header_word(3u) == this->hzb_cull_probe_levels;
         bool const header_matches_snapshot = [&] {
             auto const bits_equal = [&](std::size_t const word_base, hzb::hzb_matrix_bits const& saved) {
                 for (std::size_t index = 0u; index < saved.size(); ++index) {
@@ -674,7 +703,8 @@ namespace deren::engine {
         bool current_usable = false;
         if (recovery_probe) {
             auto const* words = reinterpret_cast<std::uint32_t const*>(current_header.data());
-            current_usable = words[0] == pass::hzb_header_magic && words[1] == extent.width && words[2] == extent.height && words[3] == this->hzb_cull_probe_levels;
+            current_usable = words[0] == pass::hzb_header_magic && words[1] == extent.width && words[2] == extent.height &&
+                             words[3] == this->hzb_cull_probe_levels;
             for (std::size_t i = 0; i < 16; ++i) {
                 current_camera.view[i] = std::bit_cast<float>(words[pass::hzb_header_word_view + i]);
                 current_camera.proj[i] = std::bit_cast<float>(words[pass::hzb_header_word_proj + i]);
@@ -690,9 +720,12 @@ namespace deren::engine {
                 camera.view[index] = static_cast<double>(header_float(pass::hzb_header_word_view + index));
                 camera.proj[index] = static_cast<double>(header_float(pass::hzb_header_word_proj + index));
             }
-            camera.position = {static_cast<double>(header_float(pass::hzb_header_word_camera_pos)), static_cast<double>(header_float(pass::hzb_header_word_camera_pos + 1u)), static_cast<double>(header_float(pass::hzb_header_word_camera_pos + 2u))};
+            camera.position = {static_cast<double>(header_float(pass::hzb_header_word_camera_pos)),
+                               static_cast<double>(header_float(pass::hzb_header_word_camera_pos + 1u)),
+                               static_cast<double>(header_float(pass::hzb_header_word_camera_pos + 2u))};
             hzb::max_pyramid_view const pyramid{
-                std::span<float const>{reinterpret_cast<float const*>(pyramid_bytes.data()), static_cast<std::size_t>(this->hzb_cull_probe_words)},
+                std::span<float const>{reinterpret_cast<float const*>(pyramid_bytes.data()),
+                                       static_cast<std::size_t>(this->hzb_cull_probe_words)},
                 extent.width,
                 extent.height,
                 this->hzb_cull_probe_levels,
@@ -722,13 +755,15 @@ namespace deren::engine {
                 for (std::uint32_t index = 0u; index < count; ++index) {
                     deren::engine::meshlet const& record = candidates[candidate_lane_base + description.meshlet_base + index];
                     hzb::hzb_sphere const sphere{
-                        {static_cast<double>(record.center_x), static_cast<double>(record.center_y), static_cast<double>(record.center_z)},
+                        {static_cast<double>(record.center_x), static_cast<double>(record.center_y),
+                         static_cast<double>(record.center_z)},
                         static_cast<double>(record.radius),
                     };
                     hzb::hzb_decision const decision = hzb::hzb_test_sphere(camera, model, sphere, pyramid);
                     bool const reference_culled = decision == hzb::hzb_decision::occluded;
                     keep[index] = !reference_culled;
-                    std::uint32_t const gpu_flag = results[results_lane_base + pass::hzb_results_flags_offset + description.meshlet_base + index];
+                    std::uint32_t const gpu_flag =
+                        results[results_lane_base + pass::hzb_results_flags_offset + description.meshlet_base + index];
                     bool const gpu_culled = gpu_flag != 0u;
                     ++decisions;
                     if (gpu_culled == reference_culled) {
@@ -736,17 +771,15 @@ namespace deren::engine {
                     } else if (decisions - agree <= 8u) {
                         // THE FAIL LINES ARE CAPPED: a systematic bug would otherwise flood the log with one line per
                         // candidate, and the FIRST few name the item/candidate the diff starts at.
-                        deren::utility::log("hzb cull verify: FAIL - item {} candidate {} (meshlet {}): the GPU {} it, the CPU reference {} it",
-                                            item,
-                                            description.meshlet_base + index,
-                                            description.meshlet_base + index,
-                                            gpu_culled ? "culled" : "kept",
-                                            reference_culled ? "culls" : "keeps");
+                        deren::utility::log(
+                            "hzb cull verify: FAIL - item {} candidate {} (meshlet {}): the GPU {} it, the CPU reference {} it",
+                            item, description.meshlet_base + index, description.meshlet_base + index,
+                            gpu_culled ? "culled" : "kept", reference_culled ? "culls" : "keeps");
                     }
                 }
-                std::optional<hzb::hzb_compaction> const reference =
-                    hzb::hzb_compact(std::span<std::uint32_t const>{candidate_ids.data(), count}, std::span<bool const>{keep.data(), count},
-                                     std::span<std::uint32_t>{compacted.data(), count});
+                std::optional<hzb::hzb_compaction> const reference = hzb::hzb_compact(
+                    std::span<std::uint32_t const>{candidate_ids.data(), count}, std::span<bool const>{keep.data(), count},
+                    std::span<std::uint32_t>{compacted.data(), count});
                 std::uint32_t const hardware_count = std::min(description.pad, count);
                 std::optional<hzb::hzb_compaction> const hardware_reference =
                     hzb::hzb_compact(std::span<std::uint32_t const>{candidate_ids.data(), hardware_count},
@@ -762,7 +795,8 @@ namespace deren::engine {
                 for (std::uint32_t order = 0u; order < hardware_reference->survivors; ++order) {
                     std::size_t constexpr survivor_lane_base = 0u;
                     deren::engine::meshlet const& gpu_record = survivors[survivor_lane_base + description.meshlet_base + order];
-                    deren::engine::meshlet const& reference_record = candidates[candidate_lane_base + description.meshlet_base + hardware_compacted[order]];
+                    deren::engine::meshlet const& reference_record =
+                        candidates[candidate_lane_base + description.meshlet_base + hardware_compacted[order]];
                     if (std::memcmp(&gpu_record, &reference_record, sizeof(deren::engine::meshlet)) != 0) {
                         ++order_bad;
                     }
@@ -770,42 +804,55 @@ namespace deren::engine {
                 if (recovery_probe) {
                     std::array<std::uint32_t, pass::hzb_cull_item_capacity> history_flags{};
                     std::array<bool, pass::hzb_cull_item_capacity> keep_current{};
-                    hzb::max_pyramid_view const current_view{std::span<float const>{reinterpret_cast<float const*>(current_pyramid.data()), this->hzb_cull_probe_words}, extent.width, extent.height, this->hzb_cull_probe_levels};
+                    hzb::max_pyramid_view const current_view{
+                        std::span<float const>{reinterpret_cast<float const*>(current_pyramid.data()),
+                                               this->hzb_cull_probe_words},
+                        extent.width, extent.height, this->hzb_cull_probe_levels};
                     for (std::uint32_t index = 0; index < count; ++index) {
-                        std::uint32_t const gpu_flag = results[results_lane_base + pass::hzb_results_flags_offset + description.meshlet_base + index];
+                        std::uint32_t const gpu_flag =
+                            results[results_lane_base + pass::hzb_results_flags_offset + description.meshlet_base + index];
                         history_flags[index] = gpu_flag & 1u;
                         if (history_flags[index] == 0u) {
                             continue;
                         }
                         auto const& record = candidates[candidate_lane_base + description.meshlet_base + index];
                         hzb::hzb_sphere const sphere{{record.center_x, record.center_y, record.center_z}, record.radius};
-                        bool const keep_now = !current_usable || hzb::hzb_test_sphere(current_camera, model, sphere, current_view) != hzb::hzb_decision::occluded;
+                        bool const keep_now =
+                            !current_usable ||
+                            hzb::hzb_test_sphere(current_camera, model, sphere, current_view) != hzb::hzb_decision::occluded;
                         keep_current[index] = keep_now;
                         ++recovery_decisions;
                         if (keep_now == ((gpu_flag & 2u) != 0u)) {
                             ++recovery_agree;
                         }
                     }
-                    auto recovered = hzb::hzb_compact_recovery(std::span<std::uint32_t const>{candidate_ids.data(), count}, std::span<std::uint32_t const>{history_flags.data(), count},
-                                                               std::span<bool const>{keep_current.data(), count}, reference->survivors, std::span<std::uint32_t>{compacted.data(), count});
+                    auto recovered =
+                        hzb::hzb_compact_recovery(std::span<std::uint32_t const>{candidate_ids.data(), count},
+                                                  std::span<std::uint32_t const>{history_flags.data(), count},
+                                                  std::span<bool const>{keep_current.data(), count}, reference->survivors,
+                                                  std::span<std::uint32_t>{compacted.data(), count});
                     std::uint32_t expected_hardware_recovered = 0u;
                     for (std::uint32_t index = 0u; index < hardware_count; ++index) {
                         if (history_flags[index] != 0u && keep_current[index]) {
                             ++expected_hardware_recovered;
                         }
                     }
-                    if (!recovered || results[results_lane_base + pass::hzb_results_pass2_count_offset + item] != expected_hardware_recovered) {
+                    if (!recovered || results[results_lane_base + pass::hzb_results_pass2_count_offset + item] !=
+                                          expected_hardware_recovered) {
                         ++recovery_count_bad;
                     }
                     if (recovered) {
                         std::uint32_t hardware_order = 0u;
-                        for (std::uint32_t order = reference->survivors; order < reference->survivors + recovered->recovered; ++order) {
+                        for (std::uint32_t order = reference->survivors; order < reference->survivors + recovered->recovered;
+                             ++order) {
                             std::uint32_t const candidate_index = compacted[order];
                             if (candidate_index >= hardware_count) {
                                 continue;
                             }
-                            auto const& gpu_record = survivors[description.meshlet_base + hardware_reference->survivors + hardware_order++];
-                            auto const& expected_record = candidates[candidate_lane_base + description.meshlet_base + candidate_index];
+                            auto const& gpu_record =
+                                survivors[description.meshlet_base + hardware_reference->survivors + hardware_order++];
+                            auto const& expected_record =
+                                candidates[candidate_lane_base + description.meshlet_base + candidate_index];
                             if (std::memcmp(&gpu_record, &expected_record, sizeof(deren::engine::meshlet)) != 0) {
                                 ++recovery_order_bad;
                             }
@@ -817,34 +864,37 @@ namespace deren::engine {
         // ---- THE ONE LINE ----
         double const agreement = decisions != 0u ? 100.0 * static_cast<double>(agree) / static_cast<double>(decisions) : 100.0;
         deren::utility::log("hzb cull verify: {} candidate(s), {} decision(s) agree ({}%), survivor order {}; pass1 counts {}",
-                            decisions,
-                            agree,
-                            agreement,
-                            order_bad == 0u ? "matched" : "MISMATCHED",
+                            decisions, agree, agreement, order_bad == 0u ? "matched" : "MISMATCHED",
                             count_bad == 0u ? "matched" : "MISMATCHED");
         if (!header_usable) {
-            deren::utility::log("hzb cull verify: FAIL - the dumped history header is not usable (magic/extent/level count), so the reference could not run");
+            deren::utility::log("hzb cull verify: FAIL - the dumped history header is not usable (magic/extent/level count), "
+                                "so the reference could not run");
         } else if (decisions == 0u) {
             // A LEGITIMATE EMPTY STATE rather than a failure: phase B1 only tests host-CUT runs, so a frame with
             // `subtilis = false` (every item's candidates are the shared table) has nothing for this lane to test.
             // The dump is still complete (the tables are all zero) and the script's internal checks still run.
-            deren::utility::log("hzb cull verify: no candidates to compare - the frame had no host-cut (subtilis) runs, which phase B1's cull "
-                                "deliberately does not walk; the lane recorded and the tables are consistent");
+            deren::utility::log(
+                "hzb cull verify: no candidates to compare - the frame had no host-cut (subtilis) runs, which phase B1's cull "
+                "deliberately does not walk; the lane recorded and the tables are consistent");
         } else if (agree != decisions || order_bad != 0u || count_bad != 0u) {
-            deren::utility::log("hzb cull verify: FAIL - {} decision(s), {} survivor-order record(s) and {} per-item count(s) disagreed with the committed "
+            deren::utility::log("hzb cull verify: FAIL - {} decision(s), {} survivor-order record(s) and {} per-item count(s) "
+                                "disagreed with the committed "
                                 "CPU reference (this is a bug, not noise: the shader and hzb.cppm are one contract)",
-                                decisions - agree,
-                                order_bad,
-                                count_bad);
+                                decisions - agree, order_bad, count_bad);
         } else {
-            deren::utility::log("hzb cull verify: {}", header_matches_snapshot
-                                                           ? "the history header's view/proj are byte-equal to the snapshot the static gate compared; "
-                                                             "the dumped history lane is the one the cull READ (this frame slot's previous use)"
-                                                           : "the history header's view/proj are NOT byte-equal to the snapshot the static gate compared - the "
-                                                             "dump or the gate is wrong");
+            deren::utility::log(
+                "hzb cull verify: {}",
+                header_matches_snapshot
+                    ? "the history header's view/proj are byte-equal to the snapshot the static gate compared; "
+                      "the dumped history lane is the one the cull READ (this frame slot's previous use)"
+                    : "the history header's view/proj are NOT byte-equal to the snapshot the static gate compared - the "
+                      "dump or the gate is wrong");
         }
         if (recovery_probe) {
-            deren::utility::log("hzb recovery verify: {} rejected candidate(s), {} decisions agree; suffix order {}; pass2 counts {}", recovery_decisions, recovery_agree, recovery_order_bad == 0 ? "matched" : "MISMATCHED", recovery_count_bad == 0 ? "matched" : "MISMATCHED");
+            deren::utility::log(
+                "hzb recovery verify: {} rejected candidate(s), {} decisions agree; suffix order {}; pass2 counts {}",
+                recovery_decisions, recovery_agree, recovery_order_bad == 0 ? "matched" : "MISMATCHED",
+                recovery_count_bad == 0 ? "matched" : "MISMATCHED");
             if (recovery_decisions != recovery_agree || recovery_order_bad != 0 || recovery_count_bad != 0) {
                 deren::utility::log("hzb recovery verify: FAIL decision/order/count mismatch");
             }
@@ -857,15 +907,20 @@ namespace deren::engine {
             output << "  \"kind\": \"hzb-cull-probe\",\n";
             output << R"(  "version": )" << (this->hzb_cull_probe_hybrid ? 4 : (recovery_probe ? 3 : 2)) << ",\n";
             output << "  \"software_raster_active\": " << (this->hzb_cull_probe_hybrid ? "true" : "false") << ",\n";
-            output << "  \"note\": \"the cull reads the HISTORY HZB: the previous use of this frame slot (2 frames old). The copies were recorded "
-                      "INSIDE the cull lane, before this frame's build overwrote the lane, so these files describe the data the dispatch consumed.\",\n";
+            output << "  \"note\": \"the cull reads the HISTORY HZB: the previous use of this frame slot (2 frames old). The "
+                      "copies were recorded "
+                      "INSIDE the cull lane, before this frame's build overwrote the lane, so these files describe the data "
+                      "the dispatch consumed.\",\n";
             output << "  \"extent\": {\"width\": " << extent.width << ", \"height\": " << extent.height << "},\n";
             output << "  \"frame_slot\": " << slot << ",\n";
             output << "  \"level_count\": " << this->hzb_cull_probe_levels << ",\n";
             output << "  \"words_per_lane\": " << this->hzb_cull_probe_words << ",\n";
             output << "  \"item_count\": " << this->hzb_cull_probe_item_count << ",\n";
             output << "  \"candidate_total\": " << this->hzb_cull_candidate_total << ",\n";
-            output << R"(  "gate": ")" << (recovery_probe ? "open (history prediction with current-frame recovery)" : "open (byte-identical static frame)") << "\",\n";
+            output << R"(  "gate": ")"
+                   << (recovery_probe ? "open (history prediction with current-frame recovery)"
+                                      : "open (byte-identical static frame)")
+                   << "\",\n";
             output << "  \"history\": {\n";
             output << "    \"frame_slot\": " << slot << ",\n";
             output << "    \"header_magic\": " << header_word(0u) << ",\n";
@@ -896,9 +951,11 @@ namespace deren::engine {
             }
             output << "]}\n";
             output << "  },\n";
-            output << "  \"verify\": {\"decisions\": " << decisions << ", \"agree\": " << agree << ", \"survivor_order_mismatches\": " << order_bad
-                   << ", \"count_mismatches\": " << count_bad << "},\n";
-            output << R"(  "recovery": {"enabled": )" << (recovery_probe ? "true" : "false") << R"(, "decisions": )" << recovery_decisions << R"(, "agree": )" << recovery_agree << R"(, "count_mismatches": )" << recovery_count_bad << R"(, "survivor_order_mismatches": )" << recovery_order_bad << "},\n";
+            output << "  \"verify\": {\"decisions\": " << decisions << ", \"agree\": " << agree
+                   << ", \"survivor_order_mismatches\": " << order_bad << ", \"count_mismatches\": " << count_bad << "},\n";
+            output << R"(  "recovery": {"enabled": )" << (recovery_probe ? "true" : "false") << R"(, "decisions": )"
+                   << recovery_decisions << R"(, "agree": )" << recovery_agree << R"(, "count_mismatches": )"
+                   << recovery_count_bad << R"(, "survivor_order_mismatches": )" << recovery_order_bad << "},\n";
             output << "  \"files\": {\n";
             // THE PATHS ARE JSON-ESCAPED: a Windows path is full of backslashes, and a raw one makes the whole
             // metadata file unparseable (`\U` is not a JSON escape) - which the verification script reports as a
@@ -914,12 +971,16 @@ namespace deren::engine {
                 }
                 return out;
             };
-            auto const file_entry = [&output, &escaped](std::string_view const name, std::string const& path, std::size_t const bytes, bool const last) {
-                output << "    \"" << name << "\": {\"path\": \"" << escaped(path) << "\", \"bytes\": " << bytes << "}" << (last ? "\n" : ",\n");
+            auto const file_entry = [&output, &escaped](std::string_view const name, std::string const& path,
+                                                        std::size_t const bytes, bool const last) {
+                output << "    \"" << name << "\": {\"path\": \"" << escaped(path) << "\", \"bytes\": " << bytes << "}"
+                       << (last ? "\n" : ",\n");
             };
-            file_entry("history_pyramid", pyramid_path, static_cast<std::size_t>(required_pyramid) + sizeof(std::array<std::uint32_t, 4>), false);
+            file_entry("history_pyramid", pyramid_path,
+                       static_cast<std::size_t>(required_pyramid) + sizeof(std::array<std::uint32_t, 4>), false);
             file_entry("history_header", history_header_path, pass::hzb_header_byte_capacity, false);
-            file_entry("items", items_path, static_cast<std::size_t>(pass::hzb_cull_item_capacity) * sizeof(pass::hzb_item), false);
+            file_entry("items", items_path, static_cast<std::size_t>(pass::hzb_cull_item_capacity) * sizeof(pass::hzb_item),
+                       false);
             file_entry("flags", flags_path, flags_bytes, false);
             file_entry("counts", counts_path, counts_bytes, false);
             file_entry("stats", stats_path, stats_bytes, false);
@@ -941,12 +1002,10 @@ namespace deren::engine {
             }
         }
         this->hzb_cull_probe_dumped = true;
-        deren::utility::log("hzb cull probe capture: wrote the history pyramid/header (lane {}), the item/flags/counts/stats lanes, the survivor lane and "
+        deren::utility::log("hzb cull probe capture: wrote the history pyramid/header (lane {}), the item/flags/counts/stats "
+                            "lanes, the survivor lane and "
                             "the candidate records under '{}.*' ({} item(s), {} candidate(s) in the item plans)",
-                            slot,
-                            prefix,
-                            this->hzb_cull_probe_item_count,
-                            this->hzb_cull_candidate_total);
+                            slot, prefix, this->hzb_cull_probe_item_count, this->hzb_cull_candidate_total);
     }
 
 } // namespace deren::engine

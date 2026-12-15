@@ -58,7 +58,8 @@ namespace deren::engine::pass {
         if (this->mesh_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const fragment_spirv = context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const fragment_spirv =
+            context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
         // ---- THE VERTEX FORM IS GONE (docs/mesh_shaders.md step 4): the pass's geometry arrives through a MESH
         // stage, so the vertex module is neither loaded nor registered anywhere, and the mesh one is REQUIRED. A
         // device without VK_EXT_mesh_shader does not reach here at all (the runtime refuses to start), which is why
@@ -68,10 +69,12 @@ namespace deren::engine::pass {
             return;
         }
         if (!context.mesh_shaders) {
-            deren::utility::log("shadow disabled: the device has no mesh shaders, and the vertex form is gone (docs/mesh_shaders.md step 4)");
+            deren::utility::log(
+                "shadow disabled: the device has no mesh shaders, and the vertex form is gone (docs/mesh_shaders.md step 4)");
             return;
         }
-        std::span<std::uint8_t const> const mesh_spirv = context.shader != nullptr ? context.shader(context.parent, mesh_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const mesh_spirv =
+            context.shader != nullptr ? context.shader(context.parent, mesh_shader_name) : std::span<std::uint8_t const>{};
         if (mesh_spirv.empty()) {
             deren::utility::log("shadow disabled: the parent has no {}", mesh_shader_name);
             return;
@@ -80,7 +83,9 @@ namespace deren::engine::pass {
         // IT IS THE MESH FORM THAT IS BUILT FIRST NOW, and it is required: with the vertex form gone this pass cannot
         // draw its casters any other way, so a refusal is a DISABLED PASS rather than a fallback - visible as a
         // missing shadow rather than as a wrong picture, and named in the log.
-        auto mesh_built = pipelines::build_shadow(*context.face, rhi::image_format::depth, create_bias_constant, create_bias_slope, create_bias_clamp, mesh_spirv, fragment_spirv, rhi::shader_stage::mesh);
+        auto mesh_built =
+            pipelines::build_shadow(*context.face, rhi::image_format::depth, create_bias_constant, create_bias_slope,
+                                    create_bias_clamp, mesh_spirv, fragment_spirv, rhi::shader_stage::mesh);
         if (!mesh_built) {
             deren::utility::log("shadow disabled: the mesh pipeline was refused ({})", mesh_built.error());
             this->release_contract();
@@ -90,13 +95,18 @@ namespace deren::engine::pass {
         deren::utility::log("SUCCESS: shadow MESH pipeline created (the depth-only pass, fed by mesh dispatches)");
         // ---- ... and the MESHLET form (docs/mesh_shaders.md step 3): only the MESH module differs (same fragment
         // stage), and a missing shader or a refusal is a log line - the mesh form above is a complete answer.
-        std::span<std::uint8_t const> const meshlet_spirv = context.shader != nullptr ? context.shader(context.parent, meshlet_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const meshlet_spirv =
+            context.shader != nullptr ? context.shader(context.parent, meshlet_shader_name) : std::span<std::uint8_t const>{};
         if (!meshlet_spirv.empty()) {
-            if (auto meshlet_built = pipelines::build_shadow(*context.face, rhi::image_format::depth, create_bias_constant, create_bias_slope, create_bias_clamp, meshlet_spirv, fragment_spirv, rhi::shader_stage::mesh)) {
+            if (auto meshlet_built =
+                    pipelines::build_shadow(*context.face, rhi::image_format::depth, create_bias_constant, create_bias_slope,
+                                            create_bias_clamp, meshlet_spirv, fragment_spirv, rhi::shader_stage::mesh)) {
                 this->meshlet_pipeline = std::move(*meshlet_built);
-                deren::utility::log("SUCCESS: shadow MESHLET pipeline created (one workgroup per meshlet, window read from the table)");
+                deren::utility::log(
+                    "SUCCESS: shadow MESHLET pipeline created (one workgroup per meshlet, window read from the table)");
             } else {
-                deren::utility::log("shadow: the meshlet pipeline was refused ({}), so the pass keeps the mesh form", meshlet_built.error());
+                deren::utility::log("shadow: the meshlet pipeline was refused ({}), so the pass keeps the mesh form",
+                                    meshlet_built.error());
             }
         }
     }
@@ -158,7 +168,8 @@ namespace deren::engine::pass {
         if (!this->pipeline_ready() || io.targets.empty() || io.list == nullptr) {
             return;
         }
-        if (this->pass_frame.record_cascade == nullptr || this->pass_frame.run_tasks == nullptr || this->pass_frame.map_size == 0u) {
+        if (this->pass_frame.record_cascade == nullptr || this->pass_frame.run_tasks == nullptr ||
+            this->pass_frame.map_size == 0u) {
             return;
         }
         auto const managed = this->resource_view.find(render_resource::resource_id::shadow_map);
@@ -169,7 +180,8 @@ namespace deren::engine::pass {
         // (render_resource::shadow_targets) and the FRAME caps it at the layers the image actually has - so the
         // two counts meet here. The secondaries are the frame's count, and they are what decides how many
         // layers this frame renders: a cascade with no secondary to record into is not rendered at all.
-        std::uint32_t const layers = static_cast<std::uint32_t>(std::min<std::size_t>(this->pass_frame.cascades.size(), io.targets.size()));
+        std::uint32_t const layers =
+            static_cast<std::uint32_t>(std::min<std::size_t>(this->pass_frame.cascades.size(), io.targets.size()));
         if (layers == 0u) {
             return;
         }
@@ -179,7 +191,8 @@ namespace deren::engine::pass {
         // ... and HOW it must be fed travels with it: a mesh pipeline has no input assembler, so its casters are
         // dispatched rather than drawn (see the frame's record_cascade).
         bool const meshlets = this->pass_frame.allow_meshlets && this->meshlet_pipeline.has_value();
-        deren::promise::rhi::pipeline* const pipeline = meshlets ? this->meshlet_pipeline->contract : this->mesh_pipeline->contract;
+        deren::promise::rhi::pipeline* const pipeline =
+            meshlets ? this->meshlet_pipeline->contract : this->mesh_pipeline->contract;
         bool const mesh_stage = meshlets || this->mesh_pipeline.has_value();
         // ---- THE CONTENT: one task per cascade, each into its secondary ----
         // A VkCommandPool is not thread safe, which is why every cascade has its {pool, buffer} pair (the same
@@ -198,7 +211,8 @@ namespace deren::engine::pass {
                 if (secondary == nullptr) {
                     return;
                 }
-                recorded[cascade] = this->pass_frame.record_cascade(this->pass_frame.parent, secondary, cascade, pipeline, mesh_stage, meshlets);
+                recorded[cascade] = this->pass_frame.record_cascade(this->pass_frame.parent, secondary, cascade, pipeline,
+                                                                    mesh_stage, meshlets);
             });
         }
         this->pass_frame.run_tasks(this->pass_frame.parent, tasks);
@@ -258,7 +272,9 @@ namespace deren::engine::pass {
                 if (secondary != nullptr) {
                     rhi::mergeable_command_buffer_ref const batch[] = {secondary};
                     if (io.list->execute(std::span<rhi::mergeable_command_buffer_ref const>(batch)) != rhi::error::ok) {
-                        deren::utility::log("shadow pass: merging cascade {}'s segment was refused - the cascade records nothing this frame", cascade);
+                        deren::utility::log(
+                            "shadow pass: merging cascade {}'s segment was refused - the cascade records nothing this frame",
+                            cascade);
                     }
                 }
             }

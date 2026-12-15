@@ -25,7 +25,8 @@ namespace deren::engine {
         /// merely a rejected call. Hence the guard, once, here.
         void push_stage_block(render_environment const& env, auto const& block) {
             if (env.push_block != nullptr && static_cast<bool>(env.target)) {
-                [[maybe_unused]] bool const pushed = env.push_block(env.push_source, env.target, std::as_bytes(std::span(&block, 1)), env.extra_push_lane);
+                [[maybe_unused]] bool const pushed =
+                    env.push_block(env.push_source, env.target, std::as_bytes(std::span(&block, 1)), env.extra_push_lane);
             }
         }
     } // namespace
@@ -41,10 +42,10 @@ namespace deren::engine {
 
     // ---- THE HOST'S COPY OF THE SHADER'S CULLING MATHS (docs/mesh_shaders.md step 3) ----
     // These are deliberate duplicates of `matrix_max_axis_scale` and `clip_sphere_visible` in
-    // source/shaders/geometry/mesh_geometry.slang, and the duplication IS the safety argument: the host must never reject a meshlet
-    // the stage would have kept, and the only way to be sure of that is to run the SAME conservative test - the
-    // radius bound is a row-sum bound on both matrices (|M v|_inf <= max_i sum_j |M_ij| |v|_inf), and the clip test
-    // uses `w + radius` on every plane so it is correct for a perspective projection too.
+    // source/shaders/geometry/mesh_geometry.slang, and the duplication IS the safety argument: the host must never reject a
+    // meshlet the stage would have kept, and the only way to be sure of that is to run the SAME conservative test - the radius
+    // bound is a row-sum bound on both matrices (|M v|_inf <= max_i sum_j |M_ij| |v|_inf), and the clip test uses `w + radius`
+    // on every plane so it is correct for a perspective projection too.
     namespace {
         float host_matrix_max_axis_scale(glm::mat4 const& m) {
             float largest = 0.0f;
@@ -62,7 +63,9 @@ namespace deren::engine {
         }
     } // namespace
 
-    std::uint32_t primitive::push_meshlet_lanes(render_environment const& env, primitive const& geometry, std::uint32_t const first_index, std::uint32_t const index_count, std::int32_t const base_vertex, bool const material_two_sided) const {
+    std::uint32_t primitive::push_meshlet_lanes(render_environment const& env, primitive const& geometry,
+                                                std::uint32_t const first_index, std::uint32_t const index_count,
+                                                std::int32_t const base_vertex, bool const material_two_sided) const {
         // WHETHER A BACK-FACE TEST MAY CULL ANYTHING FOR THIS DRAW (docs/mesh_shaders.md step 3): only when the pass
         // will cull back faces itself. A two-sided material - or a session that forces two-sided rasterization, which
         // is what the shadow pass does so a caster is never dropped for facing away from the light - KEEPS both sides
@@ -76,8 +79,9 @@ namespace deren::engine {
         //    survivors differ per instance and a single compacted run cannot describe them;
         //  - NEVER a deforming draw: the sphere is built from the BIND POSE, so it bounds geometry this draw is not
         //    about to emit - the same rule the entries state for their test.
-        bool const cullable = env.meshlets && env.meshlet_culled && env.meshlet_view_proj != nullptr && env.meshlet_culled_write != nullptr &&
-                              geometry.meshlet_count != 0u && (this->push.flags & 1u) == 0u && this->push.skin_base == 0u && this->push.morph_targets == 0u;
+        bool const cullable = env.meshlets && env.meshlet_culled && env.meshlet_view_proj != nullptr &&
+                              env.meshlet_culled_write != nullptr && geometry.meshlet_count != 0u &&
+                              (this->push.flags & 1u) == 0u && this->push.skin_base == 0u && this->push.morph_targets == 0u;
         std::uint32_t survivors = not_culled;
         deren::utility::vessel::vector<deren::engine::meshlet> kept;
         if (cullable) {
@@ -107,12 +111,17 @@ namespace deren::engine {
         }
         // the lanes carry the flags (see the declaration): bit0 "read this frame's culled table", bit1 "a back-face
         // test may cull this draw" - both only meaningful in a meshlet session, where this field is otherwise unused
-        this->push_geometry_lanes_impl(env, geometry, first_index, index_count, base_vertex, survivors != not_culled, backface_legal);
+        this->push_geometry_lanes_impl(env, geometry, first_index, index_count, base_vertex, survivors != not_culled,
+                                       backface_legal);
         return survivors;
     }
 
-    void primitive::push_geometry_lanes_impl(render_environment const& env, primitive const& geometry, std::uint32_t const first_index, std::uint32_t const index_count, std::int32_t const base_vertex, bool const host_culled, bool const backface_legal) const {
-        if (env.push_at == nullptr || env.buffer_address == nullptr || env.mesh_geometry_push_offset == 0u || !static_cast<bool>(env.target)) {
+    void primitive::push_geometry_lanes_impl(render_environment const& env, primitive const& geometry,
+                                             std::uint32_t const first_index, std::uint32_t const index_count,
+                                             std::int32_t const base_vertex, bool const host_culled,
+                                             bool const backface_legal) const {
+        if (env.push_at == nullptr || env.buffer_address == nullptr || env.mesh_geometry_push_offset == 0u ||
+            !static_cast<bool>(env.target)) {
             return; // a session that does not use the shared scene block (or a test one) has nothing to fill
         }
         // ---- the geometry lanes: what the input assembler used to consume, as data ----
@@ -146,7 +155,9 @@ namespace deren::engine {
             static bool logged = false;
             if (!logged) {
                 logged = true;
-                deren::utility::log("[mesh] a caster at material slot {} has no buffer device address - a mesh pipeline cannot draw it", this->push.material_index.value);
+                deren::utility::log(
+                    "[mesh] a caster at material slot {} has no buffer device address - a mesh pipeline cannot draw it",
+                    this->push.material_index.value);
             }
         }
         // THE PUSH COVERS THE WHOLE DECLARED BLOCK, and it starts at the previous member's END rather than at the
@@ -157,8 +168,10 @@ namespace deren::engine {
         // rounding respectively). So: zero-filled payload from `mesh_geometry_push_offset` to the block's end, with
         // the lanes copied in where the SHADER reads them.
         constexpr std::size_t payload_size = mesh_stage_block_size - mesh_geometry_push_offset_scene;
-        static_assert(mesh_geometry_lanes_offset >= mesh_geometry_push_offset_scene, "the lanes cannot sit before the scene block's fill starts");
-        static_assert(mesh_geometry_lanes_offset + sizeof(mesh_geometry_lanes) <= mesh_stage_block_size, "the lanes must fit inside the block");
+        static_assert(mesh_geometry_lanes_offset >= mesh_geometry_push_offset_scene,
+                      "the lanes cannot sit before the scene block's fill starts");
+        static_assert(mesh_geometry_lanes_offset + sizeof(mesh_geometry_lanes) <= mesh_stage_block_size,
+                      "the lanes must fit inside the block");
         // WHERE THE LANES GO INSIDE THIS PAYLOAD: the shader reads them at the same offset in both blocks, but the
         // two sessions start filling at different ones - so this is a difference of the two, not a constant. (The
         // first version copied at the SCENE's offset for both and put the shadow pass's lanes 4 bytes late, which
@@ -167,10 +180,12 @@ namespace deren::engine {
         deren::utility::vessel::array<std::byte, payload_size> payload = {};
         std::memcpy(payload.data() + lanes_at, &lanes, sizeof(lanes));
         std::size_t const bytes = static_cast<std::size_t>(mesh_stage_block_size) - env.mesh_geometry_push_offset;
-        [[maybe_unused]] bool const pushed = env.push_at(env.push_source, env.target, env.mesh_geometry_push_offset, std::span<std::byte const>(payload.data(), bytes));
+        [[maybe_unused]] bool const pushed = env.push_at(env.push_source, env.target, env.mesh_geometry_push_offset,
+                                                         std::span<std::byte const>(payload.data(), bytes));
     }
 
-    void primitive::mesh_dispatch(render_environment const& env, primitive const& geometry, std::uint32_t const index_count, std::uint32_t const instance_count, std::uint32_t const survivors) {
+    void primitive::mesh_dispatch(render_environment const& env, primitive const& geometry, std::uint32_t const index_count,
+                                  std::uint32_t const instance_count, std::uint32_t const survivors) {
         // ---- the dispatch: one workgroup per `mesh_triangles_per_workgroup` triangles of THIS draw ----
         // The workgroup budget is the shader's (see source/shaders/geometry/mesh_geometry.slang: 85 triangles, 255 vertices,
         // because a triangle costs three of the device's 256 output vertices), and the group count has to cover
@@ -184,7 +199,8 @@ namespace deren::engine {
         std::uint32_t groups = survivors;
         if (survivors == not_culled) {
             constexpr std::uint32_t triangles_per_workgroup = 85u;
-            groups = env.meshlets ? geometry.meshlet_count : (triangles + triangles_per_workgroup - 1u) / triangles_per_workgroup;
+            groups =
+                env.meshlets ? geometry.meshlet_count : (triangles + triangles_per_workgroup - 1u) / triangles_per_workgroup;
         }
         if (groups != 0u && static_cast<bool>(env.target)) {
             // A MESHLET SESSION DISPATCHES THROUGH THE INDIRECT ENTRY POINT (docs/mesh_shaders.md step 3, second
@@ -196,10 +212,13 @@ namespace deren::engine {
                 // THE COMMAND IS THE SLOT'S CLASS, one table capacity apart: a HOST-CULLED run and an unculled one
                 // (the shadow pass) dispatch the same primitive with DIFFERENT counts, so they cannot share a
                 // command - whichever wrote last would be the count both passes got.
-                std::uint32_t const slot = geometry.meshlet_base + (survivors != not_culled ? deren::engine::meshlet_capacity : 0u);
-                [[maybe_unused]] bool const dispatched = env.draw_mesh_tasks_indirect(env.push_source, env.target, slot, groups, instance_count, 1u);
+                std::uint32_t const slot =
+                    geometry.meshlet_base + (survivors != not_culled ? deren::engine::meshlet_capacity : 0u);
+                [[maybe_unused]] bool const dispatched =
+                    env.draw_mesh_tasks_indirect(env.push_source, env.target, slot, groups, instance_count, 1u);
             } else {
-                [[maybe_unused]] bool const dispatched = env.draw_mesh_tasks(env.push_source, env.target, groups, instance_count, 1u);
+                [[maybe_unused]] bool const dispatched =
+                    env.draw_mesh_tasks(env.push_source, env.target, groups, instance_count, 1u);
             }
         }
     }
@@ -213,7 +232,8 @@ namespace deren::engine {
             static bool logged = false;
             if (!logged) {
                 logged = true;
-                deren::utility::log("a geometry draw ran in a session with no mesh pipeline bound - the draw is skipped (docs/mesh_shaders.md step 4)");
+                deren::utility::log("a geometry draw ran in a session with no mesh pipeline bound - the draw is skipped "
+                                    "(docs/mesh_shaders.md step 4)");
             }
         }
     } // namespace
@@ -253,8 +273,7 @@ namespace deren::engine {
     }
 
     bool normal_draw_primitive::is_valid() const noexcept {
-        return static_cast<bool>(this->vertex_buffer) && static_cast<bool>(this->index_buffer) &&
-               this->draw_index_count != 0;
+        return static_cast<bool>(this->vertex_buffer) && static_cast<bool>(this->index_buffer) && this->draw_index_count != 0;
     }
 
     void instanced_draw_primitive::draw(render_environment& env) const {
@@ -271,7 +290,8 @@ namespace deren::engine {
         // has no SV_InstanceID, so the stage reads its instance index from the workgroup grid's Y - which is exactly
         // what the vertex path's SV_InstanceID meant here (see shadow.slang's mesh entry).
         push_stage_block(env, this->push);
-        std::uint32_t const survivors = this->push_meshlet_lanes(env, geometry_source, 0u, geometry_source.draw_index_count, 0, this->double_sided);
+        std::uint32_t const survivors =
+            this->push_meshlet_lanes(env, geometry_source, 0u, geometry_source.draw_index_count, 0, this->double_sided);
         this->mesh_dispatch(env, geometry_source, geometry_source.draw_index_count, this->instance_count, survivors);
     }
 
@@ -310,7 +330,9 @@ namespace deren::engine {
             // chunk - so the survivors come out identical and the culled table is rewritten with the same records.
             // (That the dispatch happens once per chunk at all is a known defect of the meshlet session, recorded in
             // docs/mesh_shaders.md: a chunk's material cannot reach a whole-run dispatch.)
-            std::uint32_t const survivors = this->push_meshlet_lanes(env, *this, chunk.first_index, chunk.index_count, static_cast<std::int32_t>(chunk.vertex_offset), chunk.double_sided);
+            std::uint32_t const survivors =
+                this->push_meshlet_lanes(env, *this, chunk.first_index, chunk.index_count,
+                                         static_cast<std::int32_t>(chunk.vertex_offset), chunk.double_sided);
             this->mesh_dispatch(env, *this, chunk.index_count, 1u, survivors);
         }
     }
@@ -332,19 +354,12 @@ namespace deren::engine {
         return std::ranges::all_of(this->chunks, [](chunk_record const& c) { return c.index_count != 0; });
     }
 
-    camera_ubo make_orbit_camera_ubo(
-        float const yaw,
-        float const pitch,
-        float const distance,
-        glm::vec3 const& target,
-        float const scene_radius,
-        float const aspect,
-        float const vertical_fov_degrees) {
+    camera_ubo make_orbit_camera_ubo(float const yaw, float const pitch, float const distance, glm::vec3 const& target,
+                                     float const scene_radius, float const aspect, float const vertical_fov_degrees) {
         // Orbit camera: the eye orbits the target point spherically
         float const cp = std::cos(pitch);
-        glm::vec3 const eye(target + glm::vec3(distance * cp * std::sin(yaw),
-                                               distance * std::sin(pitch),
-                                               distance * cp * std::cos(yaw)));
+        glm::vec3 const eye(
+            target + glm::vec3(distance * cp * std::sin(yaw), distance * std::sin(pitch), distance * cp * std::cos(yaw)));
 
         // RH_ZO: right-handed + depth [0,1] (Vulkan convention). The far plane always covers the
         // whole scene: the farthest visible point sits at target + scene_radius, i.e. at most
@@ -384,13 +399,8 @@ namespace deren::engine {
         return result;
     }
 
-    glm::vec3 orbit_camera_pan_delta(
-        float const yaw,
-        float const distance,
-        float const strafe,
-        float const rise,
-        float const dt,
-        bool const fast) {
+    glm::vec3 orbit_camera_pan_delta(float const yaw, float const distance, float const strafe, float const rise,
+                                     float const dt, bool const fast) {
         // The camera's horizontal frame, taken from the very sphere make_orbit_camera_ubo places the eye on:
         // eye sits at target + distance * (cp*sin yaw, sin pitch, cp*cos yaw), so the right vector is
         // cross(horizontal view direction, world up) = (cos yaw, 0, -sin yaw).
@@ -426,7 +436,8 @@ namespace deren::engine {
         return direction / length * step;
     }
 
-    light_ubo make_directional_light_ubo(glm::vec3 const& sun_direction, glm::vec3 const& scene_center, float const scene_radius, float const shadow_map_size) {
+    light_ubo make_directional_light_ubo(glm::vec3 const& sun_direction, glm::vec3 const& scene_center,
+                                         float const scene_radius, float const shadow_map_size) {
         // THE DIRECTION IS AN INPUT, NOT A CONSTANT, and it has to be ONE input for three consumers: this
         // UBO's matrices, the shader's `light_dir`, and the sun the sky draws - `sky.glsl` reads this block's
         // `light_dir`, so a light that moved here and not there would light a scene from one side while the
@@ -462,8 +473,8 @@ namespace deren::engine {
             matrix = proj * view;
         }
         ubo.light_dir = glm::vec4(light_dir, 1.0f / shadow_map_size); // w: uv texel size for the pcf taps
-        ubo.shadow_enabled = 1.0f;                                    // shadows on by default; runtime::set_shadow_enabled flips it
-        ubo.brdf_model = 0.0f;                                        // defaults: GGX + joint Smith, Lambert (see light_ubo docs)
+        ubo.shadow_enabled = 1.0f; // shadows on by default; runtime::set_shadow_enabled flips it
+        ubo.brdf_model = 0.0f;     // defaults: GGX + joint Smith, Lambert (see light_ubo docs)
         ubo.diffuse_model = 0.0f;
         float const default_texel_world = (2.0f * half) / shadow_map_size;
         ubo.cascade_texel_world = glm::vec4(default_texel_world); // world size of one shadow texel

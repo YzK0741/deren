@@ -37,7 +37,8 @@ export namespace deren::engine::render_graph::detail {
             if (r->aspects == texture_aspect::all) {
                 r->aspects = s.aspects;
             }
-            if (!r->mip_count || r->mip_count > s.mip_levels - r->base_mip || !r->layer_count || r->layer_count > s.array_layers - r->base_layer || !bits(r->aspects) || (bits(r->aspects) & ~bits(s.aspects))) {
+            if (!r->mip_count || r->mip_count > s.mip_levels - r->base_mip || !r->layer_count ||
+                r->layer_count > s.array_layers - r->base_layer || !bits(r->aspects) || (bits(r->aspects) & ~bits(s.aspects))) {
                 return std::unexpected(error_code::invalid_range);
             }
         } else {
@@ -78,7 +79,8 @@ export namespace deren::engine::render_graph::detail {
         if (!aspects || mip_begin >= mip_end || layer_begin >= layer_end) {
             return std::nullopt;
         }
-        return texture_range{mip_begin, mip_end - mip_begin, layer_begin, layer_end - layer_begin, static_cast<texture_aspect>(aspects)};
+        return texture_range{mip_begin, mip_end - mip_begin, layer_begin, layer_end - layer_begin,
+                             static_cast<texture_aspect>(aspects)};
     }
     struct partition_result {
         std::array<resource_range, 5> outside;
@@ -107,7 +109,8 @@ export namespace deren::engine::render_graph::detail {
         auto const& x = std::get<texture_range>(whole);
         auto const& in = std::get<texture_range>(*result.inside);
         if (auto remaining = bits(x.aspects) & ~bits(in.aspects)) {
-            result.outside[result.count++] = texture_range{x.base_mip, x.mip_count, x.base_layer, x.layer_count, static_cast<texture_aspect>(remaining)};
+            result.outside[result.count++] =
+                texture_range{x.base_mip, x.mip_count, x.base_layer, x.layer_count, static_cast<texture_aspect>(remaining)};
         }
         auto emit = [&](std::uint32_t mip, std::uint32_t mip_count, std::uint32_t layer, std::uint32_t layer_count) {
             if (mip_count && layer_count) {
@@ -117,11 +120,13 @@ export namespace deren::engine::render_graph::detail {
         emit(x.base_mip, in.base_mip - x.base_mip, x.base_layer, x.layer_count);
         emit(in.base_mip + in.mip_count, x.base_mip + x.mip_count - in.base_mip - in.mip_count, x.base_layer, x.layer_count);
         emit(in.base_mip, in.mip_count, x.base_layer, in.base_layer - x.base_layer);
-        emit(in.base_mip, in.mip_count, in.base_layer + in.layer_count, x.base_layer + x.layer_count - in.base_layer - in.layer_count);
+        emit(in.base_mip, in.mip_count, in.base_layer + in.layer_count,
+             x.base_layer + x.layer_count - in.base_layer - in.layer_count);
         return result;
     }
     template <typename State>
-    deren::utility::vessel::vector<std::size_t> isolate(deren::utility::vessel::vector<State>& states, resource_range const& requested) {
+    deren::utility::vessel::vector<std::size_t> isolate(deren::utility::vessel::vector<State>& states,
+                                                        resource_range const& requested) {
         deren::utility::vessel::vector<State> next;
         deren::utility::vessel::vector<std::size_t> touched;
         next.reserve(states.size());

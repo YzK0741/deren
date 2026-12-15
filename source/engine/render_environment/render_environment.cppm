@@ -114,8 +114,9 @@ namespace deren::engine {
         void draw_mesh_tasks(std::uint32_t x, std::uint32_t y, std::uint32_t z) const noexcept {
             get()->draw_mesh_tasks(x, y, z);
         }
-        [[nodiscard]] deren::promise::rhi::error draw_mesh_tasks_indirect(deren::promise::rhi::buffer const& arguments, std::uint64_t offset,
-                                                                          std::uint32_t count, std::uint32_t stride) const noexcept {
+        [[nodiscard]] deren::promise::rhi::error draw_mesh_tasks_indirect(deren::promise::rhi::buffer const& arguments,
+                                                                          std::uint64_t offset, std::uint32_t count,
+                                                                          std::uint32_t stride) const noexcept {
             return get()->draw_mesh_tasks_indirect(arguments, offset, count, stride);
         }
     };
@@ -130,8 +131,8 @@ namespace deren::engine {
          * `push_block` / `push_at` / `draw_mesh_tasks*` endpoints do that themselves, which is why a leaf never
          * spells a `VkCommandBuffer`).
          */
-        recording_target target = {};                                               // session's recording target (command buffer or batch segment)
-        std::string_view default_name = {};                                         // this pass's default
+        recording_target target = {};       // session's recording target (command buffer or batch segment)
+        std::string_view default_name = {}; // this pass's default
         std::function<void(recording_target const&, std::string_view)> bind = {};   // injected binder
         std::function<void(recording_target const&, bool)> set_depth_write_fn = {}; // injected depth-write setter
         /**
@@ -141,8 +142,8 @@ namespace deren::engine {
          * `vkCmdPushConstants` needs a layout to push to, and every heap-native pipeline is created with
          * `layout = VK_NULL_HANDLE`, so a stage block travels as DATA through `vkCmdPushDataEXT` instead - read
          * by the shader exactly as it always read push constants. A primitive's draw() has no access to the
-         * heap, and this session object is what it does have, so the runtime supplies these two recording endpoints. The endpoint appends the heap's two indices
-         * (frame slot, swapchain image) to the block.
+         * heap, and this session object is what it does have, so the runtime supplies these two recording endpoints. The
+         * endpoint appends the heap's two indices (frame slot, swapchain image) to the block.
          *
          * NOT a `std::function`: this is copied into every worker's session every frame, and a raw pointer plus a
          * function pointer is what a per-draw call can afford.
@@ -153,7 +154,8 @@ namespace deren::engine {
          * would put that conversion in `primitive.cpp`, which is exactly where the contract does not belong.
          */
         void* push_source = nullptr;
-        bool (*push_block)(void* parent, recording_target const& target, std::span<std::byte const> bytes, std::uint32_t extra_lane) = nullptr;
+        bool (*push_block)(void* parent, recording_target const& target, std::span<std::byte const> bytes,
+                           std::uint32_t extra_lane) = nullptr;
         /**
          * THE ONE LANE A PASS MAY ADD TO ITS PUSH BLOCK (see `surface.slang`'s `PushConstants::spare_lane`).
          *
@@ -236,8 +238,10 @@ namespace deren::engine {
         /// `parent` void* is the runtime's state, and the address comes back through
         /// `device_address::buffer_address()` on that side (no native buffer handle is involved).
         std::uintptr_t (*buffer_address)(void* parent, deren::promise::rhi::buffer const& buffer) = nullptr;
-        bool (*push_at)(void* parent, recording_target const& target, std::uint32_t offset, std::span<std::byte const> bytes) = nullptr;
-        bool (*draw_mesh_tasks)(void* parent, recording_target const& target, std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) = nullptr;
+        bool (*push_at)(void* parent, recording_target const& target, std::uint32_t offset,
+                        std::span<std::byte const> bytes) = nullptr;
+        bool (*draw_mesh_tasks)(void* parent, recording_target const& target, std::uint32_t groups_x, std::uint32_t groups_y,
+                                std::uint32_t groups_z) = nullptr;
         /**
          * THE SAME DISPATCH, WITH ITS COUNTS IN A BUFFER (docs/mesh_shaders.md step 3, second mechanism). `slot` is
          * the primitive's command record - its `meshlet_base` - so a COMPUTE culling pass can rewrite that
@@ -245,7 +249,8 @@ namespace deren::engine {
          * `draw_mesh_tasks` wherever a mesh session is built; null means the device has no indirect entry point, and
          * the dispatch then goes through the direct call (which the runtime logs once rather than hiding).
          */
-        bool (*draw_mesh_tasks_indirect)(void* parent, recording_target const& target, std::uint32_t slot, std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) = nullptr;
+        bool (*draw_mesh_tasks_indirect)(void* parent, recording_target const& target, std::uint32_t slot,
+                                         std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) = nullptr;
         std::string_view bound = {}; // currently bound name
         // injected cull-mode setter (core dynamic state since Vulkan 1.3, so one pipeline serves
         // single- and double-sided materials)

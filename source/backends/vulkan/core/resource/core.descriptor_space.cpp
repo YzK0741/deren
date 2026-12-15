@@ -104,9 +104,11 @@ namespace deren::vulkan {
         }
         auto const& buffer = *static_cast<core::buffer const*>(info.resource);
         bool const uniform_usage = buffer.declared_usage == rhi::buffer_usage::uniform_gpu_only ||
-                                   buffer.declared_usage == rhi::buffer_usage::uniform_coherent || buffer.declared_usage == rhi::buffer_usage::uniform_cached;
+                                   buffer.declared_usage == rhi::buffer_usage::uniform_coherent ||
+                                   buffer.declared_usage == rhi::buffer_usage::uniform_cached;
         bool const storage_usage = uniform_usage || buffer.declared_usage == rhi::buffer_usage::storage_gpu_only ||
-                                   buffer.declared_usage == rhi::buffer_usage::storage_coherent || rhi::has_flag(buffer.declared_flags, rhi::buffer_flag::storage);
+                                   buffer.declared_usage == rhi::buffer_usage::storage_coherent ||
+                                   rhi::has_flag(buffer.declared_flags, rhi::buffer_flag::storage);
         if (!buffer.addressable || (uniform ? !uniform_usage : !storage_usage)) {
             return rhi::error::unsupported;
         }
@@ -115,7 +117,8 @@ namespace deren::vulkan {
         }
         VkPhysicalDeviceProperties properties{};
         vkGetPhysicalDeviceProperties(parent->device.physical_device, &properties);
-        auto alignment = uniform ? properties.limits.minUniformBufferOffsetAlignment : properties.limits.minStorageBufferOffsetAlignment;
+        auto alignment =
+            uniform ? properties.limits.minUniformBufferOffsetAlignment : properties.limits.minStorageBufferOffsetAlignment;
         auto limit = uniform ? properties.limits.maxUniformBufferRange : properties.limits.maxStorageBufferRange;
         if ((alignment && info.offset % alignment) || info.size > limit) {
             return rhi::error::invalid_argument;
@@ -131,8 +134,11 @@ namespace deren::vulkan {
             return rhi::error::ok;
         }
         auto address = parent->internal_address(buffer, info.offset);
-        if (!address || (properties.limits.minStorageBufferOffsetAlignment && address % properties.limits.minStorageBufferOffsetAlignment) ||
-            info.size > properties.limits.maxStorageBufferRange || info.size > std::numeric_limits<std::uint64_t>::max() - address) {
+        if (!address ||
+            (properties.limits.minStorageBufferOffsetAlignment &&
+             address % properties.limits.minStorageBufferOffsetAlignment) ||
+            info.size > properties.limits.maxStorageBufferRange ||
+            info.size > std::numeric_limits<std::uint64_t>::max() - address) {
             return rhi::error::invalid_argument;
         }
         auto status = parent->resource.heap_view.write_buffer({
@@ -148,8 +154,10 @@ namespace deren::vulkan {
         }
         return status;
     }
-    rhi::error core::frame_descriptor_space::write_acceleration_structure(rhi::descriptor_acceleration_structure_write const& info) noexcept {
-        auto checked = rhi::validate_structure(info.header, rhi::structure_type::descriptor_acceleration_structure_write, sizeof(info), false);
+    rhi::error core::frame_descriptor_space::write_acceleration_structure(
+        rhi::descriptor_acceleration_structure_write const& info) noexcept {
+        auto checked = rhi::validate_structure(info.header, rhi::structure_type::descriptor_acceleration_structure_write,
+                                               sizeof(info), false);
         if (checked != rhi::error::ok) {
             return checked;
         }
@@ -241,7 +249,8 @@ namespace deren::vulkan {
         // THE TAGGED WRITE STRUCTURE, exactly the rule the heap's requests follow: the tag and the size
         // the caller compiled are checked before any field is read, and a chain is refused rather than
         // silently ignored.
-        if (rhi::validate_structure(info.header, rhi::structure_type::descriptor_write, sizeof(info), false) != rhi::error::ok) {
+        if (rhi::validate_structure(info.header, rhi::structure_type::descriptor_write, sizeof(info), false) !=
+            rhi::error::ok) {
             return rhi::error::invalid_argument;
         }
         // A POSITION IS VALID ONLY WHEN IT NAMES THIS SPACE, THE GROUP PROFILE'S WIDTH, AND A GENERATION that
@@ -283,7 +292,8 @@ namespace deren::vulkan {
         }
         std::lock_guard lock(self->resource.texture_groups.mutex);
         auto const entry = self->resource.texture_groups.groups_by_token.find(info.where.base);
-        if (entry == self->resource.texture_groups.groups_by_token.end() || entry->second->generation != info.where.generation) {
+        if (entry == self->resource.texture_groups.groups_by_token.end() ||
+            entry->second->generation != info.where.generation) {
             return rhi::error::invalid_argument; // a stale position: the token was reused (or never registered)
         }
         return self->write_group_texture_locked(*entry->second, info.index, *info.resource);

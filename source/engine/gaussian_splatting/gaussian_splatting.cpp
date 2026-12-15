@@ -15,7 +15,8 @@ namespace deren::engine::gaussian_splatting {
         bool float_finite(double value) {
             return std::isfinite(value) && std::abs(value) <= std::numeric_limits<float>::max();
         }
-        std::expected<deren::utility::vessel::array<double, 6>, foundation_error> covariance_of(deren::gaussian::particle const& p) {
+        std::expected<deren::utility::vessel::array<double, 6>, foundation_error>
+        covariance_of(deren::gaussian::particle const& p) {
             for (float c : p.center) {
                 if (!std::isfinite(c)) {
                     return invalid("non-finite center");
@@ -49,7 +50,10 @@ namespace deren::engine::gaussian_splatting {
             double const x = p.rotation[1] / length;
             double const y = p.rotation[2] / length;
             double const z = p.rotation[3] / length;
-            deren::utility::vessel::array<deren::utility::vessel::array<double, 3>, 3> const rotation = {{{1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)}, {2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)}, {2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)}}};
+            deren::utility::vessel::array<deren::utility::vessel::array<double, 3>, 3> const rotation = {
+                {{1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)},
+                 {2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)},
+                 {2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)}}};
             auto entry = [&](std::uint32_t i, std::uint32_t j) {
                 double result = 0;
                 for (std::uint32_t k = 0; k < 3; ++k) {
@@ -58,7 +62,8 @@ namespace deren::engine::gaussian_splatting {
                 }
                 return result;
             };
-            deren::utility::vessel::array<double, 6> const covariance = {entry(0, 0), entry(0, 1), entry(0, 2), entry(1, 1), entry(1, 2), entry(2, 2)};
+            deren::utility::vessel::array<double, 6> const covariance = {entry(0, 0), entry(0, 1), entry(0, 2),
+                                                                         entry(1, 1), entry(1, 2), entry(2, 2)};
             for (double c : covariance) {
                 if (!float_finite(c)) {
                     return invalid("covariance exceeds float32 range");
@@ -66,7 +71,8 @@ namespace deren::engine::gaussian_splatting {
             }
             return covariance;
         }
-        std::expected<deren::utility::vessel::array<float, 6>, foundation_error> support_bounds(deren::gaussian::particle const& p, deren::utility::vessel::array<double, 6> const& cov) {
+        std::expected<deren::utility::vessel::array<float, 6>, foundation_error>
+        support_bounds(deren::gaussian::particle const& p, deren::utility::vessel::array<double, 6> const& cov) {
             deren::utility::vessel::array<float, 6> result{};
             for (glm::length_t i = 0; i < 3; ++i) {
                 constexpr deren::utility::vessel::array<std::uint32_t, 3> diagonals = {0, 3, 5};
@@ -156,8 +162,7 @@ namespace deren::engine::gaussian_splatting {
             return count < 16384u ? 1u : workers;
         }
         /// run @p work(index, begin, end) over @p count items, chunk 0 on the CALLING thread
-        template <typename F>
-        void run_chunks(std::size_t const workers, std::size_t const count, F const& work) {
+        template <typename F> void run_chunks(std::size_t const workers, std::size_t const count, F const& work) {
             if (workers <= 1u) {
                 work(std::size_t{0}, std::size_t{0}, count);
                 return;
@@ -183,7 +188,8 @@ namespace deren::engine::gaussian_splatting {
         }
     } // namespace
 
-    std::expected<deren::utility::vessel::vector<draw_reference>, foundation_error> sort_draw_references(std::span<sort_instance const> instances, sort_camera const& camera, foundation_limits const& limits) {
+    std::expected<deren::utility::vessel::vector<draw_reference>, foundation_error>
+    sort_draw_references(std::span<sort_instance const> instances, sort_camera const& camera, foundation_limits const& limits) {
         for (glm::length_t i = 0; i < 3; ++i) {
             if (!std::isfinite(camera.position[i]) || !std::isfinite(camera.forward[i])) {
                 return invalid("non-finite camera");
@@ -210,11 +216,13 @@ namespace deren::engine::gaussian_splatting {
                 return std::unexpected(inverse.error());
             }
             auto const count = instance.asset->particles.size();
-            if (count > std::numeric_limits<std::uint32_t>::max() || count > std::numeric_limits<std::uint32_t>::max() - total) {
+            if (count > std::numeric_limits<std::uint32_t>::max() ||
+                count > std::numeric_limits<std::uint32_t>::max() - total) {
                 return limited("draw count exceeds uint32");
             }
             total += count;
-            if (total > limits.max_references || total > limits.max_packed_bytes / sizeof(draw_reference) || total > std::numeric_limits<std::size_t>::max() / sizeof(draw_reference)) {
+            if (total > limits.max_references || total > limits.max_packed_bytes / sizeof(draw_reference) ||
+                total > std::numeric_limits<std::size_t>::max() / sizeof(draw_reference)) {
                 return limited("draw references exceed budget");
             }
         }
@@ -274,7 +282,8 @@ namespace deren::engine::gaussian_splatting {
             if (begin >= end) {
                 return;
             }
-            std::size_t instance = static_cast<std::size_t>(std::ranges::upper_bound(instance_offsets, begin) - instance_offsets.begin()) - 1u;
+            std::size_t instance =
+                static_cast<std::size_t>(std::ranges::upper_bound(instance_offsets, begin) - instance_offsets.begin()) - 1u;
             for (std::size_t g = begin; g < end; ++g) {
                 while (g >= instance_offsets[instance + 1u]) {
                     ++instance;
@@ -311,7 +320,8 @@ namespace deren::engine::gaussian_splatting {
                     std::size_t const begin = c * chunk;
                     std::size_t const end = std::min(keyed.size(), begin + chunk);
                     if (begin < end) {
-                        std::sort(keyed.begin() + static_cast<std::ptrdiff_t>(begin), keyed.begin() + static_cast<std::ptrdiff_t>(end), less);
+                        std::sort(keyed.begin() + static_cast<std::ptrdiff_t>(begin),
+                                  keyed.begin() + static_cast<std::ptrdiff_t>(end), less);
                     }
                 }
             });
@@ -323,7 +333,8 @@ namespace deren::engine::gaussian_splatting {
                         std::size_t const middle = std::min(keyed.size(), begin + width);
                         std::size_t const end = std::min(keyed.size(), begin + 2u * width);
                         if (middle < end) {
-                            std::inplace_merge(keyed.begin() + static_cast<std::ptrdiff_t>(begin), keyed.begin() + static_cast<std::ptrdiff_t>(middle),
+                            std::inplace_merge(keyed.begin() + static_cast<std::ptrdiff_t>(begin),
+                                               keyed.begin() + static_cast<std::ptrdiff_t>(middle),
                                                keyed.begin() + static_cast<std::ptrdiff_t>(end), less);
                         }
                     }
@@ -341,7 +352,9 @@ namespace deren::engine::gaussian_splatting {
     }
     std::expected<std::uint64_t, foundation_error> packed_byte_size(std::uint64_t count, foundation_limits const& limits) {
         constexpr std::uint64_t stride = sizeof(geometry_record) + sizeof(sh_record);
-        if (count > std::numeric_limits<std::uint32_t>::max() || count > limits.max_references || count > std::numeric_limits<std::uint64_t>::max() / stride || count > std::numeric_limits<std::size_t>::max() / stride) {
+        if (count > std::numeric_limits<std::uint32_t>::max() || count > limits.max_references ||
+            count > std::numeric_limits<std::uint64_t>::max() / stride ||
+            count > std::numeric_limits<std::size_t>::max() / stride) {
             return limited("particle count or byte arithmetic exceeds limit");
         }
         std::uint64_t const bytes = count * stride;
@@ -350,7 +363,8 @@ namespace deren::engine::gaussian_splatting {
         }
         return bytes; // NOLINT(bugprone-narrowing-conversions): clang-tidy 24 false positive on std::expected
     }
-    std::expected<packed_asset, foundation_error> pack_asset(deren::gaussian::asset const& input, foundation_limits const& limits) {
+    std::expected<packed_asset, foundation_error> pack_asset(deren::gaussian::asset const& input,
+                                                             foundation_limits const& limits) {
         if (input.sh_degree > 3) {
             return invalid("SH degree must be 0..3");
         }

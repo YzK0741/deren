@@ -37,13 +37,13 @@ namespace {
             ++submits;
             return reject ? std::unexpected(rhi::error::operation_failed) : native->submit(commands);
         }
-        std::expected<rhi::submission_token, rhi::error> submit(std::span<rhi::shared_object<rhi::mergeable_command_buffer> const> commands) override {
+        std::expected<rhi::submission_token, rhi::error>
+        submit(std::span<rhi::shared_object<rhi::mergeable_command_buffer> const> commands) override {
             ++submits;
             return reject ? std::unexpected(rhi::error::operation_failed) : native->submit(commands);
         }
         rhi::error poll(rhi::submission_token token) noexcept override {
-            return fail_poll ? rhi::error::operation_failed : ready ? native->poll(token)
-                                                                    : rhi::error::not_ready;
+            return fail_poll ? rhi::error::operation_failed : ready ? native->poll(token) : rhi::error::not_ready;
         }
         rhi::error wait(rhi::submission_token token, std::uint64_t timeout) noexcept override {
             ++waits;
@@ -136,7 +136,8 @@ namespace {
         }
         auto const* index_first = reinterpret_cast<std::uint8_t const*>(fixture.source.indices.data());
         sub::import_input input;
-        input.payload_bytes = std::span<std::uint8_t const>{reinterpret_cast<std::uint8_t const*>(encoded->data()), encoded->size()};
+        input.payload_bytes =
+            std::span<std::uint8_t const>{reinterpret_cast<std::uint8_t const*>(encoded->data()), encoded->size()};
         input.vertex_bytes = vertices;
         input.vertex_count = vertex_count;
         input.index_bytes = std::span<std::uint8_t const>{index_first, fixture.source.indices.size() * sizeof(std::uint32_t)};
@@ -153,7 +154,8 @@ namespace {
     }
 
     template <class T>
-    bool matches(std::byte const* arena, std::span<T const> source, std::uint32_t first, std::uint32_t count, std::uint32_t offset) {
+    bool matches(std::byte const* arena, std::span<T const> source, std::uint32_t first, std::uint32_t count,
+                 std::uint32_t offset) {
         if (first > source.size() || count > source.size() - first) {
             return false;
         }
@@ -182,7 +184,8 @@ int main() {
         return deren::vk_test::finish("test_subtilis_page_gpu");
     }
 
-    auto uploaded = sub::upload_geometry(core, geometry, rhi::to_bits(rhi::buffer_flag::device_address), sub::geometry_upload_mode::synchronous);
+    auto uploaded = sub::upload_geometry(core, geometry, rhi::to_bits(rhi::buffer_flag::device_address),
+                                         sub::geometry_upload_mode::synchronous);
     CHECK(uploaded);
     if (!uploaded) {
         return deren::vk_test::finish("test_subtilis_page_gpu");
@@ -197,7 +200,8 @@ int main() {
     }
     CHECK(image.page_request_capacity() > 0);
     CHECK(image.page_table()->size() == std::uint64_t(image.page_count()) * sizeof(sub::gpu_page_table_entry));
-    CHECK(image.page_requests()->size() == sizeof(sub::gpu_page_request_header) + std::uint64_t(image.page_request_capacity()) * sizeof(sub::gpu_page_request));
+    CHECK(image.page_requests()->size() ==
+          sizeof(sub::gpu_page_request_header) + std::uint64_t(image.page_request_capacity()) * sizeof(sub::gpu_page_request));
 
     auto table_bytes = image.page_table()->mapped();
     auto arena_bytes = image.page_arena()->mapped();
@@ -237,7 +241,8 @@ int main() {
                 auto const& encoded = reinterpret_cast<wire_page_cluster const*>(arena + row.offset)[c];
                 CHECK(encoded.first_index == source.record.first_index && encoded.index_count == source.record.index_count);
                 CHECK(encoded.producer == source.producer && encoded.consumer == source.consumer);
-                CHECK(encoded.x == source.record.center_x && encoded.y == source.record.center_y && encoded.z == source.record.center_z);
+                CHECK(encoded.x == source.record.center_x && encoded.y == source.record.center_y &&
+                      encoded.z == source.record.center_z);
                 CHECK(encoded.radius == source.record.radius);
             }
         } else if (page.section == 3) {
@@ -246,9 +251,11 @@ int main() {
                 auto const& encoded = reinterpret_cast<wire_page_group const*>(arena + row.offset)[g];
                 CHECK(encoded.fine_first == source.fine.first && encoded.fine_count == source.fine.count);
                 CHECK(encoded.coarse_first == source.coarse.first && encoded.coarse_count == source.coarse.count);
-                CHECK(encoded.x == source.lod.x && encoded.y == source.lod.y && encoded.z == source.lod.z && encoded.radius == source.lod.radius);
+                CHECK(encoded.x == source.lod.x && encoded.y == source.lod.y && encoded.z == source.lod.z &&
+                      encoded.radius == source.lod.radius);
                 CHECK(encoded.error == source.error);
-                CHECK(std::all_of(encoded.padding.begin(), encoded.padding.end(), [](std::byte b) { return b == std::byte{0}; }));
+                CHECK(
+                    std::all_of(encoded.padding.begin(), encoded.padding.end(), [](std::byte b) { return b == std::byte{0}; }));
             }
         } else if (page.section == 4) {
             CHECK(matches<std::uint32_t>(arena, dag->references(), page.first, page.count, row.offset));
@@ -306,8 +313,8 @@ int main() {
             CHECK(std::uint64_t(installed_row.offset) + installed_row.bytes <= arena_bytes.size());
             auto const& installed_page = geometry->pages()[target];
             if (installed_page.section == 1) {
-                CHECK(matches<std::uint32_t>(arena_bytes.data(), geometry->indices(), installed_page.first, installed_page.count,
-                                             installed_row.offset));
+                CHECK(matches<std::uint32_t>(arena_bytes.data(), geometry->indices(), installed_page.first,
+                                             installed_page.count, installed_row.offset));
             }
         }
     }
@@ -370,7 +377,8 @@ int main() {
                 CHECK(pages.publish_page_frame(2) == rhi::error::ok);
                 auto old_row = row(0, candidates[0]);
                 auto arena = pages.page_arena()->mapped();
-                std::vector<std::byte> old_bytes(arena.begin() + old_row.offset, arena.begin() + old_row.offset + old_row.bytes);
+                std::vector<std::byte> old_bytes(arena.begin() + old_row.offset,
+                                                 arena.begin() + old_row.offset + old_row.bytes);
                 queue(1, candidates[1]);
                 auto deferred = pages.install_requested_pages(1ull << 20, 2, 1);
                 CHECK(deferred.result == rhi::error::ok && deferred.installed == 0 && deferred.pending == 1);
@@ -400,7 +408,8 @@ int main() {
                 std::memcpy(input.data() + sizeof(overflow), &duplicate, sizeof(duplicate));
                 std::memcpy(input.data() + sizeof(overflow) + sizeof(duplicate), &duplicate, sizeof(duplicate));
                 auto queued = pages.install_requested_pages(0, 4, 2);
-                CHECK(queued.result == rhi::error::ok && queued.pending == 1 && queued.overflow == 1 && queued.page_misses == 4);
+                CHECK(queued.result == rhi::error::ok && queued.pending == 1 && queued.overflow == 1 &&
+                      queued.page_misses == 4);
                 CHECK(pages.complete_page_frame(2) == rhi::error::ok);
                 CHECK(pages.install_requested_pages(1ull << 20, 5, 2).submitted == 1);
                 core->wait_idle();
@@ -410,7 +419,8 @@ int main() {
     }
     CHECK(image.publish_page_frame(0) == rhi::error::ok);
     CHECK(image.complete_page_frame(0) == rhi::error::ok);
-    deren::vk_test::write_line("page image: {} pages, {} arena bytes, table {} bytes", image.page_count(), arena_bytes.size(), table_bytes.size());
+    deren::vk_test::write_line("page image: {} pages, {} arena bytes, table {} bytes", image.page_count(), arena_bytes.size(),
+                               table_bytes.size());
     {
         auto pool = sub::page_arena_pool::create(core, 3ull * sub::page_arena_pool::slot_bytes);
         CHECK(pool);
@@ -486,7 +496,8 @@ int main() {
                 if (pool) {
                     auto upload = [&] {
                         return sub::upload_geometry(core, geometry, rhi::to_bits(rhi::buffer_flag::device_address),
-                                                    sub::geometry_upload_mode::synchronous, 2u * sub::page_arena_pool::slot_bytes, *pool);
+                                                    sub::geometry_upload_mode::synchronous,
+                                                    2u * sub::page_arena_pool::slot_bytes, *pool);
                     };
                     auto first = upload();
                     auto second = upload();
@@ -516,8 +527,10 @@ int main() {
                         CHECK((*second)->collect_page_uploads().installed == 1);
                         CHECK((*first)->publish_page_frame(0) == rhi::error::ok);
                         CHECK((*second)->publish_page_frame(0) == rhi::error::ok);
-                        auto const* first_table = reinterpret_cast<sub::gpu_page_table_entry const*>((*first)->page_table(0)->mapped().data());
-                        auto const* second_table = reinterpret_cast<sub::gpu_page_table_entry const*>((*second)->page_table(0)->mapped().data());
+                        auto const* first_table =
+                            reinterpret_cast<sub::gpu_page_table_entry const*>((*first)->page_table(0)->mapped().data());
+                        auto const* second_table =
+                            reinterpret_cast<sub::gpu_page_table_entry const*>((*second)->page_table(0)->mapped().data());
                         CHECK(first_table[pair].state == static_cast<std::uint32_t>(sub::gpu_page_state::absent));
                         CHECK(second_table[single].state == static_cast<std::uint32_t>(sub::gpu_page_state::resident));
                         CHECK((*first)->complete_page_frame(0) == rhi::error::ok);
@@ -549,12 +562,14 @@ int main() {
             if (pool) {
                 auto upload = [&] {
                     return sub::upload_geometry(core, pinned, rhi::to_bits(rhi::buffer_flag::device_address),
-                                                sub::geometry_upload_mode::synchronous, sub::page_arena_pool::slot_bytes, *pool);
+                                                sub::geometry_upload_mode::synchronous, sub::page_arena_pool::slot_bytes,
+                                                *pool);
                 };
                 auto first = upload();
                 CHECK(first && (*first)->page_table() != nullptr);
                 if (first && (*first)->page_table()) {
-                    auto const* table = reinterpret_cast<sub::gpu_page_table_entry const*>((*first)->page_table()->mapped().data());
+                    auto const* table =
+                        reinterpret_cast<sub::gpu_page_table_entry const*>((*first)->page_table()->mapped().data());
                     CHECK((*first)->page_arena()->size() == sub::page_arena_pool::slot_bytes);
                     CHECK(table[0].state == static_cast<std::uint32_t>(sub::gpu_page_state::resident));
                     CHECK(table[0].bytes == pinned->pages().front().bytes);
@@ -597,7 +612,8 @@ int main() {
             CHECK(targets.size() >= 2);
             auto queue = [&](sub::uploaded_geometry const& destination, std::uint32_t slot) {
                 auto bytes = destination.page_requests(slot)->mapped();
-                sub::gpu_page_request_header header{static_cast<std::uint32_t>(targets.size()), destination.page_request_capacity(), 0, 0};
+                sub::gpu_page_request_header header{static_cast<std::uint32_t>(targets.size()),
+                                                    destination.page_request_capacity(), 0, 0};
                 std::memcpy(bytes.data(), &header, sizeof(header));
                 for (std::size_t i = 0; i < targets.size(); ++i) {
                     sub::gpu_page_request request{targets[i], 0, 0, 0};
@@ -676,7 +692,8 @@ int main() {
             CHECK(pages.complete_page_frame(1) == rhi::error::ok);
             // A rejected native submit must release its reservations and leave
             // demand retryable, without exposing partially copied pages.
-            auto retry = sub::upload_geometry(wrapped, geometry, rhi::to_bits(rhi::buffer_flag::device_address), sub::geometry_upload_mode::synchronous);
+            auto retry = sub::upload_geometry(wrapped, geometry, rhi::to_bits(rhi::buffer_flag::device_address),
+                                              sub::geometry_upload_mode::synchronous);
             CHECK(retry);
             if (retry) {
                 CHECK((*retry)->configure_page_frames(2) == rhi::error::ok);

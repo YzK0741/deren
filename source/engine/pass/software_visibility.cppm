@@ -93,7 +93,8 @@ export namespace deren::engine::pass {
         void set_hzb_results_active(bool const active) noexcept {
             this->hzb_results_active = active;
         }
-        void set_frame_inputs(std::uint32_t active_tile_count, rhi::image* software_depth_target, rhi::image* software_id_target) noexcept {
+        void set_frame_inputs(std::uint32_t active_tile_count, rhi::image* software_depth_target,
+                              rhi::image* software_id_target) noexcept {
             this->active_tile_count = active_tile_count;
             this->software_depth_target = software_depth_target;
             this->software_id_target = software_id_target;
@@ -107,7 +108,8 @@ export namespace deren::engine::pass {
 
         /// Called after this frame slot's fence, before hardware runs are shortened.
         [[nodiscard]] bool prepare_triangles(std::uint32_t frame_slot, std::uint32_t width, std::uint32_t height);
-        [[nodiscard]] bool prepare_gpu_route(std::uint32_t slot, std::uint32_t width, std::uint32_t height, gpu_route_parameters const& parameters);
+        [[nodiscard]] bool prepare_gpu_route(std::uint32_t slot, std::uint32_t width, std::uint32_t height,
+                                             gpu_route_parameters const& parameters);
         void disable_gpu_route() noexcept {
             this->gpu_route_ready = false;
         }

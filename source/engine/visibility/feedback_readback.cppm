@@ -11,7 +11,8 @@ export namespace deren::engine::feedback_readback {
                                      promise::rhi::buffer const& zero, std::uint64_t bytes) {
         namespace rhi = promise::rhi;
         // The slot's prior GPU work completed before reuse. Its last use was the readback copy.
-        rhi::buffer_barrier ready{.resource = &gpu, .from = rhi::buffer_use::transfer_source, .to = rhi::buffer_use::transfer_destination};
+        rhi::buffer_barrier ready{
+            .resource = &gpu, .from = rhi::buffer_use::transfer_source, .to = rhi::buffer_use::transfer_destination};
         auto status = commands.barrier({.buffers = std::span(&ready, 1)});
         if (status != rhi::error::ok) {
             return status;
@@ -20,7 +21,8 @@ export namespace deren::engine::feedback_readback {
         if (status != rhi::error::ok) {
             return status;
         }
-        rhi::buffer_barrier shader{.resource = &gpu, .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::shader_read_write};
+        rhi::buffer_barrier shader{
+            .resource = &gpu, .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::shader_read_write};
         return commands.barrier({.buffers = std::span(&shader, 1)});
     }
     inline promise::rhi::error publish(promise::rhi::command_recorder& commands, promise::rhi::buffer& host,
@@ -40,7 +42,8 @@ export namespace deren::engine::feedback_readback {
         if (status != rhi::error::ok) {
             return status;
         }
-        rhi::buffer_barrier readable{.resource = &host, .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::host_read};
+        rhi::buffer_barrier readable{
+            .resource = &host, .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::host_read};
         return commands.barrier({.buffers = std::span(&readable, 1)});
     }
 } // namespace deren::engine::feedback_readback

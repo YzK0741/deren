@@ -59,7 +59,8 @@ namespace deren::vulkan {
         if (needed == 0) {
             return nullptr; // no swapchain extent yet: there is nothing a copy could write into
         }
-        bool const fits = this->readback_slot_buffer.valid() && this->readback_slot_size >= needed && this->readback_slot_mapped != nullptr;
+        bool const fits =
+            this->readback_slot_buffer.valid() && this->readback_slot_size >= needed && this->readback_slot_mapped != nullptr;
         if (!fits) {
             // REPLACING AN ALLOCATION THE GPU MAY STILL BE READING FROM IS THE ONE THING THAT NEEDS A
             // WAIT, and it happens when the needed size GROWS - i.e. after a swapchain recreation,
@@ -72,7 +73,8 @@ namespace deren::vulkan {
             this->readback_slot_handle = VK_NULL_HANDLE;
             this->readback_slot_mapped = nullptr;
             this->readback_slot_size = 0;
-            this->readback_slot_buffer = this->full_core.device.vma.create_buffer(nullptr, needed, buffer_type::readback_coherent);
+            this->readback_slot_buffer =
+                this->full_core.device.vma.create_buffer(nullptr, needed, buffer_type::readback_coherent);
             if (!this->readback_slot_buffer.valid()) {
                 deren::utility::log("rhi: read-back slot creation failed ({} bytes)", needed);
                 return nullptr;
@@ -85,7 +87,8 @@ namespace deren::vulkan {
             this->readback_slot_handle = detail->buffer;
             this->readback_slot_mapped = detail->allocation_info.pMappedData;
             this->readback_slot_size = needed;
-            deren::utility::log("rhi: read-back slot {}x{} -> {} B (host-visible, coherent, TRANSFER_DST)", extent.width, extent.height, needed);
+            deren::utility::log("rhi: read-back slot {}x{} -> {} B (host-visible, coherent, TRANSFER_DST)", extent.width,
+                                extent.height, needed);
         }
         return &this->readback_slot_view;
     }
