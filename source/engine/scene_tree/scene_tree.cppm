@@ -103,6 +103,67 @@ namespace deren::engine::scene_tree {
     };
 
     export struct scene;
+    export struct scene_node;
+
+    /**
+     * @ingroup engine_scene_tree
+     * @brief ordered list of scene nodes used for a scene's roots and each node's children
+     *
+     * Read access, iteration and mutable element access are public, but inserting, erasing,
+     * clearing and reallocating are private to scene and scene_node. Structural edits must go
+     * through scene::add_root / destroy_node / reparent_node / destroy_children or
+     * scene_node::add_child so every node_location stays in sync with the storage.
+     */
+    export class scene_node_list {
+    public:
+        using iterator = deren::utility::vessel::vector<scene_node>::iterator;
+        using const_iterator = deren::utility::vessel::vector<scene_node>::const_iterator;
+        using reverse_iterator = deren::utility::vessel::vector<scene_node>::reverse_iterator;
+        using const_reverse_iterator = deren::utility::vessel::vector<scene_node>::const_reverse_iterator;
+
+        scene_node_list() noexcept;
+        ~scene_node_list() noexcept;
+        scene_node_list(scene_node_list&&) noexcept;
+        scene_node_list& operator=(scene_node_list&&) noexcept;
+        scene_node_list(scene_node_list const&) = delete;
+        scene_node_list& operator=(scene_node_list const&) = delete;
+
+        [[nodiscard]] scene_node* data() noexcept;
+        [[nodiscard]] scene_node const* data() const noexcept;
+        [[nodiscard]] std::size_t size() const noexcept;
+        [[nodiscard]] bool empty() const noexcept;
+        [[nodiscard]] scene_node& operator[](std::size_t index) noexcept;
+        [[nodiscard]] scene_node const& operator[](std::size_t index) const noexcept;
+        [[nodiscard]] scene_node& front() noexcept;
+        [[nodiscard]] scene_node const& front() const noexcept;
+        [[nodiscard]] scene_node& back() noexcept;
+        [[nodiscard]] scene_node const& back() const noexcept;
+        [[nodiscard]] iterator begin() noexcept;
+        [[nodiscard]] iterator end() noexcept;
+        [[nodiscard]] const_iterator begin() const noexcept;
+        [[nodiscard]] const_iterator end() const noexcept;
+        [[nodiscard]] const_iterator cbegin() const noexcept;
+        [[nodiscard]] const_iterator cend() const noexcept;
+        [[nodiscard]] reverse_iterator rbegin() noexcept;
+        [[nodiscard]] reverse_iterator rend() noexcept;
+        [[nodiscard]] const_reverse_iterator rbegin() const noexcept;
+        [[nodiscard]] const_reverse_iterator rend() const noexcept;
+        [[nodiscard]] const_reverse_iterator crbegin() const noexcept;
+        [[nodiscard]] const_reverse_iterator crend() const noexcept;
+
+    private:
+        friend struct scene;
+        friend struct scene_node;
+
+        scene_node& emplace_back();
+        void push_back(scene_node&& node);
+        void erase(iterator position);
+        void erase(iterator first, iterator last);
+        void clear() noexcept;
+        void reserve(std::size_t capacity);
+
+        deren::utility::vessel::vector<scene_node> nodes = {};
+    };
 
     /**
      * @ingroup engine_scene_tree
@@ -135,8 +196,9 @@ namespace deren::engine::scene_tree {
         // managed module can tag subtrees (e.g. "is a trigger volume") without a side table that
         // would have to be kept in sync with node creation and destruction.
         std::uint32_t flags = 0;
-        // For attached nodes, mutate the hierarchy through add_child, destroy_node or reparent_node.
-        deren::utility::vessel::vector<scene_node> children = {};
+        // For attached nodes, mutate the hierarchy through add_child, destroy_node or reparent_node;
+        // scene_node_list has no public insert/erase operations.
+        scene_node_list children = {};
         std::unique_ptr<primitive> primitive_leaf = {}; // null for transform-only nodes
 
         scene_node() = default;
@@ -198,8 +260,9 @@ namespace deren::engine::scene_tree {
         // NOT `name`: find_node takes a parameter of that name, and a parameter would hide the
         // member - MSVC /W4 reports C4458, which /WX turns into an error (clang's -Wshadow is off).
         deren::utility::vessel::string scene_name = {};
-        // Structural edits must go through scene methods to keep ECS locations in sync.
-        deren::utility::vessel::vector<scene_node> roots = {};
+        // Structural edits must go through scene methods to keep ECS locations in sync;
+        // scene_node_list has no public insert/erase operations.
+        scene_node_list roots = {};
         std::uint64_t next_import_instance = 1;
 
         scene() = default;
@@ -299,6 +362,9 @@ namespace deren::engine::scene_tree {
 
         /** @brief assign owner_scene, node_id and location recursively to a node moved into this scene */
         void register_subtree(scene_node& node, deren::utility::ecs::entity parent);
+        bool remove_from_parent(deren::utility::ecs::entity id, deren::utility::ecs::entity parent, scene_node* where_node,
+                                scene_node* moved);
+        void destroy_range(scene_node_list& siblings, std::size_t first, std::size_t count);
     };
 
     /**
