@@ -331,6 +331,16 @@ executable:
 python source/tests/test_scene_access.py build/deren.exe
 ```
 
+The test_game project carries a managed world-matrix benchmark too. Run it against the real host and
+read the table it writes:
+
+```powershell
+./build/deren.exe run ./build/source/scripting/test_game --scene-world-bench tmp/csharp-scene-bench.txt --capture-frames 2
+```
+
+It compares the managed parent-chain composition used by `scene_collision` before `query_node_space`
+against the native ABI call for chains of depth 1, 8 and 32, and reports whether both paths agree.
+
 ## Captures and comparisons
 
 There is no built-in pixel gate. A capture is a `deren run ... --capture-frames N` invocation (above); comparing two of them is a file diff of the PNGs, which is what [`scripts/measure/diff.py`](scripts/measure/diff.py) prints (signed per-channel means, changed-pixel counts, and a 4x4 tile table).
