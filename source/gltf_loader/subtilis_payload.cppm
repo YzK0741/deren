@@ -26,8 +26,7 @@ namespace deren::gltf::detail {
 
     export using subtilis_cache =
         deren::utility::vessel::vector<deren::utility::vessel::vector<std::shared_ptr<deren::gltf::subtilis_payload const>>>;
-    export using source_bytes_fn =
-        std::span<std::byte const> (*)(fastgltf::Asset const&, fastgltf::DataSource const&);
+    export using source_bytes_fn = std::span<std::byte const> (*)(fastgltf::Asset const&, fastgltf::DataSource const&);
 
     export subtilis_cache extract_subtilis_payloads(fastgltf::GltfDataGetter& file, Asset const& asset,
                                                     source_bytes_fn get_source_bytes);
@@ -45,8 +44,13 @@ namespace deren::gltf::detail {
         file.reset();
         auto input = file.read(file.totalSize(), 0);
         std::span<std::byte const> raw(input.data(), input.size()), json = raw;
-        auto u32 = [&](std::size_t at) {std::uint32_t n=0;for(unsigned i=0;i<4;++i){n|=std::uint32_t(std::to_integer<unsigned>(raw[at+i]))<<(i*8);
-}return n; };
+        auto u32 = [&](std::size_t at) {
+            std::uint32_t n = 0;
+            for (unsigned i = 0; i < 4; ++i) {
+                n |= std::uint32_t(std::to_integer<unsigned>(raw[at + i])) << (i * 8);
+            }
+            return n;
+        };
         if (raw.size() >= 4 && u32(0) == 0x46546c67) {
             if (raw.size() < 20 || u32(16) != 0x4e4f534a || u32(12) > raw.size() - 20) {
                 return cache;
@@ -58,12 +62,19 @@ namespace deren::gltf::detail {
         }
         yyjson_alc allocator{
             [](void*, std::size_t n) -> void* { return deren::utility::memory::allocate(n); },
-            [](void*, void* old, std::size_t before, std::size_t n) -> void* {auto* next=deren::utility::memory::allocate(n);if(old){std::memcpy(next,old,std::min(before,n));
-}deren::utility::memory::deallocate(old);return next; },
+            [](void*, void* old, std::size_t before, std::size_t n) -> void* {
+                auto* next = deren::utility::memory::allocate(n);
+                if (old) {
+                    std::memcpy(next, old, std::min(before, n));
+                }
+                deren::utility::memory::deallocate(old);
+                return next;
+            },
             [](void*, void* p) { deren::utility::memory::deallocate(p); },
             nullptr,
         };
-        auto* document = yyjson_read_opts(reinterpret_cast<char*>(const_cast<std::byte*>(json.data())), json.size(), 0, &allocator, nullptr);
+        auto* document =
+            yyjson_read_opts(reinterpret_cast<char*>(const_cast<std::byte*>(json.data())), json.size(), 0, &allocator, nullptr);
         std::unique_ptr<yyjson_doc, decltype(&yyjson_doc_free)> document_guard(document, yyjson_doc_free);
         if (!document) {
             return cache;
@@ -75,7 +86,8 @@ namespace deren::gltf::detail {
         for (std::size_t m = 0; m < asset.meshes.size(); ++m) {
             auto* primitives = yyjson_obj_get(yyjson_arr_get(meshes, m), "primitives");
             for (std::size_t p = 0; p < asset.meshes[m].primitives.size(); ++p) {
-                auto* declaration = yyjson_obj_get(yyjson_obj_get(yyjson_arr_get(primitives, p), "extensions"), "DEREN_subtilis");
+                auto* declaration =
+                    yyjson_obj_get(yyjson_obj_get(yyjson_arr_get(primitives, p), "extensions"), "DEREN_subtilis");
                 if (!declaration) {
                     continue;
                 }
@@ -107,7 +119,9 @@ namespace deren::gltf::detail {
                     if (bv.bufferIndex < asset.buffers.size() && !bv.target && !bv.byteStride) {
                         auto const& buffer = asset.buffers[bv.bufferIndex];
                         auto bytes = get_source_bytes(asset, buffer.data);
-                        if (bv.byteOffset <= bytes.size() && bv.byteLength <= bytes.size() - bv.byteOffset && bv.byteOffset <= buffer.byteLength && bv.byteLength <= buffer.byteLength - bv.byteOffset && bv.byteLength <= payload_limit - total) {
+                        if (bv.byteOffset <= bytes.size() && bv.byteLength <= bytes.size() - bv.byteOffset &&
+                            bv.byteOffset <= buffer.byteLength && bv.byteLength <= buffer.byteLength - bv.byteOffset &&
+                            bv.byteLength <= payload_limit - total) {
                             auto data = bytes.subspan(bv.byteOffset, bv.byteLength);
                             auto* first = reinterpret_cast<std::uint8_t const*>(data.data());
                             payload->bytes.assign(first, first + data.size());
@@ -126,7 +140,8 @@ namespace deren::gltf::detail {
             }
         }
         if (available || unavailable) {
-            deren::utility::log("glTF subtilis: {} available payload(s), {} unavailable declaration(s)", available, unavailable);
+            deren::utility::log("glTF subtilis: {} available payload(s), {} unavailable declaration(s)", available,
+                                unavailable);
         }
         return cache;
     }

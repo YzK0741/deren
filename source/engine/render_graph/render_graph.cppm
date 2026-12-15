@@ -21,7 +21,8 @@ export namespace deren::engine::render_graph {
         deren::utility::vessel::vector<resource_export> exports;
         deren::utility::vessel::vector<std::pair<std::uint32_t, std::uint32_t>> orders;
         graph_error error(error_code, std::uint32_t pass = invalid_index, std::uint32_t resource = invalid_index) const;
-        std::expected<std::uint32_t, graph_error> import(resource_identity, initial_contents, std::string_view, resource_kind, resource_shape, std::optional<resource_state>);
+        std::expected<std::uint32_t, graph_error> import(resource_identity, initial_contents, std::string_view, resource_kind,
+                                                         resource_shape, std::optional<resource_state>);
         std::expected<void, graph_error> export_index(std::uint64_t parent, std::uint32_t index, resource_kind, resource_range);
 
     public:
@@ -33,8 +34,11 @@ export namespace deren::engine::render_graph {
         [[nodiscard]] bool contains(pass_ref ref) const noexcept {
             return ref.incarnation_ == incarnation && ref.index_ < passes.size();
         }
-        std::expected<texture_ref, graph_error> import_texture(resource_identity, initial_contents, std::string_view name, texture_shape = {}, std::optional<resource_state> = std::nullopt);
-        std::expected<buffer_ref, graph_error> import_buffer(resource_identity, initial_contents, std::string_view name, buffer_shape = {}, std::optional<resource_state> = std::nullopt);
+        std::expected<texture_ref, graph_error> import_texture(resource_identity, initial_contents, std::string_view name,
+                                                               texture_shape = {},
+                                                               std::optional<resource_state> = std::nullopt);
+        std::expected<buffer_ref, graph_error> import_buffer(resource_identity, initial_contents, std::string_view name,
+                                                             buffer_shape = {}, std::optional<resource_state> = std::nullopt);
         std::expected<pass_ref, graph_error> add_pass(std::string_view, std::span<resource_access const>, pass_options = {});
         template <pass_parameters Parameters>
         std::expected<pass_ref, graph_error> add_pass(std::string_view name, Parameters parameters, pass_options options = {}) {

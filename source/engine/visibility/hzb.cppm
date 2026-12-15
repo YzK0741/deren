@@ -109,11 +109,13 @@ namespace deren::engine::visibility::hzb::detail {
     // NOT constexpr, deliberately: the bounds below call <cmath> (isfinite/floor/ceil/sqrt/fmax), and this project
     // does not rely on the C++23 constexpr maths the standard library is still allowed to omit.
     // ================================================================================================
-    [[nodiscard]] double matrix_element(std::array<double, 16> const& matrix, std::uint32_t const row, std::uint32_t const column) noexcept {
+    [[nodiscard]] double matrix_element(std::array<double, 16> const& matrix, std::uint32_t const row,
+                                        std::uint32_t const column) noexcept {
         return matrix[static_cast<std::size_t>(column) * 4u + row];
     }
 
-    [[nodiscard]] std::array<double, 4> transform(std::array<double, 16> const& matrix, std::array<double, 4> const& vector) noexcept {
+    [[nodiscard]] std::array<double, 4> transform(std::array<double, 16> const& matrix,
+                                                  std::array<double, 4> const& vector) noexcept {
         std::array<double, 4> result{};
         for (std::uint32_t row = 0; row < 4u; ++row) {
             double sum = 0.0;
@@ -157,7 +159,8 @@ namespace deren::engine::visibility::hzb::detail {
     [[nodiscard]] double matrix_max_axis_scale(std::array<double, 16> const& matrix) noexcept {
         double largest = 0.0;
         for (std::uint32_t row = 0; row < 3u; ++row) {
-            double const sum = std::abs(matrix_element(matrix, row, 0u)) + std::abs(matrix_element(matrix, row, 1u)) + std::abs(matrix_element(matrix, row, 2u));
+            double const sum = std::abs(matrix_element(matrix, row, 0u)) + std::abs(matrix_element(matrix, row, 1u)) +
+                               std::abs(matrix_element(matrix, row, 2u));
             largest = sum > largest ? sum : largest;
         }
         return largest;
@@ -178,8 +181,8 @@ namespace deren::engine::visibility::hzb::detail {
         if (!all_finite(projection)) {
             return std::nullopt;
         }
-        if (matrix_element(projection, 3u, 0u) != 0.0 || matrix_element(projection, 3u, 1u) != 0.0 || matrix_element(projection, 3u, 2u) != -1.0 ||
-            matrix_element(projection, 3u, 3u) != 0.0) {
+        if (matrix_element(projection, 3u, 0u) != 0.0 || matrix_element(projection, 3u, 1u) != 0.0 ||
+            matrix_element(projection, 3u, 2u) != -1.0 || matrix_element(projection, 3u, 3u) != 0.0) {
             return std::nullopt;
         }
         if (matrix_element(projection, 2u, 0u) != 0.0 || matrix_element(projection, 2u, 1u) != 0.0) {
@@ -222,8 +225,10 @@ namespace deren::engine::visibility::hzb::detail {
     ///       corners, and a bbox of those corners therefore CONTAINS the ball's footprint. A corner at or behind the
     ///       eye plane breaks that (its perspective image is not on the same side of the horizon), so such a ball
     ///       is preserved instead. This is the function that replaces the prototype's circle (see the file header).
-    [[nodiscard]] std::optional<screen_rect> screen_rect_of(std::array<double, 16> const& view_projection, std::array<double, 3> const& world_center,
-                                                            double const world_radius, std::uint32_t const width, std::uint32_t const height) noexcept {
+    [[nodiscard]] std::optional<screen_rect> screen_rect_of(std::array<double, 16> const& view_projection,
+                                                            std::array<double, 3> const& world_center,
+                                                            double const world_radius, std::uint32_t const width,
+                                                            std::uint32_t const height) noexcept {
         double min_x = std::numeric_limits<double>::infinity();
         double min_y = std::numeric_limits<double>::infinity();
         double max_x = -std::numeric_limits<double>::infinity();
@@ -316,7 +321,8 @@ export namespace deren::engine::visibility::hzb {
     }
 
     /// @brief both dimensions of level @p level
-    [[nodiscard]] constexpr level_size level_size_of(std::uint32_t const width, std::uint32_t const height, std::uint32_t const level) noexcept {
+    [[nodiscard]] constexpr level_size level_size_of(std::uint32_t const width, std::uint32_t const height,
+                                                     std::uint32_t const level) noexcept {
         return level_size{level_width(width, level), level_height(height, level)};
     }
 
@@ -347,7 +353,8 @@ export namespace deren::engine::visibility::hzb {
      * @note THE SINGLE FORMULA §4.1 ASKS FOR: the host sizes the buffer with `pyramid_words`, the build pass writes
      *       level L at this offset and the cull pass reads tile (tx, ty) of level L at this offset + ty * w_L + tx.
      */
-    [[nodiscard]] constexpr std::uint32_t level_offset(std::uint32_t const width, std::uint32_t const height, std::uint32_t const level) noexcept {
+    [[nodiscard]] constexpr std::uint32_t level_offset(std::uint32_t const width, std::uint32_t const height,
+                                                       std::uint32_t const level) noexcept {
         std::uint32_t const levels = level_count(width, height);
         std::uint32_t const last = level < levels ? level : levels;
         std::uint32_t offset = 0u;
@@ -385,14 +392,17 @@ export namespace deren::engine::visibility::hzb {
 
         /// @brief whether the span is long enough to hold every level this extent needs
         [[nodiscard]] constexpr bool valid() const noexcept {
-            return this->width != 0u && this->height != 0u && this->levels != 0u && this->levels == level_count(this->width, this->height) &&
+            return this->width != 0u && this->height != 0u && this->levels != 0u &&
+                   this->levels == level_count(this->width, this->height) &&
                    this->words.size() >= pyramid_words(this->width, this->height);
         }
 
         /// @brief one texel (float depth) of @p level
         /// @pre valid(), and (level, x, y) inside that level's extent
-        [[nodiscard]] constexpr float at(std::uint32_t const level, std::uint32_t const x, std::uint32_t const y) const noexcept {
-            std::size_t const index = static_cast<std::size_t>(level_offset(this->width, this->height, level)) + static_cast<std::size_t>(y) * level_width(this->width, level) + x;
+        [[nodiscard]] constexpr float at(std::uint32_t const level, std::uint32_t const x,
+                                         std::uint32_t const y) const noexcept {
+            std::size_t const index = static_cast<std::size_t>(level_offset(this->width, this->height, level)) +
+                                      static_cast<std::size_t>(y) * level_width(this->width, level) + x;
             return this->words[index];
         }
 
@@ -418,7 +428,8 @@ export namespace deren::engine::visibility::hzb {
      *       the offline probe and this reference then describe the same thing, which is what makes the GPU build
      *       pass checkable against a numpy rebuild word for word (§10.2).
      */
-    [[nodiscard]] max_pyramid_view build_max_pyramid(std::span<float const> const depth, std::uint32_t const width, std::uint32_t const height, std::span<float> const storage) noexcept {
+    [[nodiscard]] max_pyramid_view build_max_pyramid(std::span<float const> const depth, std::uint32_t const width,
+                                                     std::uint32_t const height, std::span<float> const storage) noexcept {
         std::uint32_t const levels = level_count(width, height);
         std::size_t const depth_texels = static_cast<std::size_t>(width) * height;
         if (levels == 0u || depth.size() < depth_texels || storage.size() < pyramid_words(width, height)) {
@@ -445,7 +456,8 @@ export namespace deren::engine::visibility::hzb {
                     // fmax rather than `a > b ? a : b`: a NaN depth from garbage input must not swallow the max of the
                     // real neighbours (the GPU's max over a cleared 1.0 and a NaN is not defined either, but here the
                     // conservative answer is "keep the larger real depth")
-                    storage[current_begin + static_cast<std::size_t>(y) * current.width + x] = std::fmax(std::fmax(top_left, top_right), std::fmax(bottom_left, bottom_right));
+                    storage[current_begin + static_cast<std::size_t>(y) * current.width + x] =
+                        std::fmax(std::fmax(top_left, top_right), std::fmax(bottom_left, bottom_right));
                 }
             }
         }
@@ -493,13 +505,15 @@ export namespace deren::engine::visibility::hzb {
      *       frustum; and the sampled tiles containing the clear value (no geometry). The only way this function can
      *       be wrong in the picture is by drawing a meshlet that would have been hidden, never by hiding one.
      */
-    [[nodiscard]] hzb_decision hzb_test_sphere(hzb_camera_snapshot const& camera, hzb_matrix const& model, hzb_sphere const& sphere, max_pyramid_view const& pyramid) noexcept {
+    [[nodiscard]] hzb_decision hzb_test_sphere(hzb_camera_snapshot const& camera, hzb_matrix const& model,
+                                               hzb_sphere const& sphere, max_pyramid_view const& pyramid) noexcept {
         // ---- 0. the inputs a bound could be derived from ----
         if (!pyramid.valid()) {
             return hzb_decision::visible;
         }
-        if (!(sphere.radius >= 0.0) || !std::isfinite(sphere.radius) || !detail::all_finite3(sphere.center) || !detail::all_finite3(camera.position) || !detail::all_finite(camera.view) ||
-            !detail::all_finite(camera.proj) || !detail::all_finite(model)) {
+        if (!(sphere.radius >= 0.0) || !std::isfinite(sphere.radius) || !detail::all_finite3(sphere.center) ||
+            !detail::all_finite3(camera.position) || !detail::all_finite(camera.view) || !detail::all_finite(camera.proj) ||
+            !detail::all_finite(model)) {
             // a bound that is not a number is not a bound: the same rule subtilis::sphere_visible documents for its
             // its frustum test ("draw it rather than reject it")
             return hzb_decision::visible;
@@ -512,7 +526,8 @@ export namespace deren::engine::visibility::hzb {
         // ---- §6.2: the world-space ball. The radius uses the row-sum bound of the MODEL matrix only: the bounds
         // that need the view/projection's scale are derived analytically below instead of scaling a radius by them ----
         std::array<double, 3> const world_center = [&] {
-            std::array<double, 4> const center = detail::transform(model, std::array<double, 4>{sphere.center[0], sphere.center[1], sphere.center[2], 1.0});
+            std::array<double, 4> const center =
+                detail::transform(model, std::array<double, 4>{sphere.center[0], sphere.center[1], sphere.center[2], 1.0});
             return std::array<double, 3>{center[0], center[1], center[2]};
         }();
         double const world_radius = sphere.radius * detail::matrix_max_axis_scale(model);
@@ -523,7 +538,8 @@ export namespace deren::engine::visibility::hzb {
         // ---- §6.3: the cheapest early-outs. `w` is the clip-space w of the centre, which for the validated
         // projection is the centre's distance down the view axis, so the ball's nearest point is `w - r_w` ----
         std::array<double, 16> const view_projection = detail::multiply(camera.proj, camera.view);
-        std::array<double, 4> const center_clip = detail::transform(view_projection, std::array<double, 4>{world_center[0], world_center[1], world_center[2], 1.0});
+        std::array<double, 4> const center_clip =
+            detail::transform(view_projection, std::array<double, 4>{world_center[0], world_center[1], world_center[2], 1.0});
         double const center_w = center_clip[3];
         if (!std::isfinite(center_w) || center_w <= hzb_w_epsilon) {
             return hzb_decision::visible; // centre behind the eye plane
@@ -550,7 +566,8 @@ export namespace deren::engine::visibility::hzb {
         }
 
         // ---- §6.5: the screen rectangle, from the world AABB's projected corners (NOT the prototype's circle) ----
-        std::optional<detail::screen_rect> const rect = detail::screen_rect_of(view_projection, world_center, world_radius, pyramid.width, pyramid.height);
+        std::optional<detail::screen_rect> const rect =
+            detail::screen_rect_of(view_projection, world_center, world_radius, pyramid.width, pyramid.height);
         if (!rect.has_value()) {
             return hzb_decision::visible;
         }
@@ -633,12 +650,14 @@ export namespace deren::engine::visibility::hzb {
     };
 
     /// @brief snapshot one visible item for the gate
-    [[nodiscard]] constexpr hzb_scene_item hzb_capture_item(std::uintptr_t const leaf, std::span<float const> const model) noexcept {
+    [[nodiscard]] constexpr hzb_scene_item hzb_capture_item(std::uintptr_t const leaf,
+                                                            std::span<float const> const model) noexcept {
         return hzb_scene_item{leaf, hzb_matrix_bits_of(model)};
     }
 
     /// @brief snapshot the camera lanes and the item list for the gate
-    [[nodiscard]] constexpr hzb_scene_snapshot hzb_capture_scene(std::span<float const> const view, std::span<float const> const proj,
+    [[nodiscard]] constexpr hzb_scene_snapshot hzb_capture_scene(std::span<float const> const view,
+                                                                 std::span<float const> const proj,
                                                                  std::span<hzb_scene_item const> const items) noexcept {
         return hzb_scene_snapshot{hzb_matrix_bits_of(view), hzb_matrix_bits_of(proj), items};
     }
@@ -652,7 +671,8 @@ export namespace deren::engine::visibility::hzb {
      *       the intended behaviour (phase C is what re-opens moving cameras, and its correctness comes from the
      *       second pass rather than this gate).
      */
-    [[nodiscard]] constexpr bool hzb_scene_gate(hzb_scene_snapshot const& previous, hzb_scene_snapshot const& current) noexcept {
+    [[nodiscard]] constexpr bool hzb_scene_gate(hzb_scene_snapshot const& previous,
+                                                hzb_scene_snapshot const& current) noexcept {
         if (previous.view != current.view || previous.proj != current.proj) {
             return false;
         }
@@ -660,7 +680,8 @@ export namespace deren::engine::visibility::hzb {
             return false;
         }
         for (std::size_t index = 0; index < previous.items.size(); ++index) {
-            if (previous.items[index].leaf != current.items[index].leaf || previous.items[index].model != current.items[index].model) {
+            if (previous.items[index].leaf != current.items[index].leaf ||
+                previous.items[index].model != current.items[index].model) {
                 return false;
             }
         }
@@ -675,8 +696,9 @@ export namespace deren::engine::visibility::hzb {
     };
     [[nodiscard]] inline bool hzb_recovery_gate(hzb_scene_snapshot const& previous, hzb_scene_snapshot const& current,
                                                 double scene_radius, hzb_motion_limits const& limits) noexcept {
-        if (!std::isfinite(scene_radius) || scene_radius <= 0. || !std::isfinite(limits.translation_ratio) || limits.translation_ratio <= 0. ||
-            !std::isfinite(limits.rotation_degrees) || limits.rotation_degrees <= 0. || !std::isfinite(limits.projection_delta) || limits.projection_delta <= 0.) {
+        if (!std::isfinite(scene_radius) || scene_radius <= 0. || !std::isfinite(limits.translation_ratio) ||
+            limits.translation_ratio <= 0. || !std::isfinite(limits.rotation_degrees) || limits.rotation_degrees <= 0. ||
+            !std::isfinite(limits.projection_delta) || limits.projection_delta <= 0.) {
             return false;
         }
         auto rigid = [](hzb_matrix_bits const& bits, hzb_matrix& matrix, std::array<double, 3>& position) noexcept {
@@ -686,7 +708,8 @@ export namespace deren::engine::visibility::hzb {
                     return false;
                 }
             }
-            if (std::abs(matrix[3]) > 1e-5 || std::abs(matrix[7]) > 1e-5 || std::abs(matrix[11]) > 1e-5 || std::abs(matrix[15] - 1.) > 1e-5) {
+            if (std::abs(matrix[3]) > 1e-5 || std::abs(matrix[7]) > 1e-5 || std::abs(matrix[11]) > 1e-5 ||
+                std::abs(matrix[15] - 1.) > 1e-5) {
                 return false;
             }
             for (std::uint32_t r = 0; r < 3; ++r) {
@@ -700,7 +723,9 @@ export namespace deren::engine::visibility::hzb {
                     }
                 }
             }
-            double const det = matrix[0] * (matrix[5] * matrix[10] - matrix[9] * matrix[6]) - matrix[4] * (matrix[1] * matrix[10] - matrix[9] * matrix[2]) + matrix[8] * (matrix[1] * matrix[6] - matrix[5] * matrix[2]);
+            double const det = matrix[0] * (matrix[5] * matrix[10] - matrix[9] * matrix[6]) -
+                               matrix[4] * (matrix[1] * matrix[10] - matrix[9] * matrix[2]) +
+                               matrix[8] * (matrix[1] * matrix[6] - matrix[5] * matrix[2]);
             if (det < .999) {
                 return false;
             }
@@ -733,7 +758,8 @@ export namespace deren::engine::visibility::hzb {
         double cosine = (trace - 1.) * .5;
         cosine = std::min(cosine, 1.);
         cosine = std::max(cosine, -1.);
-        if (std::sqrt(distance2) > scene_radius * limits.translation_ratio || std::acos(cosine) * 57.29577951308232 > limits.rotation_degrees) {
+        if (std::sqrt(distance2) > scene_radius * limits.translation_ratio ||
+            std::acos(cosine) * 57.29577951308232 > limits.rotation_degrees) {
             return false;
         }
         for (std::uint32_t i = 0; i < 16; ++i) {
@@ -769,7 +795,8 @@ export namespace deren::engine::visibility::hzb {
      * @param survivors the output prefix to write; must hold at least the number of kept candidates
      * @return the two counts, or nullopt when the input could not be a valid cull result
      */
-    [[nodiscard]] constexpr std::optional<hzb_compaction> hzb_compact(std::span<std::uint32_t const> const candidate_ids, std::span<bool const> const keep,
+    [[nodiscard]] constexpr std::optional<hzb_compaction> hzb_compact(std::span<std::uint32_t const> const candidate_ids,
+                                                                      std::span<bool const> const keep,
                                                                       std::span<std::uint32_t> const survivors) noexcept {
         if (keep.size() != candidate_ids.size() || candidate_ids.size() > hzb_item_candidate_capacity) {
             return std::nullopt;
@@ -796,9 +823,10 @@ export namespace deren::engine::visibility::hzb {
         std::uint32_t retested = 0, recovered = 0;
     };
     /// Append only rejected candidates which survive the current-depth test. Refusal never modifies output.
-    [[nodiscard]] constexpr std::optional<hzb_recovery_compaction> hzb_compact_recovery(std::span<std::uint32_t const> ids,
-                                                                                        std::span<std::uint32_t const> flags, std::span<bool const> keep_current, std::uint32_t first_count,
-                                                                                        std::span<std::uint32_t> output) noexcept {
+    [[nodiscard]] constexpr std::optional<hzb_recovery_compaction>
+    hzb_compact_recovery(std::span<std::uint32_t const> ids, std::span<std::uint32_t const> flags,
+                         std::span<bool const> keep_current, std::uint32_t first_count,
+                         std::span<std::uint32_t> output) noexcept {
         if (ids.size() > hzb_item_candidate_capacity || flags.size() != ids.size() || keep_current.size() != ids.size()) {
             return std::nullopt;
         }

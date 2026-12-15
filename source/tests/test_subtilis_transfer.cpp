@@ -22,8 +22,7 @@ namespace sub = deren::engine::subtilis;
 namespace engine = deren::engine;
 namespace sync = rhi::synchronization;
 namespace {
-    template <typename T>
-    auto bytes(std::span<T> data) {
+    template <typename T> auto bytes(std::span<T> data) {
         return std::span<std::uint8_t const>(reinterpret_cast<std::uint8_t const*>(data.data()), data.size_bytes());
     }
     std::shared_ptr<sub::built_geometry const> geometry(unsigned side) {
@@ -42,7 +41,9 @@ namespace {
                 }
             }
         }
-        auto result = sub::build({{bytes(std::span(vertices)), 32, unsigned(vertices.size()), bytes(std::span(indices)), 4, 0, unsigned(indices.size()), 0}}, {.max_depth = 1});
+        auto result = sub::build({{bytes(std::span(vertices)), 32, unsigned(vertices.size()), bytes(std::span(indices)), 4, 0,
+                                   unsigned(indices.size()), 0}},
+                                 {.max_depth = 1});
         CHECK(result);
         return result ? std::make_shared<sub::built_geometry const>(std::move(*result)) : nullptr;
     }
@@ -63,7 +64,8 @@ namespace {
         CHECK(submission->wait(*receipt, std::numeric_limits<std::uint64_t>::max()) == rhi::error::ok);
         return receipt->sequence;
     }
-    void verify(rhi::shared_object<rhi::api_core> core, std::shared_ptr<sub::built_geometry const> source, sub::geometry_upload_mode mode) {
+    void verify(rhi::shared_object<rhi::api_core> core, std::shared_ptr<sub::built_geometry const> source,
+                sub::geometry_upload_mode mode) {
         auto before = stamp(*core);
         auto* capabilities = rhi::query_extension<rhi::device_capabilities>(*core);
         bool const build_supported = capabilities && capabilities->ray_query();
@@ -82,9 +84,12 @@ namespace {
         auto batch = transfers.make_batch();
         rhi::buffer* buffers[] = {(*result)->vertices(), (*result)->indices()};
         std::array payloads{std::as_bytes(source->vertices()), std::as_bytes(source->indices())};
-        sync::scope readers{sync::stage::vertex_input | sync::stage::compute_shader | sync::stage::vertex_shader | sync::stage::fragment_shader, sync::access::read};
+        sync::scope readers{sync::stage::vertex_input | sync::stage::compute_shader | sync::stage::vertex_shader |
+                                sync::stage::fragment_shader,
+                            sync::access::read};
         for (unsigned i = 0; i < 2; ++i) {
-            auto access = engine::resource_handle<rhi::buffer>::from_shared(core, rhi::shared_object<rhi::buffer>{*result, buffers[i]});
+            auto access =
+                engine::resource_handle<rhi::buffer>::from_shared(core, rhi::shared_object<rhi::buffer>{*result, buffers[i]});
             auto output = batch.readback(std::move(access), 0, payloads[i].size(), readers, readers);
             CHECK(output && *output == i);
         }
@@ -122,7 +127,8 @@ namespace {
             CHECK(space && space->fixed_slots().count);
             if (space && space->fixed_slots().count) {
                 auto range = space->fixed_slots();
-                CHECK(space->write_acceleration_structure({.slot = range.base + range.count - 1, .resource = structure.get()}) == rhi::error::ok);
+                CHECK(space->write_acceleration_structure(
+                          {.slot = range.base + range.count - 1, .resource = structure.get()}) == rhi::error::ok);
             }
             CHECK(commands->begin_recording({}) == rhi::error::ok);
             CHECK(commands->build_acceleration_structure(*structure) == rhi::error::ok);
@@ -166,9 +172,13 @@ namespace {
                     // that would turn the synchronous path into a native content-cache hit.
                 }
             }
-            auto median = [](std::vector<double> values) { std::sort(values.begin(), values.end()); return (values[5] + values[6]) * .5; };
+            auto median = [](std::vector<double> values) {
+                std::sort(values.begin(), values.end());
+                return (values[5] + values[6]) * .5;
+            };
             auto payload = source->vertices().size() + source->indices().size_bytes();
-            std::printf("UPLOAD_BENCH side=%u bytes=%zu samples=12 synchronous_us=%.3f batched_us=%.3f\n", side, payload, median(times[0]), median(times[1]));
+            std::printf("UPLOAD_BENCH side=%u bytes=%zu samples=12 synchronous_us=%.3f batched_us=%.3f\n", side, payload,
+                        median(times[0]), median(times[1]));
         }
     }
 } // namespace
@@ -179,7 +189,8 @@ int main(int argc, char** argv) {
         timed |= std::string_view(argv[i]) == "--benchmark";
     }
     if (!device && !timed) {
-        return deren::vk_test::skip("test_subtilis_transfer", "--with-device and --benchmark were both absent: the device lane did not run");
+        return deren::vk_test::skip("test_subtilis_transfer",
+                                    "--with-device and --benchmark were both absent: the device lane did not run");
     }
     rhi::create_info desc{};
     desc.window_width = desc.window_height = 64;
@@ -194,7 +205,8 @@ int main(int argc, char** argv) {
     if (!source) {
         return deren::vk_test::finish("test_subtilis_transfer");
     }
-    for (auto mode : {sub::geometry_upload_mode::synchronous, sub::geometry_upload_mode::batched, sub::geometry_upload_mode::automatic}) {
+    for (auto mode :
+         {sub::geometry_upload_mode::synchronous, sub::geometry_upload_mode::batched, sub::geometry_upload_mode::automatic}) {
         verify(core, source, mode);
     }
     if (timed) {

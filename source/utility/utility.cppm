@@ -24,9 +24,9 @@
 // 3.2.0: add the ECS template (entity / component_pool / registry).
 // 3.1.0: split the process-wide shared utility from the per-half static utility.
 // 3.0.0: binary file reads require explicit bounds and return expected/file_error.
-// 2.0.0: RHI outcome policy moved out of utility (the engine module that carried it was later deleted; see docs/error_handling.md).
-// 1.0.0: project containers use utility::vessel and PMR startup hooks are removed.
-// All vessel allocation/deallocation goes through the same shared_utility DLL.
+// 2.0.0: RHI outcome policy moved out of utility (the engine module that carried it was later deleted; see
+// docs/error_handling.md). 1.0.0: project containers use utility::vessel and PMR startup hooks are removed. All vessel
+// allocation/deallocation goes through the same shared_utility DLL.
 //
 // evolve: bump MAJOR on breaking interface changes, MINOR on additive features,
 //         PATCH on internal fixes - independently of the rest of the project.
@@ -230,16 +230,14 @@ namespace deren::utility {
      *       of memory
      * @note thread safe to the extent `std::fwrite` is - the C library locks the stream
      */
-    export template <typename... Args>
-    void print(std::FILE* stream, std::format_string<Args...> fmt, Args&&... args) {
+    export template <typename... Args> void print(std::FILE* stream, std::format_string<Args...> fmt, Args&&... args) {
         detail::write_text(stream, deren::utility::vessel::format(fmt, std::forward<Args>(args)...));
     }
 
     /// @brief the same as `print` above, written to `standard_output()`
     /// @param fmt the format string, checked at compile time
     /// @param args the arguments it formats
-    export template <typename... Args>
-    void print(std::format_string<Args...> fmt, Args&&... args) {
+    export template <typename... Args> void print(std::format_string<Args...> fmt, Args&&... args) {
         // QUALIFIED, and that is not decoration: an unqualified call here is AMBIGUOUS against
         // `std::print(std::FILE*, format_string<Args...>, Args&&...)`, which libc++'s <print> brings into an
         // unqualified lookup inside this namespace (measured: clang reports the two as candidates and calls it
@@ -248,8 +246,7 @@ namespace deren::utility {
     }
 
     /// @brief `print` with the newline `std::println` adds
-    export template <typename... Args>
-    void println(std::FILE* stream, std::format_string<Args...> fmt, Args&&... args) {
+    export template <typename... Args> void println(std::FILE* stream, std::format_string<Args...> fmt, Args&&... args) {
         deren::utility::vessel::string text = deren::utility::vessel::format(fmt, std::forward<Args>(args)...);
         text.push_back('\n');
         detail::write_text(stream, text);
@@ -258,8 +255,7 @@ namespace deren::utility {
     /// @brief the same as `println` above, written to `standard_output()`
     /// @param fmt the format string, checked at compile time
     /// @param args the arguments it formats
-    export template <typename... Args>
-    void println(std::format_string<Args...> fmt, Args&&... args) {
+    export template <typename... Args> void println(std::format_string<Args...> fmt, Args&&... args) {
         // Qualified for the same measured reason as `print` above: libc++'s <print> has a `std::println(FILE*,
         // ...)` overload that an unqualified call finds, and the two are then ambiguous.
         deren::utility::println(standard_output(), fmt, std::forward<Args>(args)...);
@@ -279,8 +275,9 @@ namespace deren::utility {
      *       on a matching host. Tag scalars with be()/le() to say which bytes you mean; a bare
      *       scalar is written little-endian (and a raw POD struct keeps the host's order).
      */
-    export enum class endian { little,
-                               big,
+    export enum class endian {
+        little,
+        big,
     };
 
     /**
@@ -299,23 +296,19 @@ namespace deren::utility {
     };
 
     /** @brief tag @p value to be written big-endian (network byte order, PNG chunk fields) */
-    export template <std::integral T>
-    [[nodiscard]] constexpr ordered<T, endian::big> be(T const value) noexcept {
+    export template <std::integral T> [[nodiscard]] constexpr ordered<T, endian::big> be(T const value) noexcept {
         return {value};
     }
     /** @brief tag @p value to be written little-endian (Vulkan / most file formats) */
-    export template <std::integral T>
-    [[nodiscard]] constexpr ordered<T, endian::little> le(T const value) noexcept {
+    export template <std::integral T> [[nodiscard]] constexpr ordered<T, endian::little> le(T const value) noexcept {
         return {value};
     }
     /** @brief tag a floating point @p value to be written big-endian (IEEE-754 bit pattern) */
-    export template <std::floating_point T>
-    [[nodiscard]] constexpr ordered<T, endian::big> be(T const value) noexcept {
+    export template <std::floating_point T> [[nodiscard]] constexpr ordered<T, endian::big> be(T const value) noexcept {
         return {value};
     }
     /** @brief tag a floating point @p value to be written little-endian (IEEE-754 bit pattern) */
-    export template <std::floating_point T>
-    [[nodiscard]] constexpr ordered<T, endian::little> le(T const value) noexcept {
+    export template <std::floating_point T> [[nodiscard]] constexpr ordered<T, endian::little> le(T const value) noexcept {
         return {value};
     }
 
@@ -326,30 +319,23 @@ namespace deren::utility {
      *       the writer is not tied to files: bytes can be checked in-memory.
      */
     export template <typename S>
-    concept byte_sink = requires(S& sink, char const* data, std::size_t size) {
-        sink.write(data, size);
-    };
+    concept byte_sink = requires(S& sink, char const* data, std::size_t size) { sink.write(data, size); };
 
     namespace detail {
         // the concepts below all normalize their argument first: write_binary deduces its pack as
         // forwarding references, so a concept that only worked on a plain value type would reject
         // every lvalue (an array argument arrives as `T (&)[N]`, a span as `span<...> const&`).
-        template <typename T>
-        using plain = std::remove_cvref_t<T>;
+        template <typename T> using plain = std::remove_cvref_t<T>;
 
-        template <typename T>
-        struct is_ordered : std::false_type {};
-        template <typename T, endian Order>
-        struct is_ordered<ordered<T, Order>> : std::true_type {};
+        template <typename T> struct is_ordered : std::false_type {};
+        template <typename T, endian Order> struct is_ordered<ordered<T, Order>> : std::true_type {};
 
         template <typename T>
         concept ordered_value = is_ordered<plain<T>>::value;
 
         // the byte order an ordered<T, Order> carries
-        template <typename T>
-        struct order_of;
-        template <typename T, endian Order>
-        struct order_of<ordered<T, Order>> {
+        template <typename T> struct order_of;
+        template <typename T, endian Order> struct order_of<ordered<T, Order>> {
             static constexpr endian value = Order;
         };
 
@@ -360,13 +346,14 @@ namespace deren::utility {
         // a byte range, or a contiguous range of trivially copyable elements written as one block
         // (deren::utility::vessel::array<float, 3>, std::span<glm::vec3>, deren::utility::vessel::vector<uint32_t>, ...)
         template <typename T>
-        concept blittable_range = std::ranges::contiguous_range<plain<T>> && std::is_trivially_copyable_v<std::ranges::range_value_t<plain<T>>>;
+        concept blittable_range =
+            std::ranges::contiguous_range<plain<T>> && std::is_trivially_copyable_v<std::ranges::range_value_t<plain<T>>>;
 
         template <typename T>
-        concept pod_value = std::is_trivially_copyable_v<plain<T>> && std::is_standard_layout_v<plain<T>> && (!std::is_pointer_v<plain<T>>) && (!std::is_enum_v<plain<T>>);
+        concept pod_value = std::is_trivially_copyable_v<plain<T>> && std::is_standard_layout_v<plain<T>> &&
+                            (!std::is_pointer_v<plain<T>>) && (!std::is_enum_v<plain<T>>);
 
-        template <typename>
-        inline constexpr bool always_false = false;
+        template <typename> inline constexpr bool always_false = false;
 
         /**
          * @brief the bytes of a scalar in the requested byte order, correct on either host order
@@ -412,7 +399,8 @@ namespace deren::utility {
      *       invariants) is rejected at compile time rather than written ambiguously.
      */
     export template <typename T>
-    concept binary_writable = detail::ordered_value<T> || detail::byte_range<T> || detail::blittable_range<T> || detail::pod_value<T>;
+    concept binary_writable =
+        detail::ordered_value<T> || detail::byte_range<T> || detail::blittable_range<T> || detail::pod_value<T>;
 
     /**
      * @ingroup utility
@@ -436,7 +424,8 @@ namespace deren::utility {
             }
             return {};
         };
-        auto const append = [&](void const* data, std::size_t const size) -> std::expected<void, deren::utility::vessel::string> {
+        auto const append = [&](void const* data,
+                                std::size_t const size) -> std::expected<void, deren::utility::vessel::string> {
             if (size == 0) {
                 return {}; // never hand a null pointer to the sink
             }
@@ -529,7 +518,8 @@ namespace deren::utility {
      * @note no external dependency: a minimal PNG writer (CRC32 + zlib stream of uncompressed
      *       deflate blocks + adler32), so captures work without pulling in an image library
      */
-    export std::expected<void, deren::utility::vessel::string> write_png(std::filesystem::path const& path, std::uint32_t width, std::uint32_t height, std::span<std::uint8_t const> rgba);
+    export std::expected<void, deren::utility::vessel::string>
+    write_png(std::filesystem::path const& path, std::uint32_t width, std::uint32_t height, std::span<std::uint8_t const> rgba);
 
     /**
      * @ingroup utility
@@ -549,7 +539,8 @@ namespace deren::utility {
      *       A span longer than one full wrap (2^32 ticks = 4.3 s at 1 ns/tick) is indistinguishable
      *       from a short one and would alias; no single pass comes close.
      */
-    export double timestamp_delta_milliseconds(std::uint64_t begin_ticks, std::uint64_t end_ticks, std::uint32_t valid_bits, float nanoseconds_per_tick) noexcept;
+    export double timestamp_delta_milliseconds(std::uint64_t begin_ticks, std::uint64_t end_ticks, std::uint32_t valid_bits,
+                                               float nanoseconds_per_tick) noexcept;
 
     /// The failing stage of a bounded binary read; independent of renderer contracts.
     export enum class file_error_code : std::uint8_t {
@@ -609,8 +600,7 @@ namespace deren::utility {
      *     - `std::type_identity_t<Args>...` in `log` makes `Args` deduce from the arguments only, not
      *       from this wrapper.
      */
-    export template <typename... Args>
-    struct log_format_string {
+    export template <typename... Args> struct log_format_string {
         std::format_string<Args...> format;
         std::source_location location;
 
@@ -638,8 +628,7 @@ namespace deren::utility {
      *       function name; the time is captured BEFORE formatting so it identifies when the log call
      *       happened.
      */
-    export template <typename... Args>
-    void log(log_format_string<std::type_identity_t<Args>...> fmt, Args&&... args) {
+    export template <typename... Args> void log(log_format_string<std::type_identity_t<Args>...> fmt, Args&&... args) {
         auto const timestamp = std::chrono::system_clock::now();
         log_text(deren::utility::vessel::format(fmt.format, std::forward<Args>(args)...), timestamp, fmt.location);
     }
@@ -666,8 +655,7 @@ namespace deren::utility {
      * @note the formatting and its lifetime rule are `log`'s above; `error_text` is the shared core
      * @note the sink adds the `[ERROR]` level; the body is formatted once, not wrapped a second time
      */
-    export template <typename... Args>
-    void error(log_format_string<std::type_identity_t<Args>...> fmt, Args&&... args) {
+    export template <typename... Args> void error(log_format_string<std::type_identity_t<Args>...> fmt, Args&&... args) {
         auto const timestamp = std::chrono::system_clock::now();
         error_text(deren::utility::vessel::format(fmt.format, std::forward<Args>(args)...), timestamp, fmt.location);
     }
@@ -766,8 +754,7 @@ namespace deren::utility {
      *       a decision and the caller quietly falls back to its default model, while an unavailable backend
      *       is a limitation the user should hear about rather than guess at.
      */
-    export std::optional<std::filesystem::path> ask_open_file(std::string_view title,
-                                                              std::string_view filter_patterns = {},
+    export std::optional<std::filesystem::path> ask_open_file(std::string_view title, std::string_view filter_patterns = {},
                                                               std::filesystem::path const& initial_directory = {},
                                                               std::string_view filter_label = {});
 

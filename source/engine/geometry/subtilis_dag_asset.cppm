@@ -18,7 +18,11 @@ export namespace deren::engine::subtilis {
         meshlet record;
         std::uint32_t producer = dag_none, consumer = dag_none;
         bool operator==(dag_cluster const& b) const {
-            auto key = [](dag_cluster const& c) {auto const& r=c.record;return std::tuple(r.first_index,r.index_count,r.base_vertex,r.page_id,r.center_x,r.center_y,r.center_z,r.radius,r.axis_x,r.axis_y,r.axis_z,r.cone_cos,c.producer,c.consumer); };
+            auto key = [](dag_cluster const& c) {
+                auto const& r = c.record;
+                return std::tuple(r.first_index, r.index_count, r.base_vertex, r.page_id, r.center_x, r.center_y, r.center_z,
+                                  r.radius, r.axis_x, r.axis_y, r.axis_z, r.cone_cos, c.producer, c.consumer);
+            };
             return key(*this) == key(b);
         }
     };
@@ -28,12 +32,13 @@ export namespace deren::engine::subtilis {
         float error = 0;
         bool operator==(dag_group const&) const = default;
     };
-    enum class dag_error { invalid_cluster,
-                           invalid_range,
-                           invalid_hierarchy,
-                           invalid_error,
-                           invalid_lod0_coverage,
-                           capacity,
+    enum class dag_error {
+        invalid_cluster,
+        invalid_range,
+        invalid_hierarchy,
+        invalid_error,
+        invalid_lod0_coverage,
+        capacity,
     };
     class dag_asset {
         utility::vessel::vector<dag_cluster> clusters_;
@@ -75,8 +80,14 @@ export namespace deren::engine::subtilis {
         std::uint32_t maximum_selected_bound() const noexcept {
             return selected_bound_;
         }
-        static std::expected<dag_asset, dag_error> make(std::span<dag_cluster const> clusters, std::span<dag_group const> groups, std::span<std::uint32_t const> references, std::span<std::uint32_t const> leaves, std::span<std::uint32_t const> roots, std::uint32_t lod0_index_count, std::uint32_t total_index_count = dag_none) {
-            if (clusters.size() >= dag_none || groups.size() >= dag_none || references.size() > std::numeric_limits<std::uint32_t>::max() || leaves.size() > std::numeric_limits<std::uint32_t>::max() || roots.size() > std::numeric_limits<std::uint32_t>::max()) {
+        static std::expected<dag_asset, dag_error>
+        make(std::span<dag_cluster const> clusters, std::span<dag_group const> groups,
+             std::span<std::uint32_t const> references, std::span<std::uint32_t const> leaves,
+             std::span<std::uint32_t const> roots, std::uint32_t lod0_index_count, std::uint32_t total_index_count = dag_none) {
+            if (clusters.size() >= dag_none || groups.size() >= dag_none ||
+                references.size() > std::numeric_limits<std::uint32_t>::max() ||
+                leaves.size() > std::numeric_limits<std::uint32_t>::max() ||
+                roots.size() > std::numeric_limits<std::uint32_t>::max()) {
                 return std::unexpected(dag_error::capacity);
             }
             if (clusters.empty() || leaves.empty() || roots.empty()) {
@@ -85,9 +96,17 @@ export namespace deren::engine::subtilis {
             if (!lod0_index_count || lod0_index_count % 3) {
                 return std::unexpected(dag_error::invalid_lod0_coverage);
             }
-            auto valid_sphere = [](dag_sphere s) { return std::isfinite(s.x) && std::isfinite(s.y) && std::isfinite(s.z) && std::isfinite(s.radius) && s.radius >= 0; };
-            auto distance = [](dag_sphere a, dag_sphere b) { return std::hypot(double(a.x) - b.x, double(a.y) - b.y, double(a.z) - b.z); };
-            auto geometry = [](dag_cluster const& c) {auto const& r=c.record;return dag_sphere{r.center_x,r.center_y,r.center_z,r.radius}; };
+            auto valid_sphere = [](dag_sphere s) {
+                return std::isfinite(s.x) && std::isfinite(s.y) && std::isfinite(s.z) && std::isfinite(s.radius) &&
+                       s.radius >= 0;
+            };
+            auto distance = [](dag_sphere a, dag_sphere b) {
+                return std::hypot(double(a.x) - b.x, double(a.y) - b.y, double(a.z) - b.z);
+            };
+            auto geometry = [](dag_cluster const& c) {
+                auto const& r = c.record;
+                return dag_sphere{r.center_x, r.center_y, r.center_z, r.radius};
+            };
             std::uint64_t end = 0;
             for (auto const& c : clusters) {
                 auto const& r = c.record;
@@ -95,10 +114,15 @@ export namespace deren::engine::subtilis {
                 if (finish > std::numeric_limits<std::uint32_t>::max()) {
                     return std::unexpected(dag_error::capacity);
                 }
-                if (!r.index_count || r.index_count % 3 || r.index_count > meshlet_max_indices || r.base_vertex || r.page_id || !valid_sphere(geometry(c)) || !std::isfinite(r.axis_x) || !std::isfinite(r.axis_y) || !std::isfinite(r.axis_z) || !std::isfinite(r.cone_cos) || r.cone_cos < -1 || r.cone_cos > 1 || (total_index_count != dag_none && finish > total_index_count)) {
+                if (!r.index_count || r.index_count % 3 || r.index_count > meshlet_max_indices || r.base_vertex || r.page_id ||
+                    !valid_sphere(geometry(c)) || !std::isfinite(r.axis_x) || !std::isfinite(r.axis_y) ||
+                    !std::isfinite(r.axis_z) || !std::isfinite(r.cone_cos) || r.cone_cos < -1 || r.cone_cos > 1 ||
+                    (total_index_count != dag_none && finish > total_index_count)) {
                     return std::unexpected(dag_error::invalid_cluster);
                 }
-                if ((c.producer != dag_none && c.producer >= groups.size()) || (c.consumer != dag_none && c.consumer >= groups.size()) || (c.producer != dag_none && c.consumer != dag_none && c.producer >= c.consumer)) {
+                if ((c.producer != dag_none && c.producer >= groups.size()) ||
+                    (c.consumer != dag_none && c.consumer >= groups.size()) ||
+                    (c.producer != dag_none && c.consumer != dag_none && c.producer >= c.consumer)) {
                     return std::unexpected(dag_error::invalid_hierarchy);
                 }
                 if (c.producer != dag_none && r.first_index < lod0_index_count) {
@@ -224,14 +248,16 @@ export namespace deren::engine::subtilis {
                 std::uint64_t refined = 0;
                 for (auto c : references.subspan(g.fine.first, g.fine.count)) {
                     auto dependency = clusters[c].producer;
-                    refined = std::min<std::uint64_t>(clusters.size(), refined + (dependency == dag_none ? 1 : bound[dependency]));
+                    refined =
+                        std::min<std::uint64_t>(clusters.size(), refined + (dependency == dag_none ? 1 : bound[dependency]));
                 }
                 bound[id] = std::min<std::uint64_t>(clusters.size(), std::max<std::uint64_t>(g.coarse.count, refined));
             }
             std::uint64_t selected = 0;
             for (auto id : roots) {
                 auto dependency = clusters[id].producer;
-                selected = std::min<std::uint64_t>(clusters.size(), selected + (dependency == dag_none ? 1 : bound[dependency]));
+                selected =
+                    std::min<std::uint64_t>(clusters.size(), selected + (dependency == dag_none ? 1 : bound[dependency]));
             }
             result.selected_bound_ = static_cast<std::uint32_t>(selected);
             return result;

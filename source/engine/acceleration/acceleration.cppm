@@ -205,10 +205,14 @@ namespace deren::engine::acceleration_structure {
 
     public:
         explicit bottom_level_structures(rhi::api_core& face, rhi::shared_object<rhi::api_core> const& access = {});
-        bottom_level_structures(bottom_level_structures const&) = delete ("bottom_level_structures is non-copyable: construct it in place and keep its identity");
-        bottom_level_structures& operator=(bottom_level_structures const&) = delete ("bottom_level_structures is non-copyable: configure the object in place");
-        bottom_level_structures(bottom_level_structures&&) = delete ("bottom_level_structures is non-movable: its resources are tied to the current address");
-        bottom_level_structures& operator=(bottom_level_structures&&) = delete ("bottom_level_structures is non-movable: its resources are tied to the current address");
+        bottom_level_structures(bottom_level_structures const&) =
+            delete ("bottom_level_structures is non-copyable: construct it in place and keep its identity");
+        bottom_level_structures& operator=(bottom_level_structures const&) =
+            delete ("bottom_level_structures is non-copyable: configure the object in place");
+        bottom_level_structures(bottom_level_structures&&) =
+            delete ("bottom_level_structures is non-movable: its resources are tied to the current address");
+        bottom_level_structures& operator=(bottom_level_structures&&) =
+            delete ("bottom_level_structures is non-movable: its resources are tied to the current address");
         ~bottom_level_structures();
 
         /**
@@ -225,7 +229,9 @@ namespace deren::engine::acceleration_structure {
          *       record_build(). A source with no triangles is skipped and returns the index it WOULD
          *       have had, so the caller's indices stay aligned with its array.
          */
-        std::expected<std::uint32_t, deren::utility::vessel::string> add(geometry_source const& source, bool refittable = false, std::span<std::shared_ptr<void const> const> dependencies = {});
+        std::expected<std::uint32_t, deren::utility::vessel::string>
+        add(geometry_source const& source, bool refittable = false,
+            std::span<std::shared_ptr<void const> const> dependencies = {});
         [[nodiscard]] render_resource::instances::resource_snapshot resources(std::uint32_t index) const noexcept {
             return index < entries.size() ? entries[index].storage_view : render_resource::instances::resource_snapshot{};
         }
@@ -253,7 +259,8 @@ namespace deren::engine::acceleration_structure {
          * @note the caller must have made the writes visible to the acceleration structure build stage
          *       first (a command-level barrier), or the refit reads whatever was there before
          */
-        std::expected<void, deren::utility::vessel::string> record_update(deren::promise::rhi::command_buffer& commands, std::span<std::uint32_t const> indices) const;
+        std::expected<void, deren::utility::vessel::string> record_update(deren::promise::rhi::command_buffer& commands,
+                                                                          std::span<std::uint32_t const> indices) const;
 
         /** @brief how many structures were added */
         [[nodiscard]] std::uint32_t size() const noexcept {
@@ -331,11 +338,16 @@ namespace deren::engine::acceleration_structure {
          * @param frame_slot_count how many per-frame slots to allocate (the runtime's frame count)
          * @param access
          */
-        explicit top_level_structure(rhi::api_core& face, std::uint32_t frame_slot_count, rhi::shared_object<rhi::api_core> const& access = {});
-        top_level_structure(top_level_structure const&) = delete ("top_level_structure is non-copyable: construct it in place and keep its identity");
-        top_level_structure& operator=(top_level_structure const&) = delete ("top_level_structure is non-copyable: configure the object in place");
-        top_level_structure(top_level_structure&&) = delete ("top_level_structure is non-movable: its resources are tied to the current address");
-        top_level_structure& operator=(top_level_structure&&) = delete ("top_level_structure is non-movable: its resources are tied to the current address");
+        explicit top_level_structure(rhi::api_core& face, std::uint32_t frame_slot_count,
+                                     rhi::shared_object<rhi::api_core> const& access = {});
+        top_level_structure(top_level_structure const&) =
+            delete ("top_level_structure is non-copyable: construct it in place and keep its identity");
+        top_level_structure&
+        operator=(top_level_structure const&) = delete ("top_level_structure is non-copyable: configure the object in place");
+        top_level_structure(top_level_structure&&) =
+            delete ("top_level_structure is non-movable: its resources are tied to the current address");
+        top_level_structure& operator=(top_level_structure&&) =
+            delete ("top_level_structure is non-movable: its resources are tied to the current address");
         ~top_level_structure();
         [[nodiscard]] render_resource::instances::resource_snapshot resources(std::uint32_t slot) const noexcept {
             return slot < slots.size() ? slots[slot].storage_view : render_resource::instances::resource_snapshot{};
@@ -358,7 +370,8 @@ namespace deren::engine::acceleration_structure {
          *       taken from; a null handle there (a geometry that was skipped) skips the instance, so the
          *       caller's arrays stay aligned
          */
-        std::expected<void, deren::utility::vessel::string> add(bottom_level_structures const& levels, instance_source const& source);
+        std::expected<void, deren::utility::vessel::string> add(bottom_level_structures const& levels,
+                                                                instance_source const& source);
 
         /**
          * @ingroup engine_acceleration_structure
@@ -369,7 +382,9 @@ namespace deren::engine::acceleration_structure {
 
         /** @brief the structure the slot's frame must bind, or nullptr when the slot is empty */
         [[nodiscard]] deren::promise::rhi::acceleration_structure* structure(std::uint32_t frame_slot) const noexcept {
-            return frame_slot < this->slots.size() && this->slots[frame_slot].build_ready ? this->slots[frame_slot].structure.get() : nullptr;
+            return frame_slot < this->slots.size() && this->slots[frame_slot].build_ready
+                       ? this->slots[frame_slot].structure.get()
+                       : nullptr;
         }
 
         /**
@@ -397,7 +412,9 @@ namespace deren::engine::acceleration_structure {
          *       (VUID-VkDeviceAddressRangeKHR-address-11365), and the capacity is this module's to know.
          */
         [[nodiscard]] std::uint64_t instance_table_size(std::uint32_t frame_slot) const noexcept {
-            return frame_slot < this->slots.size() ? static_cast<std::uint64_t>(this->slots[frame_slot].capacity) * sizeof(instance_record) : 0;
+            return frame_slot < this->slots.size()
+                       ? static_cast<std::uint64_t>(this->slots[frame_slot].capacity) * sizeof(instance_record)
+                       : 0;
         }
 
         /** @brief the slot's instance table as a contract buffer, or nullptr before a build.

@@ -12,6 +12,8 @@ module;
 // may only carry preprocessing directives, and MSVC enforces that (C5202 at /W4, fatal under /WX).
 #include "log_rotation_claim.hpp"
 
+#include <chrono>
+
 module deren.utility.shared;
 import deren.vstd;
 
@@ -35,10 +37,11 @@ namespace deren::utility {
     }
 
     namespace {
-        enum class log_level : std::uint8_t { info,
-                                              warning,
-                                              error,
-                                              verbose,
+        enum class log_level : std::uint8_t {
+            info,
+            warning,
+            error,
+            verbose,
         };
 
         constexpr char const* log_level_name(log_level const level) noexcept {
@@ -68,12 +71,11 @@ namespace deren::utility {
         void format_timestamp(char* const buffer, std::size_t const size,
                               std::chrono::system_clock::time_point const timestamp) noexcept {
             auto const whole = std::chrono::floor<std::chrono::seconds>(timestamp);
-            auto const millis =
-                std::chrono::duration_cast<std::chrono::milliseconds>(timestamp - whole).count();
+            auto const millis = std::chrono::duration_cast<std::chrono::milliseconds>(timestamp - whole).count();
             time_t const raw = std::chrono::system_clock::to_time_t(whole);
             tm tm = {};
             bool have_time = false;
-#if defined(_WIN32)
+#ifdef _WIN32
             have_time = ::localtime_s(&tm, &raw) == 0;
             if (!have_time) {
                 have_time = ::gmtime_s(&tm, &raw) == 0;
@@ -88,9 +90,8 @@ namespace deren::utility {
                 std::snprintf(buffer, size, "0000-00-00 00:00:00.000");
                 return;
             }
-            std::snprintf(buffer, size, "%04d-%02d-%02d %02d:%02d:%02d.%03lld", tm.tm_year + 1900,
-                          tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec,
-                          static_cast<long long>(millis));
+            std::snprintf(buffer, size, "%04d-%02d-%02d %02d:%02d:%02d.%03lld", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+                          tm.tm_hour, tm.tm_min, tm.tm_sec, static_cast<long long>(millis));
         }
 
         void format_log_prefix(char* const buffer, std::size_t const size, log_entry const& entry) noexcept {
@@ -113,13 +114,10 @@ namespace deren::utility {
                 log_level level;
             };
             constexpr marker markers[] = {
-                {"[ERROR] ", log_level::error},
-                {"[WARNING] ", log_level::warning},
-                {"[INFO] ", log_level::info},
-                {"[VERBOSE] ", log_level::verbose},
-                {"WARNING: ", log_level::warning},
+                {"[ERROR] ", log_level::error},     {"[WARNING] ", log_level::warning}, {"[INFO] ", log_level::info},
+                {"[VERBOSE] ", log_level::verbose}, {"WARNING: ", log_level::warning},
             };
-            for (auto const& marker : markers) {
+            for (auto const& marker : markers) { // NOLINT
                 if (text.starts_with(marker.prefix)) {
                     level = marker.level;
                     text.remove_prefix(marker.prefix.size());
@@ -159,7 +157,8 @@ namespace deren::utility {
             }
             current_log.seekg(0, std::ios::beg);
 
-            deren::utility::vessel::string const content((std::istreambuf_iterator<char>(current_log)), std::istreambuf_iterator<char>());
+            deren::utility::vessel::string const content((std::istreambuf_iterator<char>(current_log)),
+                                                         std::istreambuf_iterator<char>());
             current_log.close();
 
             // Cap deren-debug.log.old: once it exceeds the cap, start it fresh (truncate) instead of
@@ -255,7 +254,7 @@ namespace deren::utility {
         void write(std::string_view text, std::chrono::system_clock::time_point timestamp, bool error,
                    std::string_view function);
         void wait_all();
-        void wait_prefix_for(std::chrono::milliseconds budget) noexcept;
+        void wait_prefix_for(std::chrono::milliseconds budget) const noexcept;
         /// Drain the queue, stop the worker and close the file. Idempotent; called from the
         /// atexit handler instance() registers, because the sink itself is never destroyed.
         void shutdown() noexcept;
@@ -342,7 +341,7 @@ namespace deren::utility {
                 this->messages.pop();
             }
             // Write/flush outside the queue lock. Failure falls back only to the emergency file.
-#if defined(DEREN_LOG_TESTING)
+#ifdef DEREN_LOG_TESTING
             utility_log_test_before_write();
 #endif
             char prefix[96];
@@ -353,9 +352,7 @@ namespace deren::utility {
                 if (!message.function.empty()) {
                     this->file << ' ' << message.function;
                 }
-                this->file << '\n'
-                           << message.text << '\n'
-                           << std::flush;
+                this->file << '\n' << message.text << '\n' << std::flush;
             }
             if (!this->file) {
                 detail::trace_native::write_text(prefix, prefix_size);
@@ -375,8 +372,8 @@ namespace deren::utility {
         }
     }
 
-    void log_sink::write(std::string_view text, std::chrono::system_clock::time_point const timestamp,
-                         bool const error, std::string_view const function) {
+    void log_sink::write(std::string_view text, std::chrono::system_clock::time_point const timestamp, bool const error,
+                         std::string_view const function) {
         log_level level = error ? log_level::error : log_level::info;
         if (error) {
             // Keep exactly one [ERROR] marker even if the caller already wrote one.
@@ -386,14 +383,10 @@ namespace deren::utility {
         } else {
             apply_manual_level(text, level);
         }
-        log_entry message{
-            timestamp,
-            current_thread_token(),
-            level,
-            function,
-            deren::utility::vessel::string(text),
-        }; // the copy the queue keeps is made on THIS side
         {
+            log_entry message{
+                timestamp, current_thread_token(), level, function, deren::utility::vessel::string(text),
+            };
             std::lock_guard lock(this->queue_mutex);
             if (!this->accepting) {
                 // The sink is shutting down and its worker will not drain anything else: drop the
@@ -420,21 +413,18 @@ namespace deren::utility {
         }
         std::unique_lock lock(this->queue_mutex);
         auto const target = this->submitted.load(std::memory_order_acquire);
-#if defined(DEREN_LOG_TESTING)
+#ifdef DEREN_LOG_TESTING
         utility_log_test_did_snapshot();
 #endif
-        this->drained_cv.wait(lock, [this, target] {
-            return this->completed.load(std::memory_order_acquire) >= target;
-        });
+        this->drained_cv.wait(lock, [this, target] { return this->completed.load(std::memory_order_acquire) >= target; });
     }
-    void log_sink::wait_prefix_for(std::chrono::milliseconds budget) noexcept {
+    void log_sink::wait_prefix_for(std::chrono::milliseconds const budget) const noexcept {
         if (this->worker_id.load(std::memory_order_relaxed) == std::this_thread::get_id()) {
             return;
         }
         auto const target = this->submitted.load(std::memory_order_acquire);
         auto const deadline = std::chrono::steady_clock::now() + budget;
-        while (this->completed.load(std::memory_order_acquire) < target &&
-               std::chrono::steady_clock::now() < deadline) {
+        while (this->completed.load(std::memory_order_acquire) < target && std::chrono::steady_clock::now() < deadline) {
             std::this_thread::yield(); // no logger mutex, condition variable or lazy initialization
         }
     }
@@ -487,7 +477,7 @@ namespace deren::utility {
 
     [[noreturn]] void panic_managed(std::string_view const message, std::string_view const source_file,
                                     std::uint32_t const line, std::string_view const managed_stack) noexcept {
-        static thread_local bool reporting = false;
+        thread_local bool reporting = false;
         if (reporting) {
             fast_panic("recursive managed panic");
         }
@@ -512,8 +502,7 @@ namespace deren::utility {
             put(capped(source_file, 1024));
             put(":");
             char digits[16] = {};
-            if (auto const [end, error] = std::to_chars(digits, digits + std::size(digits) - 1, line);
-                error == std::errc{}) {
+            if (auto const [end, error] = std::to_chars(digits, digits + std::size(digits) - 1, line); error == std::errc{}) {
                 put(std::string_view(digits, static_cast<std::size_t>(end - digits)));
             } else {
                 put("?");

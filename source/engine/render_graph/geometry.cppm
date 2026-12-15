@@ -60,7 +60,9 @@ export namespace deren::engine::render_graph::geometry {
         for (std::size_t i = 0; i < refs.size(); ++i) {
             for (std::size_t j = 0; j < i; ++j) {
                 if (refs[i] == refs[j]) {
-                    return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = "scene geometry", .resource_name = "geometry alias"});
+                    return std::unexpected(graph_error{.code = error_code::conflicting_import,
+                                                       .pass_name = "scene geometry",
+                                                       .resource_name = "geometry alias"});
                 }
             }
         }
@@ -75,7 +77,9 @@ export namespace deren::engine::render_graph::geometry {
         if (in.shared) {
             constexpr access_scope mesh{resource_usage::storage, pipeline_stage::mesh_shader};
             params.shared = shared_parameters{
-                {in.shared->camera, {}, {resource_usage::uniform_buffer, pipeline_stage::mesh_shader | pipeline_stage::fragment_shader}},
+                {in.shared->camera,
+                 {},
+                 {resource_usage::uniform_buffer, pipeline_stage::mesh_shader | pipeline_stage::fragment_shader}},
                 {in.shared->materials, {}, {resource_usage::storage, pipeline_stage::fragment_shader}},
                 {in.shared->instances, {}, mesh},
                 {in.shared->previous_transforms, {}, mesh},

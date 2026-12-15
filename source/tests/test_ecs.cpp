@@ -36,8 +36,7 @@ struct tagged {
 };
 
 namespace deren::utility::ecs {
-    template <>
-    struct component_traits<tagged> {
+    template <> struct component_traits<tagged> {
         static constexpr std::uint64_t id = 0x9e3779b97f4a7c15ULL;
     };
 } // namespace deren::utility::ecs

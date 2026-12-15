@@ -52,14 +52,18 @@ namespace deren::engine::pass {
         if (this->pass_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const vertex_spirv = context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
-        std::span<std::uint8_t const> const fragment_spirv = context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const vertex_spirv =
+            context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const fragment_spirv =
+            context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
         if (vertex_spirv.empty() || fragment_spirv.empty()) {
-            deren::utility::log("gbuffer debug view disabled: the parent has no {} or {}", vertex_shader_name, fragment_shader_name);
+            deren::utility::log("gbuffer debug view disabled: the parent has no {} or {}", vertex_shader_name,
+                                fragment_shader_name);
             return;
         }
         // The debug view reads the stored surface through the frame's heap, so the pipeline is all it builds.
-        auto built = pipelines::build_gbuffer_debug(*context.face, rhi::image_format::r16g16b16a16_sfloat, vertex_spirv, fragment_spirv);
+        auto built =
+            pipelines::build_gbuffer_debug(*context.face, rhi::image_format::r16g16b16a16_sfloat, vertex_spirv, fragment_spirv);
         if (!built) {
             deren::utility::log("gbuffer debug view disabled: {}", built.error());
             this->release_contract();
@@ -103,7 +107,8 @@ namespace deren::engine::pass {
         // THE RENDERING SCOPE RIDES THE CONTRACT NOW (abi 20): one colour attachment, CLEAR + STORE (what the raw
         // helper spelled), zero clear colour, no depth - the whole scope this pass opens.
         deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {
-            rhi::color_attachment{.view = io.targets[0].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}},
+            rhi::color_attachment{
+                .view = io.targets[0].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}},
         };
         rhi::rendering_info const rendering_info{
             .struct_size = sizeof(rhi::rendering_info),

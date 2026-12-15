@@ -49,7 +49,8 @@ namespace deren::vulkan {
             if (this->frame.present_pending.valid()) {
                 this->frame.present_pending.wait();
             }
-            result = vkAcquireNextImageKHR(this->device.logical_device, this->frame.swap_chain, std::numeric_limits<std::uint64_t>::max(),
+            result = vkAcquireNextImageKHR(this->device.logical_device, this->frame.swap_chain,
+                                           std::numeric_limits<std::uint64_t>::max(),
                                            this->frame.image_available_semaphores[slot], VK_NULL_HANDLE, &image_index);
         }
         if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) {
@@ -136,7 +137,8 @@ namespace deren::vulkan {
                     constexpr VkSemaphoreTypeCreateInfo type = make_timeline_semaphore_type_info();
                     VkSemaphoreCreateInfo create = make_binary_semaphore_info();
                     create.pNext = &type;
-                    auto const created = vkCreateSemaphore(this->device.logical_device, &create, nullptr, &command.completion_timeline);
+                    auto const created =
+                        vkCreateSemaphore(this->device.logical_device, &create, nullptr, &command.completion_timeline);
                     if (created != VK_SUCCESS) {
                         return generic_error(created);
                     }
@@ -158,7 +160,8 @@ namespace deren::vulkan {
                 one_shot.pSignalSemaphores = &command.completion_timeline;
             }
             for (auto const& secondary : submission->secondaries) {
-                if (!secondary->executable || (!secondary->simultaneous_use && secondary->pending.load(std::memory_order_acquire))) {
+                if (!secondary->executable ||
+                    (!secondary->simultaneous_use && secondary->pending.load(std::memory_order_acquire))) {
                     return rhi::error::not_ready;
                 }
             }
@@ -226,7 +229,9 @@ namespace deren::vulkan {
             // The wait's VkResult, REPORTED instead of dropped (today `wait_frame_slot` voids it):
             // the code says what class of failure, the message names the step, native_code carries
             // the raw VkResult for whoever needs the exact number.
-            return {.frame = {}, .result = deren::vulkan::failed(deren::vulkan::generic_error(waited), waited, "waiting the frame slot's timeline failed")};
+            return {.frame = {},
+                    .result = deren::vulkan::failed(deren::vulkan::generic_error(waited), waited,
+                                                    "waiting the frame slot's timeline failed")};
         }
 
         // 3. LATCH this slot's previous frame's GPU timings, here between the wait and the acquire -
@@ -245,7 +250,8 @@ namespace deren::vulkan {
             // The zero-frame rule: `frame` is zeroed and unusable, and the caller now knows WHY
             // (out_of_date => rebuild and skip; device_lost => fatal; ...) - the information
             // `frame_begin()`'s zeroed submit_info could not carry.
-            return {.frame = {}, .result = deren::vulkan::failed(opened, acquired, "acquiring the next swapchain image failed")};
+            return {.frame = {},
+                    .result = deren::vulkan::failed(opened, acquired, "acquiring the next swapchain image failed")};
         }
 
         // 5. the frame is open: this slot, the acquired image, and a zeroed diagnostic saying ok.
@@ -278,8 +284,9 @@ namespace deren::vulkan {
             return; // a submission with no marks has nothing to fetch
         }
         deren::utility::vessel::array<std::uint64_t, gpu_timing_mark_capacity> ticks = {};
-        VkResult const status = vkGetQueryPoolResults(self.device.logical_device, self.frame.timestamp_query_pool, slot * gpu_timing_mark_capacity, marks,
-                                                      sizeof(std::uint64_t) * marks, ticks.data(), sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT);
+        VkResult const status = vkGetQueryPoolResults(self.device.logical_device, self.frame.timestamp_query_pool,
+                                                      slot * gpu_timing_mark_capacity, marks, sizeof(std::uint64_t) * marks,
+                                                      ticks.data(), sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT);
         if (status == VK_NOT_READY) {
             // The timeline wait already said the submission completed, so this is the same defensive
             // reading read_gpu_timings has: report no measurement rather than waiting or stalling.
@@ -330,9 +337,12 @@ namespace deren::vulkan {
             // ring, so the delta is taken inside the width (a wrap inside the span comes out right),
             // and the device's timestampPeriod converts ticks to nanoseconds (1 ns/tick with 64
             // valid bits on the device this backend ships on - the integer is lossless there).
-            std::uint64_t const mask = this->parent->frame.timestamp_valid_bits >= 64 ? ~std::uint64_t{0} : ((std::uint64_t{1} << this->parent->frame.timestamp_valid_bits) - 1);
+            std::uint64_t const mask = this->parent->frame.timestamp_valid_bits >= 64
+                                           ? ~std::uint64_t{0}
+                                           : ((std::uint64_t{1} << this->parent->frame.timestamp_valid_bits) - 1);
             std::uint64_t const delta = (this->latched_ticks[index + 1] - this->latched_ticks[index]) & mask;
-            *duration_ns = static_cast<std::uint64_t>(static_cast<double>(delta) * static_cast<double>(this->parent->frame.timestamp_period_ns));
+            *duration_ns = static_cast<std::uint64_t>(static_cast<double>(delta) *
+                                                      static_cast<double>(this->parent->frame.timestamp_period_ns));
         }
         return rhi::error::ok;
     }
@@ -365,8 +375,8 @@ namespace deren::vulkan {
                 total += count;
             }
             deren::utility::log("render operations: total={}", total);
-            deren::utility::log("render operations lowered: requested={} deferred={} setters={} work={}",
-                                deferred_requested, deferred_referenced, emitted_setters, emitted_work);
+            deren::utility::log("render operations lowered: requested={} deferred={} setters={} work={}", deferred_requested,
+                                deferred_referenced, emitted_setters, emitted_work);
             if (operation_requests[0]) {
                 deren::utility::log("render operations: push_constants={}", operation_requests[0]);
             }

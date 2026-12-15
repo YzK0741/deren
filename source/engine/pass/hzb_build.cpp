@@ -27,7 +27,8 @@ namespace deren::engine::pass {
         if (this->build_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const spirv = context.shader != nullptr ? context.shader(context.parent, hzb_build_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const spirv =
+            context.shader != nullptr ? context.shader(context.parent, hzb_build_shader_name) : std::span<std::uint8_t const>{};
         if (spirv.empty()) {
             deren::utility::log("hzb build disabled: the parent has no {}", hzb_build_shader_name);
             return;
@@ -46,7 +47,8 @@ namespace deren::engine::pass {
         // THE SAME GUARD SHAPE THE OTHER COMPUTE PASSES USE, plus the buffer the inter-level barriers need: without
         // it this pass would record a sequence of levels that each read a level nobody ordered - a wrong pyramid,
         // not an error.
-        if (!this->build_pipeline.has_value() || io.list == nullptr || io.extent.width == 0u || io.extent.height == 0u || this->levels_buffer == nullptr) {
+        if (!this->build_pipeline.has_value() || io.list == nullptr || io.extent.width == 0u || io.extent.height == 0u ||
+            this->levels_buffer == nullptr) {
             return rhi::error::invalid_argument;
         }
         std::uint32_t const width = io.extent.width;
@@ -64,8 +66,10 @@ namespace deren::engine::pass {
             // one of the RHI's role pairs (spec C12's gap is only the mesh stage, and nothing here is a mesh read).
             // The graph cannot see inside this pass, so this is the pass's business rather than a declared edge.
             if (level > 0u) {
-                rhi::buffer_barrier const ordering{.resource = this->levels_buffer, .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::shader_read};
-                if (io.list->barrier(rhi::barrier_group{.buffers = std::span<rhi::buffer_barrier const>(&ordering, 1u)}) != rhi::error::ok) {
+                rhi::buffer_barrier const ordering{
+                    .resource = this->levels_buffer, .from = rhi::buffer_use::shader_write, .to = rhi::buffer_use::shader_read};
+                if (io.list->barrier(rhi::barrier_group{.buffers = std::span<rhi::buffer_barrier const>(&ordering, 1u)}) !=
+                    rhi::error::ok) {
                     return rhi::error::invalid_argument;
                 }
             }
@@ -76,9 +80,11 @@ namespace deren::engine::pass {
             if (!io.push_block(*io.list, std::as_bytes(std::span<std::uint32_t const>(&push_level, 1u)))) {
                 return rhi::error::invalid_argument;
             }
-            deren::engine::visibility::hzb::level_size const extent = deren::engine::visibility::hzb::level_size_of(width, height, level);
+            deren::engine::visibility::hzb::level_size const extent =
+                deren::engine::visibility::hzb::level_size_of(width, height, level);
             constexpr std::uint32_t group_size = 8u; // the shader's [numthreads(8, 8, 1)]
-            io.list->dispatch((extent.width + group_size - 1u) / group_size, (extent.height + group_size - 1u) / group_size, 1u);
+            io.list->dispatch((extent.width + group_size - 1u) / group_size, (extent.height + group_size - 1u) / group_size,
+                              1u);
             ++dispatched;
         }
         // THE LANE'S WITNESS, once per run (the visibility raster lane has the same shape and the same reason):
@@ -87,11 +93,9 @@ namespace deren::engine::pass {
         static bool recorded_logged = false;
         if (!recorded_logged) {
             recorded_logged = true;
-            deren::utility::log("hzb: build pass recorded {} level(s) / {}x{} extent - {} word(s) per frame lane, {} dispatch(es), one buffer barrier between adjacent levels",
-                                levels,
-                                width,
-                                height,
-                                deren::engine::visibility::hzb::pyramid_words(width, height),
+            deren::utility::log("hzb: build pass recorded {} level(s) / {}x{} extent - {} word(s) per frame lane, {} "
+                                "dispatch(es), one buffer barrier between adjacent levels",
+                                levels, width, height, deren::engine::visibility::hzb::pyramid_words(width, height),
                                 dispatched);
         }
         return rhi::error::ok;

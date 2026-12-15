@@ -40,7 +40,10 @@ int main() {
     run = sub::prepare_lod0(rows, space, clip, scratch, {}, [](unsigned, auto) { return false; });
     CHECK(run.source == sub::run_source::shared && run.count == 3 && run.base == 7);
     CHECK(run.reason == sub::fallback_reason::publication_failed);
-    auto no_write = [&](unsigned, auto) { CHECK(false); return true; };
+    auto no_write = [&](unsigned, auto) {
+        CHECK(false);
+        return true;
+    };
     run = sub::prepare_lod0(rows, sub::reservation{7, 2}, clip, scratch, {}, no_write);
     CHECK(run.source == sub::run_source::shared && run.count == 2 && run.reason == sub::fallback_reason::source_mismatch);
     run = sub::prepare_lod0(rows, sub::reservation{65535, 3}, clip, scratch, {}, no_write);

@@ -40,8 +40,7 @@ namespace sub = deren::engine::subtilis;
 namespace engine = deren::engine;
 
 namespace {
-    template <typename T>
-    std::span<std::uint8_t const> bytes_of(std::span<T> values) {
+    template <typename T> std::span<std::uint8_t const> bytes_of(std::span<T> values) {
         return {reinterpret_cast<std::uint8_t const*>(values.data()), values.size_bytes()};
     }
 
@@ -53,7 +52,8 @@ namespace {
         for (unsigned y = 0; y < side; ++y) {
             for (unsigned x = 0; x < side; ++x) {
                 float const z = 0.25f * std::sin(float(x) * .7f) * std::cos(float(y) * .7f);
-                vertices.push_back({(float(x) - 16.f) * .1f, (float(y) - 16.f) * .1f, z, 0.f, 0.f, 1.f, float(x) / side, float(y) / side});
+                vertices.push_back(
+                    {(float(x) - 16.f) * .1f, (float(y) - 16.f) * .1f, z, 0.f, 0.f, 1.f, float(x) / side, float(y) / side});
             }
         }
         for (unsigned y = 0; y + 1 < side; ++y) {
@@ -64,7 +64,9 @@ namespace {
                 }
             }
         }
-        auto built = sub::build({{bytes_of(std::span(vertices)), 32, unsigned(vertices.size()), bytes_of(std::span(indices)), 4, 0, unsigned(indices.size()), 0}}, {.max_depth = 3});
+        auto built = sub::build({{bytes_of(std::span(vertices)), 32, unsigned(vertices.size()), bytes_of(std::span(indices)), 4,
+                                  0, unsigned(indices.size()), 0}},
+                                {.max_depth = 3});
         return built ? std::make_shared<sub::built_geometry const>(std::move(*built)) : nullptr;
     }
 
@@ -114,9 +116,12 @@ int main() {
     CHECK(dag->groups().size() <= sub::cut_max_groups);
     CHECK(!dag->groups().empty() && !dag->clusters().empty());
 
-    auto uploaded = sub::upload_geometry(core, geometry, rhi::to_bits(rhi::buffer_flag::device_address), sub::geometry_upload_mode::synchronous);
-    CHECK(uploaded && (*uploaded)->cut_groups() != nullptr && (*uploaded)->cut_references() != nullptr && (*uploaded)->cut_clusters() != nullptr);
-    if (!uploaded || (*uploaded)->cut_groups() == nullptr || (*uploaded)->cut_references() == nullptr || (*uploaded)->cut_clusters() == nullptr) {
+    auto uploaded = sub::upload_geometry(core, geometry, rhi::to_bits(rhi::buffer_flag::device_address),
+                                         sub::geometry_upload_mode::synchronous);
+    CHECK(uploaded && (*uploaded)->cut_groups() != nullptr && (*uploaded)->cut_references() != nullptr &&
+          (*uploaded)->cut_clusters() != nullptr);
+    if (!uploaded || (*uploaded)->cut_groups() == nullptr || (*uploaded)->cut_references() == nullptr ||
+        (*uploaded)->cut_clusters() == nullptr) {
         return deren::vk_test::finish("test_subtilis_cut_gpu");
     }
 
@@ -209,7 +214,8 @@ int main() {
     std::memcpy(command, command_buffer->mapped().data(), sizeof(command));
     CHECK(command[0] == cpu.size() && command[1] == 1 && command[2] == 1);
     CHECK(command[0] <= capacity);
-    deren::vk_test::write_line("GPU cut: {} selected, CPU cut: {} selected, {} clusters total", command[0], cpu.size(), dag->clusters().size());
+    deren::vk_test::write_line("GPU cut: {} selected, CPU cut: {} selected, {} clusters total", command[0], cpu.size(),
+                               dag->clusters().size());
 
     auto const* gpu = reinterpret_cast<engine::meshlet const*>(meshlet_buffer->mapped().data());
     bool same = command[0] == cpu.size();
@@ -218,10 +224,12 @@ int main() {
     }
     CHECK(same);
     if (!same) {
-        deren::vk_test::write_line("GPU cut: {} selected, CPU cut: {} selected, {} clusters total", command[0], cpu.size(), dag->clusters().size());
+        deren::vk_test::write_line("GPU cut: {} selected, CPU cut: {} selected, {} clusters total", command[0], cpu.size(),
+                                   dag->clusters().size());
         for (std::size_t i = 0; i < std::min<std::size_t>(cpu.size(), command[0]); ++i) {
             if (std::memcmp(&gpu[i], &cpu[i], sizeof(engine::meshlet)) != 0) {
-                deren::vk_test::write_line("first mismatch at {}: gpu first={} count={} cpu first={} count={}", i, gpu[i].first_index, gpu[i].index_count, cpu[i].first_index, cpu[i].index_count);
+                deren::vk_test::write_line("first mismatch at {}: gpu first={} count={} cpu first={} count={}", i,
+                                           gpu[i].first_index, gpu[i].index_count, cpu[i].first_index, cpu[i].index_count);
                 break;
             }
         }

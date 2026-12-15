@@ -102,30 +102,41 @@ export namespace deren::vulkan::synchronization {
         }
     } // namespace detail
     /// Returns an unbound template. The binding/recorder must validate real objects and queue features.
-    constexpr std::expected<VkImageMemoryBarrier2, contract::error> map_image(contract::image_transition const& input) noexcept {
+    constexpr std::expected<VkImageMemoryBarrier2, contract::error>
+    map_image(contract::image_transition const& input) noexcept {
         auto const& range = input.range;
         auto aspects = static_cast<std::uint32_t>(range.aspects);
-        if (!range.mip_count || !range.layer_count || range.mip_count > std::numeric_limits<std::uint32_t>::max() - range.base_mip || range.layer_count > std::numeric_limits<std::uint32_t>::max() - range.base_layer || !aspects || (aspects & ~7U) || ((aspects & 1) && (aspects & 6))) {
+        if (!range.mip_count || !range.layer_count ||
+            range.mip_count > std::numeric_limits<std::uint32_t>::max() - range.base_mip ||
+            range.layer_count > std::numeric_limits<std::uint32_t>::max() - range.base_layer || !aspects || (aspects & ~7U) ||
+            ((aspects & 1) && (aspects & 6))) {
             return std::unexpected(contract::error::invalid_argument);
         }
-        if (range.mip_count == std::numeric_limits<std::uint32_t>::max() || range.layer_count == std::numeric_limits<std::uint32_t>::max()) {
+        if (range.mip_count == std::numeric_limits<std::uint32_t>::max() ||
+            range.layer_count == std::numeric_limits<std::uint32_t>::max()) {
             return std::unexpected(contract::error::unsupported); // Not a literal Vulkan count: REMAINING sentinel.
         }
-        if (!detail::valid_scope(input.before.scope) || !detail::valid_scope(input.after.scope) || input.after.layout == contract::image_layout::undefined || !detail::compatible(input.before.layout, aspects) || !detail::compatible(input.after.layout, aspects)) {
+        if (!detail::valid_scope(input.before.scope) || !detail::valid_scope(input.after.scope) ||
+            input.after.layout == contract::image_layout::undefined || !detail::compatible(input.before.layout, aspects) ||
+            !detail::compatible(input.after.layout, aspects)) {
             return std::unexpected(contract::error::invalid_argument);
         }
-        if (input.before.layout == contract::image_layout::undefined && (input.before.scope.stages != contract::stage::none || input.before.scope.accesses != contract::access::none)) {
+        if (input.before.layout == contract::image_layout::undefined &&
+            (input.before.scope.stages != contract::stage::none || input.before.scope.accesses != contract::access::none)) {
             return std::unexpected(contract::error::invalid_argument);
         }
-        if (input.after.layout == contract::image_layout::present && (input.after.scope.stages != contract::stage::none || input.after.scope.accesses != contract::access::none)) {
+        if (input.after.layout == contract::image_layout::present &&
+            (input.after.scope.stages != contract::stage::none || input.after.scope.accesses != contract::access::none)) {
             return std::unexpected(contract::error::invalid_argument);
         }
-        if ((static_cast<std::uint32_t>(input.before.scope.stages) | static_cast<std::uint32_t>(input.after.scope.stages)) & (64U | 128U)) {
+        if ((static_cast<std::uint32_t>(input.before.scope.stages) | static_cast<std::uint32_t>(input.after.scope.stages)) &
+            (64U | 128U)) {
             return std::unexpected(contract::error::unsupported);
         }
         auto before = map_layout(input.before.layout), after = map_layout(input.after.layout);
         auto source = map_stages(input.before.scope.stages), destination = map_stages(input.after.scope.stages);
-        auto source_access = map_access(input.before.scope.accesses), destination_access = map_access(input.after.scope.accesses);
+        auto source_access = map_access(input.before.scope.accesses),
+             destination_access = map_access(input.after.scope.accesses);
         if (!before || !after || !source || !destination || !source_access || !destination_access) {
             return std::unexpected(contract::error::unsupported);
         }
@@ -143,11 +154,14 @@ export namespace deren::vulkan::synchronization {
             *source, *source_access, *destination, *destination_access, *before, *after, VK_NULL_HANDLE,
             {native_aspects, range.base_mip, range.mip_count, range.base_layer, range.layer_count});
     }
-    constexpr std::expected<VkBufferMemoryBarrier2, contract::error> map_buffer(contract::buffer_transition const& input) noexcept {
-        if (!input.size || input.size > std::numeric_limits<std::uint64_t>::max() - input.offset || !detail::valid_scope(input.before) || !detail::valid_scope(input.after)) {
+    constexpr std::expected<VkBufferMemoryBarrier2, contract::error>
+    map_buffer(contract::buffer_transition const& input) noexcept {
+        if (!input.size || input.size > std::numeric_limits<std::uint64_t>::max() - input.offset ||
+            !detail::valid_scope(input.before) || !detail::valid_scope(input.after)) {
             return std::unexpected(contract::error::invalid_argument);
         }
-        if (input.size == std::numeric_limits<std::uint64_t>::max() || ((static_cast<std::uint32_t>(input.before.stages) | static_cast<std::uint32_t>(input.after.stages)) & (8U | 16U))) {
+        if (input.size == std::numeric_limits<std::uint64_t>::max() ||
+            ((static_cast<std::uint32_t>(input.before.stages) | static_cast<std::uint32_t>(input.after.stages)) & (8U | 16U))) {
             return std::unexpected(contract::error::unsupported);
         }
         auto source = map_stages(input.before.stages), destination = map_stages(input.after.stages);
@@ -155,7 +169,7 @@ export namespace deren::vulkan::synchronization {
         if (!source || !destination || !source_access || !destination_access) {
             return std::unexpected(contract::error::unsupported);
         }
-        return make_buffer_memory_barrier_2(
-            *source, *source_access, *destination, *destination_access, VK_NULL_HANDLE, input.offset, input.size);
+        return make_buffer_memory_barrier_2(*source, *source_access, *destination, *destination_access, VK_NULL_HANDLE,
+                                            input.offset, input.size);
     }
 } // namespace deren::vulkan::synchronization

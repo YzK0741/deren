@@ -248,7 +248,7 @@ Capture a project with `deren run /path/to/MyGame --capture-frames 120`.
 
 The managed host is required on supported 64-bit targets and is built by default; configure with the matching .NET 10 SDK installed. Windows x64 is the shipped configuration. With `VR_BUILD_TESTS=ON`, the build includes a two-helmet demo. Hold A or D to move the left helmet, press Space to toggle the right helmet's rotation, or press E to spawn and remove a third helmet.
 
-One configure and one build produce every piece - the executable, `Deren.Managed.dll`, the demo `Game.dll` and the managed-host tests:
+One configure and one build produce every piece - the executable, `scripts_base.dll`, the demo `Game.dll` and the managed-host tests:
 
 ```powershell
 cmake -S . -B build -G Ninja
@@ -256,28 +256,24 @@ cmake --build build
 ./build/deren.exe run ./build/source/scripting/test_game
 ```
 
-For your own project, reference `Deren.Managed.dll` when building your scripts. Set `[scripts] assembly` in `deren.toml` to the built DLL path relative to the project root. The game assembly provides the `game_entry` implementation; it creates the scene tree, loads assets and attaches behaviors to the nodes it creates. Derive behaviors from `deren.behaviour` and override `on_create`, `on_update`, or `on_destroy` as needed. See the [demo game entry](source/scripting/test_game/game_host.cs) and [behaviors](source/scripting/test_game/helmet_controls.cs). Running a scripted project requires the .NET 10 runtime.
+For a scene project, reference the built scripts_base.dll when compiling gameplay scripts. The runtime requires .NET 10.
 
-#### Scene editor
+#### Game runtime
 
-`source/editor` is a managed project that ships with every build: an editor shell (document model,
-TOML save/load, undo, selection, outliner, details, content browser and a draggable five-region layout
-modelled on the Unreal Level Editor) built on the same ABI as any game. The build puts it at
-`build/source/editor`:
+Build the engine, then create and run a scene project from the repository root.
 
 ```powershell
-./build/deren.exe run ./build/source/editor --editor-selftest
+python scripts/tools/new_game_project.py build/sample
+./build/deren.exe run ./build/sample --check-project
+./build/deren.exe run ./build/sample
 ```
 
-The same RmlUi document carries the 3D view: a `deren://scene` element that the overlay samples from
-the engine's render chain, so the editor's entry scene keeps `[render] fxaa = true` - a resolve pass
-has to write the image the viewport shows.
-
-`--scene <path>` opens an existing `*.scene.toml`; `--editor-selftest` runs the
-save/reload/rename/delete/undo check plus the panel checks (outliner filter and its visibility glyph,
-asset selection, the viewport tool highlight, a menu open/close and both dock tabs) and fails the run
-on a mismatch. See the [editor README](source/editor/README.md) for the document format, the viewport,
-the panel additions and the limits.
+The native host calls the game entry in
+`build/source/runtime/scripts_base.dll` which loads the project scene from `[game].scene`
+and discovers behaviour assemblies in the project's `scripts/` directory.
+Place game code in `scripts/scripts_assemble.dll` and reference behaviours as
+`scripts_assemble.dll:namespace.type`. Use `--scene scenes/main.scene.toml` to
+override the initial scene.
 
 Bind named actions to one or more keys in `deren.toml`:
 
@@ -322,6 +318,18 @@ options->animation_seconds_per_frame = 0.02f;   // and/or advance the animation 
 ```
 
 The sweep fields advance by frame index, so two runs of one capture are identical. The PNG is written when the game's screenshot request is consumed; it goes to `[paths] screenshot_dir` and the log line prints its full path.
+
+### Integration probes
+
+`source/tests/test_scene_access.py` is a manual end-to-end probe, not a CTest target: it creates a
+temporary project with `scripts/tools/new_game_project.py`, compiles `source/tests/scene_access_probe.cs`
+against `scripts_base.dll`, and runs `deren run` for 10 capture frames. It needs a working Vulkan
+device, the .NET 10 SDK and the sample block asset, so it is not part of CI. Run it against a built
+executable:
+
+```powershell
+python source/tests/test_scene_access.py build/deren.exe
+```
 
 ## Captures and comparisons
 

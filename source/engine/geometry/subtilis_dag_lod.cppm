@@ -17,7 +17,8 @@ export namespace deren::engine::subtilis {
     };
     namespace dag_lod_detail {
         inline std::int32_t projection_type(std::array<float, 16> const& p) {
-            if (!lod_detail::finite(p) || p[0] <= 0 || p[5] == 0 || p[1] != 0 || p[2] != 0 || p[3] != 0 || p[4] != 0 || p[6] != 0 || p[7] != 0 || p[14] >= 0) {
+            if (!lod_detail::finite(p) || p[0] <= 0 || p[5] == 0 || p[1] != 0 || p[2] != 0 || p[3] != 0 || p[4] != 0 ||
+                p[6] != 0 || p[7] != 0 || p[14] >= 0) {
                 return 0;
             }
             if (p[11] == -1 && p[15] == 0 && p[10] <= -1 && p[12] == 0 && p[13] == 0) {
@@ -46,7 +47,9 @@ export namespace deren::engine::subtilis {
     } // namespace dag_lod_detail
     /// Whole-object DAG cut, in stable cluster ID order. Object/frustum and HZB
     /// culling stay in the caller's existing pipeline. Capacity never truncates.
-    inline std::expected<cut_statistics, cut_error> select_cut(dag_asset const& geometry, view_parameters const& view, std::uint32_t capacity, utility::vessel::vector<meshlet>& out, dag_cut_history* history = nullptr, std::uint64_t epoch = 0) {
+    inline std::expected<cut_statistics, cut_error> select_cut(dag_asset const& geometry, view_parameters const& view,
+                                                               std::uint32_t capacity, utility::vessel::vector<meshlet>& out,
+                                                               dag_cut_history* history = nullptr, std::uint64_t epoch = 0) {
         out.clear();
         auto kind = dag_lod_detail::projection_type(view.projection);
         std::int32_t declared_kind = 0;
@@ -55,7 +58,9 @@ export namespace deren::engine::subtilis {
         } else if (view.kind == projection_kind::orthographic) {
             declared_kind = 2;
         }
-        bool force = view.force_finest || !kind || !lod_detail::affine(view.model) || !lod_detail::affine(view.view) || !view.width || !view.height || !std::isfinite(view.near_plane) || view.near_plane <= 0 || !std::isfinite(view.target_error_px) || view.target_error_px < 0;
+        bool force = view.force_finest || !kind || !lod_detail::affine(view.model) || !lod_detail::affine(view.view) ||
+                     !view.width || !view.height || !std::isfinite(view.near_plane) || view.near_plane <= 0 ||
+                     !std::isfinite(view.target_error_px) || view.target_error_px < 0;
         force |= kind != declared_kind;
         lod_detail::matrix camera{};
         double scale = 1;
@@ -63,13 +68,16 @@ export namespace deren::engine::subtilis {
         if (!force) {
             camera = lod_detail::multiply(lod_detail::widen(view.view), lod_detail::widen(view.model));
             scale = dag_lod_detail::scale_bound(camera);
-            pixels = std::max(std::abs(static_cast<double>(view.projection[0])) * view.width, std::abs(static_cast<double>(view.projection[5])) * view.height) * .5;
+            pixels = std::max(std::abs(static_cast<double>(view.projection[0])) * view.width,
+                              std::abs(static_cast<double>(view.projection[5])) * view.height) *
+                     .5;
             force = !std::isfinite(scale) || !std::isfinite(pixels);
         }
         cut_statistics stats{};
         stats.forced_finest = force;
         utility::vessel::vector<bool> coarsen(geometry.groups().size(), false);
-        bool previous = history && history->asset == &geometry && history->epoch == epoch && history->decisions.size() == geometry.groups().size();
+        bool previous = history && history->asset == &geometry && history->epoch == epoch &&
+                        history->decisions.size() == geometry.groups().size();
         auto clusters = geometry.clusters();
         for (std::uint32_t id = 0; id < geometry.groups().size(); ++id) {
             ++stats.groups_visited;

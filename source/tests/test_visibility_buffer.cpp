@@ -26,14 +26,16 @@ namespace {
         // a packed item 0 / meshlet 0 / triangle 0 is NOT the empty pixel: the valid bit is the difference
         static_assert(pack_id(0u, 0u, 0u)->value == 0x80000000u);
         static_assert(id{}.value == 0u);
-        static_assert(pack_id(id_item_capacity - 1u, id_meshlet_capacity - 1u, id_triangle_capacity - 1u)->value == 0xFFFFFFFFu);
+        static_assert(pack_id(id_item_capacity - 1u, id_meshlet_capacity - 1u, id_triangle_capacity - 1u)->value ==
+                      0xFFFFFFFFu);
     }
 
     void test_id_round_trip() {
         struct case_t {
             std::uint32_t item, meshlet, triangle;
         };
-        case_t const cases[] = {{0u, 0u, 0u}, {1u, 0u, 0u}, {0u, 1u, 0u}, {0u, 0u, 1u}, {4095u, 4095u, 127u}, {2048u, 2048u, 85u}};
+        case_t const cases[] = {{0u, 0u, 0u}, {1u, 0u, 0u},         {0u, 1u, 0u},
+                                {0u, 0u, 1u}, {4095u, 4095u, 127u}, {2048u, 2048u, 85u}};
         for (auto const& c : cases) {
             auto const packed = pack_id(c.item, c.meshlet, c.triangle);
             CHECK(packed.has_value());
@@ -101,7 +103,8 @@ namespace {
     }
 
     void test_draw_item_builder() {
-        std::array<float, 16> const model{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 4.0f, 5.0f, 6.0f, 1.0f};
+        std::array<float, 16> const model{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                                          0.0f, 0.0f, 1.0f, 0.0f, 4.0f, 5.0f, 6.0f, 1.0f};
         draw_item const item = make_draw_item(0x1122334455667788ull, 0x99AABBCCDDEEFF00ull, 17u, -3, 2u, 4096u, 7u, 11u, model);
         // the 64-bit addresses are split little-endian: low half first, high half second
         CHECK(item.vertex_address_low == 0x55667788u);
@@ -170,7 +173,8 @@ namespace {
             }
             return false;
         };
-        CHECK_MSG(contains("#include \"common/mesh_fetch.slang\""), "the raster must share the resolve's ID and draw-item layout");
+        CHECK_MSG(contains("#include \"common/mesh_fetch.slang\""),
+                  "the raster must share the resolve's ID and draw-item layout");
     }
 } // namespace
 
@@ -340,33 +344,49 @@ namespace {
             "page_table",
             "page_arena",
         };
-        CHECK_MSG(fields.size() == expected.size(), "the shared VisibilityDrawItem must declare draw lanes, model, and page addresses");
+        CHECK_MSG(fields.size() == expected.size(),
+                  "the shared VisibilityDrawItem must declare draw lanes, model, and page addresses");
         for (std::size_t i = 0; i < fields.size() && i < expected.size(); ++i) {
-            CHECK_MSG(fields[i] == expected[i], (std::string("the resolve shader's draw-item field ") + std::to_string(i) + " is '" + fields[i] + "', expected '" + expected[i] + "'").c_str());
+            CHECK_MSG(fields[i] == expected[i], (std::string("the resolve shader's draw-item field ") + std::to_string(i) +
+                                                 " is '" + fields[i] + "', expected '" + expected[i] + "'")
+                                                    .c_str());
         }
         // ---- the packed id's fields, pinned against the C++ constants
         static_assert(id_triangle_bits == 7u && id_meshlet_bits == 12u && id_item_bits == 12u && id_valid_bits == 1u);
-        CHECK_MSG(text_contains(fetch_code, "visibility_id_triangle_shift = 0u"), "the shared fetch's triangle shift must stay 0");
-        CHECK_MSG(text_contains(fetch_code, "visibility_id_meshlet_shift = 7u"), "the shared fetch's meshlet shift must stay 7");
+        CHECK_MSG(text_contains(fetch_code, "visibility_id_triangle_shift = 0u"),
+                  "the shared fetch's triangle shift must stay 0");
+        CHECK_MSG(text_contains(fetch_code, "visibility_id_meshlet_shift = 7u"),
+                  "the shared fetch's meshlet shift must stay 7");
         CHECK_MSG(text_contains(fetch_code, "visibility_id_item_shift = 19u"), "the shared fetch's item shift must stay 19");
-        CHECK_MSG(text_contains(fetch_code, "visibility_id_valid = 1u << 31u"), "the shared fetch's valid bit must stay bit 31");
-        CHECK_MSG(text_contains(fetch_code, "visibility_id_triangle_mask = 0x7Fu"), "the shared fetch's triangle mask must stay 7 bits");
-        CHECK_MSG(text_contains(fetch_code, "visibility_id_meshlet_mask = 0xFFFu"), "the shared fetch's meshlet mask must stay 12 bits");
-        CHECK_MSG(text_contains(fetch_code, "visibility_id_item_mask = 0xFFFu"), "the shared fetch's item mask must stay 12 bits");
+        CHECK_MSG(text_contains(fetch_code, "visibility_id_valid = 1u << 31u"),
+                  "the shared fetch's valid bit must stay bit 31");
+        CHECK_MSG(text_contains(fetch_code, "visibility_id_triangle_mask = 0x7Fu"),
+                  "the shared fetch's triangle mask must stay 7 bits");
+        CHECK_MSG(text_contains(fetch_code, "visibility_id_meshlet_mask = 0xFFFu"),
+                  "the shared fetch's meshlet mask must stay 12 bits");
+        CHECK_MSG(text_contains(fetch_code, "visibility_id_item_mask = 0xFFFu"),
+                  "the shared fetch's item mask must stay 12 bits");
         // ---- the item table's LANE ARITHMETIC: one descriptor with the per-frame lanes INSIDE it (measured: adding
         //      the frame slot to the heap slot instead read the next array's storage-image descriptor as a structured
         //      buffer, and the device was lost on the second frame slot)
         static_assert(id_item_capacity == 4096u);
-        CHECK_MSG(text_contains(fetch_code, "visibility_item_capacity = 4096u"), "the shared fetch's per-frame item stride must stay 4096 rows");
-        CHECK_MSG(text_contains(code, "push.frame_slot * visibility_item_capacity + id_item"), "the resolve must index the item table by frame-slot lane, not by heap slot");
+        CHECK_MSG(text_contains(fetch_code, "visibility_item_capacity = 4096u"),
+                  "the shared fetch's per-frame item stride must stay 4096 rows");
+        CHECK_MSG(text_contains(code, "push.frame_slot * visibility_item_capacity + id_item"),
+                  "the resolve must index the item table by frame-slot lane, not by heap slot");
         CHECK_MSG(text_contains(code, "meshlet_index_page(meshlet, item.page_table, item.page_arena)"),
                   "the resolve must read pages from the same draw and frame as the raster");
-        CHECK_MSG(!text_contains(code, "heap_slots_visibility_items + heap_frame_slot"), "the item table is ONE descriptor with per-frame rows, not a per-frame array of descriptors");
+        CHECK_MSG(!text_contains(code, "heap_slots_visibility_items + heap_frame_slot"),
+                  "the item table is ONE descriptor with per-frame rows, not a per-frame array of descriptors");
         // ---- the COMPUTE rules: no fragment-only statement, and the shared bodies are INCLUDED, not copied
-        CHECK_MSG(!text_contains(code, "discard;"), "a compute stage cannot discard: the MASK rule must be the eligibility check's");
-        CHECK_MSG(!text_contains(code, "ddx(") && !text_contains(code, "ddy("), "a compute stage has no derivatives: the tangent frame must come from the triangle's edges");
-        CHECK_MSG(text_contains(code, "#include \"scene/gbuffer_body.slang\""), "the resolve must include the shared G-buffer composition");
-        CHECK_MSG(text_contains(code, "#include \"geometry/mesh_geometry.slang\""), "the resolve must fetch through the shared mesh geometry helpers");
+        CHECK_MSG(!text_contains(code, "discard;"),
+                  "a compute stage cannot discard: the MASK rule must be the eligibility check's");
+        CHECK_MSG(!text_contains(code, "ddx(") && !text_contains(code, "ddy("),
+                  "a compute stage has no derivatives: the tangent frame must come from the triangle's edges");
+        CHECK_MSG(text_contains(code, "#include \"scene/gbuffer_body.slang\""),
+                  "the resolve must include the shared G-buffer composition");
+        CHECK_MSG(text_contains(code, "#include \"geometry/mesh_geometry.slang\""),
+                  "the resolve must fetch through the shared mesh geometry helpers");
         // ---- the push block's field order (the host appends the two heap index lanes to the pass's payload)
         std::vector<std::string> push_fields;
         for (std::size_t i = 0; i < lines.size(); ++i) {
@@ -390,26 +410,33 @@ namespace {
             CHECK(push_fields[3] == "mip_feedback_slot");
         }
         // ---- the two failure counters are the capture lane's witnesses: the resolve increments them
-        CHECK_MSG(text_contains(code, "mesh_stat_visibility_depth_mismatch"), "the resolve must report an id/depth disagreement");
-        CHECK_MSG(text_contains(code, "mesh_stat_visibility_unresolved"), "the resolve must report a pixel it could not rebuild");
+        CHECK_MSG(text_contains(code, "mesh_stat_visibility_depth_mismatch"),
+                  "the resolve must report an id/depth disagreement");
+        CHECK_MSG(text_contains(code, "mesh_stat_visibility_unresolved"),
+                  "the resolve must report a pixel it could not rebuild");
     }
 
     /// the shared-body extraction (v0.4b): the fragment stage and the resolve must COMPOSE through one body, and the
     /// visibility mesh entry must fetch through the meshlet record (the bug the first capture-only attempt hid).
     void test_shared_gbuffer_body() {
         std::string const gbuffer = strip_comments(shader_lines("scene/gbuffer.slang"));
-        CHECK_MSG(text_contains(gbuffer, "#include \"scene/gbuffer_body.slang\""), "gbuffer.slang must include the shared composition");
+        CHECK_MSG(text_contains(gbuffer, "#include \"scene/gbuffer_body.slang\""),
+                  "gbuffer.slang must include the shared composition");
         CHECK_MSG(text_contains(gbuffer, "gbuffer_from_surface("), "gbuffer.slang must compose through the shared body");
         CHECK_MSG(text_contains(gbuffer, "motion_vector("), "gbuffer.slang must compute its velocity through the shared body");
-        CHECK_MSG(!text_contains(gbuffer, "struct gbuffer_output"), "gbuffer_output moved to gbuffer_body.slang: a second declaration is a second contract");
+        CHECK_MSG(!text_contains(gbuffer, "struct gbuffer_output"),
+                  "gbuffer_output moved to gbuffer_body.slang: a second declaration is a second contract");
         std::string const body = strip_comments(shader_lines("scene/gbuffer_body.slang"));
         CHECK_MSG(text_contains(body, "struct gbuffer_output"), "gbuffer_body.slang holds the five-target struct");
-        CHECK_MSG(text_contains(body, "gbuffer_empty_output("), "gbuffer_body.slang holds the clear value the resolve writes for empty pixels");
-        for (char const* const location : {"[[vk::location(0)]]", "[[vk::location(1)]]", "[[vk::location(2)]]", "[[vk::location(3)]]", "[[vk::location(4)]]"}) {
+        CHECK_MSG(text_contains(body, "gbuffer_empty_output("),
+                  "gbuffer_body.slang holds the clear value the resolve writes for empty pixels");
+        for (char const* const location : {"[[vk::location(0)]]", "[[vk::location(1)]]", "[[vk::location(2)]]",
+                                           "[[vk::location(3)]]", "[[vk::location(4)]]"}) {
             CHECK_MSG(text_contains(body, location), location);
         }
         std::string const surface = strip_comments(shader_lines("common/surface.slang"));
-        CHECK_MSG(text_contains(surface, "#include \"common/surface_body.slang\""), "surface.slang must include the shared decode");
+        CHECK_MSG(text_contains(surface, "#include \"common/surface_body.slang\""),
+                  "surface.slang must include the shared decode");
         CHECK_MSG(text_contains(surface, "gather_surface_base("), "the fragment wrapper must call the shared MASK phase first");
         CHECK_MSG(text_contains(surface, "gather_surface_finish("), "the fragment wrapper must call the shared finish phase");
         CHECK_MSG(text_contains(surface, "discard"), "the MASK discard stays in the fragment wrapper");
@@ -421,25 +448,32 @@ namespace {
             std::size_t const base_at = surface.find("gather_surface_base(");
             std::size_t const discard_at = surface.find("discard");
             std::size_t const tbn_at = surface.find("surface_tbn(");
-            CHECK_MSG(base_at != std::string::npos && discard_at != std::string::npos && tbn_at != std::string::npos, "the wrapper's three steps must be visible to this test");
+            CHECK_MSG(base_at != std::string::npos && discard_at != std::string::npos && tbn_at != std::string::npos,
+                      "the wrapper's three steps must be visible to this test");
             CHECK_MSG(discard_at < tbn_at, "THE MASK DISCARD MUST PRECEDE THE DERIVATIVE FRAME (measured: sponza)");
-            CHECK_MSG(surface.find("(base.material.flags & 1u) != 0u") != std::string::npos, "the derivative frame is requested only for a normal-mapped material");
+            CHECK_MSG(surface.find("(base.material.flags & 1u) != 0u") != std::string::npos,
+                      "the derivative frame is requested only for a normal-mapped material");
         }
         std::string const decode = strip_comments(shader_lines("common/surface_body.slang"));
-        CHECK_MSG(text_contains(decode, "surface_base gather_surface_base("), "surface_body.slang holds the material/MASK phase");
-        CHECK_MSG(text_contains(decode, "surface_sample gather_surface_finish("), "surface_body.slang holds the surface decode");
+        CHECK_MSG(text_contains(decode, "surface_base gather_surface_base("),
+                  "surface_body.slang holds the material/MASK phase");
+        CHECK_MSG(text_contains(decode, "surface_sample gather_surface_finish("),
+                  "surface_body.slang holds the surface decode");
         CHECK_MSG(!text_contains(decode, "discard;"), "the shared decode must not discard: a compute caller cannot");
-        CHECK_MSG(!text_contains(decode, "ddx(") && !text_contains(decode, "ddy("), "the shared decode must not use derivatives: the frame is an argument");
+        CHECK_MSG(!text_contains(decode, "ddx(") && !text_contains(decode, "ddy("),
+                  "the shared decode must not use derivatives: the frame is an argument");
         // ---- the visibility mesh entry fetches the MESHLET's window, not the geometry lanes' run base/count
         std::string const visibility = strip_comments(shader_lines("scene/visibility.slang"));
-        CHECK_MSG(text_contains(visibility, "meshlet_index_at(geometry, meshlet, t * mesh_indices_per_triangle + corner, page)"),
-                  "the id raster must fetch the meshlet record's index window");
+        CHECK_MSG(
+            text_contains(visibility, "meshlet_index_at(geometry, meshlet, t * mesh_indices_per_triangle + corner, page)"),
+            "the id raster must fetch the meshlet record's index window");
         CHECK_MSG(text_contains(visibility, "push.frame_slot * visibility_item_capacity + push.item_index"),
                   "the id raster must select the current frame's draw row for streamed indices");
         CHECK_MSG(text_contains(visibility, "meshlet_index_page(meshlet, item.page_table, item.page_arena)"),
                   "the id raster must read pages from the same draw and frame as the cut");
         CHECK_MSG(text_contains(visibility, "meshlet.base_vertex"), "the id raster must use the meshlet record's base vertex");
-        CHECK_MSG(!text_contains(visibility, "geometry.first_index + (first_triangle + t)"), "the id raster must not use the run window as a mesh window (the v0.3a bug)");
+        CHECK_MSG(!text_contains(visibility, "geometry.first_index + (first_triangle + t)"),
+                  "the id raster must not use the run window as a mesh window (the v0.3a bug)");
     }
 
     /// the resolve's front/back decision: Vulkan decides facing by the signed area in FRAMEBUFFER coordinates (y
@@ -488,7 +522,8 @@ namespace {
             masked.material_flags = 16u;
             CHECK(admitted(admit_leaf(masked)));
         }
-        CHECK(refused([](leaf_admission_facts& f) { f.meshlet_count = id_meshlet_capacity + 1u; }) == admission::meshlet_overflow);
+        CHECK(refused([](leaf_admission_facts& f) { f.meshlet_count = id_meshlet_capacity + 1u; }) ==
+              admission::meshlet_overflow);
         CHECK(refused([](leaf_admission_facts& f) { f.item_index = id_item_capacity; }) == admission::item_overflow);
         // THE TWO-SIDED FLAG IS NOT A CLAUSE (the raster lane culls per item, like the fragment path): a doubled-sided
         // material must be carried, not refused
@@ -507,18 +542,9 @@ namespace {
         CHECK(choose_opaque_lane(true, admission::admitted) == opaque_lane::visibility);
         CHECK(choose_opaque_lane(false, admission::admitted) == opaque_lane::geometry);
         std::array const refusals{
-            admission::disabled,
-            admission::no_pipeline,
-            admission::no_scene,
-            admission::no_draws,
-            admission::depth_equal_stage,
-            admission::custom_pipeline,
-            admission::instanced,
-            admission::deforming,
-            admission::missing_geometry,
-            admission::no_meshlet_run,
-            admission::missing_material,
-            admission::meshlet_overflow,
+            admission::disabled,          admission::no_pipeline,     admission::no_scene,         admission::no_draws,
+            admission::depth_equal_stage, admission::custom_pipeline, admission::instanced,        admission::deforming,
+            admission::missing_geometry,  admission::no_meshlet_run,  admission::missing_material, admission::meshlet_overflow,
             admission::item_overflow,
         };
         for (admission const refusal : refusals) {

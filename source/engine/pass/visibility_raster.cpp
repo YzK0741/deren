@@ -31,36 +31,31 @@ namespace deren::engine::pass {
         if (this->raster_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const mesh_spirv = context.shader != nullptr ? context.shader(context.parent, mesh_shader_name) : std::span<std::uint8_t const>{};
-        std::span<std::uint8_t const> const fragment_spirv = context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const mesh_spirv =
+            context.shader != nullptr ? context.shader(context.parent, mesh_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const fragment_spirv =
+            context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
         if (mesh_spirv.empty() || fragment_spirv.empty()) {
-            deren::utility::log("visibility raster disabled: the parent has no {} or {}", mesh_shader_name, fragment_shader_name);
+            deren::utility::log("visibility raster disabled: the parent has no {} or {}", mesh_shader_name,
+                                fragment_shader_name);
             return;
         }
         // THE TARGET SHAPE IS THE DECLARATION'S: one R32_UINT colour target (the visibility buffer), the shared
         // depth image, no blending (integer targets cannot blend), depth test on and LESS_OR_EQUAL - the same
         // comparison the G-buffer pass uses, so an equal-depth tie keeps the same triangle the old path keeps.
         constexpr std::array<rhi::image_format, 1> color_formats = {deren::engine::render_layout::visibility_format};
-        auto built = pipelines::make_graphics_pipeline(*context.face,
-                                                       std::span<rhi::image_format const>(color_formats),
-                                                       rhi::image_format::depth,
-                                                       mesh_spirv,
-                                                       fragment_spirv,
-                                                       1u,
-                                                       /*depth_test=*/true,
-                                                       0.0f,
-                                                       0.0f,
-                                                       0.0f,
-                                                       std::span<rhi::blend_mode const>{},
-                                                       rhi::shader_stage::mesh,
-                                                       rhi::depth_compare::less_or_equal,
-                                                       "visibility raster");
+        auto built =
+            pipelines::make_graphics_pipeline(*context.face, std::span<rhi::image_format const>(color_formats),
+                                              rhi::image_format::depth, mesh_spirv, fragment_spirv, 1u,
+                                              /*depth_test=*/true, 0.0f, 0.0f, 0.0f, std::span<rhi::blend_mode const>{},
+                                              rhi::shader_stage::mesh, rhi::depth_compare::less_or_equal, "visibility raster");
         if (!built) {
             deren::utility::log("visibility raster disabled: {}", built.error());
             return;
         }
         this->raster_pipeline = std::move(*built);
-        deren::utility::log("SUCCESS: visibility raster pipeline created (mesh stage, one r32_uint target, depth-tested, no blending)");
+        deren::utility::log(
+            "SUCCESS: visibility raster pipeline created (mesh stage, one r32_uint target, depth-tested, no blending)");
     }
 
     bool visibility_raster_pass::bind_segment(void* const parent, rhi::mergeable_command_buffer_ref const& segment) noexcept {
@@ -93,8 +88,9 @@ namespace deren::engine::pass {
     }
 
     rhi::error visibility_raster_pass::record_content(resolved_io const& io) noexcept {
-        if (!this->raster_pipeline.has_value() || this->pass_frame.record_items == nullptr || io.targets.size() != visibility_raster_io.targets.size() ||
-            io.list == nullptr || io.extent.width == 0 || io.extent.height == 0 || this->pass_frame.extent.width == 0 || this->pass_frame.extent.height == 0) {
+        if (!this->raster_pipeline.has_value() || this->pass_frame.record_items == nullptr ||
+            io.targets.size() != visibility_raster_io.targets.size() || io.list == nullptr || io.extent.width == 0 ||
+            io.extent.height == 0 || this->pass_frame.extent.width == 0 || this->pass_frame.extent.height == 0) {
             return rhi::error::invalid_argument;
         }
         for (auto const& target : io.targets) {
@@ -107,7 +103,10 @@ namespace deren::engine::pass {
         // on an admitted frame (v0.5), so these clears ARE the frame's, not a private copy: the lighting and toon
         // stages read the depth written here.
         std::array<rhi::color_attachment, 1> const colors = {
-            rhi::color_attachment{.view = io.targets[0].view_handle, .load = this->load_existing ? rhi::load_op::load : rhi::load_op::clear, .store = rhi::store_op::store, .clear = {0.0f, 0.0f, 0.0f, 0.0f}},
+            rhi::color_attachment{.view = io.targets[0].view_handle,
+                                  .load = this->load_existing ? rhi::load_op::load : rhi::load_op::clear,
+                                  .store = rhi::store_op::store,
+                                  .clear = {0.0f, 0.0f, 0.0f, 0.0f}},
         };
         rhi::depth_attachment const depth = {
             .view = io.targets[1].view_handle,
@@ -123,7 +122,10 @@ namespace deren::engine::pass {
         bool const segmented = !this->pass_frame.segments.empty() && this->pass_frame.bind_segment != nullptr;
         rhi::rendering_info const rendering_info{
             .struct_size = sizeof(rhi::rendering_info),
-            .area = {.offset_x = 0, .offset_y = 0, .width = this->pass_frame.extent.width, .height = this->pass_frame.extent.height},
+            .area = {.offset_x = 0,
+                     .offset_y = 0,
+                     .width = this->pass_frame.extent.width,
+                     .height = this->pass_frame.extent.height},
             .layer_count = 1,
             .colors = std::span<rhi::color_attachment const>(colors.data(), colors.size()),
             .depth = depth,
@@ -140,7 +142,8 @@ namespace deren::engine::pass {
             .min_depth = 0.0f,
             .max_depth = 1.0f,
         };
-        this->raster_pipeline->scissor = rhi::rect{.offset_x = 0, .offset_y = 0, .width = this->pass_frame.extent.width, .height = this->pass_frame.extent.height};
+        this->raster_pipeline->scissor = rhi::rect{
+            .offset_x = 0, .offset_y = 0, .width = this->pass_frame.extent.width, .height = this->pass_frame.extent.height};
         // THE GPU CUT NEEDS THE PRIMARY RENDERING INSTANCE TO BE CLOSED WHILE IT RECORDS. Its compute dispatch
         // cannot be appended to a command buffer that is already inside dynamic rendering, so a frame with
         // segments records its items FIRST (the cut dispatch lands in the primary, the item draws land in the
@@ -185,7 +188,9 @@ namespace deren::engine::pass {
             static bool recorded_logged = false;
             if (!recorded_logged) {
                 recorded_logged = true;
-                deren::utility::log("visibility raster: recorded {} item(s) - the lane dispatched its meshlets into the packed id and the frame's shared depth", recorded);
+                deren::utility::log("visibility raster: recorded {} item(s) - the lane dispatched its meshlets into the packed "
+                                    "id and the frame's shared depth",
+                                    recorded);
             }
         }
         return ok ? rhi::error::ok : rhi::error::invalid_argument;

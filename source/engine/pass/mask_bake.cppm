@@ -89,10 +89,13 @@ export namespace deren::engine::pass {
         mask_bake_job() = default;
         ~mask_bake_job();
 
-        mask_bake_job(mask_bake_job const&) = delete ("mask_bake_job is non-copyable: pass it by reference or construct a new instance");
-        mask_bake_job& operator=(mask_bake_job const&) = delete ("mask_bake_job is non-copyable: modify the existing instance instead");
+        mask_bake_job(mask_bake_job const&) =
+            delete ("mask_bake_job is non-copyable: pass it by reference or construct a new instance");
+        mask_bake_job&
+        operator=(mask_bake_job const&) = delete ("mask_bake_job is non-copyable: modify the existing instance instead");
         mask_bake_job(mask_bake_job&&) = default;
-        mask_bake_job& operator=(mask_bake_job&&) = delete ("mask_bake_job cannot be move-assigned: its registered references must stay stable");
+        mask_bake_job& operator=(mask_bake_job&&) =
+            delete ("mask_bake_job cannot be move-assigned: its registered references must stay stable");
 
         /// @brief build the pipeline; an error message says what was missing
         [[nodiscard]] std::expected<void, deren::utility::vessel::string> create(pass_context const& context);
@@ -111,7 +114,8 @@ export namespace deren::engine::pass {
          * because everything it reads is a device address pushed here or a material record in the heap.
          */
         void record(deren::promise::rhi::command_buffer& commands, mask_bake_request const& request, void* push_source,
-                    bool (*push_raw)(void* parent, deren::promise::rhi::command_buffer& commands, std::span<std::byte const> bytes)) const noexcept;
+                    bool (*push_raw)(void* parent, deren::promise::rhi::command_buffer& commands,
+                                     std::span<std::byte const> bytes)) const noexcept;
         /// @brief whether the job built what it records with (the renderer's gate for baking at all)
         [[nodiscard]] bool ready() const noexcept;
 

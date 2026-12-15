@@ -18,11 +18,9 @@ import deren.utility.shared;
 import deren.vulkan.constant_init;
 
 namespace deren::utility {
-    template <class... Args>
-    void error(Args&&...) {
+    template <class... Args> void error(Args&&...) {
     }
-    template <class... Args>
-    void log(Args&&...) {
+    template <class... Args> void log(Args&&...) {
     }
     [[noreturn]] inline void panic(char const*) {
         std::abort();
@@ -76,7 +74,8 @@ namespace {
     }
 } // namespace
 
-extern "C" VKAPI_ATTR VkResult VKAPI_CALL vkEnumerateDeviceExtensionProperties(VkPhysicalDevice d, char const*, uint32_t* count, VkExtensionProperties* out) {
+extern "C" VKAPI_ATTR VkResult VKAPI_CALL vkEnumerateDeviceExtensionProperties(VkPhysicalDevice d, char const*, uint32_t* count,
+                                                                               VkExtensionProperties* out) {
     auto const& list = fixture(d).extensions;
     if (!out) {
         *count = static_cast<uint32_t>(list.size());
@@ -104,7 +103,8 @@ extern "C" VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceProperties(VkPhysicalDe
 extern "C" VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceFeatures(VkPhysicalDevice, VkPhysicalDeviceFeatures* out) {
     *out = {};
 }
-extern "C" VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceQueueFamilyProperties(VkPhysicalDevice, uint32_t* count, VkQueueFamilyProperties* out) {
+extern "C" VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceQueueFamilyProperties(VkPhysicalDevice, uint32_t* count,
+                                                                               VkQueueFamilyProperties* out) {
     if (out) {
         *out = {};
         out->queueCount = 1;
@@ -112,7 +112,8 @@ extern "C" VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceQueueFamilyProperties(V
     }
     *count = 1;
 }
-extern "C" VKAPI_ATTR VkResult VKAPI_CALL vkGetPhysicalDeviceSurfaceSupportKHR(VkPhysicalDevice, uint32_t, VkSurfaceKHR, VkBool32* out) {
+extern "C" VKAPI_ATTR VkResult VKAPI_CALL vkGetPhysicalDeviceSurfaceSupportKHR(VkPhysicalDevice, uint32_t, VkSurfaceKHR,
+                                                                               VkBool32* out) {
     *out = VK_TRUE;
     return VK_SUCCESS;
 }
@@ -178,7 +179,8 @@ extern "C" VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceProperties2(VkPhysicalD
             break;
         }
         case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR:
-            reinterpret_cast<VkPhysicalDeviceAccelerationStructurePropertiesKHR*>(n)->minAccelerationStructureScratchOffsetAlignment = 256;
+            reinterpret_cast<VkPhysicalDeviceAccelerationStructurePropertiesKHR*>(n)
+                ->minAccelerationStructureScratchOffsetAlignment = 256;
             break;
         default:
             break;
@@ -204,7 +206,8 @@ int main() {
         CHECK((allocation.requiredFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0);
         CHECK((allocation.flags & VMA_ALLOCATION_CREATE_MAPPED_BIT) != 0);
     }
-    CHECK((get_allocation_info_from_type(buffer_type::uniform_cached).preferredFlags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0);
+    CHECK((get_allocation_info_from_type(buffer_type::uniform_cached).preferredFlags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) !=
+          0);
     // Unrelated optional extensions must not hide heap shaders or RT limits.
     for (auto const missing : {
              VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME,

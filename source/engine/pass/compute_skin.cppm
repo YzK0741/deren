@@ -74,10 +74,13 @@ export namespace deren::engine::pass {
         compute_skin_job() = default;
         ~compute_skin_job();
 
-        compute_skin_job(compute_skin_job const&) = delete ("compute_skin_job is non-copyable: pass it by reference or construct a new instance");
-        compute_skin_job& operator=(compute_skin_job const&) = delete ("compute_skin_job is non-copyable: modify the existing instance instead");
+        compute_skin_job(compute_skin_job const&) =
+            delete ("compute_skin_job is non-copyable: pass it by reference or construct a new instance");
+        compute_skin_job&
+        operator=(compute_skin_job const&) = delete ("compute_skin_job is non-copyable: modify the existing instance instead");
         compute_skin_job(compute_skin_job&&) = default;
-        compute_skin_job& operator=(compute_skin_job&&) = delete ("compute_skin_job cannot be move-assigned: its registered references must stay stable");
+        compute_skin_job& operator=(compute_skin_job&&) =
+            delete ("compute_skin_job cannot be move-assigned: its registered references must stay stable");
 
         /**
          * @brief build the pipeline
@@ -96,8 +99,10 @@ export namespace deren::engine::pass {
          *        heap indices appended (this shader reads the per-frame joint matrices, so it declares both), which
          *        is why the frame slot is no longer a parameter here - the endpoint carries it.
          */
-        [[nodiscard]] bool record(deren::promise::rhi::command_buffer& commands, std::span<compute_skin_request const> requests, void* push_source,
-                                  bool (*push_indices)(void* parent, deren::promise::rhi::command_buffer& commands, std::span<std::byte const> bytes, std::uint32_t extra_lane)) const noexcept;
+        [[nodiscard]] bool
+        record(deren::promise::rhi::command_buffer& commands, std::span<compute_skin_request const> requests, void* push_source,
+               bool (*push_indices)(void* parent, deren::promise::rhi::command_buffer& commands,
+                                    std::span<std::byte const> bytes, std::uint32_t extra_lane)) const noexcept;
         /// @brief whether the job built what it records with (the renderer's gate for skinning at all)
         [[nodiscard]] bool ready() const noexcept;
 

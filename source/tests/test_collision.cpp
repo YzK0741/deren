@@ -52,7 +52,9 @@ namespace {
     }
 
     void test_degenerate_segment() {
-        CHECK(near(glm::length(closest_point_on_segment({1.0f, 2.0f, 3.0f}, {1.0f, 2.0f, 3.0f}, {0.0f, 0.0f, 0.0f}) - glm::vec3(1.0f, 2.0f, 3.0f)), 0.0f));
+        CHECK(near(glm::length(closest_point_on_segment({1.0f, 2.0f, 3.0f}, {1.0f, 2.0f, 3.0f}, {0.0f, 0.0f, 0.0f}) -
+                               glm::vec3(1.0f, 2.0f, 3.0f)),
+                   0.0f));
         // Closest point of a slanted segment to a point beside its middle.
         glm::vec3 const on_segment = closest_point_on_segment({0.0f, 0.0f, 0.0f}, {0.0f, 2.0f, 0.0f}, {1.0f, 1.0f, 0.0f});
         CHECK(near(glm::length(on_segment - glm::vec3(0.0f, 1.0f, 0.0f)), 0.0f));
@@ -62,7 +64,8 @@ namespace {
         obb const box = make_box({0.0f, 0.0f, 0.0f}, {0.5f, 0.5f, 0.5f});
         glm::vec3 normal{0.0f};
         // Sphere 2.0 above the origin: box top is 0.5, so the surface gap is 2.0 - 0.5 - 0.25.
-        float const apart = deren::engine::collision::capsule_obb_signed_distance(make_sphere({0.0f, 2.0f, 0.0f}, 0.25f), box, &normal);
+        float const apart =
+            deren::engine::collision::capsule_obb_signed_distance(make_sphere({0.0f, 2.0f, 0.0f}, 0.25f), box, &normal);
         CHECK(near(apart, 1.25f, 1e-4f));
         CHECK(apart > 0.0f);
 
@@ -73,7 +76,8 @@ namespace {
         CHECK(near(vertical_gap, 1.3f, 1e-4f));
 
         // Overlapping: the normal points from the box toward the capsule (out along +x here).
-        float const overlap = deren::engine::collision::capsule_obb_signed_distance(make_sphere({0.2f, 0.0f, 0.0f}, 0.3f), box, &normal);
+        float const overlap =
+            deren::engine::collision::capsule_obb_signed_distance(make_sphere({0.2f, 0.0f, 0.0f}, 0.3f), box, &normal);
         CHECK(overlap < 0.0f);
         // Centre 0.2 inside a half extent of 0.5: 0.3 to the face, plus the radius, is 0.6.
         CHECK(near(overlap, -0.6f, 1e-4f));

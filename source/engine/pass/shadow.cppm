@@ -72,7 +72,9 @@ export namespace deren::engine::pass {
         ///        dispatches (vkCmdDrawMeshTasksEXT) instead of indexed draws - the pipeline and the way to feed
         ///        it are one fact, so they travel together (see docs/mesh_shaders.md step 1)
         /// @param meshlets
-        bool (*record_cascade)(void* parent, deren::promise::rhi::mergeable_command_buffer_ref const& secondary, std::uint32_t cascade_index, deren::promise::rhi::pipeline* pipeline, bool mesh_stage, bool meshlets) = nullptr;
+        bool (*record_cascade)(void* parent, deren::promise::rhi::mergeable_command_buffer_ref const& secondary,
+                               std::uint32_t cascade_index, deren::promise::rhi::pipeline* pipeline, bool mesh_stage,
+                               bool meshlets) = nullptr;
         /// the frame loop's scheduler: one task per cascade, each recording into its secondary
         void (*run_tasks)(void* parent, std::span<std::function<void()>> tasks) = nullptr;
         void* parent = nullptr;
@@ -116,7 +118,8 @@ export namespace deren::engine::pass {
         /// rendering it (see its comment). A graph-recorded frame declares the shadow map as a written graph
         /// resource instead, and the graph emits the transitions AND the hand-back that the runtime issues for
         /// of the removed legacy path - so its recorder calls THIS entry: the two barrier paths must never both run.
-        // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): CLion's module index does not connect this exact override.
+        // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): CLion's module index does not connect this exact
+        // override.
         deren::promise::rhi::error record_content(resolved_io const& io) noexcept override;
 
         /// @brief whether the pass built the pipeline it records with (the renderer gates its feature on this)
@@ -183,11 +186,13 @@ export namespace deren::engine::pass {
     /// THE DECLARATION'S PUSH BLOCK is the four-byte cascade index at the scene block's end, and the renderer's
     /// content callback is what pushes it - so the two facts are asserted together here, where both are visible.
     static_assert(render_resource::shadow_io.push->size == sizeof(std::uint32_t), "the shadow pass pushes one cascade index");
-    static_assert(render_resource::shadow_io.push->stages == (render_resource::stage_flag::vertex | render_resource::stage_flag::fragment),
+    static_assert(render_resource::shadow_io.push->stages ==
+                      (render_resource::stage_flag::vertex | render_resource::stage_flag::fragment),
                   "the cascade index is read by both stages of the depth-only draw");
     /// ... and so is the RUN of layers, because it is the same two-copies-one-fact rule: the declaration claims
     /// every cascade the map can hold, and `deren.engine.primitive` is where that count lives (the light UBO's matrix
     /// array is the same number).
-    static_assert(static_cast<std::uint32_t>(render_resource::shadow_io.targets[0].count) == deren::engine::max_shadow_cascades, "the shadow pass claims every cascade layer the map can have");
+    static_assert(static_cast<std::uint32_t>(render_resource::shadow_io.targets[0].count) == deren::engine::max_shadow_cascades,
+                  "the shadow pass claims every cascade layer the map can have");
 
 } // namespace deren::engine::pass

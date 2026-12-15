@@ -142,7 +142,8 @@ namespace deren::vulkan::gui {
      */
     export class slider_widget final : public widget {
     public:
-        slider_widget(deren::utility::vessel::string label, float* value, float min, float max, std::function<void(float)> on_change = {});
+        slider_widget(deren::utility::vessel::string label, float* value, float min, float max,
+                      std::function<void(float)> on_change = {});
         void draw() override;
 
     private:
@@ -163,7 +164,8 @@ namespace deren::vulkan::gui {
      */
     export class vec3_widget final : public widget {
     public:
-        vec3_widget(deren::utility::vessel::string label, float* value, float speed = 0.05f, std::function<void()> on_change = {});
+        vec3_widget(deren::utility::vessel::string label, float* value, float speed = 0.05f,
+                    std::function<void()> on_change = {});
         void draw() override;
 
     private:
@@ -181,7 +183,8 @@ namespace deren::vulkan::gui {
      */
     export class combo_widget final : public widget {
     public:
-        combo_widget(deren::utility::vessel::string label, deren::utility::vessel::vector<deren::utility::vessel::string> items, std::int32_t* current_item, std::function<void(std::int32_t)> on_change = {});
+        combo_widget(deren::utility::vessel::string label, deren::utility::vessel::vector<deren::utility::vessel::string> items,
+                     std::int32_t* current_item, std::function<void(std::int32_t)> on_change = {});
         void draw() override;
 
     private:
@@ -279,8 +282,10 @@ namespace deren::vulkan::gui {
     public:
         gui_content() noexcept = default;
         ~gui_content(); // shuts the overlay down (see gui.cpp); safe on a default-constructed object
-        gui_content(gui_content const&) = delete ("gui_content is non-copyable: pass it by reference or construct a new instance");
-        gui_content& operator=(gui_content const&) = delete ("gui_content is non-copyable: modify the existing instance instead");
+        gui_content(gui_content const&) =
+            delete ("gui_content is non-copyable: pass it by reference or construct a new instance");
+        gui_content&
+        operator=(gui_content const&) = delete ("gui_content is non-copyable: modify the existing instance instead");
 
         /**
          * @ingroup vulkan_gui

@@ -8,7 +8,7 @@ export import deren.scripting.audio_api;
 
 export namespace deren::scripting {
 
-    inline constexpr std::uint32_t managed_abi_version = 47;
+    inline constexpr std::uint32_t managed_abi_version = 48;
 
     struct node_handle {
         std::uint64_t value = 0;
@@ -109,17 +109,8 @@ export namespace deren::scripting {
         vector_3 target{};
         float sweep_yaw_deg_per_frame = 0.0F;
         float animation_seconds_per_frame = 0.0F;
-        /**
-         * Editor frontend selection, chosen before the window exists: 0 keeps the classic RmlUi
-         * shell, 1 installs the editor's own ui_overlay instead.
-         */
-        std::int32_t editor_ui = 0;
-        /**
-         * Scale of the editor UI, 1.0 being the authored size. Zero follows the window's display
-         * scale, which is what a project normally wants; a positive value pins it (150% -> 1.5F)
-         * and also converts pointer input from window coordinates into the UI's own space.
-         */
-        float ui_scale = 0.0F;
+        std::int32_t check_project = 0;
+        std::int32_t reserved = 0; // Keep the startup record layout stable.
     };
 
     static_assert(sizeof(startup_options) == 56);
@@ -262,17 +253,14 @@ export namespace deren::scripting {
         script_status (*destroy_scene_tree)(std::uint64_t tree) = nullptr;
         // Appends a node to a managed tree. A zero parent creates a root. The returned node id is
         // process-wide and stays valid until the node or one of its ancestors is destroyed.
-        script_status (*create_node)(std::uint64_t tree, node_handle parent, utf8_view name,
-                                     transform_value const* local, node_handle* node) = nullptr;
+        script_status (*create_node)(std::uint64_t tree, node_handle parent, utf8_view name, transform_value const* local,
+                                     node_handle* node) = nullptr;
         script_status (*destroy_node)(std::uint64_t tree, node_handle node) = nullptr;
         // Local transform of a managed-tree node, stored in its placement component. These calls
         // do not consult a script scene's spawn slots.
-        script_status (*get_node_transform)(std::uint64_t tree, node_handle node,
-                                            transform_value* value) = nullptr;
-        script_status (*set_node_transform)(std::uint64_t tree, node_handle node,
-                                            transform_value const* value) = nullptr;
-        script_status (*set_node_visible)(std::uint64_t tree, node_handle node,
-                                          std::uint8_t visible) = nullptr;
+        script_status (*get_node_transform)(std::uint64_t tree, node_handle node, transform_value* value) = nullptr;
+        script_status (*set_node_transform)(std::uint64_t tree, node_handle node, transform_value const* value) = nullptr;
+        script_status (*set_node_visible)(std::uint64_t tree, node_handle node, std::uint8_t visible) = nullptr;
         // Enumerates library asset ids in sorted order. The returned view borrows the library's
         // storage and stays valid until the library is rescanned. Out-of-range indexes return
         // asset_not_found.
@@ -283,8 +271,8 @@ export namespace deren::scripting {
         script_status (*release_asset)(asset_handle asset) = nullptr;
         // Instantiates the whole asset as a subtree under parent (a zero parent creates a root).
         // The offset is the asset instance root's local transform.
-        script_status (*bind_asset)(std::uint64_t tree, node_handle parent, asset_handle asset,
-                                    transform_value const* offset, node_handle* root) = nullptr;
+        script_status (*bind_asset)(std::uint64_t tree, node_handle parent, asset_handle asset, transform_value const* offset,
+                                    node_handle* root) = nullptr;
         // The managed game owns the camera pose. Calls fail if no scene is active.
         script_status (*get_camera)(camera_state* value) = nullptr;
         script_status (*set_camera)(camera_state const* value) = nullptr;
@@ -321,8 +309,8 @@ export namespace deren::scripting {
         script_status (*set_tone_mapping)(std::int32_t mode) = nullptr;
         // Rotation is in DEGREES and wraps; strength is 0..64, background is a mode 0..3, and the
         // background colour channels and blur are 0..1.
-        script_status (*set_environment)(float rotation_degrees, float strength, std::int32_t background,
-                                         float color_r, float color_g, float color_b, float blur) = nullptr;
+        script_status (*set_environment)(float rotation_degrees, float strength, std::int32_t background, float color_r,
+                                         float color_g, float color_b, float blur) = nullptr;
         // 0..3, 1.0 = the shading path's constant unchanged.
         script_status (*set_sun_intensity)(float scale) = nullptr;
         // intensity 0..4 (0 disables), threshold 0..0.75.
@@ -338,9 +326,8 @@ export namespace deren::scripting {
         script_status (*set_sun_direction)(float x, float y, float z) = nullptr;
         // A square emitter: half <= 0 clears it (axis and penumbra are then ignored); a live one needs
         // a finite non-zero axis and penumbra >= 0. irradiance selects the energy mode.
-        script_status (*set_area_light)(float centre_x, float centre_y, float centre_z, float half,
-                                        std::uint8_t irradiance, float axis_x, float axis_y, float axis_z,
-                                        float penumbra) = nullptr;
+        script_status (*set_area_light)(float centre_x, float centre_y, float centre_z, float half, std::uint8_t irradiance,
+                                        float axis_x, float axis_y, float axis_z, float penumbra) = nullptr;
         // Flips the clustered-light path; false is the "few lights, forward loop" mode.
         script_status (*set_clustered_lights)(std::uint8_t enabled) = nullptr;
         // Replaces the WHOLE punctual light set (ABI 26). `count` may be 0, which clears every light;
@@ -350,7 +337,8 @@ export namespace deren::scripting {
         script_status (*set_point_lights)(point_light_desc const* lights, std::uint32_t count) = nullptr;
         // One node subtree's per-object material factors. The walk is the same one apply_pipeline
         // uses, so a hidden subtree is rewritten too; see material_override_desc for the semantics.
-        script_status (*set_material_override)(std::uint64_t tree, node_handle node, material_override_desc const* value) = nullptr;
+        script_status (*set_material_override)(std::uint64_t tree, node_handle node,
+                                               material_override_desc const* value) = nullptr;
         // Frame pacing (ABI 28): 0 means uncapped, a positive value caps the render loop. A negative or
         // non-finite value is rejected; the runtime itself clamps anything it does accept.
         script_status (*set_max_fps)(double fps) = nullptr;
@@ -373,8 +361,8 @@ export namespace deren::scripting {
         // game's. enabled == 0 restores the orbit camera and turns the capture pass off (the other
         // arguments are then ignored). face is 0..5 in the engine's cube order; near/far must
         // bracket the scene.
-        script_status (*set_capture_camera)(std::uint8_t enabled, float const position[3], std::uint32_t face,
-                                            float near_plane, float far_plane) = nullptr;
+        script_status (*set_capture_camera)(std::uint8_t enabled, float const position[3], std::uint32_t face, float near_plane,
+                                            float far_plane) = nullptr;
         // Arms the readback of the next presented frame. Success means it is armed; the pixels are
         // collected once with acquire_radiance_image. A second request before that collection is
         // invalid_argument rather than a silently dropped image.
@@ -414,8 +402,7 @@ export namespace deren::scripting {
         // in its own side table. These entries make the scene tree itself the source of truth.
         // Children are addressed by index in the parent's own order; the count is 0 for a leaf.
         script_status (*node_child_count)(std::uint64_t tree, node_handle node, std::uint32_t* count) = nullptr;
-        script_status (*node_child)(std::uint64_t tree, node_handle node, std::uint32_t index,
-                                    node_handle* child) = nullptr;
+        script_status (*node_child)(std::uint64_t tree, node_handle node, std::uint32_t index, node_handle* child) = nullptr;
         // The node name borrows the node's own storage and stays valid until the node is renamed or
         // destroyed; an unnamed node reports an empty view.
         script_status (*node_name)(std::uint64_t tree, node_handle node, utf8_view* name) = nullptr;
@@ -492,6 +479,18 @@ export namespace deren::scripting {
         script_status (*window_is_maximized)(std::uint8_t* maximized) = nullptr;
         script_status (*window_close)() = nullptr;
         script_status (*window_begin_drag)() = nullptr;
+        script_status (*cross_fade_animation)(std::uint64_t tree, node_handle node, std::uint32_t index,
+                                              float seconds) = nullptr;
+        // ABI 48: batch removal. `destroy_children` removes every child of `parent` and keeps the
+        // parent itself; `destroy_children_range` removes [first, first + count) and keeps the
+        // survivors' order; `destroy_roots` does the same for the tree's root list. A zero parent
+        // handle is invalid_argument here (unlike the query entries, it does not mean the root list).
+        // Invalid ranges are invalid_argument, a stale or foreign parent is invalid_node, and an
+        // unknown tree is scene_not_found.
+        script_status (*destroy_children)(std::uint64_t tree, node_handle parent) = nullptr;
+        script_status (*destroy_children_range)(std::uint64_t tree, node_handle parent, std::uint32_t first,
+                                                std::uint32_t count) = nullptr;
+        script_status (*destroy_roots)(std::uint64_t tree, std::uint32_t first, std::uint32_t count) = nullptr;
     };
     // ONE BOX OF THE COLLISION WORLD (ABI 45). The box is stored in WORLD space: centre, one unit axis
     // per local direction and the world half extents along them. The kernel works in world space on
@@ -591,12 +590,12 @@ export namespace deren::scripting {
         // Sweeps, slides along what it hits and reports the total displacement. @p walkable_normal_y is
         // the minimum upward normal component that counts as ground (0.71 is 45 degrees-ish, matching
         // the engine default).
-        script_status (*move_capsule)(collision_capsule_desc const* capsule, float const* displacement,
-                                      float walkable_normal_y, collision_move_desc* out_move) = nullptr;
+        script_status (*move_capsule)(collision_capsule_desc const* capsule, float const* displacement, float walkable_normal_y,
+                                      collision_move_desc* out_move) = nullptr;
         // Probes downwards for the nearest box within @p max_distance and answers whether its normal is
         // walkable. `hit == 0` means nothing was within reach (an edge or the air).
-        script_status (*find_floor)(collision_capsule_desc const* capsule, float max_distance,
-                                    float walkable_normal_y, collision_floor_desc* out_floor) = nullptr;
+        script_status (*find_floor)(collision_capsule_desc const* capsule, float max_distance, float walkable_normal_y,
+                                    collision_floor_desc* out_floor) = nullptr;
     };
 
     // ONE FRAME'S PANEL CONTENT (ABI 31). The managed game describes its debug panel every frame and the
@@ -616,8 +615,7 @@ export namespace deren::scripting {
         script_status (*checkbox)(utf8_view label, std::uint8_t* value) = nullptr;
         script_status (*slider)(utf8_view label, float* value, float minimum, float maximum) = nullptr;
         script_status (*vec3)(utf8_view label, float* value, float speed) = nullptr;
-        script_status (*combo)(utf8_view label, utf8_view const* items, std::uint32_t count,
-                               std::int32_t* selected) = nullptr;
+        script_status (*combo)(utf8_view label, utf8_view const* items, std::uint32_t count, std::int32_t* selected) = nullptr;
         script_status (*button)(utf8_view label, std::uint8_t* pressed) = nullptr;
         // Whether the overlay currently captures the mouse (a panel is focused or being dragged).
         script_status (*wants_mouse)(std::uint8_t* value) = nullptr;
@@ -625,14 +623,7 @@ export namespace deren::scripting {
 
     // RAW WINDOW INPUT (ABI 31). The managed game owns what the input means; the host only reports what
     // the window received, in the window's own coordinates and key codes.
-    enum class input_event_type : std::uint32_t {
-        mouse_move = 1,
-        mouse_button,
-        scroll,
-        key,
-        character,
-        focus_lost
-    };
+    enum class input_event_type : std::uint32_t { mouse_move = 1, mouse_button, scroll, key, character, focus_lost };
 
     struct input_event {
         input_event_type type = input_event_type::mouse_move;
@@ -702,16 +693,10 @@ export namespace deren::scripting {
         rml_ui = 4,
         node_bounds = 5,
         rml_ui_extended = 6,
-        asset_authoring = 7,
-        // ABI 43: module 7 plus the environment-map picker. Appended under its own id rather than grown
-        // in place so a Game.dll built against module 7 keeps working: it never asks for this table.
-        asset_authoring_extended = 8,
         // ABI 45: the capsule collision world. The kernel (deren.engine.collision) is stateless, so the
         // host owns the box set and the managed side rebuilds it whenever its collision inputs change.
         collision = 9,
-        // ABI 47: the editor's own immediate-mode frontend (editor_ui_api). Distinct from
-        // rml_ui because the classic shell never installs it.
-        editor_ui = 10
+        asset_catalog = 11,
     };
 
     // Keep layouts and calling conventions in sync with managed_bootstrap.cs.
@@ -752,8 +737,7 @@ export namespace deren::scripting {
         // returns success took the report (only a test host does); a host that is gone, or that
         // answers any other status, leaves the managed side to write stderr and fail fast on its
         // own.
-        script_status (*panic)(utf8_view message, utf8_view source_file, std::uint32_t line,
-                               utf8_view managed_stack) = nullptr;
+        script_status (*panic)(utf8_view message, utf8_view source_file, std::uint32_t line, utf8_view managed_stack) = nullptr;
     };
 
     // One frame's borrowed state. The layout is exact for this ABI version; any field
@@ -789,18 +773,18 @@ export namespace deren::scripting {
         success = 0,
         abi_mismatch = 1,
         invalid_api = 2,
-        assembly_missing,
-        runtime_config_missing,
-        nethost_load_failed,
-        runtime_discovery_failed,
-        hostfxr_load_failed,
-        runtime_initialization_failed,
-        delegate_lookup_failed,
-        bridge_load_failed,
-        bridge_initialization_failed,
-        scene_module_unavailable,
-        scene_module_invalid,
-        game_assembly_missing
+        assembly_missing = 3,
+        runtime_config_missing = 4,
+        nethost_load_failed = 5,
+        runtime_discovery_failed = 6,
+        hostfxr_load_failed = 7,
+        runtime_initialization_failed = 8,
+        delegate_lookup_failed = 9,
+        bridge_load_failed = 10,
+        bridge_initialization_failed = 11,
+        scene_module_unavailable = 12,
+        scene_module_invalid = 13,
+        game_assembly_missing = 14
     };
 
     struct host_paths {
@@ -827,8 +811,7 @@ export namespace deren::scripting {
      * The game fills startup_options before the host creates the window or the Vulkan runtime.
      * A later initialize_managed_host() call reuses this session and runs the scene phase.
      */
-    [[nodiscard]] host_result configure_managed_host(host_paths const& paths, native_api const& api,
-                                                     startup_options& options,
+    [[nodiscard]] host_result configure_managed_host(host_paths const& paths, native_api const& api, startup_options& options,
                                                      std::uint32_t abi_version = managed_abi_version);
 
     [[nodiscard]] host_result initialize_managed_host(host_paths const& paths, native_api const& api, managed_api& scripts,

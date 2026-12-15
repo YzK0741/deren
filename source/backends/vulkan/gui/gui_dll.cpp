@@ -81,17 +81,23 @@ namespace deren::vulkan::gui {
             deren::gui::widget& add_label(std::function<deren::utility::vessel::string()> text) override {
                 return this->keep(std::make_unique<label_widget>(std::move(text)));
             }
-            deren::gui::widget& add_checkbox(deren::utility::vessel::string label, bool* value, std::function<void(bool)> on_change) override {
+            deren::gui::widget& add_checkbox(deren::utility::vessel::string label, bool* value,
+                                             std::function<void(bool)> on_change) override {
                 return this->keep(std::make_unique<checkbox_widget>(std::move(label), value, std::move(on_change)));
             }
-            deren::gui::widget& add_slider(deren::utility::vessel::string label, float* value, float min, float max, std::function<void(float)> on_change) override {
+            deren::gui::widget& add_slider(deren::utility::vessel::string label, float* value, float min, float max,
+                                           std::function<void(float)> on_change) override {
                 return this->keep(std::make_unique<slider_widget>(std::move(label), value, min, max, std::move(on_change)));
             }
-            deren::gui::widget& add_vec3(deren::utility::vessel::string label, float* value, float speed, std::function<void()> on_change) override {
+            deren::gui::widget& add_vec3(deren::utility::vessel::string label, float* value, float speed,
+                                         std::function<void()> on_change) override {
                 return this->keep(std::make_unique<vec3_widget>(std::move(label), value, speed, std::move(on_change)));
             }
-            deren::gui::widget& add_combo(deren::utility::vessel::string label, deren::utility::vessel::vector<deren::utility::vessel::string> items, std::int32_t* current_item, std::function<void(std::int32_t)> on_change) override {
-                return this->keep(std::make_unique<combo_widget>(std::move(label), std::move(items), current_item, std::move(on_change)));
+            deren::gui::widget& add_combo(deren::utility::vessel::string label,
+                                          deren::utility::vessel::vector<deren::utility::vessel::string> items,
+                                          std::int32_t* current_item, std::function<void(std::int32_t)> on_change) override {
+                return this->keep(
+                    std::make_unique<combo_widget>(std::move(label), std::move(items), current_item, std::move(on_change)));
             }
             deren::gui::widget& add_button(deren::utility::vessel::string label, std::function<void()> on_press) override {
                 return this->keep(std::make_unique<button_widget>(std::move(label), std::move(on_press)));
@@ -152,8 +158,9 @@ namespace deren::vulkan::gui {
                     return true;
                 }
                 if (info.api != deren::gui::api_type::vulkan) {
-                    deren::utility::log("gui plugin: this is the VULKAN gui plugin and it was asked for api_type {} - refusing BY NAME",
-                                        static_cast<std::uint32_t>(info.api));
+                    deren::utility::log(
+                        "gui plugin: this is the VULKAN gui plugin and it was asked for api_type {} - refusing BY NAME",
+                        static_cast<std::uint32_t>(info.api));
                     return false;
                 }
                 if (info.window == nullptr) {
@@ -168,7 +175,8 @@ namespace deren::vulkan::gui {
                     deren::utility::log("gui plugin: the create_info carried no main context this Vulkan plugin serves");
                     return false;
                 }
-                auto const* const context = rhi::do_concrete<deren::vulkan::main_context_view>(*info.main_context, deren::vulkan::main_context_name);
+                auto const* const context =
+                    rhi::do_concrete<deren::vulkan::main_context_view>(*info.main_context, deren::vulkan::main_context_name);
                 if (context->core == nullptr || context->core->api_version() != rhi::abi_version) {
                     deren::utility::log("gui plugin: no compatible RHI device root in the main context");
                     return false;
@@ -254,8 +262,8 @@ namespace deren::vulkan::gui {
             void new_frame() const override {
                 this->content.new_frame();
             }
-            [[nodiscard]] deren::promise::rhi::mergeable_command_buffer_ref record(
-                deren::promise::rhi::command_buffer_begin_info const& begin) override {
+            [[nodiscard]] deren::promise::rhi::mergeable_command_buffer_ref
+            record(deren::promise::rhi::command_buffer_begin_info const& begin) override {
                 // abi 5: the overlay records into targets the host created. The host created the two mergeable
                 // segments, this plugin alternates them; each frame it starts the CURRENT one under the
                 // host's instance inheritance, asks the shared Vulkan class for the native target (`get()`),
@@ -270,7 +278,8 @@ namespace deren::vulkan::gui {
                     return {};
                 }
                 if (target->begin_recording(begin) != deren::promise::rhi::error::ok) {
-                    deren::utility::log("gui plugin: the recording target is still in flight - the overlay is skipped this frame");
+                    deren::utility::log(
+                        "gui plugin: the recording target is still in flight - the overlay is skipped this frame");
                     return {};
                 }
                 auto const native = static_cast<deren::vulkan::mergeable_command_buffer const&>(*target).get();
@@ -322,9 +331,11 @@ namespace deren::vulkan::gui {
     } // namespace
 } // namespace deren::vulkan::gui
 
-extern "C" DEREN_API_EXPORT std::shared_ptr<deren::gui::overlay> deren_make_gui(std::uint32_t const abi_version, deren::gui::create_info const* const info) {
+extern "C" DEREN_API_EXPORT std::shared_ptr<deren::gui::overlay> deren_make_gui(std::uint32_t const abi_version,
+                                                                                deren::gui::create_info const* const info) {
     if (abi_version != deren::gui::gui_abi_version) {
-        deren::utility::log("gui plugin: abi mismatch - the caller compiled {} and this plugin is {}", abi_version, deren::gui::gui_abi_version);
+        deren::utility::log("gui plugin: abi mismatch - the caller compiled {} and this plugin is {}", abi_version,
+                            deren::gui::gui_abi_version);
         return {};
     }
     if (info == nullptr) {

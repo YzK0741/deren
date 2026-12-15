@@ -72,7 +72,8 @@ namespace deren::engine::pass {
         };
         bool recorded = false;
         if (this->pass_frame.secondary->begin_recording(secondary_begin) == rhi::error::ok) {
-            render_environment env = this->pass_frame.make_environment(this->pass_frame.parent, recording_target(this->pass_frame.secondary), /*gbuffer=*/false);
+            render_environment env = this->pass_frame.make_environment(
+                this->pass_frame.parent, recording_target(this->pass_frame.secondary), /*gbuffer=*/false);
             // No set to bind (see scene_pass::record_segment): every slot these leaves read comes from the heaps,
             // which the runtime binds on this same secondary before executing it.
             for (primitive const* const leaf : this->pass_frame.leaves) {
@@ -94,7 +95,8 @@ namespace deren::engine::pass {
         // THE SCOPE RIDES THE CONTRACT TOO (abi 20): one colour attachment and the depth, both LOAD + STORE, and
         // the raw call's flags word is the `secondary_contents` bit.
         deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {
-            rhi::color_attachment{.view = io.targets[0].view_handle, .load = rhi::load_op::load, .store = rhi::store_op::store, .clear = {}},
+            rhi::color_attachment{
+                .view = io.targets[0].view_handle, .load = rhi::load_op::load, .store = rhi::store_op::store, .clear = {}},
         };
         rhi::depth_attachment const depth = {
             .view = io.targets[1].view_handle,
@@ -107,7 +109,10 @@ namespace deren::engine::pass {
         };
         rhi::rendering_info const rendering_info{
             .struct_size = sizeof(rhi::rendering_info),
-            .area = {.offset_x = 0, .offset_y = 0, .width = this->pass_frame.extent.width, .height = this->pass_frame.extent.height},
+            .area = {.offset_x = 0,
+                     .offset_y = 0,
+                     .width = this->pass_frame.extent.width,
+                     .height = this->pass_frame.extent.height},
             .layer_count = 1, // the raw make_rendering_info's layerCount, which is 1 at every site in this engine
             .colors = colors,
             .depth = depth,
@@ -120,7 +125,8 @@ namespace deren::engine::pass {
         if (recorded) {
             rhi::mergeable_command_buffer_ref const batch[] = {this->pass_frame.secondary};
             if (io.list->execute(std::span<rhi::mergeable_command_buffer_ref const>(batch)) != rhi::error::ok) {
-                deren::utility::log("transparent pass: merging the segment was refused - the blended leaves are missing this frame");
+                deren::utility::log(
+                    "transparent pass: merging the segment was refused - the blended leaves are missing this frame");
             }
         }
         io.list->end_rendering();

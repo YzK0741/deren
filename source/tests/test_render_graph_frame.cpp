@@ -53,12 +53,15 @@ int main(int argc, char** argv) {
         if (snapshot && commands) {
             CHECK(commands->begin_recording({}) == rhi::error::ok);
             std::array<std::byte, 4> initial{std::byte{37}};
-            auto upload = core->resources->create_buffer({.size = 4, .usage = rhi::buffer_usage::staging_source, .initial_bytes = initial});
+            auto upload = core->resources->create_buffer(
+                {.size = 4, .usage = rhi::buffer_usage::staging_source, .initial_bytes = initial});
             auto readback = core->resources->create_buffer({.size = 4, .usage = rhi::buffer_usage::readback_coherent});
             CHECK(upload && readback);
             if (upload && readback) {
                 CHECK(commands->copy_buffer(*readback, *upload, 4, 0, 0) == rhi::error::ok);
-                rhi::buffer_barrier host{.resource = readback.get(), .from = rhi::buffer_use::transfer_destination, .to = rhi::buffer_use::host_read};
+                rhi::buffer_barrier host{.resource = readback.get(),
+                                         .from = rhi::buffer_use::transfer_destination,
+                                         .to = rhi::buffer_use::host_read};
                 CHECK(commands->barrier({.buffers = std::span(&host, 1)}) == rhi::error::ok);
                 CHECK(checkpoint->checkpoint_and_wait() == rhi::error::ok);
                 CHECK(readback->mapped()[0] == std::byte{37});
@@ -66,8 +69,12 @@ int main(int argc, char** argv) {
                 CHECK(frames->snapshot_image().get() == snapshot.get());
                 CHECK(checkpoint->checkpoint_and_wait() == rhi::error::ok);
             }
-            CHECK(commands->barrier(rhi::image_barrier{.resource = snapshot.get(), .from = rhi::image_use::undefined, .to = rhi::image_use::color_attachment}) == rhi::error::ok);
-            CHECK(commands->barrier(rhi::image_barrier{.resource = snapshot.get(), .from = rhi::image_use::color_attachment, .to = rhi::image_use::color_attachment}) == rhi::error::ok);
+            CHECK(commands->barrier(rhi::image_barrier{.resource = snapshot.get(),
+                                                       .from = rhi::image_use::undefined,
+                                                       .to = rhi::image_use::color_attachment}) == rhi::error::ok);
+            CHECK(commands->barrier(rhi::image_barrier{.resource = snapshot.get(),
+                                                       .from = rhi::image_use::color_attachment,
+                                                       .to = rhi::image_use::color_attachment}) == rhi::error::ok);
             auto target_view = snapshot->make_view({.role = rhi::view_role::color_attachment});
             CHECK(target_view);
             if (target_view) {
@@ -83,7 +90,10 @@ int main(int argc, char** argv) {
             CHECK(reusable);
             if (reusable) {
                 CHECK(reusable->begin_recording({}) == rhi::error::ok);
-                CHECK(reusable->barrier(rhi::image_barrier{.resource = snapshot.get(), .from = rhi::image_use::color_attachment, .to = rhi::image_use::color_attachment}) == rhi::error::invalid_argument);
+                CHECK(reusable->barrier(rhi::image_barrier{.resource = snapshot.get(),
+                                                           .from = rhi::image_use::color_attachment,
+                                                           .to = rhi::image_use::color_attachment}) ==
+                      rhi::error::invalid_argument);
                 CHECK(reusable->end_recording() == rhi::error::ok);
             }
             CHECK(commands->end_recording() == rhi::error::ok);
@@ -110,8 +120,12 @@ int main(int argc, char** argv) {
     CHECK(identity.object != 0);
     rg::builder graph;
     auto ref = *graph.import_texture(identity, rg::initial_contents::undefined, "frame", {}, rg::resource_state{});
-    std::array<rg::resource_access, 1> write{{{ref, rg::content_access::discard_write, {}, {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}}};
-    std::array<rg::resource_access, 1> present{{{ref, rg::content_access::read, {}, {rg::resource_usage::present, rg::pipeline_stage::none}}}};
+    std::array<rg::resource_access, 1> write{{{ref,
+                                               rg::content_access::discard_write,
+                                               {},
+                                               {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}}};
+    std::array<rg::resource_access, 1> present{
+        {{ref, rg::content_access::read, {}, {rg::resource_usage::present, rg::pipeline_stage::none}}}};
     CHECK(graph.add_pass("draw", write));
     CHECK(graph.add_pass("present", present, {true}));
     auto plan = graph.compile({true});
@@ -125,7 +139,10 @@ int main(int argc, char** argv) {
     auto ready = rg::execution::prepared_graph::prepare(core, *plan, bindings);
     CHECK(ready);
     unsigned calls = 0;
-    auto callback = [&](rg::execution::record_context const&) noexcept { ++calls; return rhi::error::ok; };
+    auto callback = [&](rg::execution::record_context const&) noexcept {
+        ++calls;
+        return rhi::error::ok;
+    };
     if (ready) {
         CHECK(ready->record(*core->frames->begin_commands(), callback) == rhi::error::ok);
     }
@@ -138,7 +155,8 @@ int main(int argc, char** argv) {
         CHECK(calls == 1);
         CHECK(suffix.record(*core->frames->begin_commands(), callback) == rhi::error::ok);
         CHECK(calls == 2);
-        CHECK(ready->partition_before(std::numeric_limits<std::uint32_t>::max(), prefix, suffix) == rhi::error::invalid_argument);
+        CHECK(ready->partition_before(std::numeric_limits<std::uint32_t>::max(), prefix, suffix) ==
+              rhi::error::invalid_argument);
     }
     CHECK(core->commands->submit(*core->frames->begin_commands()) == rhi::error::invalid_argument);
     CHECK(core->frames->submit() == rhi::error::ok);
@@ -155,8 +173,9 @@ int main(int argc, char** argv) {
     // a snapshot invalidated by an earlier callback in the same recording.
     auto next_handle = deren::engine::resource_handle<rhi::image>::from_shared(core, next);
     rg::builder reads;
-    auto current = *reads.import_texture(rg::execution::identify(next_handle), rg::initial_contents::defined, "current", {},
-                                         rg::resource_state{rg::resource_layout::present, rg::pipeline_stage::none, rg::memory_access::none});
+    auto current = *reads.import_texture(
+        rg::execution::identify(next_handle), rg::initial_contents::defined, "current", {},
+        rg::resource_state{rg::resource_layout::present, rg::pipeline_stage::none, rg::memory_access::none});
     present[0] = {current, rg::content_access::read, {}, {rg::resource_usage::present, rg::pipeline_stage::none}};
     CHECK(reads.add_pass("first", present, {true}));
     CHECK(reads.add_pass("second", present, {true}));
@@ -168,11 +187,12 @@ int main(int argc, char** argv) {
         CHECK(read_ready);
         calls = 0;
         if (read_ready) {
-            auto error = read_ready->record(*core->frames->begin_commands(), [&](rg::execution::record_context const&) noexcept {
-                ++calls;
-                (void)core->frames->frame_begin();
-                return rhi::error::ok;
-            });
+            auto error =
+                read_ready->record(*core->frames->begin_commands(), [&](rg::execution::record_context const&) noexcept {
+                    ++calls;
+                    (void)core->frames->frame_begin();
+                    return rhi::error::ok;
+                });
             CHECK(error == rhi::error::not_ready && calls == 1);
         }
     }

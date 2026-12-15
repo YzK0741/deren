@@ -193,9 +193,7 @@ namespace deren::utility {
                     // rare, so the thundering-herd cost is negligible.
                     this->idle.notify_all();
                 }
-                cv.wait(lock, [this, &token] {
-                    return !this->task_queue.empty() || token.stop_requested();
-                });
+                cv.wait(lock, [this, &token] { return !this->task_queue.empty() || token.stop_requested(); });
                 this->active_thread.fetch_add(1);
 
                 if (this->task_queue.empty()) {
@@ -236,9 +234,7 @@ namespace deren::utility {
         this->policy = policy;
 
         for (auto& thread : this->threads) {
-            thread = std::jthread([this](std::stop_token const& stop_token) {
-                thread_pool::worker_loop(stop_token);
-            });
+            thread = std::jthread([this](std::stop_token const& stop_token) { thread_pool::worker_loop(stop_token); });
         }
     }
 
@@ -312,9 +308,7 @@ namespace deren::utility {
 
     void thread_pool::wait_until_priority_done(std::int32_t const priority) {
         std::unique_lock lock(this->access_mutex);
-        this->idle.wait(lock, [this, priority] {
-            return !this->pending_by_priority.contains(priority);
-        });
+        this->idle.wait(lock, [this, priority] { return !this->pending_by_priority.contains(priority); });
     }
 
     std::int32_t thread_pool::thread_count() const noexcept {

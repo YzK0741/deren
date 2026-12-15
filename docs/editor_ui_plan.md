@@ -1,5 +1,8 @@
 # Editor UI layer: overall plan
 
+> Historical document: the in-repo editor described here has been removed; paths under `source/editor/`
+> no longer exist in this repository.
+
 The plan for replacing the editor's RmlUi shell with an editor-owned UI layer drawn by the engine,
 and for the animation editor that will be its first real screen. Reference material for the two
 codebases this plan borrows from is in `docs/ui_library_reference.md`; the current implementation

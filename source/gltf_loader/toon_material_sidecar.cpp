@@ -123,7 +123,8 @@ namespace deren::toon {
             }
             deren::utility::vessel::array<std::string_view, 4> fields = {};
             if (std::size_t const count = split_row(line, fields); count != 4) {
-                return std::unexpected(deren::utility::vessel::format("line {}: expected four tab-separated columns, found {}: '{}'", line_number, count, line));
+                return std::unexpected(deren::utility::vessel::format(
+                    "line {}: expected four tab-separated columns, found {}: '{}'", line_number, count, line));
             }
             if (fields[0] == "material") {
                 // THE HEADER, recognised by its first column rather than by being the first line: a file
@@ -160,7 +161,9 @@ namespace deren::toon {
             } else if (fields[1] == "float") {
                 std::optional<float> const value = parse_number(fields[3]);
                 if (!value.has_value()) {
-                    return std::unexpected(deren::utility::vessel::format("line {}: '{}' is not a number (material '{}', field '{}')", line_number, fields[3], fields[0], fields[2]));
+                    return std::unexpected(
+                        deren::utility::vessel::format("line {}: '{}' is not a number (material '{}', field '{}')", line_number,
+                                                       fields[3], fields[0], fields[2]));
                 }
                 material->scalars.insert_or_assign(key, *value);
             } else {
@@ -185,7 +188,8 @@ namespace deren::toon {
         }
         std::ifstream file(path, std::ios::binary);
         if (!file) {
-            return std::unexpected(deren::utility::vessel::format("toon sidecar '{}' exists but could not be opened", path.string()));
+            return std::unexpected(
+                deren::utility::vessel::format("toon sidecar '{}' exists but could not be opened", path.string()));
         }
         deren::utility::vessel::string const text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
         auto parsed = parse_sidecar(text);

@@ -9,11 +9,10 @@
  * G-buffer set was the interface between the G-buffer pass, the lighting stage, the stochastic lighting chain
  * and the ray-traced shadow pass; the scene block was the substrate; each pass's private family was its I/O.
  * That interface used to be written TWICE BY HAND and kept in agreement by discipline: the layout
- * in `source/backends/vulkan/pipelines`, the descriptor writes in `source/backends/vulkan/runtime`'s `ensure_*_descriptors()`. Both drifts
- * that pair can have are already in this project's history, and both were found by the validation layer
- * rather than by review: a pool sized for four descriptors per set while the layout asked for five, and a
- * binding whose type changed without its writer noticing. One declaration, from which both were generated,
- * is what removed the pair.
+ * in `source/backends/vulkan/pipelines`, the descriptor writes in `source/backends/vulkan/runtime`'s `ensure_*_descriptors()`.
+ * Both drifts that pair can have are already in this project's history, and both were found by the validation layer rather than
+ * by review: a pool sized for four descriptors per set while the layout asked for five, and a binding whose type changed
+ * without its writer noticing. One declaration, from which both were generated, is what removed the pair.
  *
  * WHAT IT IS NOT, deliberately rather than unfinished:
  *
@@ -22,8 +21,8 @@
  *    that must BIND things, which is the kind of object that grows as needs appear. A declaration cannot
  *    grow a capability.
  *  * NOT an allocator. Every image, buffer, view and sampler stays where it is: `deren.vulkan.core` creates them,
- *    `deren.engine.runtime` creates and destroys the pipelines. The schema says a resource EXISTS and what its scope and lifetime
- *    are; it does not say who makes it or how.
+ *    `deren.engine.runtime` creates and destroys the pipelines. The schema says a resource EXISTS and what its scope and
+ * lifetime are; it does not say who makes it or how.
  *  * NOT Vulkan. The vocabulary is this module's enums, so the description layer is pure CPU like
  *    `deren.engine.math` and `gltf_loader` - which is what lets its invariants be tested in `ctest`, on a machine
  *    with no GPU. (The capture gate cannot run in CI at all: its references are tied to one machine's

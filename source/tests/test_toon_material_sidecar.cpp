@@ -27,16 +27,29 @@ import deren.toon_material_sidecar;
 
 namespace {
 
+    bool contains_text_ignoring_whitespace(deren::utility::vessel::string const& haystack, std::string_view needle) {
+        auto const compact = [](auto const& text) {
+            deren::utility::vessel::string out;
+            out.reserve(text.size());
+            for (char const character : text) {
+                if (character != ' ' && character != '\n' && character != '\r' && character != '\t') {
+                    out.push_back(character);
+                }
+            }
+            return out;
+        };
+        return compact(haystack).find(compact(needle)) != deren::utility::vessel::string::npos;
+    }
+
     /// a well-formed sidecar, inline so the parser's cases need no file on disk
-    constexpr std::string_view good_text =
-        "material\tkind\tname\tvalue\n"
-        "M_body\tslot\t_DiffRampMap\tT_body_RD\n"
-        "M_body\tfloat\t_UseDiffRampMap\t1.0\n"
-        "M_body\tfloat\t_UseSpecRampMap\t0.0\n"
-        "M_body\tfloat\t_OutlineWidth\t0.6\n"
-        "M_body\tcolor\t_OutlineColor\t0.1,0.1,0.1,1.0\n"
-        "M_hair\tslot\t_LineMap\tT_hair_line\n"
-        "M_hair\tfloat\t_UseLineMap\t1.0\n";
+    constexpr std::string_view good_text = "material\tkind\tname\tvalue\n"
+                                           "M_body\tslot\t_DiffRampMap\tT_body_RD\n"
+                                           "M_body\tfloat\t_UseDiffRampMap\t1.0\n"
+                                           "M_body\tfloat\t_UseSpecRampMap\t0.0\n"
+                                           "M_body\tfloat\t_OutlineWidth\t0.6\n"
+                                           "M_body\tcolor\t_OutlineColor\t0.1,0.1,0.1,1.0\n"
+                                           "M_hair\tslot\t_LineMap\tT_hair_line\n"
+                                           "M_hair\tfloat\t_UseLineMap\t1.0\n";
 
     void test_well_formed() {
         auto const parsed = deren::toon::parse_sidecar(good_text);
@@ -86,10 +99,9 @@ namespace {
 
     void test_crlf_and_blank_lines() {
         // CRLF because the file is written on Windows, and blank lines because a hand-edited one has them
-        constexpr std::string_view text =
-            "material\tkind\tname\tvalue\r\n"
-            "\r\n"
-            "M_a\tslot\t_BaseMap\tT_a\r\n";
+        constexpr std::string_view text = "material\tkind\tname\tvalue\r\n"
+                                          "\r\n"
+                                          "M_a\tslot\t_BaseMap\tT_a\r\n";
         auto const parsed = deren::toon::parse_sidecar(text);
         CHECK(parsed.has_value());
         if (!parsed.has_value()) {
@@ -111,10 +123,9 @@ namespace {
     }
 
     void test_a_malformed_row_is_an_error_with_its_line_number() {
-        constexpr std::string_view text =
-            "material\tkind\tname\tvalue\n"
-            "M_a\tslot\t_BaseMap\tT_a\n"
-            "M_a\tslot\t_TooFewColumns\n";
+        constexpr std::string_view text = "material\tkind\tname\tvalue\n"
+                                          "M_a\tslot\t_BaseMap\tT_a\n"
+                                          "M_a\tslot\t_TooFewColumns\n";
         auto const parsed = deren::toon::parse_sidecar(text);
         CHECK(!parsed.has_value()); // THE POINT OF THE TEST: it is rejected, not skipped
         if (parsed.has_value()) {
@@ -125,9 +136,8 @@ namespace {
     }
 
     void test_a_non_numeric_float_is_an_error() {
-        constexpr std::string_view text =
-            "material\tkind\tname\tvalue\n"
-            "M_a\tfloat\t_OutlineWidth\twide\n";
+        constexpr std::string_view text = "material\tkind\tname\tvalue\n"
+                                          "M_a\tfloat\t_OutlineWidth\twide\n";
         auto const parsed = deren::toon::parse_sidecar(text);
         CHECK(!parsed.has_value());
         if (parsed.has_value()) {
@@ -271,13 +281,12 @@ namespace {
         //
         // A WHITELIST WOULD HAVE BROKEN THIS SILENTLY: the failure mode is not a parse error, it is an `armA`
         // block that reads the first sheet forever on exactly the materials that asked for the second one.
-        constexpr std::string_view two_sheets =
-            "material\tkind\tname\tvalue\n"
-            "M_actor_test_body_01\tslot\t_GooRSSheet\tT_actor_test_body_01_D\n"
-            "M_actor_test_body_01\tslot\t_GooRSSheet1\tT_actor_common_body_01_RD\n"
-            "M_actor_test_body_01\tfloat\t_UseGooRSSheet\t1.0\n"
-            "M_actor_test_body_01\tfloat\t_UseGooRSSheet1\t1.0\n"
-            "M_actor_test_body_01\tcolor\t_GooRSArm0\t1.0,1.0,0.0,0.0\n";
+        constexpr std::string_view two_sheets = "material\tkind\tname\tvalue\n"
+                                                "M_actor_test_body_01\tslot\t_GooRSSheet\tT_actor_test_body_01_D\n"
+                                                "M_actor_test_body_01\tslot\t_GooRSSheet1\tT_actor_common_body_01_RD\n"
+                                                "M_actor_test_body_01\tfloat\t_UseGooRSSheet\t1.0\n"
+                                                "M_actor_test_body_01\tfloat\t_UseGooRSSheet1\t1.0\n"
+                                                "M_actor_test_body_01\tcolor\t_GooRSArm0\t1.0,1.0,0.0,0.0\n";
         auto const parsed = deren::toon::parse_sidecar(two_sheets);
         CHECK(parsed.has_value());
         if (!parsed.has_value()) {
@@ -298,9 +307,8 @@ namespace {
         CHECK(body->enabled("_GooRSSheet1"));
         // ...AND IT IS A SEPARATE SWITCH FROM THE FIRST SHEET'S, which is exactly why the host has to ask twice:
         // a material may name the second sheet and leave it off.
-        constexpr std::string_view named_but_off =
-            "material\tkind\tname\tvalue\n"
-            "M_actor_test_body_01\tslot\t_GooRSSheet1\tT_actor_common_body_01_RD\n";
+        constexpr std::string_view named_but_off = "material\tkind\tname\tvalue\n"
+                                                   "M_actor_test_body_01\tslot\t_GooRSSheet1\tT_actor_common_body_01_RD\n";
         auto const off_parsed = deren::toon::parse_sidecar(named_but_off);
         CHECK(off_parsed.has_value());
         if (off_parsed.has_value()) {
@@ -341,10 +349,9 @@ namespace {
         // consumer asking `enabled("_MatcapTex")` builds `_UseMatcapTex`, finds nothing, and answers "off" -
         // correctly by this module's rule, and completely wrongly by the asset pipeline's. What that looks like
         // downstream is not an error: it is one material quietly missing a feature it asked for.
-        constexpr std::string_view text =
-            "material\tkind\tname\tvalue\n"
-            "M_iris\tslot\t_MatcapTex\tT_matcap_10_D\n"
-            "M_iris\tfloat\t_UseMatcap\t1.0\n";
+        constexpr std::string_view text = "material\tkind\tname\tvalue\n"
+                                          "M_iris\tslot\t_MatcapTex\tT_matcap_10_D\n"
+                                          "M_iris\tfloat\t_UseMatcap\t1.0\n";
         auto const parsed = deren::toon::parse_sidecar(text);
         CHECK(parsed.has_value());
         if (!parsed.has_value()) {
@@ -415,7 +422,9 @@ namespace {
         if (!declarations_file.good() || !runtime_file.good() || !primitive_file.good()) {
             return;
         }
-        auto const slurp = [](std::ifstream& file) { return deren::utility::vessel::string{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}}; };
+        auto const slurp = [](std::ifstream& file) {
+            return deren::utility::vessel::string{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
+        };
         deren::utility::vessel::string const declarations = slurp(declarations_file);
         deren::utility::vessel::string const runtime = slurp(runtime_file);
         deren::utility::vessel::string const primitive = slurp(primitive_file);
@@ -426,9 +435,10 @@ namespace {
         // compiler already forces the two sizes to agree (a mismatch is a type error at `find`), so what is left
         // for a test is the reading: record, then the texture lane blocks, then the colour lanes.
         deren::utility::vessel::string const key_type =
-            "deren::utility::data_block<sizeof(deren::engine::material_record) + deren::engine::toon_lane_blocks * sizeof(glm::uvec4) + static_cast<std::size_t>(deren::engine::toon_colour_lane::count) * sizeof(glm::vec4)>";
-        CHECK(declarations.find(key_type) != deren::utility::vessel::string::npos);
-        CHECK(runtime.find(key_type) != deren::utility::vessel::string::npos);
+            "deren::utility::data_block<sizeof(deren::engine::material_record) + deren::engine::toon_lane_blocks * "
+            "sizeof(glm::uvec4) + static_cast<std::size_t>(deren::engine::toon_colour_lane::count) * sizeof(glm::vec4)>";
+        CHECK(contains_text_ignoring_whitespace(declarations, key_type));
+        CHECK(contains_text_ignoring_whitespace(runtime, key_type));
         // ... AND IT IS THE ENUM RATHER THAN A NUMBER, which is the drift this repository has already paid for
         // once: `count = 10` today, and a hand-written 4 or 5 would leave the NEWEST lanes - the two the asset's
         // its `extras` block speaks for, the rewritten chain's iris brightnesses, its two rim lanes, its
@@ -443,7 +453,8 @@ namespace {
         // neutral, a copy taken before the lookup resolved, a differently ordered row) would dedup on the wrong
         // set of lanes and split or merge the wrong pairs.
         CHECK(runtime.find("info.toon.colours.data(),") != deren::utility::vessel::string::npos);
-        CHECK(runtime.find("static_cast<std::size_t>(deren::engine::toon_colour_lane::count) * sizeof(glm::vec4));") != deren::utility::vessel::string::npos);
+        CHECK(runtime.find("static_cast<std::size_t>(deren::engine::toon_colour_lane::count) * sizeof(glm::vec4));") !=
+              deren::utility::vessel::string::npos);
 
         // (c) THE ORDER THAT MAKES THE COLOUR TERM NECESSARY, asserted because it is the reason and not an
         // accident: the key is COMPLETE before the lookup, and the table write sits AFTER it. If a later change
@@ -457,7 +468,8 @@ namespace {
         CHECK(colours_at != deren::utility::vessel::string::npos);
         CHECK(lookup_at != deren::utility::vessel::string::npos);
         CHECK(write_at != deren::utility::vessel::string::npos);
-        if (key_at != deren::utility::vessel::string::npos && colours_at != deren::utility::vessel::string::npos && lookup_at != deren::utility::vessel::string::npos && write_at != deren::utility::vessel::string::npos) {
+        if (key_at != deren::utility::vessel::string::npos && colours_at != deren::utility::vessel::string::npos &&
+            lookup_at != deren::utility::vessel::string::npos && write_at != deren::utility::vessel::string::npos) {
             CHECK(key_at < colours_at);    // the colour bytes are part of the key...
             CHECK(colours_at < lookup_at); // ...and are in it BY THE TIME it is looked up...
             CHECK(lookup_at < write_at);   // ...because the table write happens after the early return
@@ -480,9 +492,8 @@ namespace {
     /// and the shader's `< 0` contract is pinned there too; what could not be pinned anywhere else is this
     /// routing, which is why it is A separate case.
     void test_the_goo_specular_fgd_row_is_a_readable_float_row() {
-        constexpr std::string_view text =
-            "material\tkind\tname\tvalue\n"
-            "M_x\tfloat\t_GooSpecularFGD\t0.8\n";
+        constexpr std::string_view text = "material\tkind\tname\tvalue\n"
+                                          "M_x\tfloat\t_GooSpecularFGD\t0.8\n";
         auto const parsed = deren::toon::parse_sidecar(text);
         CHECK(parsed.has_value());
         if (!parsed.has_value()) {
@@ -505,9 +516,8 @@ namespace {
         // (c) AND THE VALUE SURVIVES THE ROUND TRIP AS THE ASSET WRITES IT, not merely as a short decimal: the two
         // body materials ship `0.7999999523162842`, and a reader that quantised or re-parsed it through a display
         // formatter would answer `0.8` here. Pinned against the SHIPPED spelling so the two cannot drift.
-        constexpr std::string_view shipped =
-            "material\tkind\tname\tvalue\n"
-            "M_actor_laevat_body_01\tfloat\t_GooSpecularFGD\t0.7999999523162842\n";
+        constexpr std::string_view shipped = "material\tkind\tname\tvalue\n"
+                                             "M_actor_laevat_body_01\tfloat\t_GooSpecularFGD\t0.7999999523162842\n";
         auto const shipped_parsed = deren::toon::parse_sidecar(shipped);
         CHECK(shipped_parsed.has_value());
         if (shipped_parsed.has_value()) {
@@ -547,31 +557,38 @@ namespace {
         if (!primitive_file.good() || !constructor_file.good() || !outline_file.good()) {
             return;
         }
-        auto const slurp = [](std::ifstream& file) { return deren::utility::vessel::string{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}}; };
+        auto const slurp = [](std::ifstream& file) {
+            return deren::utility::vessel::string{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
+        };
         deren::utility::vessel::string const primitive = slurp(primitive_file);
         deren::utility::vessel::string const constructor = slurp(constructor_file);
         deren::utility::vessel::string const outline = slurp(outline_file);
         // (a)
         CHECK_MSG(primitive.find("outline_mask = 16,") != deren::utility::vessel::string::npos, "the outline mask is lane 16");
         CHECK_MSG(primitive.find("count = 17,") != deren::utility::vessel::string::npos, "and it moved the lane count to 17");
-        CHECK_MSG(primitive.find("toon_lane_blocks = 4") != deren::utility::vessel::string::npos, "which needed the fourth block");
+        CHECK_MSG(primitive.find("toon_lane_blocks = 4") != deren::utility::vessel::string::npos,
+                  "which needed the fourth block");
         // (c)
-        CHECK_MSG(constructor.find("toon_slot::outline_mask)], rhi::image_format::rgba8_unorm") != deren::utility::vessel::string::npos,
+        CHECK_MSG(constructor.find("toon_slot::outline_mask)], rhi::image_format::rgba8_unorm") !=
+                      deren::utility::vessel::string::npos,
                   "the lane is staged UNORM (its r/g are multipliers, not colour)");
-        CHECK_MSG(constructor.find("toon_lanes_extra4(") != deren::utility::vessel::string::npos, "the host packs the fourth block");
-        CHECK_MSG(constructor.find("+ 3u] = toon_lanes_extra4;") != deren::utility::vessel::string::npos, "at block 3 of a 4-block stride");
-        CHECK_MSG(constructor.find("toon_lanes_extra4.x") != deren::utility::vessel::string::npos, "and reports the lane in the registration log");
+        CHECK_MSG(constructor.find("toon_lanes_extra4(") != deren::utility::vessel::string::npos,
+                  "the host packs the fourth block");
+        CHECK_MSG(contains_text_ignoring_whitespace(constructor, "+ 3u] = toon_lanes_extra4;"),
+                  "at block 3 of a 4-block stride");
+        CHECK_MSG(constructor.find("toon_lanes_extra4.x") != deren::utility::vessel::string::npos,
+                  "and reports the lane in the registration log");
         // (d) the consumer reads the block, addressed by the material index
-        CHECK_MSG(outline.find("toon_lanes4_at(heap_slots_toon_lanes, material_index).x") != deren::utility::vessel::string::npos,
+        CHECK_MSG(outline.find("toon_lanes4_at(heap_slots_toon_lanes, material_index).x") !=
+                      deren::utility::vessel::string::npos,
                   "the outline stage reads lane 16 through the fourth-block accessor");
         CHECK_MSG(outline.find("game_toon_outline_mask_texture(push.material_index)") != deren::utility::vessel::string::npos,
                   "and hands the mesh entry the material index it addresses the table with");
         // (e) the sidecar rows the staged reference asset carries, parsed by the shipped reader
-        constexpr std::string_view staged =
-            "material\tkind\tname\tvalue\n"
-            "M_actor_laevat_face_01\tslot\t_OutlineMask\tWF_T_actor_common_female_face_01_ST\n"
-            "M_actor_laevat_face_01\tfloat\t_EnableOutlineMask\t1.0\n"
-            "M_actor_laevat_body_01\tfloat\t_EnableOutlineMask\t0.0\n";
+        constexpr std::string_view staged = "material\tkind\tname\tvalue\n"
+                                            "M_actor_laevat_face_01\tslot\t_OutlineMask\tWF_T_actor_common_female_face_01_ST\n"
+                                            "M_actor_laevat_face_01\tfloat\t_EnableOutlineMask\t1.0\n"
+                                            "M_actor_laevat_body_01\tfloat\t_EnableOutlineMask\t0.0\n";
         auto const parsed = deren::toon::parse_sidecar(staged);
         CHECK(parsed.has_value());
         if (!parsed.has_value()) {

@@ -28,7 +28,8 @@ export namespace deren::audio {
         std::uint32_t decoded = 0;
         while (decoded < desc.samples) {
             unsigned int count = 0;
-            auto const consumed = qoa_decode_frame(bytes->data() + offset, static_cast<unsigned int>(bytes->size() - offset), &desc, frame.data(), &count);
+            auto const consumed = qoa_decode_frame(bytes->data() + offset, static_cast<unsigned int>(bytes->size() - offset),
+                                                   &desc, frame.data(), &count);
             if (consumed == 0 || count == 0 || count > desc.samples - decoded ||
                 (count != QOA_FRAME_LEN && decoded + count != desc.samples)) {
                 return std::unexpected(audio_file_error::decode_failed);

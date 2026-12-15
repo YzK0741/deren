@@ -29,7 +29,8 @@ namespace deren::vulkan {
             rhi::radix_sort_requirements requirements(std::uint32_t count) const noexcept override {
                 // Upstream RoundUp adds PARTITION_SIZE - 1 in uint32. Validate before entering it.
                 std::uint64_t const partitions = (static_cast<std::uint64_t>(count) + 4095u) / 4096u;
-                if (count > std::numeric_limits<std::uint32_t>::max() - 4095u || partitions > core_->device.device_properties.limits.maxComputeWorkGroupCount[0]) {
+                if (count > std::numeric_limits<std::uint32_t>::max() - 4095u ||
+                    partitions > core_->device.device_properties.limits.maxComputeWorkGroupCount[0]) {
                     return {};
                 }
                 VrdxSorterStorageRequirements req{};
@@ -37,7 +38,11 @@ namespace deren::vulkan {
                 if (req.size > core_->device.device_properties.limits.maxStorageBufferRange) {
                     return {};
                 }
-                return {.scratch_bytes = req.size, .buffer_alignment = std::max<std::uint64_t>(4u, core_->device.device_properties.limits.minStorageBufferOffsetAlignment), .scratch_flags = rhi::to_bits(rhi::buffer_flag::storage) | rhi::to_bits(rhi::buffer_flag::transfer_destination)};
+                return {.scratch_bytes = req.size,
+                        .buffer_alignment =
+                            std::max<std::uint64_t>(4u, core_->device.device_properties.limits.minStorageBufferOffsetAlignment),
+                        .scratch_flags =
+                            rhi::to_bits(rhi::buffer_flag::storage) | rhi::to_bits(rhi::buffer_flag::transfer_destination)};
             }
             rhi::error record(rhi::command_recorder& commands, rhi::radix_sort_info const& info) override {
                 rhi::error resolved{};
@@ -55,13 +60,16 @@ namespace deren::vulkan {
                 if (!req.scratch_bytes) {
                     return rhi::error::unsupported;
                 }
-                auto operand = [&](rhi::buffer* buffer, std::uint64_t offset, std::uint64_t bytes, rhi::buffer_flags flags) -> core::buffer* {
+                auto operand = [&](rhi::buffer* buffer, std::uint64_t offset, std::uint64_t bytes,
+                                   rhi::buffer_flags flags) -> core::buffer* {
                     if (buffer == nullptr || !rhi::is_concrete(*buffer, concrete::buffer)) {
                         return nullptr;
                     }
                     auto* concrete_buffer = static_cast<core::buffer*>(buffer);
-                    if (concrete_buffer->parent != core_ || offset % req.buffer_alignment != 0u || offset > concrete_buffer->size_bytes || bytes > concrete_buffer->size_bytes - offset ||
-                        (concrete_buffer->declared_flags & flags) != flags || bytes > core_->device.device_properties.limits.maxStorageBufferRange) {
+                    if (concrete_buffer->parent != core_ || offset % req.buffer_alignment != 0u ||
+                        offset > concrete_buffer->size_bytes || bytes > concrete_buffer->size_bytes - offset ||
+                        (concrete_buffer->declared_flags & flags) != flags ||
+                        bytes > core_->device.device_properties.limits.maxStorageBufferRange) {
                         return nullptr;
                     }
                     return concrete_buffer;
@@ -73,9 +81,8 @@ namespace deren::vulkan {
                 if (!keys || !values || !scratch) {
                     return rhi::error::invalid_argument;
                 }
-                auto overlap = [](rhi::buffer const* a, std::uint64_t ao, std::uint64_t as, rhi::buffer const* b, std::uint64_t bo, std::uint64_t bs) {
-                    return a == b && ao < bo + bs && bo < ao + as;
-                };
+                auto overlap = [](rhi::buffer const* a, std::uint64_t ao, std::uint64_t as, rhi::buffer const* b,
+                                  std::uint64_t bo, std::uint64_t bs) { return a == b && ao < bo + bs && bo < ao + as; };
                 if (overlap(keys, info.keys_offset, bytes, values, info.values_offset, bytes) ||
                     overlap(keys, info.keys_offset, bytes, scratch, info.scratch_offset, req.scratch_bytes) ||
                     overlap(values, info.values_offset, bytes, scratch, info.scratch_offset, req.scratch_bytes)) {
@@ -131,7 +138,9 @@ namespace deren::vulkan {
             return nullptr;
         }
         VrdxSorter native = VK_NULL_HANDLE;
-        VrdxSorterCreateInfo info{.physicalDevice = parent->device.physical_device, .device = parent->device.logical_device, .pipelineCache = VK_NULL_HANDLE};
+        VrdxSorterCreateInfo info{.physicalDevice = parent->device.physical_device,
+                                  .device = parent->device.logical_device,
+                                  .pipelineCache = VK_NULL_HANDLE};
         if (vrdxCreateSorter(&info, &native) != VK_SUCCESS || native == VK_NULL_HANDLE) {
             return nullptr;
         }

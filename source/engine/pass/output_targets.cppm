@@ -126,7 +126,8 @@ export namespace deren::engine::pass {
             slots[30] = render_layout::heap_slots::rt_reflection_depth_current_storage;
             return slots;
         }();
-        static deren::utility::vessel::array<render_resource::instances::request, resource_count> descriptions(render_resource::instances::resource_context const& context) {
+        static deren::utility::vessel::array<render_resource::instances::request, resource_count>
+        descriptions(render_resource::instances::resource_context const& context) {
             namespace managed = render_resource::instances;
             namespace rhi = deren::promise::rhi;
             deren::utility::vessel::array<managed::request, resource_count> values;
@@ -167,7 +168,8 @@ export namespace deren::engine::pass {
                 auto& value = values[i];
                 value.id = ids[i];
                 value.life = i == 7 ? managed::lifetime::history : managed::lifetime::output_size;
-                value.scope = (i == 13 || i >= 17) ? render_resource::resource_scope::per_frame_slot : render_resource::resource_scope::per_swapchain_image;
+                value.scope = (i == 13 || i >= 17) ? render_resource::resource_scope::per_frame_slot
+                                                   : render_resource::resource_scope::per_swapchain_image;
                 value.image.extent = context.render_extent;
                 if (i >= 9 && i <= 12) {
                     value.image.extent.width = std::max(1u, context.render_extent.width >> (i - 8));
@@ -179,8 +181,9 @@ export namespace deren::engine::pass {
                     value.image.extent.height = std::max(1u, (context.render_extent.height + 7u) >> 3);
                 }
                 value.image.format = formats[i];
-                value.image.flags = rhi::to_bits(rhi::image_flag::sampled) |
-                                    rhi::to_bits(i == 6 ? rhi::image_flag::depth_attachment : rhi::image_flag::color_attachment);
+                value.image.flags =
+                    rhi::to_bits(rhi::image_flag::sampled) |
+                    rhi::to_bits(i == 6 ? rhi::image_flag::depth_attachment : rhi::image_flag::color_attachment);
                 // THE DEPTH-PROBE CAPTURE reads it back (visibility-buffer root-cause measurement: the shared G-buffer
                 // depth is copied to host memory on the screenshot frame, see runtime.post_graph.cpp / runtime.readback.cppm).
                 // THE TARGETS THE VISIBILITY RESOLVE WRITES AS STORAGE IMAGES (v0.4b): a compute stage cannot use a
@@ -192,7 +195,8 @@ export namespace deren::engine::pass {
                     value.image.flags |= rhi::to_bits(rhi::image_flag::storage);
                 }
                 if (i == 7) {
-                    value.image.flags = rhi::to_bits(rhi::image_flag::sampled) | rhi::to_bits(rhi::image_flag::transfer_destination);
+                    value.image.flags =
+                        rhi::to_bits(rhi::image_flag::sampled) | rhi::to_bits(rhi::image_flag::transfer_destination);
                 }
                 if (i == 13 || i >= 17) {
                     value.image.flags = rhi::to_bits(rhi::image_flag::sampled) | rhi::to_bits(rhi::image_flag::storage);
@@ -251,10 +255,12 @@ export namespace deren::engine::pass {
          * (fragment) sample them for the winner rule and for min(hw, sw). The depth image holds a float depth's BIT
          * PATTERN, so R32_UINT is what both the writer and the CPU reference agree on (spec §3.2).
          */
-        static constexpr deren::utility::vessel::array<software_family, software_resource_count> software_resource_families() noexcept {
-            constexpr deren::promise::rhi::image_flags flags = deren::promise::rhi::to_bits(deren::promise::rhi::image_flag::sampled) |
-                                                               deren::promise::rhi::to_bits(deren::promise::rhi::image_flag::storage) |
-                                                               deren::promise::rhi::to_bits(deren::promise::rhi::image_flag::transfer_source);
+        static constexpr deren::utility::vessel::array<software_family, software_resource_count>
+        software_resource_families() noexcept {
+            constexpr deren::promise::rhi::image_flags flags =
+                deren::promise::rhi::to_bits(deren::promise::rhi::image_flag::sampled) |
+                deren::promise::rhi::to_bits(deren::promise::rhi::image_flag::storage) |
+                deren::promise::rhi::to_bits(deren::promise::rhi::image_flag::transfer_source);
             return {
                 {
                     {
@@ -282,8 +288,8 @@ export namespace deren::engine::pass {
         }
         /// THE TWO REQUESTS TASK 4 WILL HAND THE TABLE (one per swapchain image, at the frame's render extent). Kept
         /// beside the declaration so the request and the tested declaration cannot drift apart.
-        static deren::utility::vessel::array<render_resource::instances::request, software_resource_count> software_descriptions(
-            render_resource::instances::resource_context const& context) {
+        static deren::utility::vessel::array<render_resource::instances::request, software_resource_count>
+        software_descriptions(render_resource::instances::resource_context const& context) {
             namespace managed = render_resource::instances;
             constexpr auto families = software_resource_families();
             deren::utility::vessel::array<managed::request, software_resource_count> values;
@@ -306,15 +312,17 @@ export namespace deren::engine::pass {
          * budget) times the renderer's frame count, so the one adjustable constant - `software_entry_budget` - moves the
          * buffer with it. It is NOT an image, so it is not part of `software_resource_count`.
          */
-        static render_resource::instances::request software_tiles_description(render_resource::instances::resource_context const& context) {
+        static render_resource::instances::request
+        software_tiles_description(render_resource::instances::resource_context const& context) {
             namespace managed = render_resource::instances;
             managed::request value;
             value.id = render_resource::resource_id::software_tiles;
             value.type = managed::kind::buffer;
             value.scope = render_resource::resource_scope::device_wide;
             value.life = managed::lifetime::frame_slot;
-            value.buffer.size = static_cast<std::uint64_t>(context.frame_slots) *
-                                render_resource::software_tiles_buffer_bytes(context.render_extent.width, context.render_extent.height);
+            value.buffer.size =
+                static_cast<std::uint64_t>(context.frame_slots) *
+                render_resource::software_tiles_buffer_bytes(context.render_extent.width, context.render_extent.height);
             value.buffer.usage = deren::promise::rhi::buffer_usage::storage_coherent;
             value.buffer.flags = deren::promise::rhi::to_bits(deren::promise::rhi::buffer_flag::device_address) |
                                  deren::promise::rhi::to_bits(deren::promise::rhi::buffer_flag::transfer_source);

@@ -44,7 +44,8 @@ namespace deren::engine {
         radiance_image image{.width = radiance_extent.width, .height = radiance_extent.height};
         image.rgba.resize(static_cast<std::size_t>(count));
         for (std::size_t i = 0; i < count; ++i) {
-            std::uint16_t bits = std::to_integer<std::uint8_t>(bytes[i * 2]) | (static_cast<std::uint16_t>(std::to_integer<std::uint8_t>(bytes[i * 2 + 1])) << 8);
+            std::uint16_t bits = std::to_integer<std::uint8_t>(bytes[i * 2]) |
+                                 (static_cast<std::uint16_t>(std::to_integer<std::uint8_t>(bytes[i * 2 + 1])) << 8);
             image.rgba[i] = radiance_detail::decode_binary16(bits);
         }
         radiance_ready = false;
@@ -66,7 +67,8 @@ namespace deren::engine {
         deren::promise::rhi::image* const image = device.frames->frame_image();
         deren::promise::rhi::buffer* const slot = device.frames->frame_readback_buffer();
         if (image == nullptr || slot == nullptr) {
-            return std::unexpected(deren::utility::vessel::string("screenshot: the backend has no frame image or read-back slot"));
+            return std::unexpected(
+                deren::utility::vessel::string("screenshot: the backend has no frame image or read-back slot"));
         }
         deren::promise::rhi::image_extent const extent = image->extent();
         if (extent.width == 0 || extent.height == 0) {
@@ -75,10 +77,13 @@ namespace deren::engine {
         // The format the backend names for the frame image decides how the bytes are unpacked. A format
         // the contract cannot describe is the "unsupported swapchain format" error this path always had.
         deren::promise::rhi::image_format const format = image->format();
-        bool const bgra = format == deren::promise::rhi::image_format::bgra8_srgb || format == deren::promise::rhi::image_format::bgra8_unorm;
-        bool const rgba = format == deren::promise::rhi::image_format::rgba8_srgb || format == deren::promise::rhi::image_format::rgba8_unorm;
+        bool const bgra =
+            format == deren::promise::rhi::image_format::bgra8_srgb || format == deren::promise::rhi::image_format::bgra8_unorm;
+        bool const rgba =
+            format == deren::promise::rhi::image_format::rgba8_srgb || format == deren::promise::rhi::image_format::rgba8_unorm;
         if (!bgra && !rgba) {
-            return std::unexpected(deren::utility::vessel::string("screenshot: unsupported swapchain format (need 8-bit RGBA/BGRA)"));
+            return std::unexpected(
+                deren::utility::vessel::string("screenshot: unsupported swapchain format (need 8-bit RGBA/BGRA)"));
         }
 
         // ONE WAIT IS ALL THAT IS LEFT. The copy was recorded INSIDE the submitted frame, so the bytes
@@ -96,11 +101,15 @@ namespace deren::engine {
             // NO GPU images. Without this a failed oracle left a GPU-only dump that a later comparison could accept by
             // accident, which is exactly the evidence-integrity failure the closeout checkpoint recorded.
             if (!this->software_route_probe_ready && !this->software_capture_oracle_ok) {
-                return std::unexpected(deren::utility::vessel::string("software image capture: CPU oracle failed; GPU images not published"));
+                return std::unexpected(
+                    deren::utility::vessel::string("software image capture: CPU oracle failed; GPU images not published"));
             }
             if (this->software_route_probe_ready) {
                 namespace software = deren::engine::visibility::software;
-                auto fail = [] { return std::unexpected(deren::utility::vessel::string("software GPU capture: invalid partition or reference")); };
+                auto fail = [] {
+                    return std::unexpected(
+                        deren::utility::vessel::string("software GPU capture: invalid partition or reference"));
+                };
                 auto const work_bytes = this->software_route_probe_readbacks[0]->mapped();
                 auto const result_bytes = this->software_route_probe_readbacks[1]->mapped();
                 auto const survivor_bytes = this->software_route_probe_readbacks[2]->mapped();
@@ -110,7 +119,8 @@ namespace deren::engine {
                 auto const grid = software::make_tile_grid(captured.width, captured.height);
                 std::size_t const entry_offset = 6u + grid.tile_count() * 3u + 1u;
                 if (work_bytes.size() < (entry_offset + software::software_entry_budget * 2u) * 4u ||
-                    result_bytes.size() < pass::hzb_results_words_per_lane * 4ull || survivor_bytes.size() < meshlet_capacity * sizeof(meshlet)) {
+                    result_bytes.size() < pass::hzb_results_words_per_lane * 4ull ||
+                    survivor_bytes.size() < meshlet_capacity * sizeof(meshlet)) {
                     return fail();
                 }
                 if (work[2] > this->software_route_probe_budget || work[2] > software::software_entry_budget) {
@@ -123,8 +133,18 @@ namespace deren::engine {
                 deren::utility::vessel::vector<software::gpu_partition_item> partition;
                 deren::utility::vessel::vector<software::reference_item> references;
                 for (auto const& item : this->software_route_probe_items) {
-                    partition.push_back({item.item, item.records, {results + pass::hzb_results_flags_offset + item.base, item.records.size()}, {survivors + item.base, item.records.size()}, results[pass::hzb_results_pass1_count_offset + item.item], results[pass::hzb_results_pass2_count_offset + item.item]});
-                    references.push_back({.item_index = item.item, .model = item.model, .records = item.records, .positions = item.positions, .indices = item.indices, .double_sided = item.double_sided});
+                    partition.push_back({item.item,
+                                         item.records,
+                                         {results + pass::hzb_results_flags_offset + item.base, item.records.size()},
+                                         {survivors + item.base, item.records.size()},
+                                         results[pass::hzb_results_pass1_count_offset + item.item],
+                                         results[pass::hzb_results_pass2_count_offset + item.item]});
+                    references.push_back({.item_index = item.item,
+                                          .model = item.model,
+                                          .records = item.records,
+                                          .positions = item.positions,
+                                          .indices = item.indices,
+                                          .double_sided = item.double_sided});
                 }
                 if (!software::validate_gpu_partition(entries, partition)) {
                     return fail();
@@ -152,12 +172,17 @@ namespace deren::engine {
                 if (!report) {
                     return fail();
                 }
-                deren::utility::log("software GPU capture: partition valid, {} software candidates, slot {}", entries.size(), this->software_route_probe_slot);
-                software::camera_parameters camera{.view = this->software_route_probe_view, .proj = this->software_route_probe_proj, .width = captured.width, .height = captured.height};
+                deren::utility::log("software GPU capture: partition valid, {} software candidates, slot {}", entries.size(),
+                                    this->software_route_probe_slot);
+                software::camera_parameters camera{.view = this->software_route_probe_view,
+                                                   .proj = this->software_route_probe_proj,
+                                                   .width = captured.width,
+                                                   .height = captured.height};
                 // Independent diagnostic CSR uses the GPU's actual IDs, without reclassifying candidates.
                 deren::utility::vessel::vector<deren::utility::vessel::vector<software::tile_entry>> bins(grid.tile_count());
                 for (auto const& entry : entries) {
-                    auto const& item = *std::ranges::find_if(references, [&](auto const& value) { return value.item_index == entry.item_index; });
+                    auto const& item = *std::ranges::find_if(
+                        references, [&](auto const& value) { return value.item_index == entry.item_index; });
                     auto const projected = software::project(item.records[entry.meshlet_id], item.model, camera, grid);
                     if (!projected.on_screen) {
                         continue;
@@ -188,7 +213,8 @@ namespace deren::engine {
                 std::array<char const*, 2> names{"-cpu-depth.u32", "-cpu-id.u32"};
                 std::array<std::uint32_t const*, 2> data{reference->depth_bits.data(), reference->id.data()};
                 for (std::size_t i = 0; i < names.size(); ++i) {
-                    std::ofstream output(std::string(prefix) + names[i], std::ios::binary | std::ios::out | std::ios::noreplace);
+                    std::ofstream output(std::string(prefix) + names[i],
+                                         std::ios::binary | std::ios::out | std::ios::noreplace);
                     output.write(reinterpret_cast<char const*>(data[i]), static_cast<std::streamsize>(required));
                     if (!output) {
                         return fail();
@@ -238,8 +264,8 @@ namespace deren::engine {
                     }
                 }
                 std::ofstream manifest(prefix_text + "-capture.json", std::ios::out | std::ios::noreplace);
-                manifest << "{\"complete\":true,\"schema\":1,\"slot\":" << (this->software_route_probe_ready ? this->software_route_probe_slot : 0u)
-                         << ",\"files\":[";
+                manifest << "{\"complete\":true,\"schema\":1,\"slot\":"
+                         << (this->software_route_probe_ready ? this->software_route_probe_slot : 0u) << ",\"files\":[";
                 bool first = true;
                 for (auto const& [suffix, bytes] : files) {
                     if (!first) {
@@ -256,12 +282,14 @@ namespace deren::engine {
         }
         if (auto const* path = std::getenv("DEREN_GAUSSIAN_HDR_CAPTURE"); path && this->gaussian_hdr_readback) {
             auto const bytes = this->gaussian_hdr_readback->mapped();
-            std::uint64_t const required = static_cast<std::uint64_t>(this->gaussian_hdr_extent.width) * this->gaussian_hdr_extent.height * 8u;
+            std::uint64_t const required =
+                static_cast<std::uint64_t>(this->gaussian_hdr_extent.width) * this->gaussian_hdr_extent.height * 8u;
             if (!required || bytes.size() < required) {
                 return std::unexpected(deren::utility::vessel::string("Gaussian HDR capture: FAIL unavailable readback"));
             }
             std::ofstream output(path, std::ios::binary);
-            deren::utility::vessel::array<std::uint32_t, 2> const dimensions = {this->gaussian_hdr_extent.width, this->gaussian_hdr_extent.height};
+            deren::utility::vessel::array<std::uint32_t, 2> const dimensions = {this->gaussian_hdr_extent.width,
+                                                                                this->gaussian_hdr_extent.height};
             output.write(reinterpret_cast<char const*>(dimensions.data()), sizeof(dimensions));
             output.write(reinterpret_cast<char const*>(bytes.data()), static_cast<std::streamsize>(required));
             if (!output) {
@@ -275,12 +303,14 @@ namespace deren::engine {
         // backend copy).
         if (auto const* path = std::getenv("DEREN_DEPTH_PROBE_CAPTURE"); path && this->depth_probe_readback) {
             auto const bytes = this->depth_probe_readback->mapped();
-            std::uint64_t const required = static_cast<std::uint64_t>(this->depth_probe_extent.width) * this->depth_probe_extent.height * 4u;
+            std::uint64_t const required =
+                static_cast<std::uint64_t>(this->depth_probe_extent.width) * this->depth_probe_extent.height * 4u;
             if (!required || bytes.size() < required) {
                 return std::unexpected(deren::utility::vessel::string("depth probe capture: FAIL unavailable readback"));
             }
             std::ofstream output(path, std::ios::binary);
-            deren::utility::vessel::array<std::uint32_t, 2> const dimensions = {this->depth_probe_extent.width, this->depth_probe_extent.height};
+            deren::utility::vessel::array<std::uint32_t, 2> const dimensions = {this->depth_probe_extent.width,
+                                                                                this->depth_probe_extent.height};
             output.write(reinterpret_cast<char const*>(dimensions.data()), sizeof(dimensions));
             output.write(reinterpret_cast<char const*>(bytes.data()), static_cast<std::streamsize>(required));
             if (!output) {

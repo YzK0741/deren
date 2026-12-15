@@ -88,7 +88,8 @@ namespace {
         void release() noexcept override {
         }
 
-        [[nodiscard]] deren::promise::rhi::error begin_recording(deren::promise::rhi::command_buffer_begin_info const&) override {
+        [[nodiscard]] deren::promise::rhi::error
+        begin_recording(deren::promise::rhi::command_buffer_begin_info const&) override {
             return begin_result;
         }
 
@@ -96,27 +97,32 @@ namespace {
             return end_result;
         }
 
-        [[nodiscard]] deren::promise::rhi::error execute(std::span<deren::promise::rhi::mergeable_command_buffer_ref const>) override {
+        [[nodiscard]] deren::promise::rhi::error
+        execute(std::span<deren::promise::rhi::mergeable_command_buffer_ref const>) override {
             ++this->secondary_executions;
             return execute_result;
         }
 
-        [[nodiscard]] deren::promise::rhi::error use(deren::promise::rhi::image const&, deren::promise::rhi::image_use, deren::promise::rhi::image_use) noexcept override {
+        [[nodiscard]] deren::promise::rhi::error use(deren::promise::rhi::image const&, deren::promise::rhi::image_use,
+                                                     deren::promise::rhi::image_use) noexcept override {
             return deren::promise::rhi::error::ok;
         }
 
-        [[nodiscard]] deren::promise::rhi::error copy_image_to_buffer(deren::promise::rhi::buffer&, deren::promise::rhi::image const&,
-                                                                      deren::promise::rhi::image_copy_region const&) noexcept override {
+        [[nodiscard]] deren::promise::rhi::error
+        copy_image_to_buffer(deren::promise::rhi::buffer&, deren::promise::rhi::image const&,
+                             deren::promise::rhi::image_copy_region const&) noexcept override {
             return deren::promise::rhi::error::unsupported;
         }
 
         /// THE TIER-1 ACCELERATION-STRUCTURE VERBS (abi 26): this fake records nothing, so it refuses them by
         /// name like the copy above - and no handle can reach them while its `create_acceleration_structure`
         /// answers null.
-        [[nodiscard]] deren::promise::rhi::error build_acceleration_structure(deren::promise::rhi::acceleration_structure&) override {
+        [[nodiscard]] deren::promise::rhi::error
+        build_acceleration_structure(deren::promise::rhi::acceleration_structure&) override {
             return deren::promise::rhi::error::unsupported;
         }
-        [[nodiscard]] deren::promise::rhi::error refit_acceleration_structure(deren::promise::rhi::acceleration_structure&) override {
+        [[nodiscard]] deren::promise::rhi::error
+        refit_acceleration_structure(deren::promise::rhi::acceleration_structure&) override {
             return deren::promise::rhi::error::unsupported;
         }
         [[nodiscard]] deren::promise::rhi::error build_micromap(deren::promise::rhi::micromap&) override {
@@ -149,11 +155,13 @@ namespace {
             return deren::promise::rhi::error::ok;
         }
 
-        [[nodiscard]] deren::promise::rhi::error bind_vertex_buffer(deren::promise::rhi::buffer const&, std::uint64_t) override {
+        [[nodiscard]] deren::promise::rhi::error bind_vertex_buffer(deren::promise::rhi::buffer const&,
+                                                                    std::uint64_t) override {
             return deren::promise::rhi::error::ok;
         }
 
-        [[nodiscard]] deren::promise::rhi::error bind_index_buffer(deren::promise::rhi::buffer const&, std::uint64_t, deren::promise::rhi::index_type) override {
+        [[nodiscard]] deren::promise::rhi::error bind_index_buffer(deren::promise::rhi::buffer const&, std::uint64_t,
+                                                                   deren::promise::rhi::index_type) override {
             return deren::promise::rhi::error::ok;
         }
 
@@ -169,17 +177,21 @@ namespace {
         void draw_mesh_tasks(std::uint32_t, std::uint32_t, std::uint32_t) noexcept override {
         }
 
-        [[nodiscard]] deren::promise::rhi::error draw_indirect(deren::promise::rhi::buffer const&, std::uint64_t, std::uint32_t, std::uint32_t) override {
+        [[nodiscard]] deren::promise::rhi::error draw_indirect(deren::promise::rhi::buffer const&, std::uint64_t, std::uint32_t,
+                                                               std::uint32_t) override {
             return deren::promise::rhi::error::unsupported;
         }
-        [[nodiscard]] deren::promise::rhi::error draw_mesh_tasks_indirect(deren::promise::rhi::buffer const&, std::uint64_t, std::uint32_t, std::uint32_t) override {
+        [[nodiscard]] deren::promise::rhi::error draw_mesh_tasks_indirect(deren::promise::rhi::buffer const&, std::uint64_t,
+                                                                          std::uint32_t, std::uint32_t) override {
             return deren::promise::rhi::error::ok;
         }
 
         // abi 24: the recording face's ray-tracing LAUNCH. A fake backend records nothing; the real one calls the
         // entry point it resolved at startup.
-        void trace_rays(deren::promise::rhi::shader_binding_table_region const&, deren::promise::rhi::shader_binding_table_region const&,
-                        deren::promise::rhi::shader_binding_table_region const&, deren::promise::rhi::shader_binding_table_region const&, std::uint32_t, std::uint32_t,
+        void trace_rays(deren::promise::rhi::shader_binding_table_region const&,
+                        deren::promise::rhi::shader_binding_table_region const&,
+                        deren::promise::rhi::shader_binding_table_region const&,
+                        deren::promise::rhi::shader_binding_table_region const&, std::uint32_t, std::uint32_t,
                         std::uint32_t) noexcept override {
         }
 
@@ -212,11 +224,14 @@ namespace {
             return deren::promise::rhi::error::ok;
         }
 
-        [[nodiscard]] deren::promise::rhi::error copy_buffer(deren::promise::rhi::buffer&, deren::promise::rhi::buffer const&, std::uint64_t, std::uint64_t, std::uint64_t) override {
+        [[nodiscard]] deren::promise::rhi::error copy_buffer(deren::promise::rhi::buffer&, deren::promise::rhi::buffer const&,
+                                                             std::uint64_t, std::uint64_t, std::uint64_t) override {
             return deren::promise::rhi::error::ok;
         }
 
-        [[nodiscard]] deren::promise::rhi::error clear_color_image(deren::promise::rhi::image const&, deren::utility::vessel::array<float, 4> const&, deren::promise::rhi::subresource_range const&) override {
+        [[nodiscard]] deren::promise::rhi::error clear_color_image(deren::promise::rhi::image const&,
+                                                                   deren::utility::vessel::array<float, 4> const&,
+                                                                   deren::promise::rhi::subresource_range const&) override {
             return deren::promise::rhi::error::ok;
         }
     };
@@ -234,17 +249,20 @@ namespace {
         contract_mergeable() noexcept = default;
         void release() noexcept override {
         }
-        [[nodiscard]] deren::promise::rhi::error begin_recording(deren::promise::rhi::command_buffer_begin_info const&) override {
+        [[nodiscard]] deren::promise::rhi::error
+        begin_recording(deren::promise::rhi::command_buffer_begin_info const&) override {
             return begin_result;
         }
         [[nodiscard]] deren::promise::rhi::error end_recording() noexcept override {
             return end_result;
         }
-        [[nodiscard]] deren::promise::rhi::error use(deren::promise::rhi::image const&, deren::promise::rhi::image_use, deren::promise::rhi::image_use) noexcept override {
+        [[nodiscard]] deren::promise::rhi::error use(deren::promise::rhi::image const&, deren::promise::rhi::image_use,
+                                                     deren::promise::rhi::image_use) noexcept override {
             return deren::promise::rhi::error::ok;
         }
-        [[nodiscard]] deren::promise::rhi::error copy_image_to_buffer(deren::promise::rhi::buffer&, deren::promise::rhi::image const&,
-                                                                      deren::promise::rhi::image_copy_region const&) noexcept override {
+        [[nodiscard]] deren::promise::rhi::error
+        copy_image_to_buffer(deren::promise::rhi::buffer&, deren::promise::rhi::image const&,
+                             deren::promise::rhi::image_copy_region const&) noexcept override {
             return deren::promise::rhi::error::unsupported;
         }
         [[nodiscard]] deren::promise::rhi::error begin_gpu_timing() noexcept override {
@@ -261,34 +279,42 @@ namespace {
         [[nodiscard]] deren::promise::rhi::error bind_pipeline(deren::promise::rhi::pipeline const&) override {
             return deren::promise::rhi::error::ok;
         }
-        [[nodiscard]] deren::promise::rhi::error bind_vertex_buffer(deren::promise::rhi::buffer const&, std::uint64_t) override {
+        [[nodiscard]] deren::promise::rhi::error bind_vertex_buffer(deren::promise::rhi::buffer const&,
+                                                                    std::uint64_t) override {
             return deren::promise::rhi::error::ok;
         }
-        [[nodiscard]] deren::promise::rhi::error bind_index_buffer(deren::promise::rhi::buffer const&, std::uint64_t, deren::promise::rhi::index_type) override {
+        [[nodiscard]] deren::promise::rhi::error bind_index_buffer(deren::promise::rhi::buffer const&, std::uint64_t,
+                                                                   deren::promise::rhi::index_type) override {
             return deren::promise::rhi::error::ok;
         }
         void draw(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) noexcept override {
         }
         void draw_indexed(std::uint32_t, std::uint32_t, std::uint32_t, std::int32_t, std::uint32_t) noexcept override {
         }
-        [[nodiscard]] deren::promise::rhi::error draw_indirect(deren::promise::rhi::buffer const&, std::uint64_t, std::uint32_t, std::uint32_t) override {
+        [[nodiscard]] deren::promise::rhi::error draw_indirect(deren::promise::rhi::buffer const&, std::uint64_t, std::uint32_t,
+                                                               std::uint32_t) override {
             return deren::promise::rhi::error::ok;
         }
         void dispatch(std::uint32_t, std::uint32_t, std::uint32_t) noexcept override {
         }
         void draw_mesh_tasks(std::uint32_t, std::uint32_t, std::uint32_t) noexcept override {
         }
-        [[nodiscard]] deren::promise::rhi::error draw_mesh_tasks_indirect(deren::promise::rhi::buffer const&, std::uint64_t, std::uint32_t, std::uint32_t) override {
+        [[nodiscard]] deren::promise::rhi::error draw_mesh_tasks_indirect(deren::promise::rhi::buffer const&, std::uint64_t,
+                                                                          std::uint32_t, std::uint32_t) override {
             return deren::promise::rhi::error::ok;
         }
-        void trace_rays(deren::promise::rhi::shader_binding_table_region const&, deren::promise::rhi::shader_binding_table_region const&,
-                        deren::promise::rhi::shader_binding_table_region const&, deren::promise::rhi::shader_binding_table_region const&,
-                        std::uint32_t, std::uint32_t, std::uint32_t) noexcept override {
+        void trace_rays(deren::promise::rhi::shader_binding_table_region const&,
+                        deren::promise::rhi::shader_binding_table_region const&,
+                        deren::promise::rhi::shader_binding_table_region const&,
+                        deren::promise::rhi::shader_binding_table_region const&, std::uint32_t, std::uint32_t,
+                        std::uint32_t) noexcept override {
         }
-        [[nodiscard]] deren::promise::rhi::error build_acceleration_structure(deren::promise::rhi::acceleration_structure&) override {
+        [[nodiscard]] deren::promise::rhi::error
+        build_acceleration_structure(deren::promise::rhi::acceleration_structure&) override {
             return deren::promise::rhi::error::unsupported;
         }
-        [[nodiscard]] deren::promise::rhi::error refit_acceleration_structure(deren::promise::rhi::acceleration_structure&) override {
+        [[nodiscard]] deren::promise::rhi::error
+        refit_acceleration_structure(deren::promise::rhi::acceleration_structure&) override {
             return deren::promise::rhi::error::unsupported;
         }
         [[nodiscard]] deren::promise::rhi::error build_micromap(deren::promise::rhi::micromap&) override {
@@ -313,10 +339,13 @@ namespace {
         [[nodiscard]] deren::promise::rhi::error copy_image(deren::promise::rhi::image_copy const&) override {
             return deren::promise::rhi::error::ok;
         }
-        [[nodiscard]] deren::promise::rhi::error copy_buffer(deren::promise::rhi::buffer&, deren::promise::rhi::buffer const&, std::uint64_t, std::uint64_t, std::uint64_t) override {
+        [[nodiscard]] deren::promise::rhi::error copy_buffer(deren::promise::rhi::buffer&, deren::promise::rhi::buffer const&,
+                                                             std::uint64_t, std::uint64_t, std::uint64_t) override {
             return deren::promise::rhi::error::ok;
         }
-        [[nodiscard]] deren::promise::rhi::error clear_color_image(deren::promise::rhi::image const&, deren::utility::vessel::array<float, 4> const&, deren::promise::rhi::subresource_range const&) override {
+        [[nodiscard]] deren::promise::rhi::error clear_color_image(deren::promise::rhi::image const&,
+                                                                   deren::utility::vessel::array<float, 4> const&,
+                                                                   deren::promise::rhi::subresource_range const&) override {
             return deren::promise::rhi::error::ok;
         }
         [[nodiscard]] deren::promise::rhi::error load_texture_group(deren::promise::rhi::texture_group_ref const&) override {
@@ -326,7 +355,8 @@ namespace {
 
     /// fake handles, so a resolved pass can be told apart from an unresolved one without a device
     /// (not `constexpr`: a handle comes from `reinterpret_cast`, which is not a constant expression)
-    deren::promise::rhi::shared_object<deren::promise::rhi::command_buffer> const fake_cmd = std::make_shared<contract_command_buffer>();
+    deren::promise::rhi::shared_object<deren::promise::rhi::command_buffer> const fake_cmd =
+        std::make_shared<contract_command_buffer>();
     class contract_sampler final : public deren::promise::rhi::sampler {
     public:
         static constexpr std::string_view tag = "contract_sampler";
@@ -340,8 +370,8 @@ namespace {
     contract_sampler shadow_sampler_object;
     contract_sampler gbuffer_sampler_object;
     auto* const fake_shadow_sampler = &shadow_sampler_object;
-    static_assert(std::is_same_v<decltype(rr::shared::sampler_set{}.of(rr::sampler_hint::shadow)),
-                                 deren::promise::rhi::sampler*>);
+    static_assert(
+        std::is_same_v<decltype(rr::shared::sampler_set{}.of(rr::sampler_hint::shadow)), deren::promise::rhi::sampler*>);
 
     /// the host's state: the log every callback writes, plus what the fake host answers
     struct host_state {
@@ -398,7 +428,11 @@ namespace {
     rr::pass_io const& bad_io() {
         static constexpr deren::utility::vessel::array<rr::pass_binding, 1> bindings = {
             {
-                {.binding = 0, .parent = rr::binding_scope::local, .kind = rr::binding_kind::sampled_image, .resource = rr::resource_id::none, .sampler = rr::sampler_hint::post},
+                {.binding = 0,
+                 .parent = rr::binding_scope::local,
+                 .kind = rr::binding_kind::sampled_image,
+                 .resource = rr::resource_id::none,
+                 .sampler = rr::sampler_hint::post},
             },
         };
         static constexpr rr::pass_io io = {.name = "bad", .bindings = bindings, .push = std::nullopt};
@@ -431,13 +465,15 @@ namespace {
         }
         bool is_ready = true;
         void create(vp::pass_context const& context) override {
-            state_ptr->log.emplace_back(deren::utility::vessel::string("create:") + deren::utility::vessel::string(io_decl.name));
+            state_ptr->log.emplace_back(deren::utility::vessel::string("create:") +
+                                        deren::utility::vessel::string(io_decl.name));
             // WHAT THE CONTEXT CARRIES NOW (abi 21): the contract face and the two session-stable formats - and
             // no device at all, because every pipeline builder takes the face alone.
             state_ptr->created_with_sampler = context.samplers.of(rr::sampler_hint::shadow);
         }
         void on_swapchain_recreated(vp::pass_host const&) override {
-            state_ptr->log.emplace_back(deren::utility::vessel::string("recreate:") + deren::utility::vessel::string(io_decl.name));
+            state_ptr->log.emplace_back(deren::utility::vessel::string("recreate:") +
+                                        deren::utility::vessel::string(io_decl.name));
         }
 
         deren::promise::rhi::shared_object<deren::promise::rhi::command_buffer> last_cmd = {};
@@ -469,12 +505,19 @@ namespace {
     /// descriptor, so it is declared in its list (see vulkan.render_resource::render_target)
     constexpr rr::render_target fullscreen_target = {.resource = rr::resource_id::hdr, .element = 0};
     constexpr deren::utility::vessel::array<rr::render_target, 1> fullscreen_targets = {fullscreen_target};
-    constexpr vp::behaviour compute_behaviour = {.kind = vp::behaviour_kind::compute, .group_size_x = 4, .group_size_y = 4, .group_size_z = 4, .extent = vp::extent_rule::resource, .pipelines = compute_pipeline_names};
-    constexpr vp::behaviour fullscreen_behaviour = {.kind = vp::behaviour_kind::fullscreen, .extent = vp::extent_rule::half, .pipelines = fullscreen_pipeline_names, .resync_viewport = true};
+    constexpr vp::behaviour compute_behaviour = {.kind = vp::behaviour_kind::compute,
+                                                 .group_size_x = 4,
+                                                 .group_size_y = 4,
+                                                 .group_size_z = 4,
+                                                 .extent = vp::extent_rule::resource,
+                                                 .pipelines = compute_pipeline_names};
+    constexpr vp::behaviour fullscreen_behaviour = {.kind = vp::behaviour_kind::fullscreen,
+                                                    .extent = vp::extent_rule::half,
+                                                    .pipelines = fullscreen_pipeline_names,
+                                                    .resync_viewport = true};
 } // namespace
 
-template <typename Chain>
-void check_managed_resource_api() {
+template <typename Chain> void check_managed_resource_api() {
     if constexpr (requires(Chain& chain) { chain.resources(); }) {
         CHECK(true);
     } else {
@@ -482,8 +525,7 @@ void check_managed_resource_api() {
     }
 }
 
-template <typename Binding>
-void check_structure_publication() {
+template <typename Binding> void check_structure_publication() {
     namespace vp = deren::engine::pass;
     namespace rr = deren::engine::render_resource;
     if constexpr (requires(Binding binding) { binding.structure_handle; }) {
@@ -557,16 +599,19 @@ int32_t main() {
         } context;
         vp::draw_callback callback{
             .record = [](void*, rhi::command_buffer&, rhi::command_buffer_begin_info const&) {},
-            .finish = [](void* parent, rhi::command_buffer& cmd, rhi::rendering_info const&) {
-                auto* context = static_cast<struct context*>(parent);
-                CHECK(static_cast<contract_command_buffer&>(cmd).image_barriers > 0);
-                ++context->finishes;
-                return context->result; },
+            .finish =
+                [](void* parent, rhi::command_buffer& cmd, rhi::rendering_info const&) {
+                    auto* context = static_cast<struct context*>(parent);
+                    CHECK(static_cast<contract_command_buffer&>(cmd).image_barriers > 0);
+                    ++context->finishes;
+                    return context->result;
+                },
             .parent = &context,
         };
         CHECK(callback.finish_with_dependency(commands, target, {}) == rhi::error::ok);
         CHECK(context.finishes == 1 && commands.last_image_barrier.resource == &target);
-        CHECK(commands.last_image_barrier.from == rhi::image_use::color_attachment && commands.last_image_barrier.to == rhi::image_use::color_attachment);
+        CHECK(commands.last_image_barrier.from == rhi::image_use::color_attachment &&
+              commands.last_image_barrier.to == rhi::image_use::color_attachment);
         commands.barrier_result = rhi::error::operation_failed;
         CHECK(callback.finish_with_dependency(commands, target, {}) == rhi::error::operation_failed);
         CHECK(context.finishes == 1);
@@ -669,11 +714,18 @@ int32_t main() {
                 },
             };
             scene_frame frame{
-                .leaves = parallel ? std::span<deren::engine::primitive const* const>(leaves) : std::span<deren::engine::primitive const* const>(leaves).first(1),
-                .segments = parallel ? std::span<segment_buffer const>(segments) : std::span<segment_buffer const>(segments).first(1),
-                .make_environment = [](void*, deren::engine::recording_target, bool) { return deren::engine::render_environment{}; },
-                .run_tasks = [](void*, std::span<std::function<void()>> tasks) { for (auto& task : tasks){ task();
-} },
+                .leaves = parallel ? std::span<deren::engine::primitive const* const>(leaves)
+                                   : std::span<deren::engine::primitive const* const>(leaves).first(1),
+                .segments =
+                    parallel ? std::span<segment_buffer const>(segments) : std::span<segment_buffer const>(segments).first(1),
+                .make_environment = [](void*, deren::engine::recording_target,
+                                       bool) { return deren::engine::render_environment{}; },
+                .run_tasks =
+                    [](void*, std::span<std::function<void()>> tasks) {
+                        for (auto& task : tasks) {
+                            task();
+                        }
+                    },
                 .extent = {16, 16},
             };
             scene_pass scene;
@@ -830,9 +882,9 @@ int32_t main() {
 
     // ---- the chain also KEPT objects that are not passes (`keep`, whose only users were the renderer's two jobs).
     //      THE PROMISE WENT WITH THE FUNCTION: those two jobs are ordinary members of the renderer now, because they
-    //      are the only non-pass objects left that create and release GPU resources, and a container that exists to store exactly two objects of
-    //      two known types is more machinery than two members. Nothing tests it any more; `emplace`, the container form
-    //      for a PASS, is covered by the stage and list assertions above ----
+    //      are the only non-pass objects left that create and release GPU resources, and a container that exists to store
+    //      exactly two objects of two known types is more machinery than two members. Nothing tests it any more; `emplace`, the
+    //      container form for a PASS, is covered by the stage and list assertions above ----
 
     // ---- the resource table: what EXISTS, keyed the way a DECLARATION names it (resource + element + instance).
     //      The instance rule is the schema's SCOPE, and it is one function so the publisher and the reader
@@ -944,8 +996,7 @@ int32_t main() {
             .frame = frame,
             .cmd = fake_cmd.get(),
             .extent_of = [](void* o, rr::resource_id, uint32_t) { return static_cast<resolver_handle*>(o)->resource_extent; },
-            .pipeline =
-                [](void* o, std::string_view const name) -> vp::pipeline_ref {
+            .pipeline = [](void* o, std::string_view const name) -> vp::pipeline_ref {
                 // the parent answers a NAME with a pipeline, or with nothing for a name it does not hold
                 return name == static_cast<resolver_handle*>(o)->unknown_pipeline
                            ? vp::pipeline_ref{}
@@ -988,19 +1039,27 @@ int32_t main() {
         // ... publish this frame's four bindings and its target AS FAMILIES (the run of views and images the parent
         // already holds - the shape `publish_family` exists for), and the SAME declaration resolves
         for (uint32_t image = 0; image < 2; ++image) {
-            for (rr::resource_id const id : {rr::resource_id::scene_color, rr::resource_id::taa_history, rr::resource_id::velocity, rr::resource_id::gbuffer_depth}) {
+            for (rr::resource_id const id : {rr::resource_id::scene_color, rr::resource_id::taa_history,
+                                             rr::resource_id::velocity, rr::resource_id::gbuffer_depth}) {
                 uint64_t const tag = static_cast<uint64_t>(id) + image;
-                parent.table.publish(id, 0, image, {.image_handle = reinterpret_cast<deren::promise::rhi::image*>(0x9000 + tag), .view_handle = reinterpret_cast<deren::promise::rhi::image_view*>(0x8000 + tag)});
+                parent.table.publish(id, 0, image,
+                                     {.image_handle = reinterpret_cast<deren::promise::rhi::image*>(0x9000 + tag),
+                                      .view_handle = reinterpret_cast<deren::promise::rhi::image_view*>(0x8000 + tag)});
             }
         }
         deren::promise::rhi::image_view* const hdr_view = reinterpret_cast<deren::promise::rhi::image_view*>(0xAA);
-        parent.table.publish(rr::resource_id::hdr, 0, frame.image_index, {.image_handle = reinterpret_cast<deren::promise::rhi::image*>(0xBB), .view_handle = hdr_view});
+        parent.table.publish(rr::resource_id::hdr, 0, frame.image_index,
+                             {.image_handle = reinterpret_cast<deren::promise::rhi::image*>(0xBB), .view_handle = hdr_view});
         CHECK(pass.resolve(context, io));
         CHECK(io.cmd == fake_cmd.get());
         CHECK(io.frame.image_index == frame.image_index);
         CHECK(io.local.size() == 4); // the four dedicated bindings, in their binding order
-        CHECK(io.local[0].image_handle == reinterpret_cast<deren::promise::rhi::image*>(0x9000 + static_cast<uint64_t>(rr::resource_id::scene_color) + frame.image_index));
-        CHECK(io.local[3].image_handle == reinterpret_cast<deren::promise::rhi::image*>(0x9000 + static_cast<uint64_t>(rr::resource_id::gbuffer_depth) + frame.image_index));
+        CHECK(io.local[0].image_handle ==
+              reinterpret_cast<deren::promise::rhi::image*>(0x9000 + static_cast<uint64_t>(rr::resource_id::scene_color) +
+                                                            frame.image_index));
+        CHECK(io.local[3].image_handle ==
+              reinterpret_cast<deren::promise::rhi::image*>(0x9000 + static_cast<uint64_t>(rr::resource_id::gbuffer_depth) +
+                                                            frame.image_index));
         CHECK(io.targets.size() == 1);
         CHECK(io.targets[0].view_handle == hdr_view);
         CHECK(io.extent.width == 64 && io.extent.height == 32); // the declaration's rule is `full`
@@ -1012,17 +1071,20 @@ int32_t main() {
 
         // ... and published AS A FAMILY, the same declaration also hands the pass every image's view - the run
         // `views_of` returns, in the parent's storage, which is what a per-image descriptor family writes from
-        deren::utility::vessel::array<deren::promise::rhi::image_view*, 2> const family_views = {reinterpret_cast<deren::promise::rhi::image_view*>(0xF0), reinterpret_cast<deren::promise::rhi::image_view*>(0xF1)};
-        deren::utility::vessel::array<deren::promise::rhi::image*, 2> const family_images = {reinterpret_cast<deren::promise::rhi::image*>(0xE0), reinterpret_cast<deren::promise::rhi::image*>(0xE1)};
+        deren::utility::vessel::array<deren::promise::rhi::image_view*, 2> const family_views = {
+            reinterpret_cast<deren::promise::rhi::image_view*>(0xF0), reinterpret_cast<deren::promise::rhi::image_view*>(0xF1)};
+        deren::utility::vessel::array<deren::promise::rhi::image*, 2> const family_images = {
+            reinterpret_cast<deren::promise::rhi::image*>(0xE0), reinterpret_cast<deren::promise::rhi::image*>(0xE1)};
         parent.table.clear();
-        for (rr::resource_id const id : {rr::resource_id::scene_color, rr::resource_id::taa_history, rr::resource_id::velocity, rr::resource_id::gbuffer_depth}) {
+        for (rr::resource_id const id : {rr::resource_id::scene_color, rr::resource_id::taa_history, rr::resource_id::velocity,
+                                         rr::resource_id::gbuffer_depth}) {
             parent.table.publish_family(id, 0, family_images, family_views);
         }
         parent.table.publish_family(rr::resource_id::hdr, 0, family_images, family_views);
         CHECK(pass.resolve(context, io));
-        CHECK(io.local_per_image[0].size() == 2);                                          // one view per image of the generation
-        CHECK(io.local_per_image[0][1] == family_views[1]);                                // ... in instance order
-        CHECK(io.local_per_image[3].data() == family_views.data());                        // and it is family_views' run, not a copy
+        CHECK(io.local_per_image[0].size() == 2);                   // one view per image of the generation
+        CHECK(io.local_per_image[0][1] == family_views[1]);         // ... in instance order
+        CHECK(io.local_per_image[3].data() == family_views.data()); // and it is family_views' run, not a copy
         CHECK(io.local[frame.image_index].view_handle == family_views[frame.image_index]); // find() answers from the family too
         CHECK(io.targets[0].image_handle == family_images[frame.image_index]);
         CHECK(parent.table.instances_of(rr::resource_id::hdr, 0) == 2);
@@ -1030,7 +1092,8 @@ int32_t main() {
 
         // A MISSING TARGET is the same statement as a missing binding: do not record the pass
         parent.table.clear();
-        for (rr::resource_id const id : {rr::resource_id::scene_color, rr::resource_id::taa_history, rr::resource_id::velocity, rr::resource_id::gbuffer_depth}) {
+        for (rr::resource_id const id : {rr::resource_id::scene_color, rr::resource_id::taa_history, rr::resource_id::velocity,
+                                         rr::resource_id::gbuffer_depth}) {
             parent.table.publish_family(id, 0, family_images, family_views);
         }
         CHECK(!pass.resolve(context, io));
@@ -1092,7 +1155,8 @@ int32_t main() {
         // ELEMENT - the shadow map's cascades are the case (`render_target::count`), and what makes it a
         // declaration fact rather than a resolver's is that the FRAME CAPS THE RUN: the family has the elements the
         // parent published (the layers the cascade knob asked for), and the pass renders what it is handed.
-        deren::utility::vessel::array<rr::render_target, 1> const run_decl = {rr::render_target{.resource = rr::resource_id::shadow_map, .element = 0, .kind = rr::target_kind::depth, .count = 4}};
+        deren::utility::vessel::array<rr::render_target, 1> const run_decl = {rr::render_target{
+            .resource = rr::resource_id::shadow_map, .element = 0, .kind = rr::target_kind::depth, .count = 4}};
         rr::pass_io const run_io = {.name = "shadow", .bindings = {}, .targets = run_decl, .push = std::nullopt};
         declared_pass run_pass;
         run_pass.declaration = &run_io;
@@ -1101,8 +1165,10 @@ int32_t main() {
         for (uint32_t layer = 0; layer < 3; ++layer) {
             // `0xC0 + layer` is 32 bits wide, and MSVC /W4 reports C4312 for a uint32_t reinterpret_cast to the
             // 64-bit VkImageView handle, so the fabricated handle is widened to pointer size first.
-            parent.table.publish(rr::resource_id::shadow_map, layer, frame.slot,
-                                 {.image_handle = reinterpret_cast<deren::promise::rhi::image*>(0xD0), .view_handle = reinterpret_cast<deren::promise::rhi::image_view*>(static_cast<std::uintptr_t>(0xC0 + layer))});
+            parent.table.publish(
+                rr::resource_id::shadow_map, layer, frame.slot,
+                {.image_handle = reinterpret_cast<deren::promise::rhi::image*>(0xD0),
+                 .view_handle = reinterpret_cast<deren::promise::rhi::image_view*>(static_cast<std::uintptr_t>(0xC0 + layer))});
         }
         vp::resolved_io run_out = {};
         CHECK(run_pass.resolve(context, run_out));
@@ -1110,11 +1176,14 @@ int32_t main() {
         CHECK(run_out.targets[0].view_handle == reinterpret_cast<deren::promise::rhi::image_view*>(0xC0));
         CHECK(run_out.targets[1].view_handle == reinterpret_cast<deren::promise::rhi::image_view*>(0xC1));
         CHECK(run_out.targets[2].view_handle == reinterpret_cast<deren::promise::rhi::image_view*>(0xC2));
-        CHECK(run_out.targets[0].image_handle == reinterpret_cast<deren::promise::rhi::image*>(0xD0)); // ONE image behind every layer of the run
+        CHECK(run_out.targets[0].image_handle ==
+              reinterpret_cast<deren::promise::rhi::image*>(0xD0)); // ONE image behind every layer of the run
         // ... a frame with ONE layer hands over one target (the single-shadow-map configuration: the same
         // declaration, a different frame) ...
         parent.table.clear();
-        parent.table.publish(rr::resource_id::shadow_map, 0, frame.slot, {.image_handle = reinterpret_cast<deren::promise::rhi::image*>(0xD0), .view_handle = reinterpret_cast<deren::promise::rhi::image_view*>(0xC0)});
+        parent.table.publish(rr::resource_id::shadow_map, 0, frame.slot,
+                             {.image_handle = reinterpret_cast<deren::promise::rhi::image*>(0xD0),
+                              .view_handle = reinterpret_cast<deren::promise::rhi::image_view*>(0xC0)});
         CHECK(run_pass.resolve(context, run_out));
         CHECK(run_out.targets.size() == 1);
         // ... and a frame with NONE does not run the pass at all, exactly like a missing single target

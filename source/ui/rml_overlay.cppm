@@ -29,14 +29,13 @@ export namespace deren::ui {
         // authored size instead of at half of it.
         // `scene_color` is the image scene draws sample; leave it empty on a frame that renders into the
         // swapchain, and the scene element simply draws nothing that frame.
-        bool prepare(std::uint32_t width, std::uint32_t height,
-                     deren::promise::rhi::image_format format, std::uint32_t slot,
+        bool prepare(std::uint32_t width, std::uint32_t height, deren::promise::rhi::image_format format, std::uint32_t slot,
                      float density_independent_pixel_ratio, scene_texture const& scene_color = {});
         rml_document& content() noexcept {
             return this->document;
         }
-        static deren::promise::rhi::mergeable_command_buffer_ref record(
-            void* context, deren::promise::rhi::command_buffer_begin_info const& begin);
+        static deren::promise::rhi::mergeable_command_buffer_ref
+        record(void* context, deren::promise::rhi::command_buffer_begin_info const& begin);
 
     private:
         struct batch {

@@ -169,8 +169,8 @@ namespace deren::engine {
          * that lane's note - so "no free lane" is no longer part of this argument.)
          *
          * SRGB RATHER THAN UNORM, AND THE DIFFERENCE IS THE SAMPLER AND NOT THE SHADER: an `_RS` sheet is a
-         * COLOUR image (the reference multiplies it into a tint), so `::deren::promise::rhi::image_format::rgba8_srgb` hands the stage
-         * texels the sampler has already decoded - a second decode in the shader would double-apply the curve.
+         * COLOUR image (the reference multiplies it into a tint), so `::deren::promise::rhi::image_format::rgba8_srgb` hands
+         * the stage texels the sampler has already decoded - a second decode in the shader would double-apply the curve.
          * `_GooRSMask` above is UNORM for the opposite reason: its channels are a mask and are read through no
          * decode at all.
          */
@@ -232,7 +232,8 @@ namespace deren::engine {
     // THE KEY HAS A THIRD TERM AND IT IS THE COLOUR LANES - the `toon_colour_lane::count` `vec4`s below, which
     // live outside the record for the same reason these blocks do and are written after the dedup's early return.
     // They are spelled through that enum rather than as a number, so adding a lane widens the key by itself; see
-    // `toon_lane_blocks`'s consumers in `runtime.declarations.cppm` and the "材质去重键补上 colour lanes" section of `remaining_port_spec.md`.
+    // `toon_lane_blocks`'s consumers in `runtime.declarations.cppm` and the "材质去重键补上 colour lanes" section of
+    // `remaining_port_spec.md`.
     //
     // ---- 3, AND THAT IS THE DECISION THIS NUMBER IS: STEP 7's THIRD LANE DID NOT FIT THE SECOND BLOCK ----
     //
@@ -412,7 +413,8 @@ namespace deren::engine {
          * component rather than a lane for the reason above; it is not a Base-family switch, because the Goo
          * `PBRToonBase` has no such socket at all (spec §5.12).
          */
-        goo_rim_scalars = 8, // `_GooRimScalars`: `Rim_ColorStrength`[x] / `Rim_DirLightAtten`[y] / `ToonfresnelPow`[z] / `Use Rimlimitation?`[w]
+        goo_rim_scalars = 8, // `_GooRimScalars`: `Rim_ColorStrength`[x] / `Rim_DirLightAtten`[y] / `ToonfresnelPow`[z] / `Use
+                             // Rimlimitation?`[w]
         /**
          * `_GooRimWidths` in `.x` / `.y`: THE REWRITTEN CHAIN's SCREEN-SPACE RIM WIDTHS - the reference group
          * `DepthRim`'s `Rim_width_X` / `Rim_width_Y` sockets, which is the pair the offset sample's camera-space
@@ -654,8 +656,9 @@ namespace deren::engine {
         // `goo_diffuse_b` (12), `SDF_RemaphalfLambert_center` / `_sharp` and `CastShadow_center` / `_sharp` ride
         // `goo_diffuse_a` (11 - the four slots are the same four sockets, in the same order, from a different
         // container), and `dirLight_lightColor` / `AmbientLightColorTint` / `SpecularColor` / `Rim_Color` ride
-        // 17/18/19/7. The spec's §13.2 says exactly that ("先审计每个数是否已经在某条 lane 里 ... 不要为已经在 lane 里的数新增行"), and
-        // the audit is the reason this is four lanes rather than the fourteen the container's socket list suggests.
+        // 17/18/19/7. The spec's §13.2 says exactly that ("先审计每个数是否已经在某条 lane 里 ... 不要为已经在 lane
+        // 里的数新增行"), and the audit is the reason this is four lanes rather than the fourteen the container's socket list
+        // suggests.
         /**
          * `_GooFaceScalarsA`: the FACE's four remaining SCALARS that are not a tint - `chin_RemaphalfLambert_center`
          * [x] / `chin_RemaphalfLambert_sharp` [y] / `sphereNormal_Strength` [z] / `SmoothnessMax` [w].
@@ -677,7 +680,8 @@ namespace deren::engine {
          *     `toon_params.slang`'s face entry carries `roughness = 0.7` for the ARTICLE's chain. Reading the
          *     family's number here would give the reference's face a broad specular lobe it does not have.
          */
-        goo_face_scalars_a = 20, // `_GooFaceScalarsA`: chin `_center`[x] / `_sharp`[y] / `sphereNormal_Strength`[z] / `SmoothnessMax`[w]
+        goo_face_scalars_a =
+            20, // `_GooFaceScalarsA`: chin `_center`[x] / `_sharp`[y] / `sphereNormal_Strength`[z] / `SmoothnessMax`[w]
         /**
          * `_GooFaceScalarsB`: the FACE's two EMISSION BRIGHTNESSES and `Front transparent red`'s two shape numbers -
          * `Face Final brightness` [x] / `Eyes white Final brightness` [y] / `Front R Pow` [z] / `Front R Smo` [w].
@@ -688,7 +692,8 @@ namespace deren::engine {
          * A TINT OR A STRENGTH the port already has: the reference's face output is an EMISSION node whose colour is
          * `色相/饱和度/明度.Color` and whose STRENGTH is this number, and no other socket of the container carries it.
          */
-        goo_face_scalars_b = 21, // `_GooFaceScalarsB`: `Face Final brightness`[x] / `Eyes white Final brightness`[y] / `Front R Pow`[z] / `Front R Smo`[w]
+        goo_face_scalars_b = 21, // `_GooFaceScalarsB`: `Face Final brightness`[x] / `Eyes white Final brightness`[y] / `Front R
+                                 // Pow`[z] / `Front R Smo`[w]
         /**
          * `_GooFaceNoseShadow`: the FACE's `nose_shadow_Color`, a MIX's A side rather than a multiply.
          *
@@ -777,7 +782,8 @@ namespace deren::engine {
          * `M_actor_laevat_cloth_05` and `M_actor_chen_cloth_01.001`, mask non-zero only on `M_actor_chen_cloth_01.001`
          * (linked) and `M_actor_yvonne_cloth_03` (`goo_step9_verify.md` §7.6; `deren-ab/_s9_aniso3.py` §C reprints it).
          */
-        goo_aniso_gate = 25, // `_GooAnisoGate`: `Use anisotropy?` [x] / `Anisotropic mask` [y] / `Use Toonaniso?` [z] (w reserved)
+        goo_aniso_gate =
+            25, // `_GooAnisoGate`: `Use anisotropy?` [x] / `Anisotropic mask` [y] / `Use Toonaniso?` [z] (w reserved)
         /**
          * `_GooAnisoRough` in `.x` / `.y`: THE ANISOTROPIC LOBE's TWO ROUGHNESSES - `Aniso_SmoothnessMaxT` and
          * `Aniso_SmoothnessMaxB`, the two `PBRToonBase` sockets `roughnessT` and `roughnessB` are built from

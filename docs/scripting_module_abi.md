@@ -13,7 +13,7 @@ imports nothing from it.
 The host has no fallback scene for a scripted project. Startup is split so the project owns
 every startup decision before the window and the Vulkan runtime exist:
 
-1. Load `Deren.Managed.dll` and the project assembly.
+1. Load `scripts_base.dll` and the project assembly.
 2. Find exactly one concrete `game_entry` in the project assembly.
 3. Call `game_entry.preinit(startup_options*, int argc, byte** argv)` with the original command
    line. The project fills `startup_options`; it must not touch the scene or the renderer.
@@ -128,6 +128,8 @@ struct startup_options {
     vector_3 target{};
     float sweep_yaw_deg_per_frame = 0.0F;
     float animation_seconds_per_frame = 0.0F;
+    std::int32_t check_project = 0;
+    std::int32_t reserved = 0; // Keeps the startup record layout stable.
 };
 
 struct frame_info {
@@ -311,12 +313,20 @@ struct scene_api {
     window_is_maximized;    // (uint8* maximized)
     window_close;           // ()
     window_begin_drag;      // ()
+    // ABI 48: cross-fade to a clip over seconds on the player addressed by tree and node.
+    cross_fade_animation;   // (uint64 tree, node_handle node, uint32 index, float seconds)
+    // ABI 48: batch removal of children and roots. A zero parent handle is invalid_argument
+    // (unlike the query entries it does not name the root list); a stale or foreign parent is
+    // invalid_node and an out-of-bounds range is invalid_argument.
+    destroy_children;       // (uint64 tree, node_handle parent)
+    destroy_children_range; // (uint64 tree, node_handle parent, uint32 first, uint32 count)
+    destroy_roots;          // (uint64 tree, uint32 first, uint32 count)
 };
 ```
 
 The order is part of the ABI. C# mirrors it with one layout and validates every pointer before
 publishing the table. The camera, environment, pipeline, post-processing, lighting, graph read-back,
-screen-space, diagnostic, toon-rig, rename and aspect entries are optional: a host that predates them
+screen-space, diagnostic, toon-rig, rename, aspect and batch-removal entries are optional: a host that predates them
 leaves the pointer null, and the C# wrapper reports `module_unavailable`.
 
 - `create_scene_tree` creates an empty independent tree and returns a process-wide tree id.
@@ -329,6 +339,16 @@ leaves the pointer null, and the C# wrapper reports `module_unavailable`.
 - `destroy_scene_tree` rejects an active tree.
 - Node handles are 64-bit process-wide ids. A zero parent creates a root.
 - `set_node_visible` writes the node's visible flag; the renderer hides the whole subtree.
+- `destroy_children` removes every child of `parent` and destroys each child's subtree; the parent
+  keeps its handle and its place in the tree. `destroy_children_range` removes the children in
+  `[first, first + count)` and keeps the surviving children in their original order; `destroy_roots`
+  does the same for the tree's root list. A zero parent handle is `invalid_argument`, a stale or
+  foreign parent is `invalid_node`, an unknown tree is `scene_not_found`, and an out-of-bounds range
+  is `invalid_argument`; a zero count succeeds without touching the tree. Before the nodes are
+  removed the host clears the host state scoped to each removed child or root, exactly as a
+  per-node removal does. The C# wrappers are `scene_tree.destroy_children(parent)` and
+  `scene_tree.destroy_children(parent, first, count)`, plus `scene_tree.destroy_roots(first, count)`,
+  each with an `out script_status` twin.
 - `load_asset` decodes the file named by the library id, resolves its materials, and stores the
   resulting source model in the managed asset registry. It does not consult `[[scene.objects]]`.
 - `bind_asset` is the only path that turns a loaded asset into renderable primitives. It imports
@@ -550,6 +570,10 @@ public sealed class scene_tree : IDisposable {
     public bool try_get_flags(node_id node, out uint flags);
     public bool try_set_flags(node_id node, uint flags, uint mask = uint.MaxValue);
     public bool try_reparent(node_id node, node_id parent, bool keep_transform = true);
+    // ABI 48: batch removal; children keep the parent, ranges keep the survivors' order.
+    public bool destroy_children(node_id parent);
+    public bool destroy_children(node_id parent, uint first, uint count);
+    public bool destroy_roots(uint first, uint count);
 }
 ```
 
@@ -821,7 +845,7 @@ code still arrives as its raw value in `input_event.key`.
 holds one flag byte per action declared under `[input.actions]` in the project file, in declaration
 order, and `input_count` is how many there are; the bits are 1 down, 2 pressed this frame, and 4
 released this frame. The name-to-index map is the project's own: `input_state.begin_frame(map, bytes)`
-is internal to Deren.Managed (reachable through `InternalsVisibleTo("Game")`) and is what the
+is internal to scripts_base (reachable through `InternalsVisibleTo("Game")`) and is what the
 project's `update` calls once per frame, with `end_frame` when it returns; the sample game
 hard-codes the map so its indices match its `deren.toml` order. A query made outside that update
 throws `InvalidOperationException`, and one for a name the map does not hold throws
@@ -979,7 +1003,7 @@ internal unsafe interface game_entry {
 }
 ```
 
-The interface is internal to `Deren.Managed`; `InternalsVisibleTo("Game")` grants the project
+The interface is internal to `scripts_base`; `InternalsVisibleTo("Game")` grants the project
 assembly access. The project defines exactly one concrete type with a parameterless constructor.
 `preinit` parses the original process command line and fills `startup_options` (capture frames,
 windowed mode, initial orbit camera, target, and frame-indexed sweeps); it runs before the
@@ -1029,7 +1053,7 @@ Status values are returned through the ABI; no exception crosses the native boun
 
 ## 8. Layout and versioning
 
-- One global `managed_abi_version`, currently 46. ABI 44 adds the vertical field of view to the orbit camera pose. A zero FOV on a camera setter keeps the active lens. ABI 45 publishes the capsule collision kernel as optional module id 9 (`collision`) and lists its five payload records in `abi_layout`; the core table is unchanged. ABI 46 addresses the character animation player by the scene tree and the placement node, so the seven animation entries of `scene_api` each gained a leading `(uint64 tree, node_handle node)`; the core table's layout is otherwise unchanged, and a `0` tree / `0` node still means the scene's first player.
+- One global `managed_abi_version`, currently 48. ABI 44 adds the vertical field of view to the orbit camera pose. A zero FOV on a camera setter keeps the active lens. ABI 45 publishes the capsule collision kernel as optional module id 9 (`collision`) and lists its five payload records in `abi_layout`; the core table is unchanged. ABI 46 addresses the character animation player by the scene tree and the placement node, so the seven animation entries of `scene_api` each gained a leading `(uint64 tree, node_handle node)`; the core table's layout is otherwise unchanged, and a `0` tree / `0` node still means the scene's first player. ABI 47 adds `startup_options.check_project` and a reserved word that keeps the record layout stable. ABI 48 appends `cross_fade_animation`, `destroy_children`, `destroy_children_range` and `destroy_roots` to the scene module table; the C# wrappers are `animation_player.try_cross_fade`, `scene_tree.destroy_children` and `scene_tree.destroy_roots`, and no payload record changed.
 - No `context` parameter and no per-module version.
 - One version means one exact layout, and since v33 the layout is checked as well: the host
   publishes `{type, sizeof}` for every struct both sides share through `native_api.abi_layout`,
@@ -1254,6 +1278,18 @@ Status values are returned through the ABI; no exception crosses the native boun
   with them - a resized record must not be read through an older build. The policy around the kernel
   (which boxes a document produces, capsule tuning, substepping, step-up, floor snapping) stays in
   managed code and is not part of this ABI.
+- v47 added `startup_options.check_project` and a reserved word that keeps the record layout stable,
+  so a project can ask the host to validate its configuration before the renderer is created.
+- v48 appended `cross_fade_animation` and three batch-removal entries to `scene_api`:
+  `cross_fade_animation(tree, node, index, seconds)` starts a cross-fade to clip `index` over
+  `seconds` on the placement's player (C#: `animation_player.try_cross_fade`), `destroy_children(tree, parent)` removes
+  every child of a node and keeps the node itself, `destroy_children_range(tree, parent, first, count)`
+  removes a child index range keeping the survivors' order, and `destroy_roots(tree, first, count)`
+  does the same for the root list. Every removed child or root triggers the same host removal
+  notification a single-node removal sends; ranges are validated before any node is touched, and a
+  zero count is a successful no-op. The engine gained `scene::destroy_children` (both forms) and
+  `scene::destroy_roots`, and C# gained `scene_tree.destroy_children` and `scene_tree.destroy_roots`
+  with their `out script_status` twins. No payload record changed.
 
 ## Audio module
 
@@ -1407,16 +1443,21 @@ rect and style surface, including a host that predates the optional entries.
 
 ## Node bounds module
 
-Module id 5 is optional. `native_module::node_bounds` resolves through `get_module` to a table of
-two function pointers, `query` then `pick`, and the caller compares the returned byte size against
-its own layout before calling either, so a host that publishes only the first entry still answers
-the query. It exists so a managed editor can frame and select a scene without guessing a bound from
-the asset's own numbers: the renderer already holds each node's transformed asset bounds.
+Module id 5 is optional. The caller checks the returned table size before using each
+entry. One pointer provides bounds, two add picking, and three add the live world and
+parent matrices. The required scene table and the managed ABI version are unchanged.
 
 | Entry | Arguments after the implicit function name | Result |
 | --- | --- | --- |
 | query | tree, node handle, output `vector_3` center, output float radius | The visible asset subtree's world bounds |
 | pick | tree, `vector_3` origin, `vector_3` direction, output node handle | The nearest visible node the ray hits |
+| space | tree, node handle, two output buffers of 16 floats each | Node and parent world matrices, in that order |
+
+`space` reads the current local matrices along the parent chain. Each GLM column is
+stored as one System.Numerics row. A root's parent matrix is identity. Outputs are valid
+only on success. Collision falls back to the authored hierarchy on older hosts without
+this entry, never on a failed lookup of a stale or foreign node.
+
 
 `query` walks the node and its descendants and unions the world-space boxes of every VISIBLE node
 that has asset bounds, transforming each box by that node's world matrix; the answer is the union's
@@ -1441,31 +1482,14 @@ publishes no table or the call fails, so a game that runs on an older host still
 `is_valid` rather than the bool. `native_module.node_bounds` is `5` in C# as well; the module id
 alone does not change `managed_abi_version`.
 
-### Editor asset authoring module
+### Asset catalog module
 
-Optional native module id 7 exposes three entries to the editor: the configured asset library root,
-the platform model picker, and a catalogue refresh. The first two return a UTF-8 path borrowed until
-the next path call. The picker returns `asset_not_found` when no file is selected. Refresh replaces
-the catalogue without clearing loaded asset handles or bound scene instances. The core ABI layout
-and existing module tables are unchanged.
-
-Optional native module id 8 (`asset_authoring_extended`) publishes the same three entries first, in
-the same order, and appends a fourth: the environment-map picker (`choose_environment`). It exists as
-its own id rather than a longer id-7 table so a `Game.dll` built against the three-entry layout keeps
-working - it never asks for id 8 and never sees the tail. The environment picker uses the same
-contract as the model picker: the chosen path is borrowed until the next path call, and
-`asset_not_found` reports a cancelled dialog. Its platform dialog opens in the asset library root and
-filters for `.hdr`; `utility::ask_open_file` grew `initial_directory` and `filter_label` parameters
-for it, and empty arguments keep the old behaviour. Both module ids are optional, so neither changes
-`managed_abi_version`.
-
-The asset authoring module also appends an optional catalogue directory query after
-the environment picker. It returns the directory of a scanned asset ID with the same
-path lifetime as the picker. The editor checks the table size before using it.
-
-A further optional entry returns the scanned display name (selector 0) or
-resolved motion path (selector 1) for an asset ID. The result is borrowed and
-the editor copies it immediately. This extends the optional table by size.
+Optional native module id 11 (`asset_catalog`) exposes one entry: `directory`, which returns the
+directory of a scanned asset ID. The result borrows the asset library's storage and stays valid
+until the library is rescanned. A null output pointer, a null id, or an empty id is
+`invalid_argument`; an unknown id is `asset_not_found`. The module is optional and changes nothing
+in the core table or `managed_abi_version`. C# reads it through the internal `asset_catalog` table
+and `native_module.asset_catalog` (11).
 
 ## Collision module
 

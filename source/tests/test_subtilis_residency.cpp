@@ -13,8 +13,7 @@ import deren.asset.subtilis.pages;
 
 namespace sub = deren::engine::subtilis;
 namespace wire = deren::asset::subtilis;
-template <class T>
-using vector = deren::utility::vessel::vector<T>;
+template <class T> using vector = deren::utility::vessel::vector<T>;
 
 namespace {
     struct table {
@@ -121,7 +120,8 @@ int main() {
             auto before = manager->stats();
             auto result = manager->request(1);
             CHECK(!result && result.error() == sub::residency_error::capacity);
-            CHECK(manager->stats().resident_bytes == before.resident_bytes && manager->stats().resident_pages == before.resident_pages);
+            CHECK(manager->stats().resident_bytes == before.resident_bytes &&
+                  manager->stats().resident_pages == before.resident_pages);
             CHECK(!manager->resident(1));
         }
     }
@@ -182,7 +182,8 @@ int main() {
                 auto const* index_first = reinterpret_cast<std::uint8_t const*>(fixture.source.indices.data());
                 std::span<std::uint8_t const> index_bytes{index_first, fixture.source.indices.size() * sizeof(std::uint32_t)};
                 sub::import_input input;
-                input.payload_bytes = std::span<std::uint8_t const>{reinterpret_cast<std::uint8_t const*>(encoded->data()), encoded->size()};
+                input.payload_bytes =
+                    std::span<std::uint8_t const>{reinterpret_cast<std::uint8_t const*>(encoded->data()), encoded->size()};
                 input.vertex_bytes = vertices;
                 input.vertex_count = vertex_count;
                 input.index_bytes = index_bytes;

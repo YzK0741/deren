@@ -7,8 +7,8 @@ module;
 // LOAD-BEARING, and it is the same trap app_pipelines.cpp documents at length: with -fno-exceptions and the vendored
 // std module, a TU that instantiates deren::utility::vessel::vector sees TWO 'operator new(size_t, align_val_t)' declarations -
 // module std's and the textual libc++ copy baked into utility:data_block.pcm - and resolves neither, which is
-// "call to operator new is ambiguous" at allocate.h. This file instantiates plenty of deren::utility::vessel::vector (the device
-// extension-name list, the descriptor pool sizes), and it began seeing both the moment deren.vulkan.core gained an
+// "call to operator new is ambiguous" at allocate.h. This file instantiates plenty of deren::utility::vessel::vector (the
+// device extension-name list, the descriptor pool sizes), and it began seeing both the moment deren.vulkan.core gained an
 // import edge it did not have before: descriptor_heap, whose module carries a textual Vulkan header in its
 // global module fragment. Textually including glm here makes clang MERGE the two copies, exactly as it does for
 // app_pipelines.cpp and source/engine/animation/controller.cpp. Do not remove this include to "clean up".
@@ -38,11 +38,12 @@ namespace deren::vulkan {
         // view, and a recorded reset is ordered against the writes that follow it in the same
         // command buffer - a host-side vkResetQueryPool would need the slot to be idle, which is a
         // constraint the caller would have to remember on every path.
-        vkCmdResetQueryPool(command_buffer, this->frame.timestamp_query_pool, slot * gpu_timing_mark_capacity, gpu_timing_mark_capacity);
+        vkCmdResetQueryPool(command_buffer, this->frame.timestamp_query_pool, slot * gpu_timing_mark_capacity,
+                            gpu_timing_mark_capacity);
     }
 
-    void core::mark_gpu_timing(VkCommandBuffer const command_buffer, std::uint32_t const slot, VkPipelineStageFlagBits const stage,
-                               std::string_view const stage_name) noexcept {
+    void core::mark_gpu_timing(VkCommandBuffer const command_buffer, std::uint32_t const slot,
+                               VkPipelineStageFlagBits const stage, std::string_view const stage_name) noexcept {
         if (!this->frame.gpu_timing_supported || this->frame.gpu_timing_marks[slot] >= gpu_timing_mark_capacity) {
             return;
         }
@@ -50,7 +51,8 @@ namespace deren::vulkan {
         // verbatim by the profiler's latched snapshot (the `window_title` rule - the characters
         // never move into this class).
         this->frame.gpu_timing_names[slot][this->frame.gpu_timing_marks[slot]] = stage_name;
-        vkCmdWriteTimestamp(command_buffer, stage, this->frame.timestamp_query_pool, slot * gpu_timing_mark_capacity + this->frame.gpu_timing_marks[slot]);
+        vkCmdWriteTimestamp(command_buffer, stage, this->frame.timestamp_query_pool,
+                            slot * gpu_timing_mark_capacity + this->frame.gpu_timing_marks[slot]);
         ++this->frame.gpu_timing_marks[slot];
     }
 
@@ -73,14 +75,9 @@ namespace deren::vulkan {
         }
 
         deren::utility::vessel::array<std::uint64_t, gpu_timing_mark_capacity> ticks = {};
-        VkResult const status = vkGetQueryPoolResults(this->device.logical_device,
-                                                      this->frame.timestamp_query_pool,
-                                                      slot * gpu_timing_mark_capacity,
-                                                      marks,
-                                                      sizeof(std::uint64_t) * marks,
-                                                      ticks.data(),
-                                                      sizeof(std::uint64_t),
-                                                      VK_QUERY_RESULT_64_BIT);
+        VkResult const status = vkGetQueryPoolResults(this->device.logical_device, this->frame.timestamp_query_pool,
+                                                      slot * gpu_timing_mark_capacity, marks, sizeof(std::uint64_t) * marks,
+                                                      ticks.data(), sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT);
         if (status != VK_SUCCESS) {
             // VK_NOT_READY (or a lost pool): report "no measurement" rather than waiting - a frame
             // without a timing line is fine, a stalled frame is not.
@@ -89,7 +86,8 @@ namespace deren::vulkan {
 
         result.mark_count = marks;
         for (std::uint32_t mark = 0; mark + 1 < marks; ++mark) {
-            result.milliseconds[mark] = deren::utility::timestamp_delta_milliseconds(ticks[mark], ticks[mark + 1], this->frame.timestamp_valid_bits, this->frame.timestamp_period_ns);
+            result.milliseconds[mark] = deren::utility::timestamp_delta_milliseconds(
+                ticks[mark], ticks[mark + 1], this->frame.timestamp_valid_bits, this->frame.timestamp_period_ns);
         }
         return result;
     }
@@ -127,7 +125,8 @@ namespace deren::vulkan {
         return rhi::error::ok;
     }
 
-    rhi::error core::frame_commands::mark_gpu_timing(std::uint32_t const mark_index, std::string_view const stage_name) noexcept {
+    rhi::error core::frame_commands::mark_gpu_timing(std::uint32_t const mark_index,
+                                                     std::string_view const stage_name) noexcept {
         ++parent->operation_requests[30]; // mark_gpu_timing
         if (auto result = apply_operations(); result != rhi::error::ok) {
             return result;
@@ -153,7 +152,8 @@ namespace deren::vulkan {
         // caller decision: the frame's first mark anchors at the top of the pipe (it measures from
         // "nothing yet recorded"), every pass boundary resolves at the bottom (it measures everything
         // submitted so far) - the one pattern this renderer's marks ever expressed, now applied here.
-        VkPipelineStageFlagBits const stage = mark_index == 0 ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT : VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+        VkPipelineStageFlagBits const stage =
+            mark_index == 0 ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT : VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
         parent.mark_gpu_timing(this->native(), slot, stage, stage_name);
         return rhi::error::ok;
     }
@@ -162,15 +162,18 @@ namespace deren::vulkan {
         // EACH BUFFER CREATES ITS POOL (handles/handles.cppm): the wrapper creates the pool, allocates
         // the buffer from it and destroys the pool on release - there is no shared pool member left that
         // has to outlive the call, and no pool shared between recording threads.
-        return ::deren::vulkan::make_command_buffer(this->device.logical_device, this->device.graphics_queue_family_index, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+        return ::deren::vulkan::make_command_buffer(this->device.logical_device, this->device.graphics_queue_family_index,
+                                                    VK_COMMAND_BUFFER_LEVEL_PRIMARY);
     }
 
     vk_command_buffer core::make_secondary_command_buffer() const {
-        return ::deren::vulkan::make_command_buffer(this->device.logical_device, this->device.graphics_queue_family_index, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+        return ::deren::vulkan::make_command_buffer(this->device.logical_device, this->device.graphics_queue_family_index,
+                                                    VK_COMMAND_BUFFER_LEVEL_SECONDARY);
     }
 
     vk_image_view core::make_image_view(VkImage const image, VkFormat const format, VkImageViewType const type) const {
-        VkImageViewCreateInfo const view_info = make_image_view_info(image, format, type, VK_IMAGE_ASPECT_COLOR_BIT, VK_REMAINING_MIP_LEVELS, VK_REMAINING_ARRAY_LAYERS);
+        VkImageViewCreateInfo const view_info = make_image_view_info(image, format, type, VK_IMAGE_ASPECT_COLOR_BIT,
+                                                                     VK_REMAINING_MIP_LEVELS, VK_REMAINING_ARRAY_LAYERS);
         VkImageView view = VK_NULL_HANDLE;
         vkCreateImageView(this->device.logical_device, &view_info, nullptr, &view);
         return vk_image_view(view, this->device.logical_device);
@@ -200,9 +203,9 @@ namespace deren::vulkan {
         if (value == 0) {
             return VK_SUCCESS;
         }
-        VkSemaphoreWaitInfo const wait_info = make_semaphore_wait_info(
-            1, &this->frame.frame_done_semaphores[slot], &value);
-        auto const result = vkWaitSemaphores(this->device.logical_device, &wait_info, std::numeric_limits<std::uint64_t>::max());
+        VkSemaphoreWaitInfo const wait_info = make_semaphore_wait_info(1, &this->frame.frame_done_semaphores[slot], &value);
+        auto const result =
+            vkWaitSemaphores(this->device.logical_device, &wait_info, std::numeric_limits<std::uint64_t>::max());
         if (result == VK_SUCCESS) {
             poll_submissions();
         }
@@ -235,13 +238,13 @@ namespace deren::vulkan {
         std::uint64_t const signal_value = this->frame.frame_done_values[slot] + 1;
 
         constexpr VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        VkSemaphore signal_semaphores[2] = {this->frame.frame_done_semaphores[slot], this->frame.present_ready_semaphores[image_index]};
+        VkSemaphore signal_semaphores[2] = {this->frame.frame_done_semaphores[slot],
+                                            this->frame.present_ready_semaphores[image_index]};
         std::uint64_t signal_values[2] = {signal_value, 0};
         // The wait side's value array, for the count rule above: the element is ignored (the semaphore
         // is binary) but the count has to be there.
         constexpr std::uint64_t wait_value = 0;
-        VkTimelineSemaphoreSubmitInfo timeline_info = make_timeline_semaphore_info(
-            1, &wait_value, 2, signal_values);
+        VkTimelineSemaphoreSubmitInfo timeline_info = make_timeline_semaphore_info(1, &wait_value, 2, signal_values);
 
         VkSubmitInfo submit_info = make_submit_info(&command_buffer);
         submit_info.pNext = &timeline_info;
@@ -267,7 +270,8 @@ namespace deren::vulkan {
         submission->secondaries = frame.commands_view.secondary_refs;
         std::lock_guard lock(command.submissions_mutex);
         for (auto const& secondary : submission->secondaries) {
-            if (!secondary->executable || (!secondary->simultaneous_use && secondary->pending.load(std::memory_order_acquire))) {
+            if (!secondary->executable ||
+                (!secondary->simultaneous_use && secondary->pending.load(std::memory_order_acquire))) {
                 return VK_NOT_READY;
             }
         }
@@ -310,14 +314,19 @@ namespace deren::vulkan {
         VkSwapchainKHR const swapchain = parent->frame.swap_chain;
         std::uint32_t const image = parent->frame.acquired_image_index;
         VkSemaphore const ready = parent->frame.present_ready_semaphores[image];
-        std::uint32_t const next_slot = (static_cast<std::uint32_t>(parent->frame.current_frame) + 1u) % static_cast<std::uint32_t>(parent->frame.image_available_semaphores.size());
+        std::uint32_t const next_slot = (static_cast<std::uint32_t>(parent->frame.current_frame) + 1u) %
+                                        static_cast<std::uint32_t>(parent->frame.image_available_semaphores.size());
         std::uint64_t completed = 0;
-        bool const slot_idle = parent->frame.frame_done_values[next_slot] == 0 ||
-                               (vkGetSemaphoreCounterValue(parent->device.logical_device, parent->frame.frame_done_semaphores[next_slot], &completed) == VK_SUCCESS && completed >= parent->frame.frame_done_values[next_slot]);
+        bool const slot_idle =
+            parent->frame.frame_done_values[next_slot] == 0 ||
+            (vkGetSemaphoreCounterValue(parent->device.logical_device, parent->frame.frame_done_semaphores[next_slot],
+                                        &completed) == VK_SUCCESS &&
+             completed >= parent->frame.frame_done_values[next_slot]);
         if (slot_idle && parent->frame.prefetched_slot == std::numeric_limits<std::uint32_t>::max()) {
             std::uint32_t next_image = 0;
-            VkResult const acquired = vkAcquireNextImageKHR(parent->device.logical_device, swapchain, 0,
-                                                            parent->frame.image_available_semaphores[next_slot], VK_NULL_HANDLE, &next_image);
+            VkResult const acquired =
+                vkAcquireNextImageKHR(parent->device.logical_device, swapchain, 0,
+                                      parent->frame.image_available_semaphores[next_slot], VK_NULL_HANDLE, &next_image);
             if (acquired == VK_SUCCESS || acquired == VK_SUBOPTIMAL_KHR) {
                 parent->frame.prefetched_slot = next_slot;
                 parent->frame.prefetched_image = next_image;
@@ -343,8 +352,8 @@ namespace deren::vulkan {
         }
         // Wait this image's binary present-ready semaphore (signaled by submit() above);
         // vkQueuePresentKHR requires binary wait semaphores (VUID-vkQueuePresentKHR-pWaitSemaphores-03267).
-        VkPresentInfoKHR const present_info = make_present_info(
-            1, &this->frame.present_ready_semaphores[image_index], 1, &this->frame.swap_chain, &image_index);
+        VkPresentInfoKHR const present_info =
+            make_present_info(1, &this->frame.present_ready_semaphores[image_index], 1, &this->frame.swap_chain, &image_index);
         // THE TRANSLATION IS THE BACKEND'S, at the present call site: the engine never sees a VkResult
         // (and the engine referencing a translator would JOIN the boundary worklist - the direction
         // the flip measures against).
@@ -358,7 +367,9 @@ namespace deren::vulkan {
         // the answer is a ONE-TIME NAMED LOG, not a panic and not a silent no-op.
         if (!this->view_release_logged) {
             this->view_release_logged = true;
-            deren::utility::log("rhi: release() on the swapchain view - it is a view of a surface the backend created and names no resource itself, so nothing was released; the unique_object that wrapped it is the bug");
+            deren::utility::log(
+                "rhi: release() on the swapchain view - it is a view of a surface the backend created and names no resource "
+                "itself, so nothing was released; the unique_object that wrapped it is the bug");
         }
     }
 
@@ -420,7 +431,8 @@ namespace deren::vulkan {
         if (support.capabilities.currentExtent.width == 0 || support.capabilities.currentExtent.height == 0) {
             if (!this->zero_extent_recreation_logged) {
                 this->zero_extent_recreation_logged = true;
-                deren::utility::log("swapchain recreation deferred: the window has no drawable size yet (minimized / live resize)");
+                deren::utility::log(
+                    "swapchain recreation deferred: the window has no drawable size yet (minimized / live resize)");
             }
             return false; // NOTHING was rebuilt: the caller must not invalidate the generation's state
         }
@@ -491,7 +503,9 @@ namespace deren::vulkan {
     }
 
     vk_image_view core::make_depth_image_view(VkImage const image, VkFormat const format) const {
-        VkImageViewCreateInfo const view_info = make_image_view_info(image, format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_DEPTH_BIT, VK_REMAINING_MIP_LEVELS, VK_REMAINING_ARRAY_LAYERS);
+        VkImageViewCreateInfo const view_info =
+            make_image_view_info(image, format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_DEPTH_BIT, VK_REMAINING_MIP_LEVELS,
+                                 VK_REMAINING_ARRAY_LAYERS);
         VkImageView view = VK_NULL_HANDLE;
         vkCreateImageView(this->device.logical_device, &view_info, nullptr, &view);
         return vk_image_view(view, this->device.logical_device);
@@ -500,7 +514,9 @@ namespace deren::vulkan {
     vk_image_view core::make_depth_array_view(VkImage const image, VkFormat const format) const {
         // every layer in one view: this is what sample2DArrayShadow reads (see make_depth_layer_view
         // for the per-layer views the shadow pass renders into)
-        VkImageViewCreateInfo const view_info = make_image_view_info(image, format, VK_IMAGE_VIEW_TYPE_2D_ARRAY, VK_IMAGE_ASPECT_DEPTH_BIT, VK_REMAINING_MIP_LEVELS, VK_REMAINING_ARRAY_LAYERS);
+        VkImageViewCreateInfo const view_info =
+            make_image_view_info(image, format, VK_IMAGE_VIEW_TYPE_2D_ARRAY, VK_IMAGE_ASPECT_DEPTH_BIT, VK_REMAINING_MIP_LEVELS,
+                                 VK_REMAINING_ARRAY_LAYERS);
         VkImageView view = VK_NULL_HANDLE;
         vkCreateImageView(this->device.logical_device, &view_info, nullptr, &view);
         return vk_image_view(view, this->device.logical_device);
@@ -509,7 +525,8 @@ namespace deren::vulkan {
     vk_image_view core::make_depth_layer_view(VkImage const image, VkFormat const format, std::uint32_t const layer) const {
         // one layer, as a plain 2D depth view: a dynamic rendering instance renders into exactly one
         // cascade, and a 2D view keeps that pass identical to the single-shadow-map one
-        VkImageViewCreateInfo view_info = make_image_view_info(image, format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_DEPTH_BIT, VK_REMAINING_MIP_LEVELS, 1);
+        VkImageViewCreateInfo view_info =
+            make_image_view_info(image, format, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_DEPTH_BIT, VK_REMAINING_MIP_LEVELS, 1);
         view_info.subresourceRange.baseArrayLayer = layer;
         VkImageView view = VK_NULL_HANDLE;
         vkCreateImageView(this->device.logical_device, &view_info, nullptr, &view);
@@ -588,40 +605,28 @@ namespace deren::vulkan {
         this->resource.shared_sampler_infos[4] = taa_info;
         this->resource.shared_sampler_infos[5] = make_shadow_sampler_info();
     }
-    std::expected<vk_pipeline, std::string_view> core::make_gbuffer_pipeline(
-        std::span<std::uint8_t const> const vertex_shader_code,
-        std::span<std::uint8_t const> const fragment_shader_code,
-        VkShaderStageFlagBits const first_stage) const {
+    std::expected<vk_pipeline, std::string_view>
+    core::make_gbuffer_pipeline(std::span<std::uint8_t const> const vertex_shader_code,
+                                std::span<std::uint8_t const> const fragment_shader_code,
+                                VkShaderStageFlagBits const first_stage) const {
         // Five color targets: the three surface targets, the motion vectors, and the scene color the
         // pass stores the nearest surface's emissive term in (lighting-independent, and it needs the emissive texture and
         // the UVs the G-buffer does not store - see core::gbuffer_pass_attachment_count). The first
         // five are overwritten: a nearer non-emissive surface must clear a farther emitter's color.
         constexpr deren::utility::vessel::array<VkFormat, gbuffer_pass_attachment_count> formats = {
-            gbuffer_formats[0],
-            gbuffer_formats[1],
-            gbuffer_formats[2],
-            gbuffer_velocity_format,
-            hdr_format,
+            gbuffer_formats[0], gbuffer_formats[1], gbuffer_formats[2], gbuffer_velocity_format, hdr_format,
         };
         constexpr utility::vessel::array<VkPipelineColorBlendAttachmentState, gbuffer_pass_attachment_count> blends = {
-            make_color_blend_attachment_opaque(),
-            make_color_blend_attachment_opaque(),
-            make_color_blend_attachment_opaque(),
+            make_color_blend_attachment_opaque(), make_color_blend_attachment_opaque(), make_color_blend_attachment_opaque(),
             make_color_blend_attachment_opaque(), // motion vectors are data, not coverage
             make_color_blend_attachment_opaque(), // emissive belongs to the depth-winning surface
         };
         auto result = deren::vulkan::make_pipeline(
-            this->device.logical_device,
-            std::span<VkFormat const>(formats),
-            this->frame.depth_attachment_format,
-            vertex_shader_code,
-            fragment_shader_code,
+            this->device.logical_device, std::span<VkFormat const>(formats), this->frame.depth_attachment_format,
+            vertex_shader_code, fragment_shader_code,
             VK_SAMPLE_COUNT_1_BIT, // a G-buffer is never multisampled (see gbuffer_formats)
             true,                  // depth test + write: opaque geometry, and the lighting pass needs depth
-            0.0f,
-            0.0f,
-            0.0f,
-            std::span<VkPipelineColorBlendAttachmentState const>(blends),
+            0.0f, 0.0f, 0.0f, std::span<VkPipelineColorBlendAttachmentState const>(blends),
             // ... and the stage that emits the geometry: MESH when the caller passes a mesh entry (then the vertex
             // input state is not derived from it at all - a mesh stage declares no Input variables).
             first_stage);
@@ -631,22 +636,18 @@ namespace deren::vulkan {
             // into a render target from the scene chain - see `update_pass_geometry`, which resyncs exactly
             // the pipelines that carry these stored values.
             result->viewport = {
-                0.0f,
-                0.0f,
-                static_cast<float>(this->render_extent().width),
-                static_cast<float>(this->render_extent().height),
-                0.0f,
-                1.0f,
+                0.0f, 0.0f, static_cast<float>(this->render_extent().width), static_cast<float>(this->render_extent().height),
+                0.0f, 1.0f,
             };
             result->scissor = {{0, 0}, this->render_extent_2d()};
         }
         return result;
     }
 
-    std::expected<vk_pipeline, std::string_view> core::make_character_forward_pipeline(
-        std::span<std::uint8_t const> const vertex_shader_code,
-        std::span<std::uint8_t const> const fragment_shader_code,
-        VkShaderStageFlagBits const first_stage) const {
+    std::expected<vk_pipeline, std::string_view>
+    core::make_character_forward_pipeline(std::span<std::uint8_t const> const vertex_shader_code,
+                                          std::span<std::uint8_t const> const fragment_shader_code,
+                                          VkShaderStageFlagBits const first_stage) const {
         // ONE colour target, and it is the HDR one: this pass runs inside the HDR chain (after the lighting
         // stage, before the resolve), so the tonemap stays the post chain's - see the declaration's note.
         constexpr utility::vessel::array formats = {hdr_format};
@@ -663,40 +664,29 @@ namespace deren::vulkan {
         // unaffected (0 px) is in `remaining_port_spec.md`'s "其余部位按参考对齐（续）" item 10.
         constexpr utility::vessel::array blends = {make_color_blend_attachment()};
         auto result = deren::vulkan::make_pipeline(
-            this->device.logical_device,
-            std::span<VkFormat const>(formats),
-            this->frame.depth_attachment_format,
-            vertex_shader_code,
-            fragment_shader_code,
+            this->device.logical_device, std::span<VkFormat const>(formats), this->frame.depth_attachment_format,
+            vertex_shader_code, fragment_shader_code,
             VK_SAMPLE_COUNT_1_BIT, // the HDR chain is single-sampled, like the G-buffer it re-shades
             true,                  // the depth TEST is on; the WRITE is turned off per draw (dynamic state)
-            0.0f,
-            0.0f,
-            0.0f,
-            std::span<VkPipelineColorBlendAttachmentState const>(blends),
-            first_stage,
+            0.0f, 0.0f, 0.0f, std::span<VkPipelineColorBlendAttachmentState const>(blends), first_stage,
             // THE ONE OPERATOR IN THE RENDERER THAT IS NOT LESS_OR_EQUAL: it confines the overwrite to the
             // surface the G-buffer pass recorded, which is what makes this pass a replacement rather than a
             // second layer over geometry that is merely in front.
             VK_COMPARE_OP_EQUAL);
         if (result) {
             result->viewport = {
-                0.0f,
-                0.0f,
-                static_cast<float>(this->render_extent().width),
-                static_cast<float>(this->render_extent().height),
-                0.0f,
-                1.0f,
+                0.0f, 0.0f, static_cast<float>(this->render_extent().width), static_cast<float>(this->render_extent().height),
+                0.0f, 1.0f,
             };
             result->scissor = {{0, 0}, this->render_extent_2d()};
         }
         return result;
     }
 
-    std::expected<vk_pipeline, std::string_view> core::make_overlay_pipeline(
-        std::span<std::uint8_t const> const vertex_shader_code,
-        std::span<std::uint8_t const> const fragment_shader_code,
-        VkShaderStageFlagBits const first_stage) const {
+    std::expected<vk_pipeline, std::string_view>
+    core::make_overlay_pipeline(std::span<std::uint8_t const> const vertex_shader_code,
+                                std::span<std::uint8_t const> const fragment_shader_code,
+                                VkShaderStageFlagBits const first_stage) const {
         // ONE colour target, and it is the HDR one - the same target the character-forward stage just wrote, so
         // that the multiply lands on the TOON result rather than on a resolved copy of it. The grade and the
         // tonemap stay the post chain's, exactly as they are for the toon stage itself.
@@ -705,18 +695,11 @@ namespace deren::vulkan {
         // two `Trick` shaders overlays rather than surfaces, and the reason the port needs no blend extension.
         constexpr deren::utility::vessel::array blends = {make_color_blend_attachment_multiply()};
         auto result = deren::vulkan::make_pipeline(
-            this->device.logical_device,
-            std::span<VkFormat const>(formats),
-            this->frame.depth_attachment_format,
-            vertex_shader_code,
-            fragment_shader_code,
+            this->device.logical_device, std::span<VkFormat const>(formats), this->frame.depth_attachment_format,
+            vertex_shader_code, fragment_shader_code,
             VK_SAMPLE_COUNT_1_BIT, // single-sampled, like the toon stage and the G-buffer it re-shades
             true,                  // the depth TEST is on; the WRITE is turned off per draw (dynamic state)
-            0.0f,
-            0.0f,
-            0.0f,
-            std::span<VkPipelineColorBlendAttachmentState const>(blends),
-            first_stage,
+            0.0f, 0.0f, 0.0f, std::span<VkPipelineColorBlendAttachmentState const>(blends), first_stage,
             // LESS_OR_EQUAL, AND NOT THE TOON STAGE'S EQUAL - the one place the two pipelines differ beyond the
             // blend, and the difference is a property of the geometry rather than a preference. The toon stage
             // draws the SAME triangles the G-buffer recorded, so `EQUAL` is what confines its overwrite to that
@@ -727,22 +710,18 @@ namespace deren::vulkan {
             VK_COMPARE_OP_LESS_OR_EQUAL);
         if (result) {
             result->viewport = {
-                0.0f,
-                0.0f,
-                static_cast<float>(this->render_extent().width),
-                static_cast<float>(this->render_extent().height),
-                0.0f,
-                1.0f,
+                0.0f, 0.0f, static_cast<float>(this->render_extent().width), static_cast<float>(this->render_extent().height),
+                0.0f, 1.0f,
             };
             result->scissor = {{0, 0}, this->render_extent_2d()};
         }
         return result;
     }
 
-    std::expected<vk_pipeline, std::string_view> core::make_outline_pipeline(
-        std::span<std::uint8_t const> const vertex_shader_code,
-        std::span<std::uint8_t const> const fragment_shader_code,
-        VkShaderStageFlagBits const first_stage) const {
+    std::expected<vk_pipeline, std::string_view>
+    core::make_outline_pipeline(std::span<std::uint8_t const> const vertex_shader_code,
+                                std::span<std::uint8_t const> const fragment_shader_code,
+                                VkShaderStageFlagBits const first_stage) const {
         // ONE colour target, and it is the HDR one - the same target the character-forward stage has just
         // written, so the hull lands in the TOON result rather than on a resolved copy of it. The grade and the
         // tonemap stay the post chain's, exactly as they are for the toon stage and for the overlay group.
@@ -752,18 +731,11 @@ namespace deren::vulkan {
         // (`make_color_blend_attachment_opaque`), not the overlay group's multiply.
         constexpr deren::utility::vessel::array blends = {make_color_blend_attachment_opaque()};
         auto result = deren::vulkan::make_pipeline(
-            this->device.logical_device,
-            std::span<VkFormat const>(formats),
-            this->frame.depth_attachment_format,
-            vertex_shader_code,
-            fragment_shader_code,
+            this->device.logical_device, std::span<VkFormat const>(formats), this->frame.depth_attachment_format,
+            vertex_shader_code, fragment_shader_code,
             VK_SAMPLE_COUNT_1_BIT, // the HDR chain is single-sampled, like the G-buffer it re-shades
             true,                  // the depth TEST is on; the WRITE is turned off per draw (dynamic state)
-            0.0f,
-            0.0f,
-            0.0f,
-            std::span<VkPipelineColorBlendAttachmentState const>(blends),
-            first_stage,
+            0.0f, 0.0f, 0.0f, std::span<VkPipelineColorBlendAttachmentState const>(blends), first_stage,
             // LESS_OR_EQUAL, AND THE ARTICLE'S `ZTest` DEFAULT rather than the toon stage's `EQUAL`. The
             // difference is the geometry: a hull is the same mesh pushed OUTWARD, so the fragments that survive
             // front-face culling are the ring just OUTSIDE the silhouette - where the depth buffer contains whatever
@@ -774,12 +746,8 @@ namespace deren::vulkan {
             VK_COMPARE_OP_LESS_OR_EQUAL);
         if (result) {
             result->viewport = {
-                0.0f,
-                0.0f,
-                static_cast<float>(this->render_extent().width),
-                static_cast<float>(this->render_extent().height),
-                0.0f,
-                1.0f,
+                0.0f, 0.0f, static_cast<float>(this->render_extent().width), static_cast<float>(this->render_extent().height),
+                0.0f, 1.0f,
             };
             result->scissor = {{0, 0}, this->render_extent_2d()};
         }
@@ -791,25 +759,18 @@ namespace deren::vulkan {
         return result;
     }
 
-    std::expected<vk_pipeline, std::string_view> core::make_depth_pipeline(
-        std::span<std::uint8_t const> vertex_shader_code,
-        std::span<std::uint8_t const> const fragment_shader_code,
-        VkFormat const depth_format,
-        float const depth_bias_constant_factor,
-        float const depth_bias_slope_factor,
-        float const depth_bias_clamp) const {
-        auto result = deren::vulkan::make_pipeline(
-            this->device.logical_device,
-            VK_FORMAT_UNDEFINED, // no color attachment
-            depth_format,
-            vertex_shader_code,
-            fragment_shader_code,
-            VK_SAMPLE_COUNT_1_BIT, // the shadow map is single-sampled
-            true,                  // depth test + write
-            false,                 // no color attachment
-            depth_bias_constant_factor,
-            depth_bias_slope_factor,
-            depth_bias_clamp);
+    std::expected<vk_pipeline, std::string_view>
+    core::make_depth_pipeline(std::span<std::uint8_t const> vertex_shader_code,
+                              std::span<std::uint8_t const> const fragment_shader_code, VkFormat const depth_format,
+                              float const depth_bias_constant_factor, float const depth_bias_slope_factor,
+                              float const depth_bias_clamp) const {
+        auto result = deren::vulkan::make_pipeline(this->device.logical_device,
+                                                   VK_FORMAT_UNDEFINED, // no color attachment
+                                                   depth_format, vertex_shader_code, fragment_shader_code,
+                                                   VK_SAMPLE_COUNT_1_BIT, // the shadow map is single-sampled
+                                                   true,                  // depth test + write
+                                                   false,                 // no color attachment
+                                                   depth_bias_constant_factor, depth_bias_slope_factor, depth_bias_clamp);
         // viewport/scissor are dynamic states set by the caller before drawing (the shadow map
         // is a fixed-size target, so core::make_pipeline's swapchain-size defaults do not apply)
         return result;

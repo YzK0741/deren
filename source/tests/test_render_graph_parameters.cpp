@@ -55,7 +55,8 @@ namespace {
             auto first = *graph.import_buffer({1, 2}, rg::initial_contents::defined, "first", {32});
             auto second = *graph.import_buffer({1, 3}, rg::initial_contents::defined, "second", {32});
             auto output = *graph.import_texture({1, 4}, rg::initial_contents::undefined, "output", {2, 1});
-            parameters args{{{image, {0, 1}}, {{{first, {0, 16}}, {second, {16, 16}}}}}, rg::texture_discard_write{output, {1, 1}}, 7};
+            parameters args{
+                {{image, {0, 1}}, {{{first, {0, 16}}, {second, {16, 16}}}}}, rg::texture_discard_write{output, {1, 1}}, 7};
             auto pass = graph.add_pass("typed", args);
             CHECK(pass && pass->index() == 0);
             args.count = 99;
@@ -77,7 +78,8 @@ namespace {
         auto copy = *saved;
         saved.reset();
         CHECK(copy.passes[0].parameters.get<parameters>()->output.has_value());
-        CHECK((copy.passes[0].accesses[3].range == rg::resource_range{rg::texture_range{1, 1, 0, 1, rg::texture_aspect::color}}));
+        CHECK(
+            (copy.passes[0].accesses[3].range == rg::resource_range{rg::texture_range{1, 1, 0, 1, rg::texture_aspect::color}}));
     }
     void validation_tests() {
         rg::builder graph, foreign;
@@ -117,16 +119,14 @@ namespace {
         CHECK(plan->passes[0].parameters.get<optional_parameters>());
         CHECK(!plan->passes[1].parameters.get<optional_parameters>());
     }
-    template <rg::content_access Mode>
-    struct mode_parameters {
+    template <rg::content_access Mode> struct mode_parameters {
         std::array<rg::buffer_parameter<Mode>, 2> buffers;
         rg::texture_parameter<Mode> image;
         void visit_resources(rg::parameter_visitor& visit) const noexcept {
             visit(std::span(buffers), image);
         }
     };
-    template <rg::content_access Mode>
-    void mode_tests() {
+    template <rg::content_access Mode> void mode_tests() {
         rg::builder graph;
         auto bytes = *graph.import_buffer({2, 1}, rg::initial_contents::defined, "bytes", {32});
         auto image = *graph.import_texture({2, 2}, rg::initial_contents::defined, "image");
@@ -142,7 +142,10 @@ namespace {
         }
         CHECK(plan->resources[0].last_version == (Mode == rg::content_access::read ? 0 : 1));
         CHECK(plan->resources[0].defined == (Mode != rg::content_access::invalidate));
-        CHECK(plan->reads.size() == (Mode == rg::content_access::read || Mode == rg::content_access::preserve_write || Mode == rg::content_access::read_write ? 3 : 0));
+        CHECK(plan->reads.size() == (Mode == rg::content_access::read || Mode == rg::content_access::preserve_write ||
+                                             Mode == rg::content_access::read_write
+                                         ? 3
+                                         : 0));
         for (auto const& read : plan->reads) {
             CHECK(read.producer == rg::invalid_index && read.version == 0);
         }

@@ -26,7 +26,8 @@ export namespace deren::engine::render_graph::shadow {
     };
     [[nodiscard]] std::expected<outputs, graph_error> append(builder& graph, inputs const& in) noexcept {
         if (in.layers == 0) {
-            return std::unexpected(graph_error{.code = error_code::invalid_range, .pass_name = "shadow cascades", .resource_name = "empty cascade run"});
+            return std::unexpected(graph_error{
+                .code = error_code::invalid_range, .pass_name = "shadow cascades", .resource_name = "empty cascade run"});
         }
         // THE WHOLE IMAGE, NOT THE ACTIVE RUN, and that is measured rather than preferred: a layer-ranged write
         // declaration is refused as `unsupported` by this tree's execution path (the transition never reaches the

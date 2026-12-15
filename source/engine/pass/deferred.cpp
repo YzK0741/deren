@@ -1,8 +1,8 @@
 // The deferred lighting stage's implementation: the scene-colour dependency barrier, the frame's two per-image
 // input transitions, the LOAD instance over the frame's scene target and the fullscreen draw. Moved out of
 // `runtime::record_lighting_pass` UNCHANGED in behaviour - the same barrier, the same two ensures, the same LOAD
-// attachment, the same bind order (the scene block, then the G-buffer images), the same 88-byte push and the same 3-vertex draw -
-// so the capture gate decides the move on all twelve scenarios, every one of which runs this stage.
+// attachment, the same bind order (the scene block, then the G-buffer images), the same 88-byte push and the same 3-vertex draw
+// - so the capture gate decides the move on all twelve scenarios, every one of which runs this stage.
 
 module;
 
@@ -68,24 +68,28 @@ namespace deren::engine::pass {
         if (this->pass_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const vertex_spirv = context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
-        std::span<std::uint8_t const> const fragment_spirv = context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const vertex_spirv =
+            context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const fragment_spirv =
+            context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
         if (vertex_spirv.empty() || fragment_spirv.empty()) {
-            deren::utility::log("deferred lighting disabled: the parent has no {} or {}", vertex_shader_name, fragment_shader_name);
+            deren::utility::log("deferred lighting disabled: the parent has no {} or {}", vertex_shader_name,
+                                fragment_shader_name);
             return;
         }
         // The blend state is the stage's: the attachment is LOADed and the lighting ADDS to the emissive the
         // G-buffer pass wrote.
         constexpr deren::utility::vessel::array blend = {rhi::blend_mode::additive};
-        auto built = pipelines::build_deferred(*context.face,
-                                               std::span<rhi::blend_mode const>(blend), vertex_spirv, fragment_spirv);
+        auto built =
+            pipelines::build_deferred(*context.face, std::span<rhi::blend_mode const>(blend), vertex_spirv, fragment_spirv);
         if (!built) {
             deren::utility::log("deferred lighting disabled: {}", built.error());
             this->release_contract();
             return;
         }
         this->pass_pipeline = std::move(built->lighting);
-        deren::utility::log("SUCCESS: deferred lighting pipeline created (shades the stored surface, additive over the emissive)");
+        deren::utility::log(
+            "SUCCESS: deferred lighting pipeline created (shades the stored surface, additive over the emissive)");
     }
 
     void deferred_pass::on_swapchain_recreated(pass_host const&) {
@@ -93,7 +97,8 @@ namespace deren::engine::pass {
         // the target arrives per frame (the host picks it - see the header).
     }
 
-    void deferred_pass::set_ssao(bool const enabled, float const radius, float const intensity, std::uint32_t const samples) noexcept {
+    void deferred_pass::set_ssao(bool const enabled, float const radius, float const intensity,
+                                 std::uint32_t const samples) noexcept {
         // The clamps came with the parameters, because they are the same fact: an intensity above 1 darkens past
         // black, a negative radius is meaningless, and the sample count is bounded by the SHADER's array (16).
         this->ssao_active = enabled;
@@ -115,9 +120,9 @@ namespace deren::engine::pass {
     }
 
     rhi::error deferred_pass::record_content(resolved_io const& io) noexcept {
-        if (!this->pass_pipeline || io.targets.empty() || io.pipelines.empty() || !io.pipelines[0] ||
-            !io.list || !io.cmd || io.cmd != io.list || !io.targets[0].image_handle || !io.targets[0].view_handle ||
-            !io.extent.width || !io.extent.height) {
+        if (!this->pass_pipeline || io.targets.empty() || io.pipelines.empty() || !io.pipelines[0] || !io.list || !io.cmd ||
+            io.cmd != io.list || !io.targets[0].image_handle || !io.targets[0].view_handle || !io.extent.width ||
+            !io.extent.height) {
             return rhi::error::invalid_argument;
         }
         // The three stored targets and the G-buffer depth became samples in this STAGE's preamble, in the
@@ -125,7 +130,8 @@ namespace deren::engine::pass {
         // THE RENDERING SCOPE RIDES THE CONTRACT NOW (abi 20): one colour attachment, LOAD + STORE (what the raw
         // helper spelled), no depth - the whole scope this pass opens.
         deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {
-            rhi::color_attachment{.view = io.targets[0].view_handle, .load = rhi::load_op::load, .store = rhi::store_op::store, .clear = {}},
+            rhi::color_attachment{
+                .view = io.targets[0].view_handle, .load = rhi::load_op::load, .store = rhi::store_op::store, .clear = {}},
         };
         rhi::rendering_info const rendering_info{
             .struct_size = sizeof(rhi::rendering_info),
@@ -149,7 +155,8 @@ namespace deren::engine::pass {
         // what the lighting chain is doing. The renderer used to compose all of it and hand it over as raw bytes.
         push_constants push;
         push.inv_view_proj = io.constants.inv_view_proj;
-        push.ssao = glm::vec4(this->ssao_radius, this->ssao_active ? this->ssao_intensity : 0.0f, static_cast<float>(this->ssao_samples), this->ssao_bias);
+        push.ssao = glm::vec4(this->ssao_radius, this->ssao_active ? this->ssao_intensity : 0.0f,
+                              static_cast<float>(this->ssao_samples), this->ssao_bias);
         push.unlit = this->unlit_shading ? 1.0f : 0.0f;
         push.rt_reflection = this->rt_reflections_on ? this->rt_reflection_strength : 0.0f;
         push.reflection_denoised = this->reflection_denoised ? 1.0f : 0.0f;

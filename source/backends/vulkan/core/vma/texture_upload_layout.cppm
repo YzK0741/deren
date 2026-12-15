@@ -221,7 +221,8 @@ export namespace deren::vulkan::detail {
     }
 
     // 先向上取整为块数，再检查乘法溢出；小于一个块的 mip 仍占完整块。
-    constexpr std::optional<VkDeviceSize> packed_mip_size(VkFormat format, std::uint32_t width, std::uint32_t height, std::uint32_t layers) noexcept {
+    constexpr std::optional<VkDeviceSize> packed_mip_size(VkFormat format, std::uint32_t width, std::uint32_t height,
+                                                          std::uint32_t layers) noexcept {
         auto const block = vk_format_block(format);
         if (!block || width == 0 || height == 0 || layers == 0) {
             return std::nullopt;
@@ -237,8 +238,10 @@ export namespace deren::vulkan::detail {
         return size;
     }
 
-    constexpr std::optional<VkDeviceSize> packed_image_size(VkFormat format, std::uint32_t width, std::uint32_t height, std::uint32_t layers, std::uint32_t mips) noexcept {
-        if (width == 0 || height == 0 || layers == 0 || mips == 0 || mips > static_cast<std::uint32_t>(std::bit_width(std::max(width, height)))) {
+    constexpr std::optional<VkDeviceSize> packed_image_size(VkFormat format, std::uint32_t width, std::uint32_t height,
+                                                            std::uint32_t layers, std::uint32_t mips) noexcept {
+        if (width == 0 || height == 0 || layers == 0 || mips == 0 ||
+            mips > static_cast<std::uint32_t>(std::bit_width(std::max(width, height)))) {
             return std::nullopt;
         }
         VkDeviceSize total = 0;

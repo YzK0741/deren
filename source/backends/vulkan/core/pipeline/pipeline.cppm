@@ -38,26 +38,19 @@ namespace deren::vulkan {
      * @note created for DYNAMIC RENDERING (Vulkan 1.3 core, the only path the engine uses): the
      *       attachment formats are declared through VkPipelineRenderingCreateInfo, no render pass
      */
-    export std::expected<vk_pipeline, std::string_view> make_pipeline(
-        VkDevice device,
-        VkFormat color_format,
-        VkFormat depth_format,
-        std::span<uint8_t const> vertex_shader_code,
-        std::span<uint8_t const> fragment_shader_code,
-        VkSampleCountFlagBits msaa_level,
-        bool depth_test_enabled = true,
-        bool has_color_attachment = true,
-        // fixed-function rasterization depth bias (only meaningful for depth-writing passes
-        // such as the shadow map): slope-scaled bias removes shadow acne on angled surfaces
-        float depth_bias_constant_factor = 0.0f,
-        float depth_bias_slope_factor = 0.0f,
-        float depth_bias_clamp = 0.0f,
-        // THE STAGE THAT EMITS THE GEOMETRY, and it is a parameter because a MESH stage replaces the vertex
-        // stage rather than sitting beside it (see docs/mesh_shaders.md): the mesh module is passed in
-        // `vertex_shader_code` (it is the pipeline's first stage either way), its module is created as
-        // VK_SHADER_STAGE_MESH_BIT_EXT, and the VERTEX INPUT STATE is not derived from it - a mesh stage
-        // fetches its vertices, so there is no input interface to parse and no binding to describe.
-        VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_VERTEX_BIT);
+    export std::expected<vk_pipeline, std::string_view>
+    make_pipeline(VkDevice device, VkFormat color_format, VkFormat depth_format, std::span<uint8_t const> vertex_shader_code,
+                  std::span<uint8_t const> fragment_shader_code, VkSampleCountFlagBits msaa_level,
+                  bool depth_test_enabled = true, bool has_color_attachment = true,
+                  // fixed-function rasterization depth bias (only meaningful for depth-writing passes
+                  // such as the shadow map): slope-scaled bias removes shadow acne on angled surfaces
+                  float depth_bias_constant_factor = 0.0f, float depth_bias_slope_factor = 0.0f, float depth_bias_clamp = 0.0f,
+                  // THE STAGE THAT EMITS THE GEOMETRY, and it is a parameter because a MESH stage replaces the vertex
+                  // stage rather than sitting beside it (see docs/mesh_shaders.md): the mesh module is passed in
+                  // `vertex_shader_code` (it is the pipeline's first stage either way), its module is created as
+                  // VK_SHADER_STAGE_MESH_BIT_EXT, and the VERTEX INPUT STATE is not derived from it - a mesh stage
+                  // fetches its vertices, so there is no input interface to parse and no binding to describe.
+                  VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_VERTEX_BIT);
 
     /**
      * @ingroup vulkan_pipeline
@@ -80,31 +73,26 @@ namespace deren::vulkan {
      *        additive blending to add lighting to the nearest surface's stored emissive.
      * @return vk_pipeline on success, error message on failure
      */
-    export std::expected<vk_pipeline, std::string_view> make_pipeline(
-        VkDevice device,
-        std::span<VkFormat const> color_formats,
-        VkFormat depth_format,
-        std::span<uint8_t const> vertex_shader_code,
-        std::span<uint8_t const> fragment_shader_code,
-        VkSampleCountFlagBits msaa_level,
-        bool depth_test_enabled = true,
-        float depth_bias_constant_factor = 0.0f,
-        float depth_bias_slope_factor = 0.0f,
-        float depth_bias_clamp = 0.0f,
-        std::span<VkPipelineColorBlendAttachmentState const> blend_attachments = {},
-        /// @copydoc make_pipeline(VkDevice, VkFormat, VkFormat, std::span<uint8_t const>, std::span<uint8_t const>, VkSampleCountFlagBits, bool, bool, float, float, float)
-        /// (the same `first_stage`: VERTEX derives the vertex input state from the module, MESH does not)
-        VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_VERTEX_BIT,
-        /**
-         * @param depth_compare_op the depth COMPARE OPERATOR, defaulted to what every pipeline in this
-         *        renderer used before the parameter existed, so no existing caller's pipeline changes.
-         *
-         *        The CHARACTER-FORWARD pass is the first caller that needs another value, and `EQUAL` is
-         *        the reason that pass is shaped the way it is: it draws the same leaves a second time to
-         *        overwrite the pixels the deferred stage already lit, and `EQUAL` is what confines the
-         *        overwrite to exactly the surface the G-buffer pass recorded. Depth WRITE is not a
-         *        parameter here because it is already a DYNAMIC state (see the dynamic-state list in
-         *        pipeline.cpp) - a pass that needs the test on with the write off sets it per draw.
-         */
-        VkCompareOp depth_compare_op = VK_COMPARE_OP_LESS_OR_EQUAL);
+    export std::expected<vk_pipeline, std::string_view>
+    make_pipeline(VkDevice device, std::span<VkFormat const> color_formats, VkFormat depth_format,
+                  std::span<uint8_t const> vertex_shader_code, std::span<uint8_t const> fragment_shader_code,
+                  VkSampleCountFlagBits msaa_level, bool depth_test_enabled = true, float depth_bias_constant_factor = 0.0f,
+                  float depth_bias_slope_factor = 0.0f, float depth_bias_clamp = 0.0f,
+                  std::span<VkPipelineColorBlendAttachmentState const> blend_attachments = {},
+                  /// @copydoc make_pipeline(VkDevice, VkFormat, VkFormat, std::span<uint8_t const>, std::span<uint8_t const>,
+                  /// VkSampleCountFlagBits, bool, bool, float, float, float) (the same `first_stage`: VERTEX derives the vertex
+                  /// input state from the module, MESH does not)
+                  VkShaderStageFlagBits first_stage = VK_SHADER_STAGE_VERTEX_BIT,
+                  /**
+                   * @param depth_compare_op the depth COMPARE OPERATOR, defaulted to what every pipeline in this
+                   *        renderer used before the parameter existed, so no existing caller's pipeline changes.
+                   *
+                   *        The CHARACTER-FORWARD pass is the first caller that needs another value, and `EQUAL` is
+                   *        the reason that pass is shaped the way it is: it draws the same leaves a second time to
+                   *        overwrite the pixels the deferred stage already lit, and `EQUAL` is what confines the
+                   *        overwrite to exactly the surface the G-buffer pass recorded. Depth WRITE is not a
+                   *        parameter here because it is already a DYNAMIC state (see the dynamic-state list in
+                   *        pipeline.cpp) - a pass that needs the test on with the write off sets it per draw.
+                   */
+                  VkCompareOp depth_compare_op = VK_COMPARE_OP_LESS_OR_EQUAL);
 } // namespace deren::vulkan

@@ -43,7 +43,8 @@ export namespace deren::engine::pass {
 
         [[nodiscard]] std::expected<void, deren::utility::vessel::string> create(pass_context const& context);
         [[nodiscard]] bool record(deren::promise::rhi::command_buffer& commands, std::uint64_t items, std::uint32_t item_count,
-                                  deren::promise::rhi::buffer& command_buffer, deren::promise::rhi::buffer& meshlet_table) const noexcept;
+                                  deren::promise::rhi::buffer& command_buffer,
+                                  deren::promise::rhi::buffer& meshlet_table) const noexcept;
         [[nodiscard]] bool ready() const noexcept;
 
     private:

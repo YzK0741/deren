@@ -27,7 +27,7 @@ export namespace deren::scripting {
         }
         static audio_api const& table() {
             static audio_api const value{load_buffer, release_buffer, create, create_from_file, clone,
-                                         release, command, query, buffer_query};
+                                         release,     command,        query,  buffer_query};
             return value;
         }
 
@@ -193,13 +193,15 @@ export namespace deren::scripting {
                 accepted = audio.seek(argument);
                 break;
             case 4:
-                accepted = argument >= 0 && argument <= std::numeric_limits<float>::max() && audio.set_volume(static_cast<float>(argument));
+                accepted = argument >= 0 && argument <= std::numeric_limits<float>::max() &&
+                           audio.set_volume(static_cast<float>(argument));
                 break;
             case 5:
                 accepted = argument >= -1 && argument <= 1 && audio.set_pan(static_cast<float>(argument));
                 break;
             case 6:
-                accepted = argument > 0 && argument <= std::numeric_limits<float>::max() && audio.set_pitch(static_cast<float>(argument));
+                accepted = argument > 0 && argument <= std::numeric_limits<float>::max() &&
+                           audio.set_pitch(static_cast<float>(argument));
                 break;
             case 7:
                 if (argument != 0 && argument != 1) {

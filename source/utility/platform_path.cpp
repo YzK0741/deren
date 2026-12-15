@@ -15,7 +15,8 @@
  * without depending on where the process happens to have been started.
  */
 
-#include "platform_functions.hpp" // the one declaration of utility_platform_executable_directory; checked against the definition below
+// the one declaration of utility_platform_executable_directory; checked against the definition below
+#include "platform_functions.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -59,7 +60,8 @@ extern "C" std::int32_t utility_platform_executable_directory(char* out, std::si
     // strip the file name, keeping the directory (including its trailing separator)
     for (DWORD i = written; i > 0; --i) {
         if (wide[i - 1] == L'\\' || wide[i - 1] == L'/') {
-            return WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<std::int32_t>(i), out, static_cast<std::int32_t>(capacity), nullptr, nullptr);
+            return WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<std::int32_t>(i), out, static_cast<std::int32_t>(capacity),
+                                       nullptr, nullptr);
         }
     }
     return -1; // no separator: not a filesystem path we can use

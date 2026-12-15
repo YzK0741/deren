@@ -23,8 +23,13 @@ namespace {
     }
     wire::source_geometry source(vector<std::byte> const& bytes) {
         size_t cursor = 0;
-        auto u32 = [&]() {uint32_t v=0;for(unsigned i=0;i<4;++i){v|=uint32_t(std::to_integer<unsigned>(bytes[cursor++]))<<(i*8);
-}return v; };
+        auto u32 = [&]() {
+            uint32_t v = 0;
+            for (unsigned i = 0; i < 4; ++i) {
+                v |= uint32_t(std::to_integer<unsigned>(bytes[cursor++])) << (i * 8);
+            }
+            return v;
+        };
         wire::source_geometry s;
         CHECK(bytes.size() >= 8);
         if (bytes.size() < 8) {
@@ -75,9 +80,14 @@ namespace {
             clusters.push_back({r, c.producer, c.consumer});
         }
         for (auto const& g : p.groups) {
-            groups.push_back({{g.fine_first, g.fine_count}, {g.coarse_first, g.coarse_count}, {g.lod.x, g.lod.y, g.lod.z, g.lod.radius}, g.error});
+            groups.push_back({{g.fine_first, g.fine_count},
+                              {g.coarse_first, g.coarse_count},
+                              {g.lod.x, g.lod.y, g.lod.z, g.lod.radius},
+                              g.error});
         }
-        return sub::dag_asset::make(clusters, groups, p.references, p.leaves, p.roots, static_cast<uint32_t>(asset.geometry().indices.size()), static_cast<uint32_t>(p.indices.size()));
+        return sub::dag_asset::make(clusters, groups, p.references, p.leaves, p.roots,
+                                    static_cast<uint32_t>(asset.geometry().indices.size()),
+                                    static_cast<uint32_t>(p.indices.size()));
     }
     uint32_t comparisons = 0;
     void exercise(wire::validated_asset const& reference) {

@@ -26,8 +26,8 @@
  * pass reads - but it writes the swapchain directly, at the render extent, so on a scaled frame its output
  * would be resolved away by this pass (or, if it ran first, this pass would resample an already-filtered
  * image at the wrong size). Both want the same two things, so `runtime::post_fxaa_active` excludes the frames
- * this pass runs on, and the feature registry, the composite's target choice and the choice of which pass draws the overlay all read
- * that one answer (see `render_features::upscale`).
+ * this pass runs on, and the feature registry, the composite's target choice and the choice of which pass draws the overlay all
+ * read that one answer (see `render_features::upscale`).
  *
  * WHAT IT BUILDS: its pipeline, the LDR image's transition to a sampled layout, the clear instance over the
  * swapchain, the push block's `encode_gamma` lane and the draw. WHAT IT DOES NOT BUILD: the LDR image it reads
@@ -102,7 +102,8 @@ export namespace deren::engine::pass {
      * @param output_width
      * @param output_height
      */
-    [[nodiscard]] easu_constants make_easu_constants(std::uint32_t render_width, std::uint32_t render_height, std::uint32_t output_width, std::uint32_t output_height) noexcept;
+    [[nodiscard]] easu_constants make_easu_constants(std::uint32_t render_width, std::uint32_t render_height,
+                                                     std::uint32_t output_width, std::uint32_t output_height) noexcept;
 
     /**
      * @brief the resolve: the display-referred LDR image -> the swapchain, by the configured filter
@@ -187,8 +188,8 @@ export namespace deren::engine::pass {
         /// same for the same lane). THE CONTRACT'S SPELLING (abi 20): the pass layer names no `VkFormat`, and the
         /// create step is handed `pass_context::swap_chain_image_format`.
         deren::promise::rhi::image_format swap_chain_format = deren::promise::rhi::image_format::unknown;
-        // called overlay_callback, not overlay: set_overlay()'s overlay parameter in upscale.cpp would hide a member of that name
-        // and MSVC /W4 reports C4458 (an error under /WX).
+        // called overlay_callback, not overlay: set_overlay()'s overlay parameter in upscale.cpp would hide a member of that
+        // name and MSVC /W4 reports C4458 (an error under /WX).
         /// the host's overlay hook, installed once (see set_overlay): this pass draws it whenever it runs
         draw_callback overlay_callback = {};
         // called pass_frame, not frame: set_frame()'s frame parameter in upscale.cpp would hide a member of that name

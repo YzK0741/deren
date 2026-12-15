@@ -107,8 +107,8 @@ export namespace deren::engine::visibility::software {
                     }
                     for (std::int32_t tile_y = projection.tile_min_y; tile_y <= projection.tile_max_y; ++tile_y) {
                         for (std::int32_t tile_x = projection.tile_min_x; tile_x <= projection.tile_max_x; ++tile_x) {
-                            std::size_t const tile = static_cast<std::size_t>(tile_y) * plan.grid.tiles_x +
-                                                     static_cast<std::size_t>(tile_x);
+                            std::size_t const tile =
+                                static_cast<std::size_t>(tile_y) * plan.grid.tiles_x + static_cast<std::size_t>(tile_x);
                             std::uint32_t const slot = plan.counts[tile];
                             ++plan.counts[tile];
                             ++plan.entry_count;
@@ -140,10 +140,9 @@ export namespace deren::engine::visibility::software {
      *       It is NOT a production path - the probe is capture-only and eval-gated, and the production caller uses
      *       build_tile_lists, where overflow means "whole frame on the hardware path".
      */
-    [[nodiscard]] inline software_tile_plan build_tile_lists_measure(std::span<item_records const> const items,
-                                                                     camera_parameters const& parameters,
-                                                                     float const threshold_px,
-                                                                     std::uint32_t const entry_capacity = tile_entry_capacity_default) {
+    [[nodiscard]] inline software_tile_plan
+    build_tile_lists_measure(std::span<item_records const> const items, camera_parameters const& parameters,
+                             float const threshold_px, std::uint32_t const entry_capacity = tile_entry_capacity_default) {
         auto const camera = prepare_camera(parameters);
         if (!camera.has_value()) {
             return software_tile_plan{};
@@ -171,20 +170,21 @@ export namespace deren::engine::visibility::software {
     // ================================================================================================
     struct software_tile_lists {
         tile_grid grid{};
-        std::uint32_t entry_budget = software_entry_budget;    ///< the global cap `entry_count` was checked against
-        std::uint32_t item_count = 0u;                         ///< items the builder was given
-        std::uint32_t cluster_count = 0u;                      ///< software (subpixel) records filed into the list
-        std::uint32_t entry_count = 0u;                        ///< CSR entries actually used (== offsets[tiles])
-        std::uint32_t max_tile_entries = 0u;                   ///< DIAGNOSTICS only: the busiest tile's count
-        bool overflow = false;                                 ///< measurement-only form; the production builder refuses instead
-        deren::utility::vessel::vector<item_split> items;      ///< per item: the [hardware prefix | software suffix] split
-        deren::utility::vessel::vector<std::uint32_t> counts;  ///< per tile: exact entry count (== offsets[t+1] - offsets[t])
+        std::uint32_t entry_budget = software_entry_budget;   ///< the global cap `entry_count` was checked against
+        std::uint32_t item_count = 0u;                        ///< items the builder was given
+        std::uint32_t cluster_count = 0u;                     ///< software (subpixel) records filed into the list
+        std::uint32_t entry_count = 0u;                       ///< CSR entries actually used (== offsets[tiles])
+        std::uint32_t max_tile_entries = 0u;                  ///< DIAGNOSTICS only: the busiest tile's count
+        bool overflow = false;                                ///< measurement-only form; the production builder refuses instead
+        deren::utility::vessel::vector<item_split> items;     ///< per item: the [hardware prefix | software suffix] split
+        deren::utility::vessel::vector<std::uint32_t> counts; ///< per tile: exact entry count (== offsets[t+1] - offsets[t])
         deren::utility::vessel::vector<std::uint32_t> offsets; ///< tiles + 1 exclusive prefix sums; offsets[0] == 0
         deren::utility::vessel::vector<tile_entry> entries;    ///< entry_count entries, grouped by tile, in the order above
 
         /// @brief the CSR range of tile (@p x, @p y), as A separate span entries (empty for a sparse tile)
         [[nodiscard]] std::span<tile_entry const> tile_span(std::uint32_t const x, std::uint32_t const y) const noexcept {
-            if (x >= this->grid.tiles_x || y >= this->grid.tiles_y || this->offsets.size() != static_cast<std::size_t>(this->grid.tile_count()) + 1u) {
+            if (x >= this->grid.tiles_x || y >= this->grid.tiles_y ||
+                this->offsets.size() != static_cast<std::size_t>(this->grid.tile_count()) + 1u) {
                 return {};
             }
             std::size_t const tile = static_cast<std::size_t>(y) * this->grid.tiles_x + x;
@@ -205,11 +205,13 @@ export namespace deren::engine::visibility::software {
     /// @return false for malformed lists or an undersized lane; no partial write occurs on failure
     [[nodiscard]] inline bool write_tile_lists(std::span<std::uint32_t> lane, software_tile_lists const& lists) noexcept {
         std::uint32_t const tiles = lists.grid.tile_count();
-        std::uint64_t const needed_words = static_cast<std::uint64_t>(software_tiles_entries_word(tiles)) +
-                                           static_cast<std::uint64_t>(lists.entry_budget) * (software_tiles_entry_bytes / sizeof(std::uint32_t));
+        std::uint64_t const needed_words =
+            static_cast<std::uint64_t>(software_tiles_entries_word(tiles)) +
+            static_cast<std::uint64_t>(lists.entry_budget) * (software_tiles_entry_bytes / sizeof(std::uint32_t));
         if (lists.overflow || lists.entry_count > lists.entry_budget || lists.entries.size() != lists.entry_count ||
-            lists.counts.size() != tiles || lists.offsets.size() != static_cast<std::size_t>(tiles) + 1u || lists.offsets.empty() ||
-            lists.offsets.front() != 0u || lists.offsets.back() != lists.entry_count || lane.size() < needed_words) {
+            lists.counts.size() != tiles || lists.offsets.size() != static_cast<std::size_t>(tiles) + 1u ||
+            lists.offsets.empty() || lists.offsets.front() != 0u || lists.offsets.back() != lists.entry_count ||
+            lane.size() < needed_words) {
             return false;
         }
         for (std::uint32_t tile = 0u; tile < tiles; ++tile) {
@@ -257,16 +259,19 @@ export namespace deren::engine::visibility::software {
             return a.item_index < b.item_index || (a.item_index == b.item_index && a.meshlet_id < b.meshlet_id);
         };
         std::ranges::sort(entries, less);
-        entries.erase(std::ranges::unique(entries, [](tile_entry const& a, tile_entry const& b) {
-                          return a.item_index == b.item_index && a.meshlet_id == b.meshlet_id;
-                      }).begin(),
+        entries.erase(std::ranges::unique(entries,
+                                          [](tile_entry const& a, tile_entry const& b) {
+                                              return a.item_index == b.item_index && a.meshlet_id == b.meshlet_id;
+                                          })
+                          .begin(),
                       entries.end());
         return entries;
     }
 
     /// Number of non-empty CSR tiles dispatched by the sparse software raster pass.
     [[nodiscard]] inline std::uint32_t active_tile_count(software_tile_lists const& lists) noexcept {
-        return static_cast<std::uint32_t>(std::ranges::count_if(lists.counts, [](std::uint32_t const count) { return count != 0u; }));
+        return static_cast<std::uint32_t>(
+            std::ranges::count_if(lists.counts, [](std::uint32_t const count) { return count != 0u; }));
     }
 
     struct gpu_partition_item {
@@ -278,14 +283,16 @@ export namespace deren::engine::visibility::software {
     };
     /// Capture-only independent coverage oracle. HW must equal the stable primary/recovery survivors
     /// after subtracting actual SW IDs; duplicates, missing candidates and temporary flags are refused.
-    [[nodiscard]] inline bool validate_gpu_partition(std::span<tile_entry const> software, std::span<gpu_partition_item const> items) {
+    [[nodiscard]] inline bool validate_gpu_partition(std::span<tile_entry const> software,
+                                                     std::span<gpu_partition_item const> items) {
         std::array<std::int32_t, visibility::id_item_capacity> lookup{};
         lookup.fill(-1);
         deren::utility::vessel::vector<deren::utility::vessel::vector<std::uint8_t>> masks(items.size());
         for (std::size_t i = 0u; i < items.size(); ++i) {
             auto const& item = items[i];
-            if (item.item_index >= lookup.size() || lookup[item.item_index] >= 0 || item.candidates.size() > visibility::id_meshlet_capacity ||
-                item.flags.size() != item.candidates.size() || item.primary_count > item.candidates.size() ||
+            if (item.item_index >= lookup.size() || lookup[item.item_index] >= 0 ||
+                item.candidates.size() > visibility::id_meshlet_capacity || item.flags.size() != item.candidates.size() ||
+                item.primary_count > item.candidates.size() ||
                 item.recovery_count > item.candidates.size() - item.primary_count ||
                 item.hardware.size() < item.primary_count + item.recovery_count) {
                 return false;
@@ -304,7 +311,8 @@ export namespace deren::engine::visibility::software {
             }
             auto const i = static_cast<std::size_t>(lookup[entry.item_index]);
             auto const& item = items[i];
-            if (entry.meshlet_id >= item.candidates.size() || masks[i][entry.meshlet_id] || item.flags[entry.meshlet_id] == 1u) {
+            if (entry.meshlet_id >= item.candidates.size() || masks[i][entry.meshlet_id] ||
+                item.flags[entry.meshlet_id] == 1u) {
                 return false;
             }
             masks[i][entry.meshlet_id] = 1u;
@@ -336,7 +344,8 @@ export namespace deren::engine::visibility::software {
     /// Append one already-classified item exactly once. IDs are suffix POSITIONS, including offscreen gaps.
     /// All validation/budget checks precede mutation; caller restores full hardware on false.
     [[nodiscard]] inline bool append_triangle_dispatch(item_split const& split, std::span<std::uint32_t const> order,
-                                                       std::span<projected_record const> projections, deren::utility::vessel::vector<tile_entry>& output,
+                                                       std::span<projected_record const> projections,
+                                                       deren::utility::vessel::vector<tile_entry>& output,
                                                        std::uint32_t budget = software_entry_budget) {
         if (budget == 0u || budget > software_entry_budget || output.size() > budget ||
             split.hardware_count > split.record_count || split.software_count != split.record_count - split.hardware_count) {
@@ -412,9 +421,9 @@ export namespace deren::engine::visibility::software {
 
     namespace detail {
         /// the CSR producer's one binning body: two passes over deterministic order, prefix sum between them
-        [[nodiscard]] inline std::expected<software_tile_lists, software_error> bin_csr_tile_lists(
-            std::span<item_records const> const items, camera_metrics const& camera, float const threshold_px,
-            std::uint32_t const entry_budget, routing_metric metric) {
+        [[nodiscard]] inline std::expected<software_tile_lists, software_error>
+        bin_csr_tile_lists(std::span<item_records const> const items, camera_metrics const& camera, float const threshold_px,
+                           std::uint32_t const entry_budget, routing_metric metric) {
             software_tile_lists lists{};
             lists.grid = make_tile_grid(camera.width, camera.height);
             lists.entry_budget = entry_budget;
@@ -463,7 +472,9 @@ export namespace deren::engine::visibility::software {
                                                 ? project(item.records[index], item.model, camera, lists.grid)
                                                 : item.cached_projections[index];
                     bool const subpixel = projection.finite && projection.front_of_near &&
-                                          (metric == routing_metric::triangle_edge ? projection.triangle_edge_upper_px : projection.diameter_upper_px) < static_cast<double>(threshold_px);
+                                          (metric == routing_metric::triangle_edge
+                                               ? projection.triangle_edge_upper_px
+                                               : projection.diameter_upper_px) < static_cast<double>(threshold_px);
                     entry_set.software[index] = subpixel ? 1u : 0u;
                     if (item.cached_projections.empty()) {
                         entry_set.projection_storage[index] = projection;
@@ -488,7 +499,8 @@ export namespace deren::engine::visibility::software {
                     }
                     for (std::int32_t tile_y = projection.tile_min_y; tile_y <= projection.tile_max_y; ++tile_y) {
                         for (std::int32_t tile_x = projection.tile_min_x; tile_x <= projection.tile_max_x; ++tile_x) {
-                            std::size_t const tile = static_cast<std::size_t>(tile_y) * lists.grid.tiles_x + static_cast<std::size_t>(tile_x);
+                            std::size_t const tile =
+                                static_cast<std::size_t>(tile_y) * lists.grid.tiles_x + static_cast<std::size_t>(tile_x);
                             ++lists.counts[tile];
                             ++total_entries;
                         }
@@ -527,8 +539,10 @@ export namespace deren::engine::visibility::software {
                     }
                     for (std::int32_t tile_y = projection.tile_min_y; tile_y <= projection.tile_max_y; ++tile_y) {
                         for (std::int32_t tile_x = projection.tile_min_x; tile_x <= projection.tile_max_x; ++tile_x) {
-                            std::size_t const tile = static_cast<std::size_t>(tile_y) * lists.grid.tiles_x + static_cast<std::size_t>(tile_x);
-                            lists.entries[cursor[tile]++] = tile_entry{.item_index = split.item_index, .meshlet_id = meshlet_id};
+                            std::size_t const tile =
+                                static_cast<std::size_t>(tile_y) * lists.grid.tiles_x + static_cast<std::size_t>(tile_x);
+                            lists.entries[cursor[tile]++] =
+                                tile_entry{.item_index = split.item_index, .meshlet_id = meshlet_id};
                         }
                     }
                 }
@@ -553,9 +567,10 @@ export namespace deren::engine::visibility::software {
      *       visible subpixel clusters (spec §5.4). A zero budget is refused as invalid; every overflow decision is
      *       deterministic because the two passes walk the same item -> run -> tile order.
      */
-    [[nodiscard]] inline std::expected<software_tile_lists, software_error> build_tile_lists(
-        std::span<item_records const> const items, camera_parameters const& parameters, float const threshold_px,
-        std::uint32_t const entry_budget = software_entry_budget, routing_metric metric = routing_metric::cluster_diameter) {
+    [[nodiscard]] inline std::expected<software_tile_lists, software_error>
+    build_tile_lists(std::span<item_records const> const items, camera_parameters const& parameters, float const threshold_px,
+                     std::uint32_t const entry_budget = software_entry_budget,
+                     routing_metric metric = routing_metric::cluster_diameter) {
         if (!std::isfinite(threshold_px) || threshold_px <= 0.0f) {
             return std::unexpected{software_error::invalid_threshold};
         }

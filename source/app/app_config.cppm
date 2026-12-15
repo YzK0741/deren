@@ -39,7 +39,8 @@ export namespace deren::app {
      * @ingroup app_startup
      * @brief read one shader SPIR-V file into @p out; panic on failure (prints the path)
      */
-    void load_shader(std::filesystem::path const& dir, std::string_view const file_name, deren::utility::vessel::vector<std::uint8_t>& out);
+    void load_shader(std::filesystem::path const& dir, std::string_view const file_name,
+                     deren::utility::vessel::vector<std::uint8_t>& out);
 
     /**
      * @ingroup app_startup

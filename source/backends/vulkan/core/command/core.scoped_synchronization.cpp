@@ -88,7 +88,8 @@ namespace deren::vulkan {
         // RT stage 1: the ray-tracing PIPELINE stages, reported only when the device can run them. A ray query inside
         // a compute shader needs none of this bit (it is a COMPUTE_SHADER site, and 4U already says so); this is the
         // traceRays launch's stage, which the RT shadow pass's visibility write names.
-        if ((parent->device.ray_query_available || parent->device.ray_tracing_pipeline_available) && (flags & VK_QUEUE_GRAPHICS_BIT)) {
+        if ((parent->device.ray_query_available || parent->device.ray_tracing_pipeline_available) &&
+            (flags & VK_QUEUE_GRAPHICS_BIT)) {
             result |= 1024U;
         }
         return static_cast<scopes::stage>(result);
@@ -120,8 +121,11 @@ namespace deren::vulkan {
             return rhi::error::invalid_argument;
         }
         std::uint32_t usage = 0;
-        auto add = [&](rhi::image_flag const flag, scopes::usage const target) noexcept { if (rhi::has_flag(image.declared_flags, flag)) { usage |= bit(target);
-} };
+        auto add = [&](rhi::image_flag const flag, scopes::usage const target) noexcept {
+            if (rhi::has_flag(image.declared_flags, flag)) {
+                usage |= bit(target);
+            }
+        };
         add(rhi::image_flag::sampled, scopes::usage::sampled);
         add(rhi::image_flag::storage, scopes::usage::storage);
         add(rhi::image_flag::color_attachment, scopes::usage::color_attachment);
@@ -130,14 +134,19 @@ namespace deren::vulkan {
         add(rhi::image_flag::transfer_source, scopes::usage::transfer_source);
         add(rhi::image_flag::transfer_destination, scopes::usage::transfer_destination);
         if (image.source) {
-            output = {image.mip_levels, image.array_layers, format_aspects(image.resolved_format), usage, reinterpret_cast<std::uintptr_t>(&image)};
+            output = {image.mip_levels, image.array_layers, format_aspects(image.resolved_format), usage,
+                      reinterpret_cast<std::uintptr_t>(&image)};
             return rhi::error::ok;
         }
         auto const* detail = parent->device.vma.get_image_detail(image.allocation.handle());
         if (!detail) {
             return rhi::error::invalid_argument;
         }
-        output = {.mip_levels = image.mip_levels, .array_layers = image.array_layers, .aspects = format_aspects(image.resolved_format), .usage_mask = usage, .canonical_object = reinterpret_cast<std::uintptr_t>(detail)};
+        output = {.mip_levels = image.mip_levels,
+                  .array_layers = image.array_layers,
+                  .aspects = format_aspects(image.resolved_format),
+                  .usage_mask = usage,
+                  .canonical_object = reinterpret_cast<std::uintptr_t>(detail)};
         return rhi::error::ok;
     }
 
@@ -182,8 +191,11 @@ namespace deren::vulkan {
         case rhi::buffer_usage::acceleration_structure_storage:
             break;
         }
-        auto add = [&](rhi::buffer_flag flag, scopes::usage target) noexcept { if (rhi::has_flag(buffer.declared_flags, flag)) { usage |= bit(target); 
-} };
+        auto add = [&](rhi::buffer_flag flag, scopes::usage target) noexcept {
+            if (rhi::has_flag(buffer.declared_flags, flag)) {
+                usage |= bit(target);
+            }
+        };
         add(rhi::buffer_flag::storage, scopes::usage::storage);
         add(rhi::buffer_flag::indirect, scopes::usage::indirect_buffer);
         add(rhi::buffer_flag::transfer_source, scopes::usage::transfer_source);
@@ -200,11 +212,13 @@ namespace deren::vulkan {
         return rhi::error::ok;
     }
 
-    rhi::error core::scoped_sync_view::validate(std::span<rhi::scoped_image_barrier const> images, std::span<rhi::scoped_buffer_barrier const> buffers) const noexcept {
+    rhi::error core::scoped_sync_view::validate(std::span<rhi::scoped_image_barrier const> images,
+                                                std::span<rhi::scoped_buffer_barrier const> buffers) const noexcept {
         if (!parent) {
             return rhi::error::not_ready;
         }
-        if (images.size() > std::numeric_limits<std::uint32_t>::max() || buffers.size() > std::numeric_limits<std::uint32_t>::max()) {
+        if (images.size() > std::numeric_limits<std::uint32_t>::max() ||
+            buffers.size() > std::numeric_limits<std::uint32_t>::max()) {
             return rhi::error::invalid_argument;
         }
         auto supported = static_cast<std::uint32_t>(supported_stages());
@@ -222,14 +236,17 @@ namespace deren::vulkan {
                 return mapped_error(mapped.error());
             }
             auto const& range = transition.range;
-            if (range.base_mip >= info.mip_levels || range.mip_count > info.mip_levels - range.base_mip || range.base_layer >= info.array_layers || range.layer_count > info.array_layers - range.base_layer || (static_cast<std::uint32_t>(range.aspects) & ~static_cast<std::uint32_t>(info.aspects))) {
+            if (range.base_mip >= info.mip_levels || range.mip_count > info.mip_levels - range.base_mip ||
+                range.base_layer >= info.array_layers || range.layer_count > info.array_layers - range.base_layer ||
+                (static_cast<std::uint32_t>(range.aspects) & ~static_cast<std::uint32_t>(info.aspects))) {
                 return rhi::error::invalid_argument;
             }
             // Separate depth/stencil layouts are not enabled by this backend. Never widen the requested range.
             if (static_cast<std::uint32_t>(info.aspects) == 6U && range.aspects != info.aspects) {
                 return rhi::error::unsupported;
             }
-            auto stages = static_cast<std::uint32_t>(transition.before.scope.stages) | static_cast<std::uint32_t>(transition.after.scope.stages);
+            auto stages = static_cast<std::uint32_t>(transition.before.scope.stages) |
+                          static_cast<std::uint32_t>(transition.after.scope.stages);
             if (stages & ~supported) {
                 return rhi::error::unsupported;
             }
@@ -252,7 +269,8 @@ namespace deren::vulkan {
             if (transition.offset >= info.byte_size || transition.size > info.byte_size - transition.offset) {
                 return rhi::error::invalid_argument;
             }
-            auto stages = static_cast<std::uint32_t>(transition.before.stages) | static_cast<std::uint32_t>(transition.after.stages);
+            auto stages =
+                static_cast<std::uint32_t>(transition.before.stages) | static_cast<std::uint32_t>(transition.after.stages);
             if (stages & ~supported) {
                 return rhi::error::unsupported;
             }
@@ -260,7 +278,9 @@ namespace deren::vulkan {
         return rhi::error::ok;
     }
 
-    rhi::error core::scoped_sync_view::record(rhi::command_recorder& recorder, std::span<rhi::scoped_image_barrier const> images, std::span<rhi::scoped_buffer_barrier const> buffers) const noexcept {
+    rhi::error core::scoped_sync_view::record(rhi::command_recorder& recorder,
+                                              std::span<rhi::scoped_image_barrier const> images,
+                                              std::span<rhi::scoped_buffer_barrier const> buffers) const noexcept {
         if (!parent) {
             return rhi::error::not_ready;
         }
@@ -341,7 +361,9 @@ namespace deren::vulkan {
             barrier.buffer = static_cast<core::buffer const*>(one.resource)->native;
             native_buffers.push_back(barrier);
         }
-        VkDependencyInfo const info = make_dependency_info(static_cast<std::uint32_t>(native_images.size()), native_images.data(), static_cast<std::uint32_t>(native_buffers.size()), native_buffers.data());
+        VkDependencyInfo const info =
+            make_dependency_info(static_cast<std::uint32_t>(native_images.size()), native_images.data(),
+                                 static_cast<std::uint32_t>(native_buffers.size()), native_buffers.data());
         if (auto applied = list->apply_operations(); applied != rhi::error::ok) {
             return applied;
         }

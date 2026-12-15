@@ -22,8 +22,8 @@ export namespace deren::engine::subtilis {
     public:
         // Every page gets a naturally aligned, non-overlapping offset in one arena. The arena is
         // capped at 4 GiB because page offsets are 32-bit in the GPU page table.
-        [[nodiscard]] static std::expected<page_arena_layout, residency_error>
-        create(std::span<page_entry const> pages, std::uint32_t alignment = 64);
+        [[nodiscard]] static std::expected<page_arena_layout, residency_error> create(std::span<page_entry const> pages,
+                                                                                      std::uint32_t alignment = 64);
         [[nodiscard]] std::uint32_t alignment() const noexcept {
             return alignment_;
         }
@@ -165,8 +165,8 @@ export namespace deren::engine::subtilis {
         page_streamer(page_streamer&&) = default;
         page_streamer& operator=(page_streamer&&) = default;
 
-        [[nodiscard]] std::expected<std::uint64_t, residency_error>
-        request(std::uint32_t page, std::uint32_t priority = 0, std::uint32_t item = 0, std::uint32_t frame = 0);
+        [[nodiscard]] std::expected<std::uint64_t, residency_error> request(std::uint32_t page, std::uint32_t priority = 0,
+                                                                            std::uint32_t item = 0, std::uint32_t frame = 0);
         [[nodiscard]] std::expected<std::optional<page_transfer>, residency_error> begin();
         [[nodiscard]] std::expected<void, residency_error> complete();
         [[nodiscard]] bool pending(std::uint32_t page) const noexcept;

@@ -19,7 +19,7 @@ namespace deren {
         public static lighting_settings lighting { get; private set; } = new();
 
         /// <summary>The parsed `[render]` runtime knobs; built-in defaults when the files omit them.</summary>
-        public static render_settings render { get; private set; } = new();
+        public static render_settings render { get; internal set; } = new();
 
         /// <summary>
         /// The directory of the entry scene (`[project] main_scene`). It is the project's data root:
@@ -68,7 +68,8 @@ namespace deren {
             var look = render;
             host_logger.write(string.Create(CultureInfo.InvariantCulture,
                 $"config: [render] from '{main_scene}': exposure {look.exposure:F3}, tone mapping {look.effective_tone_mapping()}, " +
-                $"bloom {(look.bloom ? "on" : "off")}, fxaa {(look.fxaa ? "on" : "off")}, " +
+                $"bloom {(look.bloom ? $"on ({look.bloom_intensity:F3}, threshold {look.bloom_threshold:F3})" : "off")}, " +
+                $"fxaa {(look.fxaa ? "on" : "off")}, " +
                 $"taa {(look.taa ? $"on ({look.taa_blend_static:F3}/{look.taa_blend_min:F3})" : "off")}, " +
                 $"ssao {(look.ssao ? $"on ({look.ssao_radius:F3} m, {look.ssao_intensity:F3}, {look.ssao_samples} samples)" : "off")}, " +
                 $"gbuffer debug {(look.gbuffer_debug ? "on" : "off")}, clustered lights {(look.clustered_lights ? "on" : "off")}"));
@@ -112,15 +113,7 @@ namespace deren {
             // The `[render]` runtime knobs: the same lanes the native host used to set once at
             // startup, now owned by the managed framework so a project can move them any frame.
             var look = render;
-            post_processing.try_set_exposure(look.exposure);
-            post_processing.try_set_tone_mapping(look.effective_tone_mapping());
-            // 0.75 is the brightest end of the documented visible threshold range (0..0.75); the old
-            // native startup asked for 1.0 and the renderer clamped it to the same place.
-            post_processing.try_set_bloom(look.bloom ? 1.0f : 0.0f, 0.75f);
-            post_processing.try_set_fxaa(look.fxaa);
-            post_processing.try_set_taa(look.taa, look.taa_blend_static, look.taa_blend_min);
-            post_processing.try_set_ssao(look.ssao, look.ssao_radius, look.ssao_intensity,
-                                         (uint)look.ssao_samples);
+            look.apply_post_processing();
             post_processing.try_set_gbuffer_debug(look.gbuffer_debug);
             deren.scene_lighting.try_set_clustered_lights(look.clustered_lights);
         }

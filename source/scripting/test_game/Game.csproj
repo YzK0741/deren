@@ -6,6 +6,6 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../managed/Deren.Managed.csproj" />
+    <ProjectReference Include="../runtime/scripts_base.csproj" Private="false" />
   </ItemGroup>
 </Project>

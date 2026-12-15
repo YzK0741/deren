@@ -13,8 +13,10 @@ import deren.utility.shared;
 import deren.gaussian_loader;
 namespace gs = deren::gaussian;
 deren::utility::vessel::string header(deren::utility::vessel::string format = "ascii", unsigned count = 1) {
-    deren::utility::vessel::string s = "ply\nformat " + format + " 1.0\nelement vertex " + deren::utility::vessel::to_string(count) + "\n";
-    for (auto name : {"x", "y", "z", "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3", "opacity", "f_dc_0", "f_dc_1", "f_dc_2"}) {
+    deren::utility::vessel::string s =
+        "ply\nformat " + format + " 1.0\nelement vertex " + deren::utility::vessel::to_string(count) + "\n";
+    for (auto name : {"x", "y", "z", "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3", "opacity", "f_dc_0",
+                      "f_dc_1", "f_dc_2"}) {
         s += "property float " + deren::utility::vessel::string(name) + "\n";
     }
     return s;
@@ -94,7 +96,8 @@ int main() {
     auto negative = parse(unknown + payload + deren::utility::vessel::string(2, char(255)));
     CHECK(negative);
 
-    auto rotated = parse(header() + "end_header\n0 0 0 0.6931471805599453 0 0 0.7071067811865476 0 0 0.7071067811865476 1000 0 0 0\n");
+    auto rotated =
+        parse(header() + "end_header\n0 0 0 0.6931471805599453 0 0 0.7071067811865476 0 0 0.7071067811865476 1000 0 0 0\n");
     CHECK(rotated);
     if (rotated) {
         CHECK(std::abs(rotated->bounds_max[0] - 3.f) < 0.0001f);

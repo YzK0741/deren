@@ -19,7 +19,8 @@ int main() {
         auto parent = deren::vk_test::probe_make_core({}, rhi::abi_version, true);
         auto raw = parent->resources->create_buffer({.size = 4});
         CHECK(raw);
-        auto access = deren::engine::resource_handle<rhi::buffer>::from_shared(parent, rhi::shared_object<rhi::buffer>(std::move(raw)));
+        auto access =
+            deren::engine::resource_handle<rhi::buffer>::from_shared(parent, rhi::shared_object<rhi::buffer>(std::move(raw)));
         CHECK(access);
         deren::engine::buffer_transfer_service transfers(parent);
         auto batch = transfers.make_batch();

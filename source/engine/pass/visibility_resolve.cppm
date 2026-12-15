@@ -9,8 +9,8 @@
  * G-buffer fragment stage used to write - albedo/metallic, world normal/roughness, material id/AO/flags, velocity and
  * the emissive term - by reading the id back, fetching the triangle it names out of the per-frame draw-item and
  * meshlet tables, and running the SAME material decode and five-target composition the fragment stage runs
- * (`scene/gbuffer_body.slang`). It builds the pipeline, records the dispatch and pushes the two heap indices its push block carries;
- * the per-pixel arithmetic is the shader's.
+ * (`scene/gbuffer_body.slang`). It builds the pipeline, records the dispatch and pushes the two heap indices its push block
+ * carries; the per-pixel arithmetic is the shader's.
  *
  * WHY ITS DECLARATION IS EMPTY. Every input and output travels through the FRAME'S HEAP (the id/depth sampled
  * descriptors, the five storage twins, the camera/material/item/meshlet/previous/statistics descriptors), so the

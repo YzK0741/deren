@@ -17,7 +17,8 @@ export namespace deren::engine::probe_detail {
             return false;
         }
         for (std::int32_t i = 0; i < 3; ++i) {
-            if (!std::isfinite(b.position[i]) || !std::isfinite(b.minimum[i]) || !std::isfinite(b.maximum[i]) || b.minimum[i] >= b.position[i] || b.position[i] >= b.maximum[i]) {
+            if (!std::isfinite(b.position[i]) || !std::isfinite(b.minimum[i]) || !std::isfinite(b.maximum[i]) ||
+                b.minimum[i] >= b.position[i] || b.position[i] >= b.maximum[i]) {
                 return false;
             }
         }
@@ -67,7 +68,9 @@ export namespace deren::engine::probe_detail {
             }
             return v;
         };
-        auto u64 = [&](std::size_t o) { return static_cast<std::uint64_t>(u32(o)) | (static_cast<std::uint64_t>(u32(o + 4)) << 32); };
+        auto u64 = [&](std::size_t o) {
+            return static_cast<std::uint64_t>(u32(o)) | (static_cast<std::uint64_t>(u32(o + 4)) << 32);
+        };
         if (bytes.size() < 32 || u32(0) != 0x31425244 || u32(4) != 1) {
             return {};
         }
@@ -101,7 +104,8 @@ export namespace deren::engine::probe_detail {
         }
         a.half.reserve(count);
         for (std::size_t i = 32; i < bytes.size(); i += 2) {
-            std::uint16_t bits = std::to_integer<std::uint8_t>(bytes[i]) | (static_cast<std::uint16_t>(std::to_integer<std::uint8_t>(bytes[i + 1])) << 8);
+            std::uint16_t bits = std::to_integer<std::uint8_t>(bytes[i]) |
+                                 (static_cast<std::uint16_t>(std::to_integer<std::uint8_t>(bytes[i + 1])) << 8);
             float v = radiance_detail::decode_binary16(bits);
             if (!std::isfinite(v) || v < 0 || ((i - 32) % 8 == 6 && v != 1)) {
                 return {};

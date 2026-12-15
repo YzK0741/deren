@@ -11,18 +11,18 @@ int main() {
     for (uint32_t i = 0; i < 10; ++i) {
         auto& c = clusters[i];
         c.record.first_index = offset;
-        c.record.index_count = i < 4 ? 18 : i < 8 ? 12
-                                                  : 18;
+        c.record.index_count = i < 4 ? 18 : i < 8 ? 12 : 18;
         offset += c.record.index_count;
         c.record.center_x = 1;
         c.record.center_y = 1;
         c.record.radius = 2;
-        c.producer = i < 4 ? sub::dag_none : i < 8 ? (i - 4) / 2
-                                                   : i - 6;
-        c.consumer = i < 4 ? i / 2 : i < 8 ? 2 + i % 2
-                                           : sub::dag_none;
+        c.producer = i < 4 ? sub::dag_none : i < 8 ? (i - 4) / 2 : i - 6;
+        c.consumer = i < 4 ? i / 2 : i < 8 ? 2 + i % 2 : sub::dag_none;
     }
-    std::array<sub::dag_group, 4> groups{{{{0, 2}, {2, 2}, {1, 1, 0, 4}, .1f}, {{4, 2}, {6, 2}, {1, 1, 0, 4}, .1f}, {{8, 2}, {10, 1}, {1, 1, 0, 4}, .2f}, {{11, 2}, {13, 1}, {1, 1, 0, 4}, .2f}}};
+    std::array<sub::dag_group, 4> groups{{{{0, 2}, {2, 2}, {1, 1, 0, 4}, .1f},
+                                          {{4, 2}, {6, 2}, {1, 1, 0, 4}, .1f},
+                                          {{8, 2}, {10, 1}, {1, 1, 0, 4}, .2f},
+                                          {{11, 2}, {13, 1}, {1, 1, 0, 4}, .2f}}};
     std::array<uint32_t, 14> references{0, 1, 4, 5, 2, 3, 6, 7, 4, 6, 8, 5, 7, 9};
     std::array<uint32_t, 4> leaves{0, 1, 2, 3};
     std::array<uint32_t, 2> roots{8, 9};
@@ -154,10 +154,8 @@ int main() {
         c.record.center_x = 1;
         c.record.center_y = 1;
         c.record.radius = 2;
-        c.producer = i < 3 ? sub::dag_none : i < 5 ? 0
-                                                   : 1;
-        c.consumer = i < 3 ? 0 : i < 5 ? 1
-                                       : sub::dag_none;
+        c.producer = i < 3 ? sub::dag_none : i < 5 ? 0 : 1;
+        c.consumer = i < 3 ? 0 : i < 5 ? 1 : sub::dag_none;
     }
     std::array<sub::dag_group, 2> tiers{{{{0, 3}, {3, 2}, {1, 1, 0, 4}, .1f}, {{5, 2}, {7, 1}, {1, 1, 0, 4}, .2f}}};
     std::array<uint32_t, 8> layers{0, 1, 2, 3, 4, 3, 4, 5};

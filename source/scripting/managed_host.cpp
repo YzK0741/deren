@@ -10,7 +10,7 @@ import deren.utility.dynamic_link;
 
 namespace deren::scripting {
     namespace {
-#if defined(_WIN32)
+#ifdef _WIN32
         using host_character = wchar_t;
 #else
         using host_character = char;
@@ -39,14 +39,14 @@ namespace deren::scripting {
             if (status == static_cast<std::int32_t>(script_status::module_invalid)) {
                 return {host_status::scene_module_invalid, status};
             }
-            switch (static_cast<host_status>(status)) {
-            case host_status::success:
-                return {host_status::success};
-            case host_status::abi_mismatch:
-            case host_status::invalid_api:
-                return {static_cast<host_status>(status)};
-            default:
-                return {.status = host_status::bridge_initialization_failed, .detail = status};
+            switch (static_cast<host_status>(status)) { // NOLINT
+                case host_status::success:
+                    return {.status = host_status::success};
+                case host_status::abi_mismatch:
+                case host_status::invalid_api:
+                    return {.status = static_cast<host_status>(status)};
+                default:
+                  return {.status = host_status::bridge_initialization_failed, .detail = status};
             }
         }
 
@@ -74,7 +74,7 @@ namespace deren::scripting {
                 return {host_status::nethost_load_failed, get_hostfxr_path_symbol.error().code};
             }
             auto const get_hostfxr_path =
-                reinterpret_cast<decltype(&::get_hostfxr_path)>(const_cast<void*>(*get_hostfxr_path_symbol));
+                reinterpret_cast<decltype(&::get_hostfxr_path)>(reinterpret_cast<uintptr_t>(*get_hostfxr_path_symbol));  // NOLINT
 
             auto const assembly = std::filesystem::absolute(paths.assembly);
             auto const dotnet_root = paths.dotnet_root.empty() ? std::filesystem::path{} : std::filesystem::absolute(paths.dotnet_root);
@@ -136,12 +136,12 @@ namespace deren::scripting {
             auto const load_assembly = reinterpret_cast<load_assembly_and_get_function_pointer_fn>(load_assembly_address);
             void* configure_address = nullptr;
             void* initialize_address = nullptr;
-#if defined(_WIN32)
-            constexpr host_character const* const bridge_type = L"deren.scripting.managed_bootstrap, Deren.Managed";
+#ifdef _WIN32
+            constexpr host_character const* const bridge_type = L"deren.scripting.managed_bootstrap, scripts_base";
             constexpr host_character const* const configure_entry = L"configure_from_engine";
             constexpr host_character const* const initialize_entry = L"initialize_from_engine";
 #else
-            constexpr host_character const* const bridge_type = "deren.scripting.managed_bootstrap, Deren.Managed";
+            constexpr host_character const* const bridge_type = "deren.scripting.managed_bootstrap, scripts_base";
             constexpr host_character const* const configure_entry = "configure_from_engine";
             constexpr host_character const* const initialize_entry = "initialize_from_engine";
 #endif

@@ -16,9 +16,9 @@
  * view that does not keep the pass valid - while `add` still takes a pass the chain does NOT allocate or destroy
  * (a test's, or one that lives elsewhere), so the two forms say which of them decides the lifetime. Nothing else
  * about a pass's lifetime is a chain's business: the framework's rule for everything a pass is handed is that the
- * caller keeps only a VIEW of it (see `pass_context`). Nor does a chain decide ANYTHING per pass: each pass's `feature()` gate, its resolver and its
- * behaviour still belong to the framework's record step, so a chain of four passes runs exactly like the four separate stages it
- * replaced, down to the per-pass `resolved_io` the record step builds for each of them.
+ * caller keeps only a VIEW of it (see `pass_context`). Nor does a chain decide ANYTHING per pass: each pass's `feature()` gate,
+ * its resolver and its behaviour still belong to the framework's record step, so a chain of four passes runs exactly like the
+ * four separate stages it replaced, down to the per-pass `resolved_io` the record step builds for each of them.
  *
  * THE ORDER IS THE DATA, and that is the point of the container: `trace -> lobe -> denoise -> filter` is what
  * makes a chain work (each stage reads what the one before it wrote), and in this class that order is a
@@ -79,11 +79,15 @@ export namespace deren::engine::pass {
             managed_resources.drain();
         }
         pass_chain(pass_chain&&) = default;
-        pass_chain& operator=(pass_chain&&) = delete ("pass_chain cannot be move-assigned: its registered references must stay stable");
+        pass_chain&
+        operator=(pass_chain&&) = delete ("pass_chain cannot be move-assigned: its registered references must stay stable");
         render_resource::instances::resource_registry& resources() noexcept {
             return managed_resources;
         }
-        deren::promise::rhi::error prepare_resources(deren::promise::rhi::shared_object<deren::promise::rhi::api_core> const& device, render_resource::instances::resource_context const& context, render_resource::instances::resource_registry::admission const& accept = {}) {
+        deren::promise::rhi::error
+        prepare_resources(deren::promise::rhi::shared_object<deren::promise::rhi::api_core> const& device,
+                          render_resource::instances::resource_context const& context,
+                          render_resource::instances::resource_registry::admission const& accept = {}) {
             deren::utility::vessel::vector<render_resource::instances::request> requests;
             for (auto* pass : passes) {
                 pass->describe_resources(context, requests);
@@ -97,11 +101,13 @@ export namespace deren::engine::pass {
             }
             return result;
         }
-        deren::promise::rhi::error begin_frame(std::uint32_t completed_slot, std::span<render_resource::resource_id const> preserved = {}) {
+        deren::promise::rhi::error begin_frame(std::uint32_t completed_slot,
+                                               std::span<render_resource::resource_id const> preserved = {}) {
             return managed_resources.initialize_frame(completed_slot, preserved);
         }
 
-        deren::promise::rhi::error write_frame_buffer(std::uint32_t completed_slot, render_resource::resource_id id, std::span<std::byte const> bytes) {
+        deren::promise::rhi::error write_frame_buffer(std::uint32_t completed_slot, render_resource::resource_id id,
+                                                      std::span<std::byte const> bytes) {
             return managed_resources.write_frame_buffer(completed_slot, id, bytes);
         }
 
@@ -134,8 +140,7 @@ export namespace deren::engine::pass {
          * no pass" true without making the renderer fish its passes out of a container: the renderer has views,
          * the chain has the objects.
          */
-        template <typename PassT, typename... Args>
-        PassT& emplace(Args&&... args) {
+        template <typename PassT, typename... Args> PassT& emplace(Args&&... args) {
             std::unique_ptr<PassT> pass = std::make_unique<PassT>(std::forward<Args>(args)...);
             PassT& reference = *pass;
             this->pass_storage.push_back(std::move(pass));

@@ -164,15 +164,15 @@ export namespace deren::app {
                     deren::utility::panic("the borderless window frame could not be installed");
                 }
             } else if (dark_frame) {
-                auto const hwnd = glfwGetWin32Window(window_);
-                BOOL const dark = TRUE;
-                COLORREF const caption = RGB(21, 21, 21);
-                COLORREF const border = RGB(47, 47, 47);
-                COLORREF const title_text = RGB(224, 224, 224);
-                DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
-                DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &caption, sizeof(caption));
-                DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border, sizeof(border));
-                DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, &title_text, sizeof(title_text));
+                auto *const hwnd = glfwGetWin32Window(window_);
+                constexpr BOOL dark = TRUE;
+                constexpr COLORREF caption = RGB(21, 21, 21);
+                constexpr COLORREF border = RGB(47, 47, 47);
+                constexpr COLORREF title_text = RGB(224, 224, 224);
+                (void)DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
+                (void)DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &caption, sizeof(caption));
+                (void)DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border, sizeof(border));
+                (void)DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, &title_text, sizeof(title_text));
             }
 #endif
             if (visible) {
@@ -213,25 +213,6 @@ export namespace deren::app {
 #endif
         }
 
-        /// Sends one of the two IME bracket messages to the window so a diagnostic run can prove the
-        /// IME seam's dispatch without a real input method: 0 is WM_IME_STARTCOMPOSITION, 1 is
-        /// WM_IME_ENDCOMPOSITION. Nothing is composed - the messages only walk the procedure chain.
-        bool dispatch_ime_probe(unsigned kind) const noexcept {
-#ifdef _WIN32
-            HWND const window = window_ == nullptr ? nullptr : glfwGetWin32Window(window_);
-            if (window == nullptr) {
-                return false;
-            }
-            UINT const message = kind == 0 ? WM_IME_STARTCOMPOSITION : WM_IME_ENDCOMPOSITION;
-            SendMessageW(window, message, 0, 0);
-            return true;
-#else
-            static_cast<void>(kind);
-            return false;
-#endif
-        }
-
-
         /// Hides the window in the taskbar the way the system minimize button does.
         void minimize_window() const noexcept {
             if (window_ != nullptr) {
@@ -269,7 +250,7 @@ export namespace deren::app {
             if (window_ == nullptr) {
                 return false;
             }
-            auto const hwnd = glfwGetWin32Window(window_);
+            auto *const hwnd = glfwGetWin32Window(window_);
             if (hwnd == nullptr) {
                 return false;
             }
@@ -302,20 +283,18 @@ export namespace deren::app {
             glfwGetFramebufferSize(window_, &width, &height);
         }
 
-        bool left_mouse_button_down() const noexcept {
-            return window_ != nullptr && glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
-        }
-
-        void cursor_position(double& x, double& y) const noexcept {
+        // THE DISPLAY SCALE, ASKED PER CALL: the UI frontends lay out in density-independent pixels, so
+        // they need monitor_scale, not the framebuffer/window ratio (which is always 1 on Windows even
+        // at 200%). It is asked per frame because dragging the window to another monitor changes it.
+        // A headless window reports nothing and answers 1.
+        float content_scale() const noexcept {
             if (window_ == nullptr) {
-                x = y = 0.0;
-                return;
+                return 1.0F;
             }
-            glfwGetCursorPos(window_, &x, &y);
-        }
-
-        bool should_close() const noexcept {
-            return window_ != nullptr && glfwWindowShouldClose(window_) == GLFW_TRUE;
+            float scale_x = 1.0F;
+            float scale_y = 1.0F;
+            glfwGetWindowContentScale(window_, &scale_x, &scale_y);
+            return scale_x > 0.0F ? scale_x : 1.0F;
         }
 
         void poll_events() const noexcept {
@@ -376,7 +355,7 @@ export namespace deren::app {
         // The scale is the one GLFW reports to the rest of the app, and it is asked per message
         // instead of cached because moving the window to another monitor changes it.
         static int hit_test_border(HWND hwnd) noexcept {
-            auto const window = static_cast<GLFWwindow*>(GetPropW(hwnd, window_property));
+            auto *const window = static_cast<GLFWwindow*>(GetPropW(hwnd, window_property));
             float scale_x = 1.0F;
             float scale_y = 1.0F;
             if (window != nullptr) {
@@ -385,7 +364,7 @@ export namespace deren::app {
             if (!(scale_x > 0.0F)) {
                 scale_x = 1.0F;
             }
-            return static_cast<int>(6.0F * scale_x + 0.5F);
+            return static_cast<int>(std::roundf(6.0F * scale_x));
         }
 
         // Recompute the frame after a style or procedure change, so the first frame after installing
@@ -436,11 +415,11 @@ export namespace deren::app {
                     // Computing the answer from GetWindowRect() instead read the window as it is NOW
                     // - one resize behind the proposal - so a snap or an edge drag left the client
                     // lagging and the swapchain extent disagreeing with the window for a frame.
-                    auto* const rect = reinterpret_cast<RECT*>(lparam);
+                    auto* const rect = reinterpret_cast<RECT*>(lparam);  // NOLINT
                     *rect = borderless_client_rect(*rect);
                     return 0;
                 }
-                auto* parameters = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
+                auto* parameters = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam); // NOLINT
                 // THE PROPOSED RECT IS rgrc[0], NOT rgrc[1]. rgrc[0] is the NEW window rectangle,
                 // rgrc[1] is the OLD one and rgrc[2] the old client. Answering with rgrc[1] left the
                 // client one resize behind, which looked harmless while the user kept resizing and
@@ -500,8 +479,8 @@ export namespace deren::app {
         // TRUE when the frame is installed and the window can be resized, moved and maximized like a
         // decorated one. FALSE leaves the window as GLFW created it: an undecorated popup with no
         // resize band and no taskbar entry. The caller must not pretend otherwise.
-        bool install_borderless_frame() noexcept {
-            auto const hwnd = glfwGetWin32Window(window_);
+        bool install_borderless_frame() const noexcept {
+            auto *const hwnd = glfwGetWin32Window(window_);
             // A second install on the same HWND would capture frame_proc as its own "previous" and
             // recurse; the property is the marker that the frame is already there.
             if (hwnd == nullptr || previous_proc(hwnd) != nullptr) {
@@ -512,7 +491,7 @@ export namespace deren::app {
             auto const style = GetWindowLongPtrW(hwnd, GWL_STYLE);
             SetWindowLongPtrW(hwnd, GWL_STYLE,
                               style | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
-            auto const previous = reinterpret_cast<WNDPROC>(
+            auto const previous = reinterpret_cast<WNDPROC>( // NOLINT
                 SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&glfw_window::frame_proc)));
             if (previous == nullptr) {
                 // THE SUBCLASS DID NOT TAKE: putting the thick frame back on a window whose procedure
@@ -544,8 +523,8 @@ export namespace deren::app {
             return true;
         }
 
-        void remove_borderless_frame() noexcept {
-            auto const hwnd = glfwGetWin32Window(window_);
+        void remove_borderless_frame() const noexcept {
+            auto *const hwnd = glfwGetWin32Window(window_);
             if (hwnd == nullptr) {
                 return;
             }
@@ -569,9 +548,8 @@ export namespace deren::app {
     // unchanged to whoever wants the whole stream - the managed game, in this application. Neither
     // reader keeps state for the other.
     struct glfw_action_input {
-        using event_sink = void (*)(void* context, window_event const& event);
+        using event_sink = void (*)(void const* context, window_event const& event);
         using event_filter = bool (*)(void* context, window_event const& event);
-        using camera_gate = bool (*)(void* context, window_event const& event);
         void set_event_filter(event_filter filter, void* context) noexcept {
             this->filter = filter;
             this->filter_context = context;
@@ -584,10 +562,9 @@ export namespace deren::app {
             if (window_ == nullptr || active != this) {
                 return;
             }
-            // A TYPED CHARACTER IS ALWAYS A PRESS: it has no release, and a consumer that filters on
-            // `down` (the editor's text field does) would otherwise drop every keystroke.
+            // Character events are presses without a corresponding release.
             window_event event{.type = window_event_type::character, .down = true, .codepoint = codepoint};
-            active->publish(event);
+            (void)active->publish(event);
         }
 
         glfw_action_input(glfw_window const* host, deren::input::action_state& state)            : window_(host == nullptr ? nullptr : host->native_handle())
@@ -603,7 +580,7 @@ export namespace deren::app {
             next_live = live_head;
             live_head = this;
             active = this;
-            glfwSetKeyCallback(window_, [](GLFWwindow* event_window, int code, int, int action, int mods) {
+            glfwSetKeyCallback(window_, [](GLFWwindow* event_window, int code, int, int action, int mods) {  // NOLINT
                 if (active->window_ != event_window) {
                     return;
                 }
@@ -616,7 +593,7 @@ export namespace deren::app {
                     }
                 }
             });
-            glfwSetWindowFocusCallback(window_, [](GLFWwindow* event_window, int focused) {
+            glfwSetWindowFocusCallback(window_, [](GLFWwindow* event_window, int focused) { // NOLINT
                 if (active->window_ != event_window) {
                     return;
                 }
@@ -625,7 +602,7 @@ export namespace deren::app {
                     active->modifiers = 0;
                     active->camera_drag = false;
                     window_event event{.type = window_event_type::focus_lost, .down = false};
-                    active->publish(event);
+                    (void)active->publish(event);
                 }
             });
             previous_cursor = glfwSetCursorPosCallback(window_, [](GLFWwindow* event_window, double x, double y) {
@@ -647,7 +624,7 @@ export namespace deren::app {
                 // document consumed (over a panel) must not also fly the camera; a move the camera
                 // owns, even one that has wandered over a panel mid-drag, still must.
                 bool const consumed = active->publish(event);
-                if ((!consumed || active->camera_drag) && !active->camera_gated(event) && active->previous_cursor != nullptr) {
+                if ((!consumed || active->camera_drag) && active->previous_cursor != nullptr) {
                     active->previous_cursor(event_window, x, y);
                 }
             });
@@ -671,16 +648,12 @@ export namespace deren::app {
                                    .y = static_cast<float>(cursor_y),
                                    .modifiers = mods};
                 bool const consumed = active->publish(event);
-                if (event.down) {
-                    // THE PRESS DECIDES WHO DRAGS: consumed by the document means a panel owns the
-                    // pointer; otherwise it is the camera's until the button comes back up.
-                    active->camera_drag = !consumed;
-                } else {
-                    active->camera_drag = false;
+                if (button == GLFW_MOUSE_BUTTON_LEFT) {
+                    active->camera_drag = event.down && !consumed;
                 }
                 // A RELEASE IS ALWAYS CHAINED. The camera clears its drag state on it, and a press
                 // that the document consumed must not leave the camera believing the button is down.
-                if (((!consumed && !active->camera_gated(event)) || !event.down) && active->previous_button != nullptr) {
+                if ((!consumed || !event.down) && active->previous_button != nullptr) {
                     active->previous_button(event_window, button, action, mods);
                 }
             });
@@ -693,17 +666,17 @@ export namespace deren::app {
                                    .y = active->cursor_y,
                                    .wheel = static_cast<float>(yoffset),
                                    .modifiers = active->modifiers};
-                if (!active->publish(event) && !active->camera_gated(event) && active->previous_scroll != nullptr) {
+                if (!active->publish(event) && active->previous_scroll != nullptr) {
                     active->previous_scroll(event_window, xoffset, yoffset);
                 }
             });
-            glfwSetCharCallback(window_, [](GLFWwindow* event_window, unsigned codepoint) {
+            glfwSetCharCallback(window_, [](GLFWwindow* event_window, unsigned codepoint) { // NOLINT
                 if (active->window_ != event_window) {
                     return;
                 }
                 // A TYPED CHARACTER IS ALWAYS A PRESS, for the same reason as type_character above.
                 window_event event{.type = window_event_type::character, .down = true, .codepoint = codepoint};
-                active->publish(event);
+                (void)active->publish(event);
             });
         }
 
@@ -734,39 +707,21 @@ export namespace deren::app {
         }
 
         /// Hands every event to @p sink from now on; a null sink stops the forwarding.
-        void set_event_sink(event_sink sink, void* context) noexcept {
+        void set_event_sink(event_sink sink, void* context, bool key_repeats = false) noexcept {
             this->sink = sink;
             this->sink_context = context;
-        }
-
-        /// Decides whether a pointer event is ALSO forwarded to the callbacks this seam replaced (the
-        /// runtime's orbit camera). Unlike the filter this never withholds the event from the sink:
-        /// an editor frontend whose own UI owns the pointer still needs every event, it just must not
-        /// have the camera orbit under the same drag. Not consulted for releases, which always chain
-        /// so the camera never believes a button is still down.
-        void set_camera_gate(camera_gate gate, void* context) noexcept {
-            this->gate = gate;
-            this->gate_context = context;
+            this->sink_key_repeats = key_repeats;
         }
 
         glfw_action_input(glfw_action_input const&) = delete;
         glfw_action_input& operator=(glfw_action_input const&) = delete;
 
     private:
-        bool camera_gated(window_event const& event) const noexcept {
-            // A DRAG THE CAMERA STARTED KEEPS ITS MOVES: the gate describes who owns a pointer at
-            // PRESS time, so a drag that began over the 3D view keeps orbiting even when the pointer
-            // wanders over a panel mid-gesture (the same rule the consumed press follows).
-            if (this->camera_drag &&
-                (event.type == window_event_type::mouse_move || event.type == window_event_type::scroll)) {
-                return false;
-            }
-            return this->gate != nullptr && this->gate(this->gate_context, event);
-        }
         bool publish(window_event const& event) const noexcept {
             bool const consumed = this->filter && this->filter(this->filter_context, event);
             bool const release = (event.type == window_event_type::key || event.type == window_event_type::mouse_button) && !event.down;
-            if (this->sink && !event.repeated && (!consumed || release || event.type == window_event_type::focus_lost)) {
+            if (this->sink && (!event.repeated || this->sink_key_repeats) &&
+                (!consumed || release || event.type == window_event_type::focus_lost)) {
                 this->sink(this->sink_context, event);
             }
             return consumed;
@@ -791,10 +746,9 @@ export namespace deren::app {
         int modifiers = 0;
         event_filter filter = nullptr;
         void* filter_context = nullptr;
-        camera_gate gate = nullptr;
-        void* gate_context = nullptr;
         event_sink sink = nullptr;
         void* sink_context = nullptr;
+        bool sink_key_repeats = false;
         float cursor_x = 0.0F;
         float cursor_y = 0.0F;
         bool has_cursor = false;

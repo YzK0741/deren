@@ -17,11 +17,13 @@ export namespace deren::engine::render_graph::bloom {
         // Aliasing any of these changes that algorithm, even if a general graph can model it.
         for (std::uint32_t i = 0; i < level_count; ++i) {
             if (desc.levels[i] == desc.input) {
-                return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = {}, .resource_name = {}});
+                return std::unexpected(
+                    graph_error{.code = error_code::conflicting_import, .pass_name = {}, .resource_name = {}});
             }
             for (std::uint32_t j = 0; j < i; ++j) {
                 if (desc.levels[i] == desc.levels[j]) {
-                    return std::unexpected(graph_error{.code = error_code::conflicting_import, .pass_name = {}, .resource_name = {}});
+                    return std::unexpected(
+                        graph_error{.code = error_code::conflicting_import, .pass_name = {}, .resource_name = {}});
                 }
             }
         }
@@ -40,8 +42,14 @@ export namespace deren::engine::render_graph::bloom {
             levels[i] = *target;
             std::array<resource_access, 2> accesses{
                 {
-                    {i ? levels[i - 1] : *input, content_access::read, {}, {resource_usage::sampled, pipeline_stage::fragment_shader}},
-                    {*target, content_access::discard_write, {}, {resource_usage::color_attachment, pipeline_stage::color_output}},
+                    {i ? levels[i - 1] : *input,
+                     content_access::read,
+                     {},
+                     {resource_usage::sampled, pipeline_stage::fragment_shader}},
+                    {*target,
+                     content_access::discard_write,
+                     {},
+                     {resource_usage::color_attachment, pipeline_stage::color_output}},
                 },
             };
             auto pass = graph.add_pass(names[i], accesses);
@@ -74,10 +82,10 @@ export namespace deren::engine::render_graph::bloom {
 
     public:
         using image_handle = resource_handle<execution::rhi::image>;
-        [[nodiscard]] static std::expected<prepared_chain, execution::execution_error> prepare(
-            execution::rhi::shared_object<execution::rhi::api_core> core, image_handle const& input,
-            std::array<image_handle, level_count> const& levels, resource_state input_state,
-            std::array<resource_state, level_count> const& level_states) {
+        [[nodiscard]] static std::expected<prepared_chain, execution::execution_error>
+        prepare(execution::rhi::shared_object<execution::rhi::api_core> core, image_handle const& input,
+                std::array<image_handle, level_count> const& levels, resource_state input_state,
+                std::array<resource_state, level_count> const& level_states) {
             description desc{execution::identify(input), {}, input_state, level_states};
             std::array<execution::resource_binding, level_count + 1> bindings;
             bindings[0] = input;
@@ -87,7 +95,8 @@ export namespace deren::engine::render_graph::bloom {
             }
             auto plan = compile(desc);
             if (!plan) {
-                return std::unexpected(execution::execution_error{execution::rhi::error::invalid_argument, plan.error().pass, plan.error().resource});
+                return std::unexpected(execution::execution_error{execution::rhi::error::invalid_argument, plan.error().pass,
+                                                                  plan.error().resource});
             }
             auto prepared = execution::prepared_graph::prepare(std::move(core), std::move(*plan), bindings);
             if (!prepared) {
@@ -99,7 +108,8 @@ export namespace deren::engine::render_graph::bloom {
         }
         /// The caller binds the existing post pipeline/viewport/heap and records only drawing content.
         template <typename F>
-            requires std::is_nothrow_invocable_r_v<execution::rhi::error, F const&, std::uint32_t, execution::record_context const&>
+            requires std::is_nothrow_invocable_r_v<execution::rhi::error, F const&, std::uint32_t,
+                                                   execution::record_context const&>
         execution::rhi::error record(execution::rhi::command_buffer& commands, F const& content) const noexcept {
             return graph_.record(commands, [&](execution::record_context const& context) noexcept {
                 return context.pass_index() < level_count ? content(context.pass_index(), context) : execution::rhi::error::ok;

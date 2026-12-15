@@ -104,9 +104,11 @@ namespace deren::app_config {
 #endif
 
     export struct path_settings {
-        deren::utility::vessel::string shaders_dir = {};    // shader SPIR-V dir (empty = auto-locate "shaders/" upward)
-        deren::utility::vessel::string model_dir = {};      // default model dir used when model is empty (auto-locate gltf_model/ if empty)
-        deren::utility::vessel::string asset_library = {};  // asset-library root (empty = no catalogue; --asset-library overrides)
+        deren::utility::vessel::string shaders_dir = {}; // shader SPIR-V dir (empty = auto-locate "shaders/" upward)
+        deren::utility::vessel::string model_dir =
+            {}; // default model dir used when model is empty (auto-locate gltf_model/ if empty)
+        deren::utility::vessel::string asset_library =
+            {}; // asset-library root (empty = no catalogue; --asset-library overrides)
         deren::utility::vessel::string screenshot_dir = {}; // F12 screenshot base directory (empty = current working directory)
     };
 
@@ -123,10 +125,11 @@ namespace deren::app_config {
         // ([render] borderless_window). The system still resizes and maximizes it; the editor draws
         // its own menu bar in that space. Off by default: every other project keeps the system title.
         bool borderless_window = false;
-        deren::utility::vessel::string window_title = "deren";                       // GLFW window title
-        bool vsync = true;                                                           // true = FIFO_LATEST_READY (FIFO fallback), false = mailbox (uncapped)
-        double max_fps = 0.0;                                                        // 0 = uncapped; a positive value caps the render loop
-        deren::utility::vessel::array<float, 3> clear_color = {0.02f, 0.02f, 0.03f}; // background clear color (exactly 3 channels, each clamped to 0..1)
+        deren::utility::vessel::string window_title = "deren"; // GLFW window title
+        bool vsync = true;    // true = FIFO_LATEST_READY (FIFO fallback), false = mailbox (uncapped)
+        double max_fps = 0.0; // 0 = uncapped; a positive value caps the render loop
+        deren::utility::vessel::array<float, 3> clear_color = {
+            0.02f, 0.02f, 0.03f}; // background clear color (exactly 3 channels, each clamped to 0..1)
         // The raster sun shadow term ([render] shadow): the runtime's `shadow_enabled` flag, which decides
         // whether the cascaded shadow maps are rendered and sampled at all. true by default (every frame
         // before this key was reachable from a file had it on). A measurement that wants no shadow
@@ -150,15 +153,13 @@ namespace deren::app_config {
         // BIT-IDENTICAL to the shipped run: the character chain's one shadow lookup is the same single 3x3
         // hardware PCF it always had. The value rides `deren::vulkan::toon_rig`'s ninth lane and
         // is read by the ONE shadow call site inside `toon_diffuse` in `source/shaders/toon/character_forward.slang` -
-        // a body that `source/shaders/toon/goo_toon.slang` and `source/shaders/toon/outline.slang` call as well, so those stages
-        // carry the same code; `goo_toon.slang`'s `calc_shadow` call (its `rs_shadow`) is untouched, and
-        // at 0 the call site is the shipped `calc_shadow` itself. Float or integer; a non-integer is rounded,
-        // anything outside 0..4 is clamped, a NaN is read as 0, and each case is logged separately (see
-        // `analyse_config`). THE PER-LEVEL COST IS NOT REPEATED HERE ON PURPOSE: it has been re-measured twice
-        // and this comment went stale both times. The authority is the `toon_shadow_softness` block in
-        // `config.example.toml`, with the exact ROI and mask it used, measured on the welded asset
-        // `chars/laevatain_goo.glb` = 63,835,728 B /
-        // CE313E4D9515BC1887B4E0C783ABEA66A70FBFFF69ABD18992BDF33C8F5606F9.
+        // a body that `source/shaders/toon/goo_toon.slang` and `source/shaders/toon/outline.slang` call as well, so those
+        // stages carry the same code; `goo_toon.slang`'s `calc_shadow` call (its `rs_shadow`) is untouched, and at 0 the call
+        // site is the shipped `calc_shadow` itself. Float or integer; a non-integer is rounded, anything outside 0..4 is
+        // clamped, a NaN is read as 0, and each case is logged separately (see `analyse_config`). THE PER-LEVEL COST IS NOT
+        // REPEATED HERE ON PURPOSE: it has been re-measured twice and this comment went stale both times. The authority is the
+        // `toon_shadow_softness` block in `config.example.toml`, with the exact ROI and mask it used, measured on the welded
+        // asset `chars/laevatain_goo.glb` = 63,835,728 B / CE313E4D9515BC1887B4E0C783ABEA66A70FBFFF69ABD18992BDF33C8F5606F9.
         float toon_shadow_softness = 0.0f;
         // Shadow depth bias ([render] shadow_bias_constant / shadow_bias_slope): the rasterization bias the
         // shadow pass pushes a caster's depth by, which is what keeps a lit surface from shadowing itself
@@ -284,11 +285,12 @@ namespace deren::app_config {
         // chain. A development view of the deferred path's data - the deferred lighting pass (M2)
         // takes over the display role and this stays as the inspection tool.
         bool gbuffer_debug = false;
-        std::int32_t gbuffer_channel = 1; // 0 albedo, 1 normal, 2 roughness, 3 metallic, 4 ao, 5 material id, 6 depth, 7 flags, 8 motion
+        std::int32_t gbuffer_channel =
+            1; // 0 albedo, 1 normal, 2 roughness, 3 metallic, 4 ao, 5 material id, 6 depth, 7 flags, 8 motion
         // Temporal anti-aliasing ([render] taa / taa_blend_static / taa_blend_min): the deferred path's
-        // anti-aliasing (a G-buffer cannot be multisampled, so there is no MSAA to fall back on). The projection is jittered every frame and a resolve pass blends the
-        // reprojected, neighborhood-clamped history in - see runtime::set_taa. There is no per-object
-        // motion yet: the G-buffer motion vectors are camera-only at this milestone.
+        // anti-aliasing (a G-buffer cannot be multisampled, so there is no MSAA to fall back on). The projection is jittered
+        // every frame and a resolve pass blends the reprojected, neighborhood-clamped history in - see runtime::set_taa. There
+        // is no per-object motion yet: the G-buffer motion vectors are camera-only at this milestone.
         bool taa = false;
         float taa_blend_static = 0.9f; // history weight for a pixel that did not move
         float taa_blend_min = 0.5f;    // history weight floor under motion (lower = less ghosting)
@@ -448,14 +450,15 @@ namespace deren::app_config {
          *
          * `derive_area_light` below is the ONE place these keys become the frame's values.
          */
-        float area_light_size = 0.0f;                                                     // side of the square emitter, metres (0 = NO area light)
-        float area_light_power = 0.0f;                                                    // watts (the manifest's Blender unit)
-        deren::utility::vessel::array<float, 3> area_light_position = {0.0f, 0.0f, 0.0f}; // emitter centre, RELATIVE TO THE AUTHOR ORIGIN (the feet)
-        deren::utility::vessel::array<float, 3> area_light_target = {0.0f, 0.0f, 0.0f};   // aim point, same frame as position
-        float area_light_intensity = 1.0f;                                                // multiplier on the emitter's radiance (>= 0)
-        bool area_light_irradiance = true;                                                // true = the emitter TAKES OVER the main light (its direction, its radiance)
-        bool area_light_shadow = true;                                                    // the area light's (soft) visibility
-        float area_light_softness = 0.0f;                                                 // penumbra world radius, metres; 0 = automatic
+        float area_light_size = 0.0f;  // side of the square emitter, metres (0 = NO area light)
+        float area_light_power = 0.0f; // watts (the manifest's Blender unit)
+        deren::utility::vessel::array<float, 3> area_light_position = {
+            0.0f, 0.0f, 0.0f}; // emitter centre, RELATIVE TO THE AUTHOR ORIGIN (the feet)
+        deren::utility::vessel::array<float, 3> area_light_target = {0.0f, 0.0f, 0.0f}; // aim point, same frame as position
+        float area_light_intensity = 1.0f; // multiplier on the emitter's radiance (>= 0)
+        bool area_light_irradiance = true; // true = the emitter TAKES OVER the main light (its direction, its radiance)
+        bool area_light_shadow = true;     // the area light's (soft) visibility
+        float area_light_softness = 0.0f;  // penumbra world radius, metres; 0 = automatic
         // demo_lights ([debug] demo_lights): spawn this many procedural punctual lights around
         // the scene (a helix at the scene bounds, cycling colors). This is the clustered-light stress
         // mode: with the debug overlay's four light slots the cluster lists and the brute-force loop
@@ -495,13 +498,14 @@ namespace deren::app_config {
      * header block at the top of this file), and the one consumer, `main.cpp`, converts at its call site.
      */
     export struct area_light_derived {
-        bool enabled = false;                                                      // false = no emitter: every field below is zero
+        bool enabled = false; // false = no emitter: every field below is zero
         deren::utility::vessel::array<float, 3> world_centre = {0.0f, 0.0f, 0.0f}; // the emitter's centre, world space
         float half = 0.0f;                                                         // half the emitter's side, metres
         deren::utility::vessel::array<float, 3> axis = {0.0f, 0.0f, 0.0f};         // emitter normal (centre -> target), unit
-        deren::utility::vessel::array<float, 3> to_light_dir = {0.0f, 0.0f, 0.0f}; // author origin -> emitter, unit (the new sun direction)
-        float radiance = 0.0f;                                                     // power / (pi * size^2): the emitter's Lambertian radiance
-        float penumbra = 0.0f;                                                     // shadow penumbra radius, world metres (0 = no area-light shadow)
+        deren::utility::vessel::array<float, 3> to_light_dir = {0.0f, 0.0f,
+                                                                0.0f}; // author origin -> emitter, unit (the new sun direction)
+        float radiance = 0.0f; // power / (pi * size^2): the emitter's Lambertian radiance
+        float penumbra = 0.0f; // shadow penumbra radius, world metres (0 = no area-light shadow)
     };
 
     /**
@@ -529,7 +533,8 @@ namespace deren::app_config {
      *
      * 4000 W over a 30 m side reads radiance == 1.41471, i.e. the reference package's soft key.
      */
-    export area_light_derived derive_area_light(lighting_settings const& lighting, deren::utility::vessel::array<float, 3> const& scene_origin);
+    export area_light_derived derive_area_light(lighting_settings const& lighting,
+                                                deren::utility::vessel::array<float, 3> const& scene_origin);
 
     /**
      * @ingroup app_config
@@ -568,19 +573,19 @@ namespace deren::app_config {
         float hair_highlight_shift = 0.0f;
         bool hair_masked_highlights = false;
         bool face_angular_sdf = false;
-        float day_strength = 1.0f;                                                         // `_DayStrength` (0..1)
-        float head_light_day0 = 0.7f;                                                      // `_OtherLightResultStrength_day0` - the author's default
-        float head_light_day1 = 0.3f;                                                      // `_OtherLightResultStrength_day1` - the author's default
+        float day_strength = 1.0f;    // `_DayStrength` (0..1)
+        float head_light_day0 = 0.7f; // `_OtherLightResultStrength_day0` - the author's default
+        float head_light_day1 = 0.3f; // `_OtherLightResultStrength_day1` - the author's default
         deren::utility::vessel::array<float, 3> head_light_colour = {0.60f, 0.65f, 0.80f}; // `_OtherLightColor`
         deren::utility::vessel::array<float, 3> sun_dark_colour = {0.60f, 0.65f, 0.80f};   // `_MainLightColor_dark`
         float env_strength = 1.0f;                                                         // `_EnvLightStrength`
         float env_rotation = 0.0f;                                                         // `_EnvRotation`, in DEGREES
         float specular_strength = 1.0f;                                                    // `_SpecularStrength`
         float diffuse_blend_effect = 1.0f;                                                 // `_DiffuseBlendEffect`
-        float rim_area = 1.0f;                                                             // `_RimLightArea` - the author's default
-        float rim_strength = 1.0f;                                                         // `_RimLightStrength`
-        float rim_nolxz_strength = 1.0f;                                                   // `_RimLightNoLxzStrength`
-        float backlight_strength = 1.0f;                                                   // the backlight compensation's weight
+        float rim_area = 1.0f;           // `_RimLightArea` - the author's default
+        float rim_strength = 1.0f;       // `_RimLightStrength`
+        float rim_nolxz_strength = 1.0f; // `_RimLightNoLxzStrength`
+        float backlight_strength = 1.0f; // the backlight compensation's weight
         // WHICH EXPRESSION THE FACE IS WEARING (`_EmotionMap`'s cell): 0 = none, so the face keeps its albedo,
         // which is what every capture before this key existed was taken at; 1..3 = the atlas' other three cells.
         // IT IS A CONFIG KEY RATHER THAN A MATERIAL VALUE because the material files have none - the game picks the
@@ -807,5 +812,6 @@ namespace deren::app_config {
      * @brief like resolve_from_argv() but with an explicit default config path when no --config
      *        argument is present (used when the caller does not want the cwd-relative default)
      */
-    export app_settings resolve_from_argv(std::int32_t argc, char const* const* argv, deren::utility::vessel::string const& default_config_path);
+    export app_settings resolve_from_argv(std::int32_t argc, char const* const* argv,
+                                          deren::utility::vessel::string const& default_config_path);
 } // namespace deren::app_config

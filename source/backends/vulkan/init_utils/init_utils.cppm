@@ -74,12 +74,8 @@ namespace deren::vulkan::init_utils {
      * @note panics (with @p what in the message) when the buffer cannot be created or its detail cannot
      *       be looked up - the failure mode the call sites all handled by hand before
      */
-    export void create_host_buffer(core& device,
-                                   std::span<std::byte const> initial,
-                                   buffer_type type,
-                                   std::string_view what,
-                                   vk_buffer& buffer,
-                                   void*& mapped,
+    export void create_host_buffer(core& device, std::span<std::byte const> initial, buffer_type type, std::string_view what,
+                                   vk_buffer& buffer, void*& mapped,
                                    /// extra usage bits to OR in. A buffer whose DESCRIPTOR goes on the descriptor heap
                                    /// needs VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, because a heap descriptor for
                                    /// a buffer is an address range (VUID-VkBufferDeviceAddressInfo-buffer-02601).
@@ -101,12 +97,8 @@ namespace deren::vulkan::init_utils {
      *       frame rewrites), which is why the helper takes the slot count rather than being called in a
      *       loop by every caller
      */
-    export void create_host_buffers(core& device,
-                                    std::uint32_t slots,
-                                    std::span<std::byte const> initial,
-                                    buffer_type type,
-                                    std::string_view what,
-                                    deren::utility::vessel::vector<vk_buffer>& buffers,
+    export void create_host_buffers(core& device, std::uint32_t slots, std::span<std::byte const> initial, buffer_type type,
+                                    std::string_view what, deren::utility::vessel::vector<vk_buffer>& buffers,
                                     deren::utility::vessel::vector<void*>* mapped = nullptr,
                                     /// see create_host_buffer above: the bits a heap-backed descriptor needs
                                     VkBufferUsageFlags extra_usage = 0);
@@ -134,8 +126,6 @@ namespace deren::vulkan::init_utils {
      * @note panics (with @p what in the message) when the image cannot be created or its detail cannot
      *       be looked up
      */
-    export [[nodiscard]] texture_2d create_texture_2d(core& device,
-                                                      std::span<std::byte const> pixels,
-                                                      image_create_info const& info,
-                                                      std::string_view what);
+    export [[nodiscard]] texture_2d create_texture_2d(core& device, std::span<std::byte const> pixels,
+                                                      image_create_info const& info, std::string_view what);
 } // namespace deren::vulkan::init_utils

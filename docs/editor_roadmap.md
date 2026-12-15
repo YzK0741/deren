@@ -1,5 +1,8 @@
 # Editor enhancement roadmap
 
+> Historical document: the in-repo editor described here has been removed; paths under `source/editor/`
+> no longer exist in this repository.
+
 ## Goal
 
 Use Deren's editor to build a small playable 3D project from a blank workspace.
@@ -21,7 +24,7 @@ check that these pieces still work together as the editor grows.
   sliding along the wall, passing through the doorway, playing the audio cue,
   and switching from Workshop to Hangar.
 
-See the [editor README](../source/editor/README.md) for controls and feature details.
+See the removed editor README for controls and feature details.
 
 ## 1. Grounded character movement
 

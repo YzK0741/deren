@@ -114,10 +114,16 @@ namespace deren::vulkan {
         auto desc = value.description;
         auto layers = desc.layer_count ? desc.layer_count : image.array_layers - desc.base_layer;
         auto mips = desc.mip_count ? desc.mip_count : image.mip_levels - desc.base_mip;
-        VkImageViewType const view_type = layers == 1 ? VK_IMAGE_VIEW_TYPE_2D : image.cube_compatible && layers == 6 && desc.base_layer == 0 ? VK_IMAGE_VIEW_TYPE_CUBE
-                                                                                                                                             : VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-        VkImageViewCreateInfo const info = make_image_view_info(image.native_handle, image.resolved_format, view_type, VK_IMAGE_ASPECT_COLOR_BIT, mips, layers, desc.base_mip, desc.base_layer);
-        return vkCreateImageView(this->device.logical_device, &info, nullptr, &value.native_view) == VK_SUCCESS ? rhi::error::ok : rhi::error::operation_failed;
+        VkImageViewType const view_type = layers == 1 ? VK_IMAGE_VIEW_TYPE_2D
+                                          : image.cube_compatible && layers == 6 && desc.base_layer == 0
+                                              ? VK_IMAGE_VIEW_TYPE_CUBE
+                                              : VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+        VkImageViewCreateInfo const info =
+            make_image_view_info(image.native_handle, image.resolved_format, view_type, VK_IMAGE_ASPECT_COLOR_BIT, mips, layers,
+                                 desc.base_mip, desc.base_layer);
+        return vkCreateImageView(this->device.logical_device, &info, nullptr, &value.native_view) == VK_SUCCESS
+                   ? rhi::error::ok
+                   : rhi::error::operation_failed;
     }
 
     rhi::error core::materialize(core::texture_group& group) noexcept {
@@ -180,13 +186,14 @@ namespace deren::vulkan {
             if (binding.image) {
                 status = recorder.demand(*binding.image_write.resource);
                 if (status == rhi::error::ok && !binding.published) {
-                    status = resource.heap_view.write_image_native({
-                                                                       .offset = static_cast<std::uint64_t>(slot) * heap_slot_stride,
-                                                                       .resource = binding.image_write.resource,
-                                                                       .view = &binding.view,
-                                                                       .type = binding.image_write.type,
-                                                                   },
-                                                                   true);
+                    status = resource.heap_view.write_image_native(
+                        {
+                            .offset = static_cast<std::uint64_t>(slot) * heap_slot_stride,
+                            .resource = binding.image_write.resource,
+                            .view = &binding.view,
+                            .type = binding.image_write.type,
+                        },
+                        true);
                 }
             } else {
                 status = recorder.demand(*binding.buffer_write.resource);
@@ -256,13 +263,15 @@ namespace deren::vulkan {
     }
 
     void core::frame_commands::reference_lazy(core::buffer const& resource) {
-        if (!resource.source || std::ranges::any_of(lazy_refs, [&resource](auto const& ref) { return ref.get() == &resource; })) {
+        if (!resource.source ||
+            std::ranges::any_of(lazy_refs, [&resource](auto const& ref) { return ref.get() == &resource; })) {
             return;
         }
         lazy_refs.push_back(parent->depend_on(resource));
     }
     void core::frame_commands::reference_lazy(core::image const& resource) {
-        if (!resource.source || std::ranges::any_of(lazy_refs, [&resource](auto const& ref) { return ref.get() == &resource; })) {
+        if (!resource.source ||
+            std::ranges::any_of(lazy_refs, [&resource](auto const& ref) { return ref.get() == &resource; })) {
             return;
         }
         lazy_refs.push_back(parent->depend_on(resource));

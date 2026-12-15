@@ -90,15 +90,22 @@ namespace {
             return {
                 .scene = &tree,
                 .morph_scratch_active = [this] { return scratch[slot].data(); },
-                .set_skin_matrices_active = [this](std::span<glm::mat4 const> m, uint32_t base) {
-                        if (matrices.size() < base + m.size()){ matrices.resize(base + m.size(), glm::mat4(0.0f));
-}
-                        std::ranges::copy(m, matrices.begin() + base); },
+                .set_skin_matrices_active =
+                    [this](std::span<glm::mat4 const> m, uint32_t base) {
+                        if (matrices.size() < base + m.size()) {
+                            matrices.resize(base + m.size(), glm::mat4(0.0f));
+                        }
+                        std::ranges::copy(m, matrices.begin() + base);
+                    },
                 .morph_scratch_slot = [this](uint32_t s) { return scratch[s].data(); },
                 .set_skin_matrices_slot = [](std::span<glm::mat4 const>, uint32_t) {},
                 .scene_changed = [this] { ++scene_changes; },
-                .run_tasks = [](std::span<std::function<void()>> tasks) { for (auto& task : tasks){ task();
-} },
+                .run_tasks =
+                    [](std::span<std::function<void()>> tasks) {
+                        for (auto& task : tasks) {
+                            task();
+                        }
+                    },
                 .task_worker_count = [] { return 1; },
             };
         }
@@ -124,7 +131,9 @@ namespace {
         test_source src;
         src.node_by_source.emplace(0, &model);
         // One asset clip, two placements: each controller must sample it with its clock.
-        src.animations.push_back({"move", {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f}, 3, interpolation::linear}}, {{channel_path::translation, 0, 0}}});
+        src.animations.push_back({"move",
+                                  {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                  {{channel_path::translation, 0, 0}}});
         controller first;
         controller second;
         first.init(src, h.callbacks(), glm::vec3(0.0f), 1, 4, 0);
@@ -157,7 +166,9 @@ namespace {
         test_node model;
         test_source src;
         src.node_by_source.emplace(0, &model);
-        src.animations.push_back({"move", {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f}, 3, interpolation::linear}}, {{channel_path::translation, 0, 0}}});
+        src.animations.push_back({"move",
+                                  {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                  {{channel_path::translation, 0, 0}}});
         controller c;
         c.init(src, h.callbacks(), glm::vec3(0.0f), 1);
         c.set_time(0.5f);
@@ -177,8 +188,12 @@ namespace {
         test_node model;
         test_source src;
         src.node_by_source.emplace(0, &model);
-        src.animations.push_back({"move", {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f}, 3, interpolation::linear}}, {{channel_path::translation, 0, 0}}});
-        src.animations.push_back({"constant", {{{0.0f, 1.0f}, {7.0f, 0.0f, 0.0f, 7.0f, 0.0f, 0.0f}, 3, interpolation::linear}}, {{channel_path::translation, 0, 0}}});
+        src.animations.push_back({"move",
+                                  {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                  {{channel_path::translation, 0, 0}}});
+        src.animations.push_back({"constant",
+                                  {{{0.0f, 1.0f}, {7.0f, 0.0f, 0.0f, 7.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                  {{channel_path::translation, 0, 0}}});
         controller c;
         c.init(src, h.callbacks(), glm::vec3(3.0f, 0.0f, 0.0f), 1);
         c.set_time(0.5f);
@@ -232,8 +247,11 @@ namespace {
         model.meshes.push_back({{p}, {0.1f}});
         test_source src;
         src.node_by_source.emplace(0, &model);
-        src.animations.push_back({"weights", {{{0.0f, 1.0f}, {0.0f, 1.0f}, 1, interpolation::linear}}, {{channel_path::weights, 0, 0}}});
-        src.animations.push_back({"rest", {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, 3, interpolation::linear}}, {{channel_path::translation, 0, 0}}});
+        src.animations.push_back(
+            {"weights", {{{0.0f, 1.0f}, {0.0f, 1.0f}, 1, interpolation::linear}}, {{channel_path::weights, 0, 0}}});
+        src.animations.push_back({"rest",
+                                  {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                  {{channel_path::translation, 0, 0}}});
         controller c;
         c.init(src, h.callbacks(), glm::vec3(0.0f));
         float previous = 0.1f;
@@ -280,7 +298,8 @@ namespace {
         CHECK(!c.joint_world(0, 0).has_value());
         for (int frame = 0; frame < 2; ++frame) {
             h.tree.roots[1].local = glm::translate(glm::mat4(1.0f), glm::vec3(-7.0f + static_cast<float>(frame), 0.0f, 0.0f)) *
-                                    glm::rotate(glm::mat4(1.0f), 0.3f, glm::vec3(0.0f, 1.0f, 0.0f)) * glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 3.0f, 1.0f));
+                                    glm::rotate(glm::mat4(1.0f), 0.3f, glm::vec3(0.0f, 1.0f, 0.0f)) *
+                                    glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 3.0f, 1.0f));
             c.update(0.0f);
             auto const joint_world = c.joint_world(1, 0);
             CHECK(joint_world.has_value());
@@ -302,6 +321,69 @@ namespace {
                 CHECK(std::fabs(local.y) < 1e-4f);
                 CHECK(std::fabs(local.z) < 1e-4f);
             }
+        }
+    }
+
+    void test_cross_fade_advances_the_destination() {
+        controller_host host;
+        host.add_node(0, 0.0f, true);
+        test_node model;
+        test_source source;
+        source.node_by_source.emplace(0, &model);
+        source.animations.push_back({"strike",
+                                     {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 8.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                     {{channel_path::translation, 0, 0}}});
+        source.animations.push_back({"walk",
+                                     {{{0.0f, 1.0f}, {2.0f, 0.0f, 0.0f, 8.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                     {{channel_path::translation, 0, 0}}});
+        controller player;
+        player.init(source, host.callbacks(), glm::vec3(0.0f));
+        player.set_time(1.0f);
+        player.update(0.0f);
+        player.cross_fade(1, 0.5f);
+        player.set_playing(true);
+        player.update(0.0f);
+        CHECK(std::fabs(host.tree.roots[0].local[3].x - 8.0f) < 1e-4f);
+        player.update(0.25f);
+        CHECK(std::fabs(host.tree.roots[0].local[3].x - 5.75f) < 1e-4f);
+        player.update(0.25f);
+        CHECK(std::fabs(host.tree.roots[0].local[3].x - 5.0f) < 1e-4f);
+    }
+
+    void test_skin_palette_excludes_moving_placement() {
+        controller_host host;
+        auto& placement = host.tree.add_root();
+        placement.local = glm::translate(glm::mat4(1.0f), glm::vec3(3.0f, 0.0f, 0.0f));
+        auto& mesh = placement.add_child();
+        mesh.import_instance = 13;
+        mesh.source_index = 0;
+        mesh.primitive_leaf = std::make_unique<cpu_primitive>();
+        auto& joint = placement.add_child();
+        joint.import_instance = 13;
+        joint.source_index = 1;
+        joint.local = glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f));
+
+        test_node source_mesh, source_joint;
+        source_mesh.skin_index = 0;
+        test_source source;
+        source.node_by_source = {{0, &source_mesh}, {1, &source_joint}};
+        source.skins.push_back({"skin", {1}, {glm::translate(glm::mat4(1.0f), glm::vec3(-2.0f, 0.0f, 0.0f))}});
+        controller player;
+        player.init(source, host.callbacks(), glm::vec3(0.0f), 13);
+        player.update(0.0f);
+
+        placement.local = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 4.0f, 7.0f)) *
+                          glm::rotate(glm::mat4(1.0f), 0.5f, glm::vec3(0.0f, 1.0f, 0.0f)) *
+                          glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 1.0f, 3.0f));
+        player.update(0.0f);
+        auto const* leaf = static_cast<deren::engine::primitive*>(placement.children[0].primitive_leaf.get());
+        glm::vec4 const vertex(1.0f, 0.0f, 0.0f, 1.0f);
+        auto const moved = host.matrices.at(leaf->push.skin_base) * vertex;
+        CHECK(glm::length(moved - vertex) < 1e-4f);
+        auto const world = player.joint_world(0, 0);
+        CHECK(world.has_value());
+        if (world) {
+            CHECK(glm::length((*world)[3] - placement.local * placement.children[1].local[3]) < 1e-4f);
         }
     }
 
@@ -351,7 +433,10 @@ namespace {
     }
 
     void test_linear_translation_interpolates_and_clamps() {
-        sampler const s = {.times = {0.0f, 2.0f}, .values = {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f}, .per_key = 3, .interp = interpolation::linear};
+        sampler const s = {.times = {0.0f, 2.0f},
+                           .values = {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f},
+                           .per_key = 3,
+                           .interp = interpolation::linear};
         channel_sample const mid = sample_channel(s, channel_path::translation, 1.0f);
         CHECK(mid.valid);
         CHECK(approx(mid.vec3, glm::vec3(5.0f, 0.0f, 0.0f)));
@@ -361,9 +446,14 @@ namespace {
     }
 
     void test_step_holds_previous_keyframe() {
-        sampler const s = {.times = {0.0f, 2.0f}, .values = {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f}, .per_key = 3, .interp = interpolation::step};
-        CHECK(approx(sample_channel(s, channel_path::translation, 1.0f).vec3, glm::vec3(0.0f, 0.0f, 0.0f)));  // holds the first key
-        CHECK(approx(sample_channel(s, channel_path::translation, 2.0f).vec3, glm::vec3(10.0f, 0.0f, 0.0f))); // last key at the end
+        sampler const s = {.times = {0.0f, 2.0f},
+                           .values = {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f},
+                           .per_key = 3,
+                           .interp = interpolation::step};
+        CHECK(approx(sample_channel(s, channel_path::translation, 1.0f).vec3,
+                     glm::vec3(0.0f, 0.0f, 0.0f))); // holds the first key
+        CHECK(approx(sample_channel(s, channel_path::translation, 2.0f).vec3,
+                     glm::vec3(10.0f, 0.0f, 0.0f))); // last key at the end
     }
 
     void test_rotation_linear_slerps_and_normalizes() {
@@ -386,7 +476,8 @@ namespace {
     }
 
     void test_weights_linear_per_target_scalars() {
-        sampler const s = {.times = {0.0f, 1.0f}, .values = {0.0f, 0.0f, 1.0f, 0.5f}, .per_key = 2, .interp = interpolation::linear};
+        sampler const s = {
+            .times = {0.0f, 1.0f}, .values = {0.0f, 0.0f, 1.0f, 0.5f}, .per_key = 2, .interp = interpolation::linear};
         channel_sample const mid = sample_channel(s, channel_path::weights, 0.5f);
         CHECK(mid.valid);
         CHECK(mid.scalars.size() == 2);
@@ -398,26 +489,27 @@ namespace {
         // per cubic key: [in tangent (3), value (3), out tangent (3)]
         sampler const s = {
             .times = {0.0f, 1.0f},
-            .values = {
-                0.0f,
-                0.0f,
-                0.0f,
-                2.0f,
-                0.0f,
-                0.0f,
-                0.0f,
-                0.0f,
-                0.0f,
-                0.0f,
-                0.0f,
-                0.0f,
-                5.0f,
-                0.0f,
-                0.0f,
-                0.0f,
-                0.0f,
-                0.0f,
-            },
+            .values =
+                {
+                    0.0f,
+                    0.0f,
+                    0.0f,
+                    2.0f,
+                    0.0f,
+                    0.0f,
+                    0.0f,
+                    0.0f,
+                    0.0f,
+                    0.0f,
+                    0.0f,
+                    0.0f,
+                    5.0f,
+                    0.0f,
+                    0.0f,
+                    0.0f,
+                    0.0f,
+                    0.0f,
+                },
             .per_key = 3,
             .interp = interpolation::cubic_spline,
         };
@@ -429,7 +521,10 @@ namespace {
     void test_sample_node_merges_channels_onto_base_pose() {
         clip const c = {
             .name = "test",
-            .samplers = {sampler{.times = {0.0f, 1.0f}, .values = {0.0f, 0.0f, 0.0f, 4.0f, 0.0f, 0.0f}, .per_key = 3, .interp = interpolation::linear}},
+            .samplers = {sampler{.times = {0.0f, 1.0f},
+                                 .values = {0.0f, 0.0f, 0.0f, 4.0f, 0.0f, 0.0f},
+                                 .per_key = 3,
+                                 .interp = interpolation::linear}},
             .channels = {channel{.path = channel_path::translation, .sampler = 0, .target_node = 0}},
         };
         node_pose const base = {.translation = glm::vec3(1.0f, 2.0f, 3.0f)};
@@ -639,7 +734,8 @@ namespace {
         // Every prefix must either be rejected or parse cleanly; a prefix that is accepted with
         // bytes left over would mean the section walk had silently gone wrong.
         for (std::size_t cut = 0; cut < valid.size(); cut += 7) {
-            deren::utility::vessel::vector<std::uint8_t> const truncated(valid.begin(), valid.begin() + static_cast<std::ptrdiff_t>(cut));
+            deren::utility::vessel::vector<std::uint8_t> const truncated(valid.begin(),
+                                                                         valid.begin() + static_cast<std::ptrdiff_t>(cut));
             std::optional<mmd_motion> const r = parse_mmd_motion(truncated);
             CHECK(!r.has_value() || r->unparsed_bytes == 0);
         }
@@ -665,7 +761,8 @@ namespace {
         if (_dupenv_s(&value, &value_size, "VR_MMD_MOTION") != 0) {
             value = nullptr;
         }
-        deren::utility::vessel::string const value_text = value == nullptr ? deren::utility::vessel::string{} : deren::utility::vessel::string(value);
+        deren::utility::vessel::string const value_text =
+            value == nullptr ? deren::utility::vessel::string{} : deren::utility::vessel::string(value);
         std::free(value);
         char const* const path = value_text.empty() ? nullptr : value_text.c_str();
 #else
@@ -731,7 +828,8 @@ namespace {
     }
 
     /** @brief a VMD holding one keyframe per given bone name and nothing else */
-    [[nodiscard]] deren::utility::vessel::vector<std::uint8_t> build_vmd_named(deren::utility::vessel::vector<deren::utility::vessel::string> const& names) {
+    [[nodiscard]] deren::utility::vessel::vector<std::uint8_t>
+    build_vmd_named(deren::utility::vessel::vector<deren::utility::vessel::string> const& names) {
         deren::utility::vessel::vector<std::uint8_t> d;
         auto text = [&d](std::string_view const s, std::size_t const width) {
             for (char const c : s) {
@@ -850,8 +948,7 @@ namespace {
         CHECK(!sample_node(baked, 7, base, 0.5f).any_channel);
 
         // Half the rate still spans the same motion, in half as many samples.
-        clip const coarse =
-            bake_mmd_clip(*motion, retarget, mmd_bake_options{.frames_per_second = 15.0f});
+        clip const coarse = bake_mmd_clip(*motion, retarget, mmd_bake_options{.frames_per_second = 15.0f});
         CHECK(coarse.samplers[0].times.size() == 16);
         CHECK(approx(coarse.samplers[0].times.back(), 1.0f));
         CHECK(approx(sample_node(coarse, 0, base, 0.5f).translation, glm::vec3(0.5f, 0.0f, 0.0f)));
@@ -892,8 +989,7 @@ namespace {
         glm::vec3 const target(0.2f, 0.3f, -0.2f);
         glm::vec3 const pole(0.0f, 0.0f, -1.0f);
 
-        mmd_ik_result const r =
-            solve_leg_ik(identity, knee_offset, identity, ankle_offset, identity, hip_world, target, pole);
+        mmd_ik_result const r = solve_leg_ik(identity, knee_offset, identity, ankle_offset, identity, hip_world, target, pole);
         CHECK(!r.clamped);
 
         // forward-kinematics the returned LOCAL rotations: the ankle must land on the target
@@ -907,12 +1003,10 @@ namespace {
         CHECK(glm::dot(knee_world - hip_world, pole) > 0.0f);
 
         // a target already at the rest position leaves the chain alone
-        mmd_ik_result const same =
-            solve_leg_ik(identity, knee_offset, identity, ankle_offset, identity, hip_world,
-                         hip_world + knee_offset + ankle_offset, pole);
+        mmd_ik_result const same = solve_leg_ik(identity, knee_offset, identity, ankle_offset, identity, hip_world,
+                                                hip_world + knee_offset + ankle_offset, pole);
         glm::vec3 const same_ankle =
-            hip_world + same.hip_local * knee_offset +
-            (same.hip_local * same.knee_local) * ankle_offset;
+            hip_world + same.hip_local * knee_offset + (same.hip_local * same.knee_local) * ankle_offset;
         CHECK(approx(same_ankle, hip_world + knee_offset + ankle_offset, 1e-3f));
     }
 } // namespace
@@ -923,6 +1017,8 @@ int32_t main() {
     test_controller_reports_only_actual_transform_changes();
     test_controller_morph_history_follows_frames_across_slots();
     test_controller_shared_skin_is_instance_independent();
+    test_cross_fade_advances_the_destination();
+    test_skin_palette_excludes_moving_placement();
     test_camera_world_lookup_selects_the_requested_import();
     test_linear_translation_interpolates_and_clamps();
     test_step_holds_previous_keyframe();

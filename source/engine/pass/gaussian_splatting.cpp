@@ -7,8 +7,10 @@ namespace deren::engine::pass {
     namespace rhi = deren::promise::rhi;
     namespace {
         constexpr deren::utility::vessel::array<std::string_view, 1> pipeline_names = {"gaussian"};
-        constexpr deren::engine::pass::behaviour raster_behaviour{.kind = behaviour_kind::instanced, .pipelines = pipeline_names};
-        constexpr render_resource::pass_io raster_io{.name = "gaussian", .targets = render_resource::transparent_targets, .push = std::nullopt};
+        constexpr deren::engine::pass::behaviour raster_behaviour{.kind = behaviour_kind::instanced,
+                                                                  .pipelines = pipeline_names};
+        constexpr render_resource::pass_io raster_io{
+            .name = "gaussian", .targets = render_resource::transparent_targets, .push = std::nullopt};
     } // namespace
     render_resource::pass_io const& gaussian_splatting_pass::io() const noexcept {
         return raster_io;
@@ -21,7 +23,8 @@ namespace deren::engine::pass {
         for (auto& item : compute) {
             item.reset();
         }
-        if (context.face == nullptr || context.shader == nullptr || color_format == rhi::image_format::unknown || context.depth_format == rhi::image_format::unknown) {
+        if (context.face == nullptr || context.shader == nullptr || color_format == rhi::image_format::unknown ||
+            context.depth_format == rhi::image_format::unknown) {
             return;
         }
         auto const vertex = context.shader(context.parent, "gaussian_raster.vert.spv");
@@ -44,7 +47,8 @@ namespace deren::engine::pass {
         desc.debug_name = "gaussian raster";
         pipeline = rhi::unique_object<rhi::pipeline>{context.face->resources->create_pipeline(desc)};
         if (rhi::query_extension<rhi::gpu_sorting>(*context.face)) {
-            constexpr deren::utility::vessel::array<std::string_view, 3> names = {"gaussian_reset.comp.spv", "gaussian_prepare.comp.spv", "gaussian_finalize.comp.spv"};
+            constexpr deren::utility::vessel::array<std::string_view, 3> names = {
+                "gaussian_reset.comp.spv", "gaussian_prepare.comp.spv", "gaussian_finalize.comp.spv"};
             for (std::size_t i = 0; i < names.size(); ++i) {
                 auto const code = context.shader(context.parent, names[i]);
                 if (code.empty() || code.size() % 4u != 0u) {
@@ -83,14 +87,16 @@ namespace deren::engine::pass {
             }
         } marks{timing};
         record_error = rhi::error::ok;
-        if ((!frame && !gpu_snapshot) || (gpu_snapshot ? gpu_snapshot->candidate_count() : frame->params().visible_count) == 0) {
+        if ((!frame && !gpu_snapshot) ||
+            (gpu_snapshot ? gpu_snapshot->candidate_count() : frame->params().visible_count) == 0) {
             return rhi::error::ok; // nothing to draw is not a failure: the stage records nothing without a cloud
         }
         auto const& params = gpu_snapshot ? gpu_snapshot->params() : frame->params();
         if (!pipeline || io.list == nullptr || io.push_block.push == nullptr || io.targets.size() != 2 ||
-            !io.targets[0].image_handle || !io.targets[0].view_handle || !io.targets[1].image_handle || !io.targets[1].view_handle ||
-            static_cast<float>(io.extent.width) != params.viewport_width || static_cast<float>(io.extent.height) != params.viewport_height ||
-            params.instances_address == 0 || params.references_address == 0) {
+            !io.targets[0].image_handle || !io.targets[0].view_handle || !io.targets[1].image_handle ||
+            !io.targets[1].view_handle || static_cast<float>(io.extent.width) != params.viewport_width ||
+            static_cast<float>(io.extent.height) != params.viewport_height || params.instances_address == 0 ||
+            params.references_address == 0) {
             record_error = rhi::error::invalid_argument;
             return record_error;
         }
@@ -100,7 +106,8 @@ namespace deren::engine::pass {
         // just the raster's target write and depth read.
         if (gpu_snapshot) {
             marks.delegated = true;
-            record_error = gpu_snapshot->record_preparation(*io.list, {compute[0].get(), compute[1].get(), compute[2].get()}, io.push_block, timing);
+            record_error = gpu_snapshot->record_preparation(*io.list, {compute[0].get(), compute[1].get(), compute[2].get()},
+                                                            io.push_block, timing);
             if (record_error != rhi::error::ok) {
                 return record_error;
             }
@@ -118,8 +125,12 @@ namespace deren::engine::pass {
         // sampler. A graph-recorded frame declares the two accesses instead and the graph emits all three - so its
         // recorder calls record_content() and the two paths never run together.
         deren::utility::vessel::array<rhi::image_barrier, 2> const barriers = {
-            rhi::image_barrier{.resource = io.targets[1].image_handle, .from = rhi::image_use::shader_read, .to = rhi::image_use::depth_attachment},
-            rhi::image_barrier{.resource = io.targets[0].image_handle, .from = rhi::image_use::color_attachment, .to = rhi::image_use::color_attachment},
+            rhi::image_barrier{.resource = io.targets[1].image_handle,
+                               .from = rhi::image_use::shader_read,
+                               .to = rhi::image_use::depth_attachment},
+            rhi::image_barrier{.resource = io.targets[0].image_handle,
+                               .from = rhi::image_use::color_attachment,
+                               .to = rhi::image_use::color_attachment},
         };
         if (local_barriers) { // NOLINT
             record_error = io.list->barrier(rhi::barrier_group{.images = barriers});
@@ -127,8 +138,11 @@ namespace deren::engine::pass {
                 return record_error;
             }
         }
-        rhi::image_barrier const restore{.resource = io.targets[1].image_handle, .from = rhi::image_use::depth_attachment, .to = rhi::image_use::shader_read};
-        deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {rhi::color_attachment{.view = io.targets[0].view_handle, .load = rhi::load_op::load, .store = rhi::store_op::store}};
+        rhi::image_barrier const restore{.resource = io.targets[1].image_handle,
+                                         .from = rhi::image_use::depth_attachment,
+                                         .to = rhi::image_use::shader_read};
+        deren::utility::vessel::array<rhi::color_attachment, 1> const colors = {rhi::color_attachment{
+            .view = io.targets[0].view_handle, .load = rhi::load_op::load, .store = rhi::store_op::store}};
         rhi::rendering_info scope;
         scope.area = {.width = io.extent.width, .height = io.extent.height};
         scope.colors = colors;
@@ -145,7 +159,8 @@ namespace deren::engine::pass {
             }
             return record_error;
         }
-        io.list->set_viewport({.width = params.viewport_width, .height = params.viewport_height, .min_depth = 0, .max_depth = 1});
+        io.list->set_viewport(
+            {.width = params.viewport_width, .height = params.viewport_height, .min_depth = 0, .max_depth = 1});
         io.list->set_scissor(scope.area);
         io.list->set_cull_mode(rhi::cull_mode::none);
         io.list->set_depth_write(false);

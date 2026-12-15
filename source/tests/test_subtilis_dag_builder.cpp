@@ -11,7 +11,8 @@ namespace {
         sub::source_geometry s;
         for (unsigned y = 0; y <= width; ++y) {
             for (unsigned x = 0; x <= width; ++x) {
-                s.positions.push_back({float(x) / width, float(y) / width, .02f * std::sin(float(x) * .2f) * std::cos(float(y) * .2f)});
+                s.positions.push_back(
+                    {float(x) / width, float(y) / width, .02f * std::sin(float(x) * .2f) * std::cos(float(y) * .2f)});
                 s.normals.push_back({0, 0, 1});
                 s.uv0.push_back({float(x) / width, float(y) / width});
             }
@@ -27,7 +28,8 @@ namespace {
     auto triangles(std::span<std::uint32_t const> indices) {
         sub::vector<sub::array<std::uint32_t, 3>> out;
         for (size_t i = 0; i < indices.size(); i += 3) {
-            sub::array<std::uint32_t, 3> a{indices[i], indices[i + 1], indices[i + 2]}, b{a[1], a[2], a[0]}, c{a[2], a[0], a[1]};
+            sub::array<std::uint32_t, 3> a{indices[i], indices[i + 1], indices[i + 2]}, b{a[1], a[2], a[0]},
+                c{a[2], a[0], a[1]};
             out.push_back(std::min({a, b, c}));
         }
         std::sort(out.begin(), out.end());
@@ -48,7 +50,8 @@ namespace {
                 CHECK(id < source.positions.size());
                 unique.push_back(id);
                 auto p = source.positions[id];
-                CHECK(std::hypot(double(p[0]) - c.geometry.x, double(p[1]) - c.geometry.y, double(p[2]) - c.geometry.z) <= double(c.geometry.radius));
+                CHECK(std::hypot(double(p[0]) - c.geometry.x, double(p[1]) - c.geometry.y, double(p[2]) - c.geometry.z) <=
+                      double(c.geometry.radius));
             }
             std::sort(unique.begin(), unique.end());
             unique.erase(std::unique(unique.begin(), unique.end()), unique.end());
@@ -102,7 +105,8 @@ int main() {
     auto reduced = bd::reduce_group(source, fine, options, scale, &topology);
     CHECK(reduced && reduced->accepted());
     if (reduced && reduced->accepted()) {
-        deren::vk_test::write_line("triangles {} -> {}, clusters {} -> {}", source.indices.size() / 3, reduced->coarse.indices.size() / 3, leaf->clusters.size(), reduced->coarse.clusters.size());
+        deren::vk_test::write_line("triangles {} -> {}, clusters {} -> {}", source.indices.size() / 3,
+                                   reduced->coarse.indices.size() / 3, leaf->clusters.size(), reduced->coarse.clusters.size());
         CHECK(reduced->coarse.indices.size() < source.indices.size());
         CHECK(std::isfinite(reduced->local_error) && reduced->local_error >= 0);
         clusters_sound(source, reduced->coarse);
@@ -176,7 +180,8 @@ int main() {
         auto r = bd::reduce_group(disconnected, in, options, bd::measure_scale(disconnected));
         CHECK(r);
         if (r && r->accepted()) {
-            CHECK(bd::preserves_region(disconnected, bd::analyze_topology(disconnected), bd::boundary_of(disconnected, disconnected.indices), r->coarse.indices));
+            CHECK(bd::preserves_region(disconnected, bd::analyze_topology(disconnected),
+                                       bd::boundary_of(disconnected, disconnected.indices), r->coarse.indices));
         }
     }
     auto no_progress = source;
@@ -253,7 +258,8 @@ int main() {
                 }
             }
             CHECK(witnessed);
-            deren::vk_test::write_line("automatic DAG witness: grid={}, groups={}, crossing producers={}", size, dag->asset.data().groups.size(), dag->report.cross_group_repartitions);
+            deren::vk_test::write_line("automatic DAG witness: grid={}, groups={}, crossing producers={}", size,
+                                       dag->asset.data().groups.size(), dag->report.cross_group_repartitions);
             crosses = witnessed;
             break;
         }
@@ -262,7 +268,8 @@ int main() {
     auto single = source;
     single.indices = {0, 1, 18};
     auto unchanged = sub::build_serial(single, options, {});
-    CHECK(unchanged && unchanged->report.lod0_only && unchanged->report.rejected[static_cast<size_t>(bd::rejection_reason::no_progress)] > 0);
+    CHECK(unchanged && unchanged->report.lod0_only &&
+          unchanged->report.rejected[static_cast<size_t>(bd::rejection_reason::no_progress)] > 0);
     sub::build_limits small;
     small.max_known_work_bytes = 1;
     CHECK(!sub::build_serial(source, options, small));
@@ -339,7 +346,10 @@ int main() {
             auto seam_again_wire = sub::encode(seam_again->asset.data(), {});
             CHECK(seam_wire && seam_again_wire && *seam_wire == *seam_again_wire);
         }
-        deren::vk_test::write_line("seam-sharing full-validation regression: {} groups, {} rounds, {} cross-group repartitions, {} rejects", seam_built->asset.data().groups.size(), seam_built->report.rounds, seam_built->report.cross_group_repartitions, seam_built->report.rejected[1] + seam_built->report.rejected[4] + seam_built->report.rejected[5]);
+        deren::vk_test::write_line(
+            "seam-sharing full-validation regression: {} groups, {} rounds, {} cross-group repartitions, {} rejects",
+            seam_built->asset.data().groups.size(), seam_built->report.rounds, seam_built->report.cross_group_repartitions,
+            seam_built->report.rejected[1] + seam_built->report.rejected[4] + seam_built->report.rejected[5]);
     }
     return deren::vk_test::finish("subtilis_dag_builder");
 }

@@ -6,8 +6,8 @@
  *
  * The cull publishes stable survivors, counts and per-item mesh-task commands. Runtime declares compute writes
  * and mesh/resolve/indirect reads in the render graph; its scoped barriers carry all cross-pass synchronization.
- * Rejected runs publish std::numeric_limits<std::uint32_t>::max() and preserve the host command: raster and resolve both fetch the original
- * host-culled run. Unsupported items stay on their original path. The runtime's byte-exact static gate controls
+ * Rejected runs publish std::numeric_limits<std::uint32_t>::max() and preserve the host command: raster and resolve both fetch
+ * the original host-culled run. Unsupported items stay on their original path. The runtime's byte-exact static gate controls
  * admission (design sections 8/9); no valid history means the original visibility lane.
  */
 module;
@@ -53,7 +53,8 @@ export namespace deren::engine::pass {
     inline constexpr std::uint32_t hzb_cull_item_capacity = deren::engine::visibility::id_item_capacity; // 4096
 
     /// the candidate records one frame lane of the flags/survivors tables can address (the meshlet table's budget)
-    inline constexpr std::uint32_t hzb_cull_candidate_capacity = deren::engine::visibility::hzb::hzb_candidate_capacity; // 65536
+    inline constexpr std::uint32_t hzb_cull_candidate_capacity =
+        deren::engine::visibility::hzb::hzb_candidate_capacity; // 65536
 
     /// `HzbItem.source`: the candidate records are NOT in the host-culled lane, so the cull walks nothing for the
     /// item this phase (shared source is not tested in phase B; acceptance uses host-cut subtilis runs)
@@ -89,7 +90,8 @@ export namespace deren::engine::pass {
     inline constexpr std::uint32_t hzb_results_stats_capacity = 16u;
     /// one frame lane's size in words/bytes (the buffer is `slot_count` lanes inside ONE descriptor)
     inline constexpr std::uint32_t hzb_results_words_per_lane = hzb_results_stats_offset + hzb_results_stats_capacity;
-    inline constexpr std::uint64_t hzb_results_bytes_per_lane = static_cast<std::uint64_t>(hzb_results_words_per_lane) * sizeof(std::uint32_t);
+    inline constexpr std::uint64_t hzb_results_bytes_per_lane =
+        static_cast<std::uint64_t>(hzb_results_words_per_lane) * sizeof(std::uint32_t);
 
     /// the stats block's rows (§10.3): the four numbers the shutdown line and the probe's checks read
     inline constexpr std::uint32_t hzb_stat_retested = 4u;
@@ -135,7 +137,8 @@ export namespace deren::engine::pass {
         }
 
         std::string_view feature() const noexcept override {
-            return {}; // no feature knob: the DEREN_HZB_CULL gate (default off) is the runtime's, and whether the lane is appended at all is the graph's decision
+            return {}; // no feature knob: the DEREN_HZB_CULL gate (default off) is the runtime's, and whether the lane is
+                       // appended at all is the graph's decision
         }
 
         /// @brief whether the pass can record: its pipeline exists (the runtime asks this before appending the lane)
@@ -160,7 +163,8 @@ export namespace deren::engine::pass {
          *        describe before its pyramid may be indexed at all (§7.2's header guard)
          * @note called by the runtime once per frame it appends the lane, before the graph records
          */
-        void set_frame(std::uint32_t const item_count, rhi::image_extent const extent, bool const recovery = false, bool const gpu_software = false) noexcept {
+        void set_frame(std::uint32_t const item_count, rhi::image_extent const extent, bool const recovery = false,
+                       bool const gpu_software = false) noexcept {
             this->frame_item_count = item_count;
             this->frame_extent = extent;
             this->recovery_mode = recovery;

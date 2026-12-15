@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using deren.scripting;
 
 namespace deren {
@@ -163,6 +164,68 @@ namespace deren {
         }
 
         /// <summary>
+        /// Destroys every child of <paramref name="parent"/> and each child's subtree; the parent
+        /// itself stays in the tree. Returns false for a stale or foreign parent.
+        /// </summary>
+        public bool destroy_children(node_id parent) {
+            return destroy_children(parent, out _);
+        }
+
+        public bool destroy_children(node_id parent, out script_status status) {
+            if (handle == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            if (!parent.is_valid) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            status = scene_api.destroy_tree_children(handle, parent.handle);
+            return status == script_status.success;
+        }
+
+        /// <summary>
+        /// Destroys the children of <paramref name="parent"/> in the index range
+        /// [<paramref name="first"/>, <paramref name="first"/> + <paramref name="count"/>); the
+        /// surviving children keep their order. Returns false when the parent is stale or the range
+        /// is out of bounds.
+        /// </summary>
+        public bool destroy_children(node_id parent, uint first, uint count) {
+            return destroy_children(parent, first, count, out _);
+        }
+
+        public bool destroy_children(node_id parent, uint first, uint count, out script_status status) {
+            if (handle == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            if (!parent.is_valid) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            status = scene_api.destroy_tree_children_range(handle, parent.handle, first, count);
+            return status == script_status.success;
+        }
+
+        /// <summary>
+        /// Destroys the roots in the index range [<paramref name="first"/>, <paramref name="first"/>
+        /// + <paramref name="count"/>); the surviving roots keep their order. Returns false when the
+        /// range is out of bounds.
+        /// </summary>
+        public bool destroy_roots(uint first, uint count) {
+            return destroy_roots(first, count, out _);
+        }
+
+        public bool destroy_roots(uint first, uint count, out script_status status) {
+            if (handle == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            status = scene_api.destroy_tree_roots(handle, first, count);
+            return status == script_status.success;
+        }
+
+        /// <summary>
         /// Instantiates a loaded asset as a subtree under <paramref name="parent"/> and returns
         /// its instance root. Pass a default node_id to attach it as a root. The offset is the
         /// instance root's local transform. The copied node hierarchy stays valid after the asset
@@ -249,7 +312,7 @@ namespace deren {
             if (!is_valid || !host_call_guard.host_calls_allowed) {
                 return false;
             }
-            var table = get_node_bounds_api((uint)sizeof(node_bounds_api));
+            var table = get_node_bounds_api(2u * (uint)sizeof(nint));
             node_handle hit = default;
             if (table == null || table->pick == null ||
                 table->pick(handle, &origin, &direction, &hit) != script_status.success) {
@@ -257,6 +320,22 @@ namespace deren {
             }
             node = new node_id(hit);
             return true;
+        }
+
+        // Optional third entry. Older hosts still support the shorter bounds and picking prefixes.
+        internal unsafe script_status query_node_space(node_id node, out Matrix4x4 world, out Matrix4x4 parent) {
+            world = parent = default;
+            if (!is_valid || !node.is_valid) { return script_status.invalid_node; }
+            if (!host_call_guard.host_calls_allowed) { return script_status.script_failure; }
+            var table = get_node_bounds_api((uint)sizeof(node_bounds_api));
+            if (table == null || table->space == null) { return script_status.module_unavailable; }
+            Matrix4x4 w, p;
+            var status = table->space(handle, node.handle, (float*)&w, (float*)&p);
+            if (status == script_status.success) {
+                world = w;
+                parent = p;
+            }
+            return status;
         }
 
         private static unsafe node_bounds_api* get_node_bounds_api(uint required_size) {
@@ -272,6 +351,7 @@ namespace deren {
         private unsafe struct node_bounds_api {
             public delegate* unmanaged<ulong, node_handle, vector_3*, float*, script_status> query;
             public delegate* unmanaged<ulong, vector_3*, vector_3*, node_handle*, script_status> pick;
+            public delegate* unmanaged<ulong, node_handle, float*, float*, script_status> space;
         }
 #pragma warning restore CS0649
 

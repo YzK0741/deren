@@ -28,7 +28,9 @@ export namespace deren::promise::rhi {
     /// A TYPE that carries its concrete identity as a static tag. The concept constrains the type,
     /// not a runtime value: `object::get_tag()` supplies the runtime answer for an opaque handle.
     template <typename candidate>
-    concept tagged = requires { { candidate::tag } -> std::convertible_to<std::string_view>; };
+    concept tagged = requires {
+        { candidate::tag } -> std::convertible_to<std::string_view>;
+    };
 
     /// WHAT AN RHI HANDLE IS, for the containers below: every template here is constrained to a type
     /// that inherits `object`, so a non-RHI type cannot be wrapped in one (there would be no `release()`
@@ -42,8 +44,7 @@ export namespace deren::promise::rhi {
     /// bookkeeping itself, and a resource shared with other callers may outlive this call). Deliberately not a
     /// standard-library pointer - its release is a contract verb, and spelling that as a deleter type turns
     /// one verb into two spellings.
-    template <typename rhi_object>
-    class unique_object {
+    template <typename rhi_object> class unique_object {
     public:
         unique_object() noexcept = default;
 
@@ -68,7 +69,8 @@ export namespace deren::promise::rhi {
         }
 
         unique_object(unique_object const&) = delete ("unique_object is move-only: transfer the handle with std::move");
-        unique_object& operator=(unique_object const&) = delete ("unique_object is move-only: assign from an rvalue, not a copy");
+        unique_object&
+        operator=(unique_object const&) = delete ("unique_object is move-only: assign from an rvalue, not a copy");
 
         ~unique_object() noexcept {
             this->reset();
@@ -150,16 +152,14 @@ export namespace deren::promise::rhi {
     /// THE OBSERVER OF A SHARED HANDLE: it does not control the target's destruction; defined after `shared_object` so its
     /// `lock()` can answer the shared handle directly; this forward declaration lets `shared_object` keep the
     /// familiar `shared_object<T>::weak` spelling as an alias.
-    template <typename rhi_object>
-    class weak_object;
+    template <typename rhi_object> class weak_object;
 
     /// SHARED HANDLE THAT RELEASES A RHI OBJECT ONCE - the contract's counterpart of a shared pointer.
     ///
     /// Copies share ONE control block, so the factory's single `release()` runs EXACTLY ONCE when the
     /// last copy goes (`release()`, as in `unique_object`). The aliasing constructor keeps a handle to a
     /// DERIVED object while sharing the control block of the object that performs the release.
-    template <typename rhi_object>
-    class shared_object {
+    template <typename rhi_object> class shared_object {
     public:
         /// the observer of a shared handle; it does not control the target's destruction (see `lock()`)
         using weak = weak_object<rhi_object>;
@@ -352,10 +352,8 @@ export namespace deren::promise::rhi {
         }
 
     private:
-        template <typename>
-        friend class shared_object;
-        template <typename>
-        friend class weak_object;
+        template <typename> friend class shared_object;
+        template <typename> friend class weak_object;
 
         void acquire() noexcept {
             if (this->control != nullptr) {
@@ -376,8 +374,7 @@ export namespace deren::promise::rhi {
     /// (or an engine-side alias) without keeping the target valid, and `lock()` answers a `shared_object`
     /// only while that lifetime is still there. `shared_object<T>::weak` is an alias for this spelling, so
     /// existing code keeps working while the observer itself has one top-level definition.
-    template <typename rhi_object>
-    class weak_object {
+    template <typename rhi_object> class weak_object {
     public:
         weak_object() noexcept = default;
 
@@ -466,7 +463,8 @@ export namespace deren::promise::rhi {
             if (this->control != nullptr) {
                 std::uint32_t count = this->control->strong.load(std::memory_order_acquire);
                 while (count != 0) {
-                    if (this->control->strong.compare_exchange_weak(count, count + 1, std::memory_order_acq_rel, std::memory_order_acquire)) {
+                    if (this->control->strong.compare_exchange_weak(count, count + 1, std::memory_order_acq_rel,
+                                                                    std::memory_order_acquire)) {
                         shared_object<rhi_object> locked;
                         locked.instance = this->instance;
                         locked.control = this->control;
@@ -523,7 +521,8 @@ export namespace deren::promise::rhi {
             if (!this_has_alias || !other_has_alias) {
                 return !this_has_alias && !other_has_alias;
             }
-            return !this->alias_lifetime.owner_before(other.alias_lifetime) && !other.alias_lifetime.owner_before(this->alias_lifetime);
+            return !this->alias_lifetime.owner_before(other.alias_lifetime) &&
+                   !other.alias_lifetime.owner_before(this->alias_lifetime);
         }
 
         /// whether @p other shares this observer's control block or the identity of the engine's handle
@@ -536,7 +535,8 @@ export namespace deren::promise::rhi {
             if (!this_has_alias || !other_has_alias) {
                 return !this_has_alias && !other_has_alias;
             }
-            return !this->alias_lifetime.owner_before(other.alias_lifetime) && !other.alias_lifetime.owner_before(this->alias_lifetime);
+            return !this->alias_lifetime.owner_before(other.alias_lifetime) &&
+                   !other.alias_lifetime.owner_before(this->alias_lifetime);
         }
 
     private:
@@ -607,11 +607,11 @@ export namespace deren::promise::rhi {
     [[nodiscard]] concrete_t const* do_concrete(object const& value, std::string_view const name,
                                                 std::source_location const where = std::source_location::current()) noexcept {
         if (!is_concrete(value, name)) {
-            deren::utility::panic(deren::utility::vessel::format(
-                                      "rhi: do_concrete: a handle named \"{}\" is not the \"{}\" this cast requires - "
-                                      "provenance was already established, so the name and the registry disagree",
-                                      value.get_tag(), name),
-                                  where);
+            deren::utility::panic(
+                deren::utility::vessel::format("rhi: do_concrete: a handle named \"{}\" is not the \"{}\" this cast requires - "
+                                               "provenance was already established, so the name and the registry disagree",
+                                               value.get_tag(), name),
+                where);
         }
         return static_cast<concrete_t const*>(&value);
     }
@@ -621,11 +621,11 @@ export namespace deren::promise::rhi {
     [[nodiscard]] concrete_t* do_concrete(object& value, std::string_view const name,
                                           std::source_location const where = std::source_location::current()) noexcept {
         if (!is_concrete(value, name)) {
-            deren::utility::panic(deren::utility::vessel::format(
-                                      "rhi: do_concrete: a handle named \"{}\" is not the \"{}\" this cast requires - "
-                                      "provenance was already established, so the name and the registry disagree",
-                                      value.get_tag(), name),
-                                  where);
+            deren::utility::panic(
+                deren::utility::vessel::format("rhi: do_concrete: a handle named \"{}\" is not the \"{}\" this cast requires - "
+                                               "provenance was already established, so the name and the registry disagree",
+                                               value.get_tag(), name),
+                where);
         }
         return static_cast<concrete_t*>(&value);
     }

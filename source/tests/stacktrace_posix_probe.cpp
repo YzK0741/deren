@@ -76,8 +76,8 @@ int main(int argc, char** argv) {
     char output[4096];
     std::size_t written = 0;
     bool const limited = std::strcmp(argv[1], "--limit") == 0;
-    auto status = native::symbolize_group(argv[2], frame.module, &frame.offset, 1, limited,
-                                          output, limited ? 128 : sizeof(output), written, 300);
+    auto status = native::symbolize_group(argv[2], frame.module, &frame.offset, 1, limited, output,
+                                          limited ? 128 : sizeof(output), written, 300);
     std::printf("status=%u bytes=%zu\n", static_cast<unsigned>(status), written);
     std::fwrite(output, 1, written, stdout);
     return 0;

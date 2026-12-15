@@ -9,7 +9,8 @@ namespace deren::engine::subtilis {
         constexpr std::uint16_t resident_flag = 1u << 0;
     } // namespace
 
-    page_manager::page_manager(std::span<page_entry const> pages, std::span<std::uint32_t const> dependencies, residency_limits limits)
+    page_manager::page_manager(std::span<page_entry const> pages, std::span<std::uint32_t const> dependencies,
+                               residency_limits limits)
         : pages_(pages.begin(), pages.end())
         , dependencies_(dependencies.begin(), dependencies.end())
         , limits_(limits) {
@@ -20,7 +21,8 @@ namespace deren::engine::subtilis {
     std::expected<void, residency_error> page_manager::initialize() {
         for (std::uint32_t i = 0; i < pages_.size(); ++i) {
             auto const& page = pages_[i];
-            if (!page.count || !page.bytes || (page.flags & ~resident_flag) || page.dependency_first > dependencies_.size() || page.dependency_count > dependencies_.size() - page.dependency_first) {
+            if (!page.count || !page.bytes || (page.flags & ~resident_flag) || page.dependency_first > dependencies_.size() ||
+                page.dependency_count > dependencies_.size() - page.dependency_first) {
                 return std::unexpected(residency_error::invalid_page_table);
             }
             for (std::uint32_t d = page.dependency_first; d < page.dependency_first + page.dependency_count; ++d) {
@@ -66,7 +68,8 @@ namespace deren::engine::subtilis {
         return {};
     }
 
-    std::expected<void, residency_error> page_manager::collect(std::uint32_t page, utility::vessel::vector<std::uint8_t>& state, utility::vessel::vector<std::uint32_t>& order) const {
+    std::expected<void, residency_error> page_manager::collect(std::uint32_t page, utility::vessel::vector<std::uint8_t>& state,
+                                                               utility::vessel::vector<std::uint32_t>& order) const {
         if (state[page] == 1) {
             return std::unexpected(residency_error::invalid_page_table);
         }
@@ -210,7 +213,8 @@ namespace deren::engine::subtilis {
         }
         for (auto id : plan.evictions) {
             if (id >= pages_.size() || !resident_[id] || pinned(id) || installing[id] || evicting[id]) {
-                return std::unexpected(id < pages_.size() && pinned(id) ? residency_error::pinned : residency_error::invalid_page);
+                return std::unexpected(id < pages_.size() && pinned(id) ? residency_error::pinned
+                                                                        : residency_error::invalid_page);
             }
             evicting[id] = 1;
         }
@@ -336,7 +340,8 @@ namespace deren::engine::subtilis {
         return {};
     }
 
-    std::expected<page_manager, residency_error> make_page_manager(std::span<page_entry const> pages, std::span<std::uint32_t const> dependencies, residency_limits limits) {
+    std::expected<page_manager, residency_error>
+    make_page_manager(std::span<page_entry const> pages, std::span<std::uint32_t const> dependencies, residency_limits limits) {
         page_manager manager(pages, dependencies, limits);
         if (auto initialized = manager.initialize(); !initialized) {
             return std::unexpected(initialized.error());

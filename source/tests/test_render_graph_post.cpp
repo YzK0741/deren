@@ -51,7 +51,8 @@ struct test_composite final : pass::frame_pass {
         return rhi::error::ok;
     }
     pass::pipeline_ref named_pipeline(std::string_view name) const noexcept override {
-        return name == "post_hdr" ? pass::pipeline_ref{.contract = const_cast<test_pipeline*>(&pipeline)} : pass::pipeline_ref{};
+        return name == "post_hdr" ? pass::pipeline_ref{.contract = const_cast<test_pipeline*>(&pipeline)}
+                                  : pass::pipeline_ref{};
     }
 };
 struct test_deferred final : pass::frame_pass {
@@ -83,15 +84,28 @@ struct test_deferred final : pass::frame_pass {
 int main() {
     for (bool producer : {false, true}) {
         rg::builder capture_graph;
-        auto source = *capture_graph.import_texture({901, 1}, rg::initial_contents::undefined, "radiance source", {}, rg::resource_state{});
-        auto target = *capture_graph.import_buffer({901, 2}, rg::initial_contents::undefined, "radiance staging", {128}, rg::resource_state{});
+        auto source = *capture_graph.import_texture({901, 1}, rg::initial_contents::undefined, "radiance source", {},
+                                                    rg::resource_state{});
+        auto target = *capture_graph.import_buffer({901, 2}, rg::initial_contents::undefined, "radiance staging", {128},
+                                                   rg::resource_state{});
         if (producer) {
-            CHECK(capture_graph.add_pass("opaque lighting", std::array<rg::resource_access, 1>{{{source, rg::content_access::discard_write, {}, {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}}}));
+            CHECK(capture_graph.add_pass("opaque lighting",
+                                         std::array<rg::resource_access, 1>{
+                                             {{source,
+                                               rg::content_access::discard_write,
+                                               {},
+                                               {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}}}));
         }
         auto copied = rg::radiance_capture::append(capture_graph, source, target);
         CHECK(copied);
         if (producer) {
-            CHECK(capture_graph.add_pass("later transparent", std::array<rg::resource_access, 1>{{{source, rg::content_access::preserve_write, {}, {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}}}, {true}));
+            CHECK(capture_graph.add_pass("later transparent",
+                                         std::array<rg::resource_access, 1>{
+                                             {{source,
+                                               rg::content_access::preserve_write,
+                                               {},
+                                               {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}}},
+                                         {true}));
             CHECK(capture_graph.export_resource(source));
         }
         auto compiled = capture_graph.compile({true});
@@ -111,9 +125,14 @@ int main() {
         inputs.hdr = *combined.import_texture({1, 1}, rg::initial_contents::undefined, "upstream", {}, rg::resource_state{});
         inputs.frame = *combined.import_texture({1, 2}, rg::initial_contents::undefined, "output", {}, rg::resource_state{});
         for (unsigned i = 0; i < 4; ++i) {
-            inputs.bloom[i] = *combined.import_texture({1, 3 + i}, rg::initial_contents::undefined, "level", {}, rg::resource_state{});
+            inputs.bloom[i] =
+                *combined.import_texture({1, 3 + i}, rg::initial_contents::undefined, "level", {}, rg::resource_state{});
         }
-        CHECK(combined.add_pass("upstream", std::array<rg::resource_access, 1>{{{inputs.hdr, rg::content_access::discard_write, {}, {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}}}));
+        CHECK(combined.add_pass("upstream", std::array<rg::resource_access, 1>{
+                                                {{inputs.hdr,
+                                                  rg::content_access::discard_write,
+                                                  {},
+                                                  {rg::resource_usage::color_attachment, rg::pipeline_stage::color_output}}}}));
         auto output = post::append(combined, inputs, {});
         CHECK(output && combined.export_resource(output->color));
         auto plan = combined.compile({true});
@@ -142,7 +161,8 @@ int main() {
             auto const* composite = graph->passes[4].parameters.get<post::composite_parameters>();
             CHECK(composite && composite->reads.size() == 6);
             for (unsigned i = 0; i < 4; ++i) {
-                CHECK(bloom ? graph->passes[i].parameters.get<post::bloom_parameters>() != nullptr : graph->passes[i].parameters.get<post::clear_parameters>() != nullptr);
+                CHECK(bloom ? graph->passes[i].parameters.get<post::bloom_parameters>() != nullptr
+                            : graph->passes[i].parameters.get<post::clear_parameters>() != nullptr);
             }
             CHECK(graph->barriers.back().after.layout != rg::resource_layout::present);
         }
@@ -213,7 +233,8 @@ int main() {
         wiring.prepare = [](void* parent, deren::engine::runtime::frame_services const& services, std::string_view stage) {
             if (stage == "scene") {
                 auto* context = static_cast<struct context*>(parent);
-                context->scene->set_frame(context->mode == 5 ? pass::scene_frame{} : services.make_scene_frame(services.parent));
+                context->scene->set_frame(context->mode == 5 ? pass::scene_frame{}
+                                                             : services.make_scene_frame(services.parent));
             }
         };
         runtime.set_pass_chain(chain, wiring);

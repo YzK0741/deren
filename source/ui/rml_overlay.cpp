@@ -126,10 +126,10 @@ namespace deren::ui {
                 }
                 texture_group = frame.scene_group;
             } else {
-                texture_view const texture = draw.texture.pixels.empty()
-                                                 ? texture_view{1, 1, std::as_bytes(std::span(&white, 1))}
-                                                 : draw.texture;
-                auto const source = std::span(reinterpret_cast<std::uint8_t const*>(texture.pixels.data()), texture.pixels.size());
+                texture_view const texture =
+                    draw.texture.pixels.empty() ? texture_view{1, 1, std::as_bytes(std::span(&white, 1))} : draw.texture;
+                auto const source =
+                    std::span(reinterpret_cast<std::uint8_t const*>(texture.pixels.data()), texture.pixels.size());
                 auto const key = std::tuple{utility::xxh3_128bits(source), texture.width, texture.height};
                 used_textures.insert(key);
                 auto [texture_entry, inserted] = this->textures.try_emplace(key);
@@ -147,7 +147,9 @@ namespace deren::ui {
                         return false;
                     }
                     rhi::resource_group_entry const entries[] = {
-                        {.binding = 0, .kind = rhi::resource_kind::sampled_image, .resource = rhi::shared_object<rhi::image>(std::move(image))},
+                        {.binding = 0,
+                         .kind = rhi::resource_kind::sampled_image,
+                         .resource = rhi::shared_object<rhi::image>(std::move(image))},
                         {.binding = 1, .kind = rhi::resource_kind::sampler, .resource = this->sampler},
                     };
                     auto group = this->core.resources->create_resource_group({.entries = entries});
@@ -164,7 +166,8 @@ namespace deren::ui {
             }
             new_batches.push_back({
                 .texture = texture_group,
-                .clip = {draw.clip_x, draw.clip_y, static_cast<std::uint32_t>(draw.clip_width), static_cast<std::uint32_t>(draw.clip_height)},
+                .clip = {draw.clip_x, draw.clip_y, static_cast<std::uint32_t>(draw.clip_width),
+                         static_cast<std::uint32_t>(draw.clip_height)},
                 .first_vertex = static_cast<std::uint32_t>(expanded.size()),
                 .vertex_count = static_cast<std::uint32_t>(draw.indices.size()),
                 .offset_x = draw.offset_x,

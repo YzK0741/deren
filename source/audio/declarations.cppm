@@ -41,7 +41,8 @@ export namespace deren::audio {
         // THE EMPTY BUFFER, and the factory's result assigned to it.
         audio_buffer() noexcept = default;
         explicit audio_buffer(ma_audio_buffer&& buffer) noexcept;
-        static std::expected<audio_buffer, audio_file_error> from_pcm(std::span<float const> samples, std::uint32_t channels, std::uint32_t sample_rate);
+        static std::expected<audio_buffer, audio_file_error> from_pcm(std::span<float const> samples, std::uint32_t channels,
+                                                                      std::uint32_t sample_rate);
 
         [[nodiscard]] std::uint32_t channels() const noexcept;
         [[nodiscard]] std::uint32_t sample_rate() const noexcept;
@@ -52,7 +53,8 @@ export namespace deren::audio {
         void release() noexcept;
         ~audio_buffer() noexcept;
 
-        audio_buffer(audio_buffer&) = delete ("audio_buffer owns a miniaudio buffer; construct a distinct buffer or move it with std::move");
+        audio_buffer(audio_buffer&) =
+            delete ("audio_buffer owns a miniaudio buffer; construct a distinct buffer or move it with std::move");
         audio_buffer(audio_buffer&& other) noexcept;
         audio_buffer& operator=(audio_buffer&) = delete ("audio_buffer owns a miniaudio buffer; move-assign it with std::move");
         audio_buffer& operator=(audio_buffer&& other) noexcept;
@@ -109,7 +111,8 @@ namespace deren::audio {
 } // namespace deren::audio
 
 namespace deren::audio {
-    std::expected<audio_buffer, audio_file_error> audio_buffer::from_pcm(std::span<float const> samples, std::uint32_t channels, std::uint32_t sample_rate) {
+    std::expected<audio_buffer, audio_file_error> audio_buffer::from_pcm(std::span<float const> samples, std::uint32_t channels,
+                                                                         std::uint32_t sample_rate) {
         if (channels == 0 || sample_rate == 0 || samples.empty() || samples.size() % channels != 0) {
             return std::unexpected(audio_file_error::buffer_init_failed);
         }

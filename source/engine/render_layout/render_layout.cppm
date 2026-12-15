@@ -69,7 +69,8 @@ export namespace deren::engine::render_layout {
      *        8-bit would quantize it to ~1/255 of the screen - coarser than the jitter TAA exists to
      *        resolve)
      */
-    inline constexpr deren::promise::rhi::image_format gbuffer_velocity_format = deren::promise::rhi::image_format::r16g16_sfloat;
+    inline constexpr deren::promise::rhi::image_format gbuffer_velocity_format =
+        deren::promise::rhi::image_format::r16g16_sfloat;
 
     /**
      * @brief format of the VISIBILITY BUFFER: one 32-bit unsigned word per pixel, the packed id of the
@@ -173,7 +174,8 @@ export namespace deren::engine::render_layout {
     inline constexpr std::uint32_t heap_sampler_base = 2048; // 64 KiB / 32 B
     inline constexpr std::uint64_t heap_sampler_stride = 32;
     struct heap_slots {
-        static constexpr std::uint32_t textures = heap_slot_base + 0u;     // binding 1, the bindless array: scene_texture_capacity slots
+        static constexpr std::uint32_t textures =
+            heap_slot_base + 0u; // binding 1, the bindless array: scene_texture_capacity slots
         static constexpr std::uint32_t materials = heap_slot_base + 1024u; // binding 5, one slot past the texture run
         /**
          * @brief the top level structure, binding 16, as a TWO-SLOT array - and the reason it is not beside the
@@ -267,7 +269,8 @@ export namespace deren::engine::render_layout {
         // DEDUP KEY: `material_slot_cache` (see `runtime.declarations.cppm`) keys the record, the two texture
         // lane blocks AND these six lanes' bytes, because `register_material` writes this table only AFTER its
         // early return - six lanes left out of the key are six lanes the second of two record-identical
-        // materials reads from the first one. See the "材质去重键补上 colour lanes" section of `remaining_port_spec.md` for the probe.
+        // materials reads from the first one. See the "材质去重键补上 colour lanes" section of `remaining_port_spec.md` for the
+        // probe.
         static constexpr std::uint32_t toon_colours = heap_slot_base + 1264u;
         /// THE ARTICLE'S POST LUT: see `runtime::set_post_lut` and `heap_slots_post_lut` in the shader's slot
         /// file, which `test_render_resources` checks against this spelling.
@@ -532,7 +535,8 @@ export namespace deren::engine::render_layout {
     // The software raster has sampled and storage descriptor runs for each image, plus its per-frame CSR lanes.
     static_assert(heap_slots::software_route_arguments + heap_image_capacity <= heap_slot_base + heap_slot_count - 1u,
                   "the highest used slot must stay inside the grid");
-    static_assert(heap_slots::custom_irradiance_cube + (heap_environment_capacity - 2u) <= heap_slot_base + heap_slot_count - 1u,
+    static_assert(heap_slots::custom_irradiance_cube + (heap_environment_capacity - 2u) <=
+                      heap_slot_base + heap_slot_count - 1u,
                   "the custom environment slots must stay inside the grid");
     static_assert(heap_slots::rt_reflection_storage + heap_image_capacity <= heap_slot_base + heap_slot_count,
                   "the ray-traced reflection descriptor runs must stay inside the grid");

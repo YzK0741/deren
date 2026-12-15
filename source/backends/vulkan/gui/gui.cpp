@@ -61,7 +61,9 @@ namespace deren::vulkan::gui {
             // the framebuffer resolution while the layout - and the mouse coordinates the GLFW
             // backend feeds - stay in logical window units.
             ImGui::GetStyle().FontScaleDpi = scale;
-            deren::utility::log("gui_content: display content scale {:.2f} x {:.2f} - overlay font rasterized at {:.1f} px (logical layout unchanged)", static_cast<double>(scale_x), static_cast<double>(scale_y), 13.0 * static_cast<double>(scale));
+            deren::utility::log("gui_content: display content scale {:.2f} x {:.2f} - overlay font rasterized at {:.1f} px "
+                                "(logical layout unchanged)",
+                                static_cast<double>(scale_x), static_cast<double>(scale_y), 13.0 * static_cast<double>(scale));
         }
 
         // Platform backend. install_callbacks=true makes imgui chain-call the runtime's
@@ -96,7 +98,8 @@ namespace deren::vulkan::gui {
         // ImGui_ImplVulkan_Init, whose vendored backend DEEP-COPIES the format list into its
         // storage before returning - if that ever stops copying, the pointer must be promoted to
         // a member/static instead of pointing at the transient parameter.
-        VkPipelineRenderingCreateInfo const rendering_info = make_rendering_create_info(true, &info.color_format, info.depth_format);
+        VkPipelineRenderingCreateInfo const rendering_info =
+            make_rendering_create_info(true, &info.color_format, info.depth_format);
         backend_info.PipelineInfoMain.PipelineRenderingCreateInfo = rendering_info;
         backend_info.CheckVkResultFn = [](VkResult const err) {
             if (err != VK_SUCCESS) {
@@ -140,18 +143,19 @@ namespace deren::vulkan::gui {
         if (!this->active || !this->input_window) {
             return false;
         }
-        double x = 0, y = 0;
+        double x = 0;
+        double y = 0;
         glfwGetCursorPos(this->input_window, &x, &y);
         ImGuiWindow* hovered = nullptr;
         ImGuiWindow* beneath_moving = nullptr;
         auto const origin = ImGui::GetMainViewport()->Pos;
-        ImGui::FindHoveredWindowEx(ImVec2(static_cast<float>(x) + origin.x, static_cast<float>(y) + origin.y),
-                                   false, &hovered, &beneath_moving);
+        ImGui::FindHoveredWindowEx(ImVec2(static_cast<float>(x) + origin.x, static_cast<float>(y) + origin.y), false, &hovered,
+                                   &beneath_moving);
         auto const& context = *ImGui::GetCurrentContext();
         auto const& io = ImGui::GetIO();
         bool const held = io.MouseDown[0] || io.MouseDown[1] || io.MouseDown[2];
-        bool const dragging = held && (context.MovingWindow ||
-                                       (context.ActiveId != 0 && context.ActiveIdSource == ImGuiInputSource_Mouse));
+        bool const dragging =
+            held && (context.MovingWindow || (context.ActiveId != 0 && context.ActiveIdSource == ImGuiInputSource_Mouse));
         return hovered || dragging || context.OpenPopupStack.Size != 0;
     }
 
@@ -273,9 +277,7 @@ namespace deren::vulkan::gui {
 
     void debug_panel::draw() {
         auto const* viewport = ImGui::GetMainViewport();
-        float const width = this->default_width > 0.0f
-                                ? std::min(this->default_width, viewport->WorkSize.x)
-                                : 0.0f;
+        float const width = this->default_width > 0.0f ? std::min(this->default_width, viewport->WorkSize.x) : 0.0f;
         if (this->has_default_position) {
             float const x = std::clamp(this->default_x, 0.0f, std::max(0.0f, viewport->WorkSize.x - std::max(width, 120.0f)));
             float const y = std::clamp(this->default_y, 0.0f, std::max(0.0f, viewport->WorkSize.y - 80.0f));
@@ -337,7 +339,8 @@ namespace deren::vulkan::gui {
         }
     }
 
-    slider_widget::slider_widget(deren::utility::vessel::string label, float* value, float min, float max, std::function<void(float)> on_change)
+    slider_widget::slider_widget(deren::utility::vessel::string label, float* value, float min, float max,
+                                 std::function<void(float)> on_change)
         : label{std::move(label)}
         , value{value}
         , min{min}
@@ -350,12 +353,14 @@ namespace deren::vulkan::gui {
             return;
         }
         float const before = *this->value;
-        if (ImGui::SliderFloat(this->label.c_str(), this->value, this->min, this->max) && before != *this->value && this->on_change) {
+        if (ImGui::SliderFloat(this->label.c_str(), this->value, this->min, this->max) && before != *this->value &&
+            this->on_change) {
             this->on_change(*this->value);
         }
     }
 
-    vec3_widget::vec3_widget(deren::utility::vessel::string label, float* value, float const speed, std::function<void()> on_change)
+    vec3_widget::vec3_widget(deren::utility::vessel::string label, float* value, float const speed,
+                             std::function<void()> on_change)
         : label{std::move(label)}
         , value{value}
         , speed{speed}
@@ -379,7 +384,9 @@ namespace deren::vulkan::gui {
         }
     }
 
-    combo_widget::combo_widget(deren::utility::vessel::string label, deren::utility::vessel::vector<deren::utility::vessel::string> items, std::int32_t* current_item, std::function<void(std::int32_t)> on_change)
+    combo_widget::combo_widget(deren::utility::vessel::string label,
+                               deren::utility::vessel::vector<deren::utility::vessel::string> items, std::int32_t* current_item,
+                               std::function<void(std::int32_t)> on_change)
         : label{std::move(label)}
         , items{std::move(items)}
         , current_item{current_item}

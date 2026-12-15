@@ -83,7 +83,8 @@ namespace {
         std::string encoded;
         for (char raw : decoded) {
             auto c = static_cast<unsigned char>(raw);
-            bool unreserved = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' || c == '~';
+            bool unreserved = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
+                              c == '.' || c == '_' || c == '~';
             if (unreserved) {
                 encoded += static_cast<char>(c);
             } else {
@@ -95,10 +96,18 @@ namespace {
         return encoded;
     }
     std::optional<std::string> percent_decode(std::string_view uri) {
-        auto hex = [](char c) -> int {if(c>='0'&&c<='9'){return c-'0';
-}if(c>='a'&&c<='f'){return c-'a'+10;
-}if(c>='A'&&c<='F'){return c-'A'+10;
-}return -1; };
+        auto hex = [](char c) -> int {
+            if (c >= '0' && c <= '9') {
+                return c - '0';
+            }
+            if (c >= 'a' && c <= 'f') {
+                return c - 'a' + 10;
+            }
+            if (c >= 'A' && c <= 'F') {
+                return c - 'A' + 10;
+            }
+            return -1;
+        };
         std::string decoded;
         for (size_t i = 0; i < uri.size(); ++i) {
             char c = uri[i];
@@ -363,7 +372,8 @@ namespace {
     // The rich source carries an unknown (optional) extension on purpose: GLB packaging
     // must refuse it, while the directory package must preserve it and its binary
     // semantics (buffer IDs and bufferView ranges stay identical).
-    void check_package_dom(std::string_view input_text, std::string_view output_text, tool::path const& package, rich_fixture const& rich, std::span<std::byte const> expected_payload) {
+    void check_package_dom(std::string_view input_text, std::string_view output_text, tool::path const& package,
+                           rich_fixture const& rich, std::span<std::byte const> expected_payload) {
         auto* before = yyjson_read(input_text.data(), input_text.size(), 0);
         auto* after = yyjson_read(output_text.data(), output_text.size(), 0);
         CHECK(before && after);
@@ -376,7 +386,8 @@ namespace {
         auto* b = yyjson_doc_get_root(after);
         // Every top-level value with stable IDs is preserved exactly (extension list
         // legitimately grows by DEREN_subtilis; buffers/images relocate their URIs).
-        for (auto key : {"asset", "scene", "scenes", "nodes", "materials", "accessors", "animations", "textures", "samplers", "skins", "cameras", "extras", "extensions"}) {
+        for (auto key : {"asset", "scene", "scenes", "nodes", "materials", "accessors", "animations", "textures", "samplers",
+                         "skins", "cameras", "extras", "extensions"}) {
             check_same_json_value(yyjson_obj_get(a, key), yyjson_obj_get(b, key), key);
         }
         auto* used_before = yyjson_obj_get(a, "extensionsUsed");
@@ -408,7 +419,8 @@ namespace {
                 auto* ext_after = yyjson_obj_get(prim_after, "extensions");
                 yyjson_obj_iter iterator = yyjson_obj_iter_with(ext_before);
                 while (auto* key = yyjson_obj_iter_next(&iterator)) {
-                    check_same_json_value(yyjson_obj_iter_get_val(key), yyjson_obj_get(ext_after, yyjson_get_str(key)), "primitive extension member");
+                    check_same_json_value(yyjson_obj_iter_get_val(key), yyjson_obj_get(ext_after, yyjson_get_str(key)),
+                                          "primitive extension member");
                 }
                 CHECK(yyjson_obj_get(ext_after, "DEREN_subtilis") != nullptr);
             }
@@ -507,10 +519,7 @@ namespace {
 
     // ------------------------------------------------------------------ fault injection seam
     struct fault_plan {
-        enum class write_mode { normal,
-                                error_short,
-                                silent_short,
-                                close_failure } mode = write_mode::normal;
+        enum class write_mode { normal, error_short, silent_short, close_failure } mode = write_mode::normal;
         size_t limit = 0;
         std::string only_file;
         std::vector<tool::path> opened;
@@ -534,7 +543,8 @@ namespace {
         }
         tool::result<void> write(std::span<std::byte const> bytes) override {
             auto count = bytes.size();
-            if (injected_ && (plan_->mode == fault_plan::write_mode::error_short || plan_->mode == fault_plan::write_mode::silent_short)) {
+            if (injected_ &&
+                (plan_->mode == fault_plan::write_mode::error_short || plan_->mode == fault_plan::write_mode::silent_short)) {
                 count = std::min(count, plan_->limit);
             }
             out_.write(reinterpret_cast<char const*>(bytes.data()), static_cast<std::streamsize>(count));
@@ -579,7 +589,8 @@ namespace {
     struct injected_ops {
         tool::package_detail::sink_ops ops;
         fault_plan plan;
-        explicit injected_ops(fault_plan::write_mode mode = fault_plan::write_mode::normal, size_t limit = 0, std::string only = {}, int fail_rename = 0) {
+        explicit injected_ops(fault_plan::write_mode mode = fault_plan::write_mode::normal, size_t limit = 0,
+                              std::string only = {}, int fail_rename = 0) {
             plan.mode = mode;
             plan.limit = limit;
             plan.only_file = std::move(only);
@@ -623,7 +634,9 @@ namespace {
                 auto wire = tool::payload_bytes(*doc, {0, 0});
                 auto geometry = tool::extract_geometry(*doc, {0, 0});
                 CHECK(wire && geometry);
-                auto payload = wire ? sub::decode(*wire, {}) : sub::result<sub::payload>(std::unexpected(sub::error{sub::error_code::invalid_input, "missing", {}, {}}));
+                auto payload = wire ? sub::decode(*wire, {})
+                                    : sub::result<sub::payload>(
+                                          std::unexpected(sub::error{sub::error_code::invalid_input, "missing", {}, {}}));
                 CHECK(payload);
                 if (geometry && payload) {
                     auto asset = sub::make_asset(std::move(*geometry), std::move(*payload), {});
@@ -655,7 +668,8 @@ namespace {
         CHECK(run_cli({"build", package_json_text, "-o", package_out, "--format", "gltf", "--overwrite"}) == 5);
         CHECK(tree_hashes(package_dir) == prior);
         // Nor may the optional report live inside the package being replaced.
-        CHECK(run_cli({"build", input_glb, "-o", package_out, "--format", "gltf", "--report", (package_dir / "build-report.json").generic_string(), "--overwrite"}) == 5);
+        CHECK(run_cli({"build", input_glb, "-o", package_out, "--format", "gltf", "--report",
+                       (package_dir / "build-report.json").generic_string(), "--overwrite"}) == 5);
         CHECK(tree_hashes(package_dir) == prior);
         // --overwrite replaces the whole package directory, including stale files.
         write_text(package_dir / "stale-marker.txt", "stale");
@@ -665,11 +679,13 @@ namespace {
         check_no_staging(root);
         // An existing regular file at the package path can be replaced with --overwrite.
         write_text(root / "file-target", "old file");
-        CHECK(run_cli({"build", input_glb, "-o", (root / "file-target.gltf").generic_string(), "--format", "gltf", "--overwrite"}) == 0);
+        CHECK(run_cli({"build", input_glb, "-o", (root / "file-target.gltf").generic_string(), "--format", "gltf",
+                       "--overwrite"}) == 0);
         CHECK(std::filesystem::is_directory(root / "file-target", ec) && !ec);
         CHECK(std::filesystem::is_regular_file(root / "file-target" / "file-target.gltf", ec) && !ec);
         // export-cut accepts the same directory package format.
-        CHECK(run_cli({"export-cut", cooked_glb, "--error", "0.01", "-o", (root / "cut.gltf").generic_string(), "--format", "gltf"}) == 0);
+        CHECK(run_cli({"export-cut", cooked_glb, "--error", "0.01", "-o", (root / "cut.gltf").generic_string(), "--format",
+                       "gltf"}) == 0);
         {
             auto cut_json = tool::package_detail::package_json_path(root / "cut");
             auto cut_doc = tool::read_document(cut_json, {});
@@ -683,7 +699,8 @@ namespace {
         }
 
         // B. Data URI resources stay inline in the package.
-        CHECK(run_cli({"build", (dir / "data.gltf").generic_string(), "-o", (root / "data-out.gltf").generic_string(), "--format", "gltf"}) == 0);
+        CHECK(run_cli({"build", (dir / "data.gltf").generic_string(), "-o", (root / "data-out.gltf").generic_string(),
+                       "--format", "gltf"}) == 0);
         {
             auto data_dir = root / "data-out";
             CHECK(directory_files(data_dir) == (std::vector<std::string>{"data-out.bin", "data-out.gltf"}));
@@ -695,10 +712,12 @@ namespace {
             if (input_root && output_root) {
                 auto* input_buffers = yyjson_obj_get(yyjson_doc_get_root(input_root), "buffers");
                 auto* output_buffers = yyjson_obj_get(yyjson_doc_get_root(output_root), "buffers");
-                check_same_json_value(yyjson_obj_get(yyjson_arr_get(input_buffers, 0), "uri"), yyjson_obj_get(yyjson_arr_get(output_buffers, 0), "uri"), "data URI buffer identity");
+                check_same_json_value(yyjson_obj_get(yyjson_arr_get(input_buffers, 0), "uri"),
+                                      yyjson_obj_get(yyjson_arr_get(output_buffers, 0), "uri"), "data URI buffer identity");
                 auto* input_images = yyjson_obj_get(yyjson_doc_get_root(input_root), "images");
                 auto* output_images = yyjson_obj_get(yyjson_doc_get_root(output_root), "images");
-                check_same_json_value(yyjson_obj_get(yyjson_arr_get(input_images, 0), "uri"), yyjson_obj_get(yyjson_arr_get(output_images, 0), "uri"), "data URI image identity");
+                check_same_json_value(yyjson_obj_get(yyjson_arr_get(input_images, 0), "uri"),
+                                      yyjson_obj_get(yyjson_arr_get(output_images, 0), "uri"), "data URI image identity");
             }
             yyjson_doc_free(input_root);
             yyjson_doc_free(output_root);
@@ -708,10 +727,12 @@ namespace {
         // C. External resources: buffers relocate with every ID and byte preserved.
         auto geometry_bin = dir / "geometry data.bin";
         auto geometry_before = hash_bytes(read_bytes(geometry_bin));
-        CHECK(run_cli({"build", (dir / "external.gltf").generic_string(), "-o", (root / "external-out.gltf").generic_string(), "--format", "gltf"}) == 0);
+        CHECK(run_cli({"build", (dir / "external.gltf").generic_string(), "-o", (root / "external-out.gltf").generic_string(),
+                       "--format", "gltf"}) == 0);
         {
             auto external_dir = root / "external-out";
-            CHECK(directory_files(external_dir) == (std::vector<std::string>{"buffer0.bin", "external-out.bin", "external-out.gltf"}));
+            CHECK(directory_files(external_dir) ==
+                  (std::vector<std::string>{"buffer0.bin", "external-out.bin", "external-out.gltf"}));
             CHECK(hash_bytes(read_bytes(external_dir / "buffer0.bin")) == geometry_before);
             CHECK(hash_bytes(read_bytes(geometry_bin)) == geometry_before);
             CHECK(run_cli({"validate", tool::package_detail::package_json_path(external_dir).generic_string(), "--full"}) == 0);
@@ -724,7 +745,8 @@ namespace {
             }
         }
         // D. Several external buffers keep their buffer IDs in a package.
-        CHECK(run_cli({"build", (dir / "multiple.gltf").generic_string(), "-o", (root / "multiple-out.gltf").generic_string(), "--format", "gltf"}) == 0);
+        CHECK(run_cli({"build", (dir / "multiple.gltf").generic_string(), "-o", (root / "multiple-out.gltf").generic_string(),
+                       "--format", "gltf"}) == 0);
         {
             auto multiple_dir = root / "multiple-out";
             CHECK(hash_bytes(read_bytes(multiple_dir / "buffer0.bin")) == hash_bytes(read_bytes(dir / "attributes.bin")));
@@ -739,7 +761,8 @@ namespace {
             }
         }
         // E. Images relocate with a MIME-derived extension and preserved bytes.
-        CHECK(run_cli({"build", (dir / "images.gltf").generic_string(), "-o", (root / "images-out.gltf").generic_string(), "--format", "gltf"}) == 0);
+        CHECK(run_cli({"build", (dir / "images.gltf").generic_string(), "-o", (root / "images-out.gltf").generic_string(),
+                       "--format", "gltf"}) == 0);
         {
             auto images_dir = root / "images-out";
             CHECK(std::filesystem::is_regular_file(images_dir / "image0.png", ec) && !ec);
@@ -760,7 +783,8 @@ namespace {
         }
         // F. Unknown binary semantics: GLB packaging refuses, the package preserves the DOM.
         CHECK(run_cli({"build", (dir / "unknown.gltf").generic_string(), "-o", (root / "unknown.glb").generic_string()}) == 5);
-        CHECK(run_cli({"build", (dir / "unknown.gltf").generic_string(), "-o", (root / "unknown-out.gltf").generic_string(), "--format", "gltf"}) == 0);
+        CHECK(run_cli({"build", (dir / "unknown.gltf").generic_string(), "-o", (root / "unknown-out.gltf").generic_string(),
+                       "--format", "gltf"}) == 0);
         {
             auto output_text = read_text(tool::package_detail::package_json_path(root / "unknown-out"));
             auto* output_root = yyjson_read(output_text.data(), output_text.size(), 0);
@@ -770,7 +794,8 @@ namespace {
                 CHECK(yyjson_is_arr(used) && json_array_contains(used, "VENDOR_binary"));
             }
             yyjson_doc_free(output_root);
-            CHECK(run_cli({"validate", tool::package_detail::package_json_path(root / "unknown-out").generic_string(), "--full"}) == 0);
+            CHECK(run_cli({"validate", tool::package_detail::package_json_path(root / "unknown-out").generic_string(),
+                           "--full"}) == 0);
         }
         // F2. Review I-1 regression: the GLB relocation-safety rule is one shared precondition for
         // BOTH GLB writers, so a self-contained GLB input cannot bypass it. Before the fix these
@@ -808,7 +833,9 @@ namespace {
         auto bad_image_json = edit_json(bad_extension_json, [](auto* d, auto* root) {
             auto* images = yyjson_mut_arr(d);
             auto* image = yyjson_mut_obj(d);
-            yyjson_mut_obj_add_str(d, image, "uri", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ9sAAAAASUVORK5CYII=");
+            yyjson_mut_obj_add_str(d, image, "uri",
+                                   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/"
+                                   "x8AAwMCAO+aZ9sAAAAASUVORK5CYII=");
             yyjson_mut_arr_append(images, image);
             yyjson_mut_obj_add_val(d, root, "images", images);
         });
@@ -877,7 +904,8 @@ namespace {
         auto metadata_input = dir / "metadata.gltf";
         write_text(metadata_input, metadata_text);
         CHECK(run_cli({"build", metadata_input.generic_string(), "-o", (root / "metadata.glb").generic_string()}) == 5);
-        CHECK(run_cli({"build", metadata_input.generic_string(), "-o", (root / "metadata-out.gltf").generic_string(), "--format", "gltf"}) == 0);
+        CHECK(run_cli({"build", metadata_input.generic_string(), "-o", (root / "metadata-out.gltf").generic_string(),
+                       "--format", "gltf"}) == 0);
         {
             auto output_text = read_text(tool::package_detail::package_json_path(root / "metadata-out"));
             auto* output_root = yyjson_read(output_text.data(), output_text.size(), 0);
@@ -888,7 +916,8 @@ namespace {
                 CHECK(yyjson_is_str(name) && std::string_view(yyjson_get_str(name)) == "second-buffer");
             }
             yyjson_doc_free(output_root);
-            CHECK(run_cli({"validate", tool::package_detail::package_json_path(root / "metadata-out").generic_string(), "--full"}) == 0);
+            CHECK(run_cli({"validate", tool::package_detail::package_json_path(root / "metadata-out").generic_string(),
+                           "--full"}) == 0);
         }
         // H. Package directory names with spaces exercise percent-encoded URIs.
         CHECK(run_cli({"build", input_glb, "-o", (root / "out package.gltf").generic_string(), "--format", "gltf"}) == 0);
@@ -899,7 +928,8 @@ namespace {
             auto* output_root = yyjson_read(output_text.data(), output_text.size(), 0);
             CHECK(output_root);
             if (output_root) {
-                auto* uri = yyjson_obj_get(yyjson_arr_get_first(yyjson_obj_get(yyjson_doc_get_root(output_root), "buffers")), "uri");
+                auto* uri =
+                    yyjson_obj_get(yyjson_arr_get_first(yyjson_obj_get(yyjson_doc_get_root(output_root), "buffers")), "uri");
                 CHECK(yyjson_is_str(uri) && std::string_view(yyjson_get_str(uri)) == "out%20package.bin");
                 auto decoded = percent_decode(yyjson_get_str(uri));
                 CHECK(decoded && *decoded == "out package.bin");
@@ -924,14 +954,19 @@ namespace {
             }
         });
         write_text(rich_source / "rich-clean.gltf", clean_text);
-        CHECK(run_cli({"build", (rich_source / "rich-clean.gltf").generic_string(), "-o", (root / "rich-clean.glb").generic_string()}) == 0);
+        CHECK(run_cli({"build", (rich_source / "rich-clean.gltf").generic_string(), "-o",
+                       (root / "rich-clean.glb").generic_string()}) == 0);
         auto clean_glb = tool::read_document(root / "rich-clean.glb", {});
         CHECK(clean_glb);
-        auto expected_payload = clean_glb ? tool::payload_bytes(*clean_glb, {0, 0}) : sub::result<sub::vector<std::byte>>(std::unexpected(sub::error{sub::error_code::invalid_input, "missing", {}, {}}));
+        auto expected_payload = clean_glb ? tool::payload_bytes(*clean_glb, {0, 0})
+                                          : sub::result<sub::vector<std::byte>>(
+                                                std::unexpected(sub::error{sub::error_code::invalid_input, "missing", {}, {}}));
         CHECK(expected_payload);
-        CHECK(run_cli({"build", (rich_source / "rich.gltf").generic_string(), "-o", (root / "rich-out.gltf").generic_string(), "--format", "gltf"}) == 0);
+        CHECK(run_cli({"build", (rich_source / "rich.gltf").generic_string(), "-o", (root / "rich-out.gltf").generic_string(),
+                       "--format", "gltf"}) == 0);
         auto rich_out = root / "rich-out";
-        CHECK(directory_files(rich_out) == (std::vector<std::string>{"buffer0.bin", "buffer1.bin", "image0.png", "rich-out.bin", "rich-out.gltf"}));
+        CHECK(directory_files(rich_out) ==
+              (std::vector<std::string>{"buffer0.bin", "buffer1.bin", "image0.png", "rich-out.bin", "rich-out.gltf"}));
         // Source resources and the source document itself are never mutated.
         rich_inputs_before.erase(relative_generic(rich_source / "rich-clean.gltf", rich_source));
         auto rich_inputs_after = tree_hashes(rich_source);
@@ -941,14 +976,17 @@ namespace {
         CHECK(hash_bytes(read_bytes(rich_out / "buffer1.bin")) == hash_bytes(rich.animation));
         CHECK(hash_bytes(read_bytes(rich_out / "image0.png")) == hash_bytes(rich.png));
         if (expected_payload) {
-            check_package_dom(std::string_view(rich.json.data(), rich.json.size()), read_text(rich_out / "rich-out.gltf"), rich_out, rich, *expected_payload);
+            check_package_dom(std::string_view(rich.json.data(), rich.json.size()), read_text(rich_out / "rich-out.gltf"),
+                              rich_out, rich, *expected_payload);
         }
         CHECK(run_cli({"validate", (rich_out / "rich-out.gltf").generic_string(), "--full"}) == 0);
         // The package is relocatable: copying the directory keeps it readable, because all
         // URIs are relative to the entry JSON.
         {
             auto relocated = root / "relocated";
-            std::filesystem::copy(rich_out, relocated, std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing, ec);
+            std::filesystem::copy(rich_out, relocated,
+                                  std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing,
+                                  ec);
             CHECK(!ec);
             CHECK(run_cli({"validate", (relocated / "rich-out.gltf").generic_string(), "--full"}) == 0);
         }
@@ -956,8 +994,10 @@ namespace {
         {
             std::filesystem::create_directory(root / "det-a", ec);
             std::filesystem::create_directory(root / "det-b", ec);
-            CHECK(run_cli({"build", (rich_source / "rich.gltf").generic_string(), "-o", (root / "det-a" / "same.gltf").generic_string(), "--format", "gltf"}) == 0);
-            CHECK(run_cli({"build", (rich_source / "rich.gltf").generic_string(), "-o", (root / "det-b" / "same.gltf").generic_string(), "--format", "gltf"}) == 0);
+            CHECK(run_cli({"build", (rich_source / "rich.gltf").generic_string(), "-o",
+                           (root / "det-a" / "same.gltf").generic_string(), "--format", "gltf"}) == 0);
+            CHECK(run_cli({"build", (rich_source / "rich.gltf").generic_string(), "-o",
+                           (root / "det-b" / "same.gltf").generic_string(), "--format", "gltf"}) == 0);
             auto a = tree_hashes(root / "det-a" / "same");
             auto b = tree_hashes(root / "det-b" / "same");
             CHECK(a == b);
@@ -1121,7 +1161,8 @@ namespace {
                     ec.clear();
                     continue;
                 }
-                auto probe = candidate / tool::path(deren::utility::vessel::format("deren-subtilis-volume-probe-{}", stamp).c_str());
+                auto probe =
+                    candidate / tool::path(deren::utility::vessel::format("deren-subtilis-volume-probe-{}", stamp).c_str());
                 if (std::filesystem::create_directory(probe, ec) && !ec) {
                     std::error_code ignored;
                     std::filesystem::remove(probe, ignored);
@@ -1138,7 +1179,9 @@ namespace {
         std::string probe_error;
         auto other = other_writable_volume(root, probe_error);
         if (!other) {
-            deren::vk_test::write_line("[subtilis_converter] NOTE: cross-volume glTF package check SKIPPED (no second writable volume; last probe error: '{}'); exercising the same relocation path on this volume", probe_error);
+            deren::vk_test::write_line("[subtilis_converter] NOTE: cross-volume glTF package check SKIPPED (no second writable "
+                                       "volume; last probe error: '{}'); exercising the same relocation path on this volume",
+                                       probe_error);
         }
         // Packaging preserves existing payloads; it does not build a hierarchy from raw geometry.
         auto source = tool::read_document(cooked_source, {});
@@ -1198,7 +1241,10 @@ namespace {
         // Destination bytes hash back to the source resources even across volumes.
         CHECK(hash_bytes(read_bytes(target / "buffer0.bin")) == hash_bytes(read_bytes(rich_source / "geometry data.bin")));
         if (written && other) {
-            deren::vk_test::write_line("[subtilis_converter] NOTE: cross-volume glTF package check PERFORMED (source on {}, destination/staging on {})", std::filesystem::absolute(rich_source, ec).root_name().string(), destination_root.string());
+            deren::vk_test::write_line("[subtilis_converter] NOTE: cross-volume glTF package check PERFORMED (source on {}, "
+                                       "destination/staging on {})",
+                                       std::filesystem::absolute(rich_source, ec).root_name().string(),
+                                       destination_root.string());
         } else if (written) {
             deren::vk_test::write_line("[subtilis_converter] NOTE: same-volume package relocation check PERFORMED");
         }
@@ -1215,13 +1261,17 @@ int main() {
     sub::limits tiny_limit;
     tiny_limit.max_input_bytes = 32;
     CHECK(!tool::package_detail::glb_length(20, 0, tiny_limit));
-    auto dir = std::filesystem::current_path() / tool::path(deren::utility::vessel::format("subtilis-converter-{}", std::chrono::steady_clock::now().time_since_epoch().count()).c_str());
+    auto dir = std::filesystem::current_path() /
+               tool::path(deren::utility::vessel::format("subtilis-converter-{}",
+                                                         std::chrono::steady_clock::now().time_since_epoch().count())
+                              .c_str());
     std::error_code ec;
     std::filesystem::create_directory(dir, ec);
     CHECK(!ec);
     auto f = make_fixture(subtilis_fixture::cross_dag().source);
     write(dir / "input.glb", glb(f.json, f.bin));
-    auto input = (dir / "input.glb").generic_string(), cooked = (dir / "cooked.glb").generic_string(), report = (dir / "report.json").generic_string();
+    auto input = (dir / "input.glb").generic_string(), cooked = (dir / "cooked.glb").generic_string(),
+         report = (dir / "report.json").generic_string();
     std::array<std::string_view, 8> build_args{"build", input, "-o", cooked, "--threads", "1", "--report", report};
     auto parsed = tool::parse_arguments(build_args);
     CHECK(parsed);
@@ -1459,7 +1509,8 @@ int main() {
         });
         sub::vector<std::byte> bin(corrupt_source.begin() + 28 + json_length, corrupt_source.end());
         write(dir / "hidden-corrupt.glb", glb(hidden_json, bin));
-        auto hidden_input = (dir / "hidden-corrupt.glb").generic_string(), hidden_output = (dir / "hidden-output.glb").generic_string();
+        auto hidden_input = (dir / "hidden-corrupt.glb").generic_string(),
+             hidden_output = (dir / "hidden-output.glb").generic_string();
         std::array<std::string_view, 4> hidden_args{"build", hidden_input, "-o", hidden_output};
         auto hidden_command = tool::parse_arguments(hidden_args);
         CHECK(hidden_command && tool::run(*hidden_command) == 4);
@@ -1490,7 +1541,8 @@ int main() {
         CHECK(geometry && geometry->indices == original.indices && geometry->positions == original.positions);
     }
     sub::vector<std::byte> png;
-    std::string_view png_hex = "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082";
+    std::string_view png_hex = "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020"
+                               "000050001a5f645400000000049454e44ae426082";
     auto hex = [](char c) { return c <= '9' ? c - '0' : c - 'a' + 10; };
     for (size_t i = 0; i < png_hex.size(); i += 2) {
         png.push_back(std::byte(hex(png_hex[i]) * 16 + hex(png_hex[i + 1])));
@@ -1522,7 +1574,8 @@ int main() {
             auto* image = yyjson_arr_get_first(yyjson_obj_get(root, "images"));
             CHECK(!yyjson_obj_get(image, "uri"));
             CHECK(std::string_view(yyjson_get_str(yyjson_obj_get(image, "mimeType"))) == "image/png");
-            auto* view = yyjson_arr_get(yyjson_obj_get(root, "bufferViews"), yyjson_get_uint(yyjson_obj_get(image, "bufferView")));
+            auto* view =
+                yyjson_arr_get(yyjson_obj_get(root, "bufferViews"), yyjson_get_uint(yyjson_obj_get(image, "bufferView")));
             auto at = 28 + jl + yyjson_get_uint(yyjson_obj_get(view, "byteOffset"));
             CHECK(yyjson_get_uint(yyjson_obj_get(view, "byteLength")) == png.size());
             CHECK(at + png.size() <= bytes.size());
@@ -1616,8 +1669,13 @@ int main() {
     auto unknown_command = tool::parse_arguments(unknown_args);
     CHECK(unknown_command && tool::run(*unknown_command) == 5);
     CHECK(!std::filesystem::exists(dir / "unknown.glb"));
-    for (auto uri : {"geometry%GGdata.bin", "https://example.com/data.bin", "geometry%00data.bin", "data:application/octet-stream;base64,===="}) {
-        auto bad_json = edit_json(external_json, [&](auto* d, auto* root) {auto* b=yyjson_mut_arr_get_first(yyjson_mut_obj_get(root,"buffers"));yyjson_mut_obj_remove_key(b,"uri");yyjson_mut_obj_add_strcpy(d,b,"uri",uri); });
+    for (auto uri : {"geometry%GGdata.bin", "https://example.com/data.bin", "geometry%00data.bin",
+                     "data:application/octet-stream;base64,===="}) {
+        auto bad_json = edit_json(external_json, [&](auto* d, auto* root) {
+            auto* b = yyjson_mut_arr_get_first(yyjson_mut_obj_get(root, "buffers"));
+            yyjson_mut_obj_remove_key(b, "uri");
+            yyjson_mut_obj_add_strcpy(d, b, "uri", uri);
+        });
         {
             std::ofstream out(dir / "bad-uri.gltf", std::ios::binary);
             out << bad_json.c_str();

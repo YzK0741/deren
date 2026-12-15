@@ -72,9 +72,10 @@ export namespace deren::promise::rhi {
     //
     // DESCRIPTOR HEAP. A backend that announces `descriptor_heap` MUST provide a ready heap; otherwise the
     // extension is absent. `write_image`/`write_buffer` write descriptors that name host objects: the caller MUST keep the
-    // written image/view/buffer valid until GPU work using the descriptor completes; the heap copies nothing. A heap write offset is a byte offset at the descriptor stride reported by `properties()`; a
-    // backend whose indexing is not stride-relative must reject the write by name. `bind` binds the heaps for
-    // the supplied recorder; a caller must bind them before any pipeline that reads the heaps.
+    // written image/view/buffer valid until GPU work using the descriptor completes; the heap copies nothing. A heap write
+    // offset is a byte offset at the descriptor stride reported by `properties()`; a backend whose indexing is not
+    // stride-relative must reject the write by name. `bind` binds the heaps for the supplied recorder; a caller must bind them
+    // before any pipeline that reads the heaps.
     //
     // DESCRIPTOR SPACE. A backend MUST NOT answer `descriptor_space` without `descriptor_heap`; both are
     // gated on a ready heap. `write` accepts sampled/combined image descriptors only in ABI 53; other types
@@ -154,7 +155,9 @@ export namespace deren::promise::rhi {
         device_address = 1u << 0,  ///< buffer/acceleration-structure addresses (plan §5: 35 mentions, 9 files)
         descriptor_heap = 1u << 1, ///< VK_EXT_descriptor_heap: push data, write descriptors, bind heaps
         mesh_shader = 1u << 2,     ///< RETIRED in ABI 54: use command_recorder::draw_mesh_tasks; bit never reused
-        ray_tracing = 1u << 3,     ///< RETIRED in abi 26: the acceleration-structure half became TIER-1 (`acceleration_structure` + the recording verbs), and "can this device trace rays" is answered by `device_capabilities`. The BIT stays (never reused).
+        ray_tracing = 1u << 3, ///< RETIRED in abi 26: the acceleration-structure half became TIER-1 (`acceleration_structure` +
+                               ///< the recording verbs), and "can this device trace rays" is answered by `device_capabilities`.
+                               ///< The BIT stays (never reused).
         host_image_copy = 1u << 4, ///< vkCopyImageToMemoryEXT
         /// RETIRED in abi 43: the escape interface is gone - the GUI overlay receives the backend's opaque
         /// `rhi::main_context_view` for its device handles (abi 39) and keeps its recording targets as contract
@@ -210,8 +213,12 @@ export namespace deren::promise::rhi {
         // bit of the retired kind is defined. The ENUMERATOR stays (bits are never reused), which is why this
         // set is no longer "every enumerator" - the note on that enumerator says so.
         return to_bits(extension_kind::device_address) | to_bits(extension_kind::descriptor_heap) |
-               to_bits(extension_kind::host_image_copy) |
-               to_bits(extension_kind::device_capabilities) | to_bits(extension_kind::shader_group_access) | to_bits(extension_kind::gpu_sorting) | to_bits(extension_kind::async_presentation) | to_bits(extension_kind::scoped_synchronization) | to_bits(extension_kind::frame_resources) | to_bits(extension_kind::descriptor_space) | to_bits(extension_kind::command_submission) | to_bits(extension_kind::frame_checkpoint) | to_bits(extension_kind::submission_timing);
+               to_bits(extension_kind::host_image_copy) | to_bits(extension_kind::device_capabilities) |
+               to_bits(extension_kind::shader_group_access) | to_bits(extension_kind::gpu_sorting) |
+               to_bits(extension_kind::async_presentation) | to_bits(extension_kind::scoped_synchronization) |
+               to_bits(extension_kind::frame_resources) | to_bits(extension_kind::descriptor_space) |
+               to_bits(extension_kind::command_submission) | to_bits(extension_kind::frame_checkpoint) |
+               to_bits(extension_kind::submission_timing);
     }
 
     /// The active abilities, as a LIST: what a gate walks to check one bit at a time.
@@ -221,18 +228,10 @@ export namespace deren::promise::rhi {
     /// list is spelled in ONE place instead of per caller.
     [[nodiscard]] constexpr auto all_extension_kinds() noexcept -> deren::utility::vessel::array<extension_kind, 13> {
         return {
-            extension_kind::device_address,
-            extension_kind::descriptor_heap,
-            extension_kind::host_image_copy,
-            extension_kind::device_capabilities,
-            extension_kind::shader_group_access,
-            extension_kind::gpu_sorting,
-            extension_kind::async_presentation,
-            extension_kind::scoped_synchronization,
-            extension_kind::frame_resources,
-            extension_kind::descriptor_space,
-            extension_kind::command_submission,
-            extension_kind::frame_checkpoint,
+            extension_kind::device_address,      extension_kind::descriptor_heap,        extension_kind::host_image_copy,
+            extension_kind::device_capabilities, extension_kind::shader_group_access,    extension_kind::gpu_sorting,
+            extension_kind::async_presentation,  extension_kind::scoped_synchronization, extension_kind::frame_resources,
+            extension_kind::descriptor_space,    extension_kind::command_submission,     extension_kind::frame_checkpoint,
             extension_kind::submission_timing,
         };
     }
@@ -300,9 +299,11 @@ export namespace deren::promise::rhi {
         [[nodiscard]] virtual error describe(image const&, scoped_image_info&) const noexcept = 0;
         [[nodiscard]] virtual error describe(buffer const&, scoped_buffer_info&) const noexcept = 0;
         /// Validate every entry without recording any commands.
-        [[nodiscard]] virtual error validate(std::span<scoped_image_barrier const>, std::span<scoped_buffer_barrier const>) const noexcept = 0;
+        [[nodiscard]] virtual error validate(std::span<scoped_image_barrier const>,
+                                             std::span<scoped_buffer_barrier const>) const noexcept = 0;
         /// Validate the complete group, then record it atomically. Empty groups still check the recording's state.
-        [[nodiscard]] virtual error record(command_recorder&, std::span<scoped_image_barrier const>, std::span<scoped_buffer_barrier const>) const noexcept = 0;
+        [[nodiscard]] virtual error record(command_recorder&, std::span<scoped_image_barrier const>,
+                                           std::span<scoped_buffer_barrier const>) const noexcept = 0;
     };
 
     /// tier-2 ability: where a buffer lives on the device.
@@ -361,13 +362,14 @@ export namespace deren::promise::rhi {
         /// Failed submissions produce no token. Success means accepted, not GPU-complete or presented.
         /// Resource/recording lifetime rules match command_context::submit; no implicit resource barriers.
         [[nodiscard]] virtual std::expected<submission_token, error> submit(command_buffer&) = 0;
-        [[nodiscard]] virtual std::expected<submission_token, error> submit(std::span<shared_object<mergeable_command_buffer> const>) = 0;
+        [[nodiscard]] virtual std::expected<submission_token, error>
+            submit(std::span<shared_object<mergeable_command_buffer> const>) = 0;
         /// ok = completed, not_ready = pending. Invalid/foreign/future values are invalid_argument.
         /// Device errors stay errors; native completion storage may be reclaimed without invalidating tokens.
         /// Completion permits reuse only for work covered by this token, not unrelated later submissions.
         [[nodiscard]] virtual error poll(submission_token token) noexcept = 0;
-        /// timeout_ns=0 checks without waiting (pending returns timeout). std::numeric_limits<std::uint64_t>::max() waits indefinitely.
-        /// Waits only for this submission; does not hold queue locks while waiting.
+        /// timeout_ns=0 checks without waiting (pending returns timeout). std::numeric_limits<std::uint64_t>::max() waits
+        /// indefinitely. Waits only for this submission; does not hold queue locks while waiting.
         [[nodiscard]] virtual error wait(submission_token token, std::uint64_t timeout_ns) noexcept = 0;
     };
 
@@ -415,8 +417,8 @@ export namespace deren::promise::rhi {
         [[nodiscard]] extension_kind kind() const noexcept final {
             return extension_id;
         }
-        [[nodiscard]] virtual error read(pipeline const& resource, std::uint32_t first_group,
-                                         std::uint32_t group_count, std::span<std::uint8_t> out) const noexcept = 0;
+        [[nodiscard]] virtual error read(pipeline const& resource, std::uint32_t first_group, std::uint32_t group_count,
+                                         std::span<std::uint8_t> out) const noexcept = 0;
     };
 
     /// Optional bindless heap service using the generic resource/address/command vocabulary. Native
@@ -616,9 +618,9 @@ export namespace deren::promise::rhi {
         heap_binding sampler;
     };
 
-    // The request carries portable semantics only. THE `next` CHAIN IS REFUSED (abi 34): the native view/command-buffer parameters the
-    // transition carried are DELETED, so a request that still chains a tag is answered `unsupported` instead
-    // of having the chain walked - the portable fields below are the whole request.
+    // The request carries portable semantics only. THE `next` CHAIN IS REFUSED (abi 34): the native view/command-buffer
+    // parameters the transition carried are DELETED, so a request that still chains a tag is answered `unsupported` instead of
+    // having the chain walked - the portable fields below are the whole request.
     enum class descriptor_type : std::uint32_t {
         sampled_image = 0,
         storage_image = 1,
@@ -721,7 +723,8 @@ export namespace deren::promise::rhi {
     };
     struct descriptor_acceleration_structure_write {
         static constexpr std::string_view tag = "deren.rhi.structure.descriptor_acceleration_structure_write";
-        structure_header header{structure_type::descriptor_acceleration_structure_write, sizeof(descriptor_acceleration_structure_write), nullptr};
+        structure_header header{structure_type::descriptor_acceleration_structure_write,
+                                sizeof(descriptor_acceleration_structure_write), nullptr};
         std::uint32_t space = 0, slot = 0;
         acceleration_structure const* resource = nullptr;
     };
@@ -766,7 +769,8 @@ export namespace deren::promise::rhi {
         [[nodiscard]] virtual error write_buffer(descriptor_buffer_write const& /*unused*/) noexcept {
             return error::unsupported;
         }
-        [[nodiscard]] virtual error write_acceleration_structure(descriptor_acceleration_structure_write const& /*unused*/) noexcept {
+        [[nodiscard]] virtual error
+        write_acceleration_structure(descriptor_acceleration_structure_write const& /*unused*/) noexcept {
             return error::unsupported;
         }
         [[nodiscard]] virtual error bind(descriptor_bind_info const& /*unused*/) noexcept {

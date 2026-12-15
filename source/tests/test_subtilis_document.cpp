@@ -16,7 +16,8 @@ using namespace subtilis_document_fixture;
 int main() {
     auto fixture = subtilis_fixture::cross_dag();
     auto f = make_fixture(fixture.source);
-    auto run_name = deren::utility::vessel::format("subtilis-document-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+    auto run_name =
+        deren::utility::vessel::format("subtilis-document-{}", std::chrono::steady_clock::now().time_since_epoch().count());
     auto dir = std::filesystem::current_path() / tool::path(run_name.c_str());
     std::error_code ec;
     std::filesystem::create_directory(dir, ec);
@@ -59,7 +60,9 @@ int main() {
                 if (before && after) {
                     auto* a = yyjson_doc_get_root(before);
                     auto* b = yyjson_doc_get_root(after);
-                    auto same = [](yyjson_val* left, yyjson_val* right) { return left == nullptr || right == nullptr ? left == right : yyjson_equals(left, right); };
+                    auto same = [](yyjson_val* left, yyjson_val* right) {
+                        return left == nullptr || right == nullptr ? left == right : yyjson_equals(left, right);
+                    };
                     for (auto key : {"nodes", "scenes", "materials", "accessors", "extras"}) {
                         CHECK(same(yyjson_obj_get(a, key), yyjson_obj_get(b, key)));
                     }
@@ -67,12 +70,16 @@ int main() {
                     // must not guess their semantics); the unknown-extension preservation arm below
                     // covers the DOM path.
                     CHECK(yyjson_obj_get(a, "extensions") == nullptr && yyjson_obj_get(b, "extensions") == nullptr);
-                    auto primitive = [](yyjson_val* root) { return yyjson_arr_get(yyjson_obj_get(yyjson_arr_get(yyjson_obj_get(root, "meshes"), 0), "primitives"), 0); };
+                    auto primitive = [](yyjson_val* root) {
+                        return yyjson_arr_get(yyjson_obj_get(yyjson_arr_get(yyjson_obj_get(root, "meshes"), 0), "primitives"),
+                                              0);
+                    };
                     for (auto key : {"attributes", "indices", "material"}) {
                         CHECK(same(yyjson_obj_get(primitive(a), key), yyjson_obj_get(primitive(b), key)));
                     }
                     for (size_t i = 0; i < 4; ++i) {
-                        CHECK(yyjson_equals(yyjson_arr_get(yyjson_obj_get(a, "bufferViews"), i), yyjson_arr_get(yyjson_obj_get(b, "bufferViews"), i)));
+                        CHECK(yyjson_equals(yyjson_arr_get(yyjson_obj_get(a, "bufferViews"), i),
+                                            yyjson_arr_get(yyjson_obj_get(b, "bufferViews"), i)));
                     }
                 }
                 yyjson_doc_free(before);
@@ -104,7 +111,9 @@ int main() {
                 CHECK(!tool::read_document(dir / "not-used.glb", {}));
             }
             auto source = tool::extract_geometry(*reloaded, {0, 0});
-            auto payload = raw ? sub::decode(*raw, {}) : sub::result<sub::payload>(std::unexpected(sub::error{sub::error_code::invalid_input, "missing", {}, {}}));
+            auto payload =
+                raw ? sub::decode(*raw, {})
+                    : sub::result<sub::payload>(std::unexpected(sub::error{sub::error_code::invalid_input, "missing", {}, {}}));
             CHECK(source && payload);
             if (source && payload) {
                 auto a = sub::make_asset(std::move(*source), std::move(*payload), {});
@@ -129,7 +138,8 @@ int main() {
         CHECK(unknown_doc);
         if (unknown_doc) {
             auto saved = tool::serialize_json(*unknown_doc);
-            CHECK(saved && saved->find("VENDOR_metadata") != sub::string::npos && saved->find("18446744073709551615") != sub::string::npos && saved->find("keep me") != sub::string::npos);
+            CHECK(saved && saved->find("VENDOR_metadata") != sub::string::npos &&
+                  saved->find("18446744073709551615") != sub::string::npos && saved->find("keep me") != sub::string::npos);
             auto refused = tool::serialize_embedded_glb(*unknown_doc);
             CHECK(!refused);
             if (!refused) {
@@ -138,7 +148,9 @@ int main() {
             auto with_image = edit_json(unknown.json, [](auto* d, auto* root) {
                 auto* images = yyjson_mut_arr(d);
                 auto* image = yyjson_mut_obj(d);
-                yyjson_mut_obj_add_str(d, image, "uri", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ9sAAAAASUVORK5CYII=");
+                yyjson_mut_obj_add_str(d, image, "uri",
+                                       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/"
+                                       "x8AAwMCAO+aZ9sAAAAASUVORK5CYII=");
                 yyjson_mut_arr_append(images, image);
                 yyjson_mut_obj_add_val(d, root, "images", images);
             });
@@ -169,7 +181,15 @@ int main() {
             CHECK(tool::serialize_embedded_glb(*known_doc));
         }
     }
-    auto check_eligible = [&](sub::string json, size_t expected) {write(dir/"variant.glb",glb(std::move(json),f.bin)); auto d=tool::read_document(dir/"variant.glb",{});CHECK(d);if(d){auto e=tool::eligible_primitives(*d);CHECK(e && e->size()==expected);} };
+    auto check_eligible = [&](sub::string json, size_t expected) {
+        write(dir / "variant.glb", glb(std::move(json), f.bin));
+        auto d = tool::read_document(dir / "variant.glb", {});
+        CHECK(d);
+        if (d) {
+            auto e = tool::eligible_primitives(*d);
+            CHECK(e && e->size() == expected);
+        }
+    };
     auto no_normal = f.json;
     replace(no_normal, "\"NORMAL\":1,", "");
     check_eligible(no_normal, 0);
@@ -186,7 +206,12 @@ int main() {
     replace(no_uv, ",\"TEXCOORD_0\":2", "");
     check_eligible(no_uv, 1);
     for (auto mode : {"MASK", "BLEND"}) {
-        check_eligible(edit_json(f.json, [&](auto* d, auto* root) {auto* material=yyjson_mut_arr_get(yyjson_mut_obj_get(root,"materials"),0);yyjson_mut_obj_add_strcpy(d,material,"alphaMode",mode); }), 0);
+        check_eligible(edit_json(f.json,
+                                 [&](auto* d, auto* root) {
+                                     auto* material = yyjson_mut_arr_get(yyjson_mut_obj_get(root, "materials"), 0);
+                                     yyjson_mut_obj_add_strcpy(d, material, "alphaMode", mode);
+                                 }),
+                       0);
     }
     auto tangent_json = edit_json(f.json, [&](auto* d, auto* root) {
         auto* a = yyjson_mut_obj(d);
@@ -194,11 +219,20 @@ int main() {
         yyjson_mut_obj_add_uint(d, a, "count", fixture.source.positions.size());
         yyjson_mut_obj_add_str(d, a, "type", "VEC4");
         yyjson_mut_arr_append(yyjson_mut_obj_get(root, "accessors"), a);
-        auto* p = yyjson_mut_arr_get(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root, "meshes"), 0), "primitives"), 0);
+        auto* p =
+            yyjson_mut_arr_get(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root, "meshes"), 0), "primitives"), 0);
         yyjson_mut_obj_add_uint(d, yyjson_mut_obj_get(p, "attributes"), "TANGENT", 4);
     });
     check_eligible(tangent_json, 0);
-    auto morph_json = edit_json(f.json, [&](auto* d, auto* root) {auto* p=yyjson_mut_arr_get(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root,"meshes"),0),"primitives"),0);auto* targets=yyjson_mut_arr(d);auto* target=yyjson_mut_obj(d);yyjson_mut_obj_add_uint(d,target,"POSITION",0);yyjson_mut_arr_append(targets,target);yyjson_mut_obj_add_val(d,p,"targets",targets); });
+    auto morph_json = edit_json(f.json, [&](auto* d, auto* root) {
+        auto* p =
+            yyjson_mut_arr_get(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root, "meshes"), 0), "primitives"), 0);
+        auto* targets = yyjson_mut_arr(d);
+        auto* target = yyjson_mut_obj(d);
+        yyjson_mut_obj_add_uint(d, target, "POSITION", 0);
+        yyjson_mut_arr_append(targets, target);
+        yyjson_mut_obj_add_val(d, p, "targets", targets);
+    });
     check_eligible(morph_json, 0);
 
     auto skin_bin = f.bin;
@@ -225,8 +259,10 @@ int main() {
         yyjson_mut_obj_add_uint(d, view, "byteOffset", f.bin.size());
         yyjson_mut_obj_add_uint(d, view, "byteLength", skin_bin.size() - f.bin.size());
         yyjson_mut_arr_append(yyjson_mut_obj_get(root, "bufferViews"), view);
-        yyjson_mut_set_uint(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root, "buffers"), 0), "byteLength"), skin_bin.size());
-        auto* p = yyjson_mut_arr_get(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root, "meshes"), 0), "primitives"), 0);
+        yyjson_mut_set_uint(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root, "buffers"), 0), "byteLength"),
+                            skin_bin.size());
+        auto* p =
+            yyjson_mut_arr_get(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root, "meshes"), 0), "primitives"), 0);
         auto* attributes = yyjson_mut_obj_get(p, "attributes");
         yyjson_mut_obj_add_uint(d, attributes, "JOINTS_0", 4);
         yyjson_mut_obj_add_uint(d, attributes, "WEIGHTS_0", 5);
@@ -278,7 +314,8 @@ int main() {
             }
             yyjson_mut_arr_append(accessors, a);
         }
-        yyjson_mut_set_uint(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root, "buffers"), 0), "byteLength"), animated_bin.size());
+        yyjson_mut_set_uint(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root, "buffers"), 0), "byteLength"),
+                            animated_bin.size());
         auto* animations = yyjson_mut_arr(d);
         auto* animation = yyjson_mut_obj(d);
         auto* samplers = yyjson_mut_arr(d);
@@ -311,7 +348,8 @@ int main() {
             auto* after = yyjson_read(saved->data(), saved->size(), 0);
             CHECK(before && after);
             if (before && after) {
-                CHECK(yyjson_equals(yyjson_obj_get(yyjson_doc_get_root(before), "animations"), yyjson_obj_get(yyjson_doc_get_root(after), "animations")));
+                CHECK(yyjson_equals(yyjson_obj_get(yyjson_doc_get_root(before), "animations"),
+                                    yyjson_obj_get(yyjson_doc_get_root(after), "animations")));
             }
             yyjson_doc_free(before);
             yyjson_doc_free(after);
@@ -325,7 +363,9 @@ int main() {
         yyjson_mut_obj_add_val(d, yyjson_mut_arr_get(yyjson_mut_obj_get(root, "materials"), 0), "pbrMetallicRoughness", pbr);
         auto* images = yyjson_mut_arr(d);
         auto* image = yyjson_mut_obj(d);
-        yyjson_mut_obj_add_str(d, image, "uri", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ9sAAAAASUVORK5CYII=");
+        yyjson_mut_obj_add_str(d, image, "uri",
+                               "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/"
+                               "x8AAwMCAO+aZ9sAAAAASUVORK5CYII=");
         yyjson_mut_arr_append(images, image);
         yyjson_mut_obj_add_val(d, root, "images", images);
         auto* textures = yyjson_mut_arr(d);
@@ -344,7 +384,8 @@ int main() {
     CHECK(!tool::read_document(dir / "unknown.glb", {}));
     // A known name does not make an unsupported major/profile usable when required.
     auto bad_required = edit_json(f.json, [](auto* d, auto* root) {
-        auto* primitive = yyjson_mut_arr_get(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root, "meshes"), 0), "primitives"), 0);
+        auto* primitive =
+            yyjson_mut_arr_get(yyjson_mut_obj_get(yyjson_mut_arr_get(yyjson_mut_obj_get(root, "meshes"), 0), "primitives"), 0);
         auto* extensions = yyjson_mut_obj(d);
         auto* payload = yyjson_mut_obj(d);
         yyjson_mut_obj_add_uint(d, payload, "version", 2);
@@ -362,13 +403,12 @@ int main() {
     write(dir / "unsupported.glb", glb(bad_required, f.bin));
     CHECK(!tool::read_document(dir / "unsupported.glb", {}));
     // Unsupported optional payload leaves ordinary LOD0 readable.
-    auto optional = edit_json(bad_required, [](auto*, auto* root) {
-        yyjson_mut_obj_remove_key(root, "extensionsRequired");
-    });
+    auto optional = edit_json(bad_required, [](auto*, auto* root) { yyjson_mut_obj_remove_key(root, "extensionsRequired"); });
     write(dir / "optional.glb", glb(optional, f.bin));
     CHECK(tool::read_document(dir / "optional.glb", {}));
     auto bad_window = f.json;
-    replace(bad_window, "\"bufferView\":0,\"componentType\":5126", "\"bufferView\":0,\"byteOffset\":18446744073709551612,\"componentType\":5126");
+    replace(bad_window, "\"bufferView\":0,\"componentType\":5126",
+            "\"bufferView\":0,\"byteOffset\":18446744073709551612,\"componentType\":5126");
     write(dir / "overflow.glb", glb(bad_window, f.bin));
     CHECK(!tool::read_document(dir / "overflow.glb", {}));
     auto stride = f.json;
@@ -420,10 +460,13 @@ int main() {
         }
     }
     quant.insert(quant.end(), {std::byte{0}, std::byte{1}, std::byte{2}});
-    sub::string quant_json = R"({"asset":{"version":"2.0"},"extensionsUsed":["KHR_mesh_quantization"],"extensionsRequired":["KHR_mesh_quantization"],"buffers":[{"byteLength":51}],"bufferViews":[{"buffer":0,"byteLength":24,"byteStride":8},{"buffer":0,"byteOffset":24,"byteLength":12,"byteStride":4},{"buffer":0,"byteOffset":36,"byteLength":12},{"buffer":0,"byteOffset":48,"byteLength":3}],"accessors":[{"bufferView":0,"componentType":5122,"normalized":true,"count":3,"type":"VEC3","min":[-1,-1,0],"max":[1,1,0]},{"bufferView":1,"componentType":5120,"normalized":true,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5123,"normalized":true,"count":3,"type":"VEC2"},{"bufferView":3,"componentType":5121,"count":3,"type":"SCALAR"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3}]}],"nodes":[{"mesh":0,"translation":[100,0,0]}],"scenes":[{"nodes":[0]}],"scene":0})";
+    sub::string quant_json =
+        R"({"asset":{"version":"2.0"},"extensionsUsed":["KHR_mesh_quantization"],"extensionsRequired":["KHR_mesh_quantization"],"buffers":[{"byteLength":51}],"bufferViews":[{"buffer":0,"byteLength":24,"byteStride":8},{"buffer":0,"byteOffset":24,"byteLength":12,"byteStride":4},{"buffer":0,"byteOffset":36,"byteLength":12},{"buffer":0,"byteOffset":48,"byteLength":3}],"accessors":[{"bufferView":0,"componentType":5122,"normalized":true,"count":3,"type":"VEC3","min":[-1,-1,0],"max":[1,1,0]},{"bufferView":1,"componentType":5120,"normalized":true,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5123,"normalized":true,"count":3,"type":"VEC2"},{"bufferView":3,"componentType":5121,"count":3,"type":"SCALAR"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3}]}],"nodes":[{"mesh":0,"translation":[100,0,0]}],"scenes":[{"nodes":[0]}],"scene":0})";
     write(dir / "quantized.glb", glb(quant_json, quant));
     auto uri_json = quant_json;
-    replace(uri_json, "\"buffers\":[{\"byteLength\":51}]", "\"buffers\":[{\"byteLength\":51,\"uri\":\"data:application/octet-stream;base64,AIAAgAAAAAD/fwCAAAAAAAAA/38AAAAAAAB/AAAAfwAAAH8AAAAAAP//AAAAAP//AAEC\"}]");
+    replace(uri_json, "\"buffers\":[{\"byteLength\":51}]",
+            "\"buffers\":[{\"byteLength\":51,\"uri\":\"data:application/octet-stream;base64,AIAAgAAAAAD/fwCAAAAAAAAA/"
+            "38AAAAAAAB/AAAAfwAAAH8AAAAAAP//AAAAAP//AAEC\"}]");
     auto uri_bytes = std::as_bytes(std::span(uri_json));
     write(dir / "data-uri.gltf", sub::vector<std::byte>(uri_bytes.begin(), uri_bytes.end()));
     auto uri_doc = tool::read_document(dir / "data-uri.gltf", {});
@@ -436,7 +479,8 @@ int main() {
     CHECK(quant_doc);
     if (quant_doc) {
         auto g = tool::extract_geometry(*quant_doc, {0, 0});
-        CHECK(g && g->positions == tri.positions && g->normals == tri.normals && g->uv0 == tri.uv0 && sub::source_digest(*g) == sub::source_digest(tri));
+        CHECK(g && g->positions == tri.positions && g->normals == tri.normals && g->uv0 == tri.uv0 &&
+              sub::source_digest(*g) == sub::source_digest(tri));
     }
 
     // Sparse source has no base bufferView. Its sorted index/value windows override zeros.
@@ -444,8 +488,12 @@ int main() {
     sparse.bin.insert(sparse.bin.end(), {std::byte{0}, std::byte{1}, std::byte{2}, std::byte{0}});
     sparse.bin.insert(sparse.bin.end(), plain.bin.begin(), plain.bin.begin() + 36);
     replace(sparse.json, "\"byteLength\":108", "\"byteLength\":148");
-    replace(sparse.json, "],\"accessors\":", ",{\"buffer\":0,\"byteOffset\":108,\"byteLength\":3},{\"buffer\":0,\"byteOffset\":112,\"byteLength\":36}],\"accessors\":");
-    replace(sparse.json, "\"bufferView\":0,\"componentType\":5126", "\"sparse\":{\"count\":3,\"indices\":{\"bufferView\":4,\"componentType\":5121},\"values\":{\"bufferView\":5}},\"componentType\":5126");
+    replace(sparse.json, "],\"accessors\":",
+            ",{\"buffer\":0,\"byteOffset\":108,\"byteLength\":3},{\"buffer\":0,\"byteOffset\":112,\"byteLength\":36}],"
+            "\"accessors\":");
+    replace(sparse.json, "\"bufferView\":0,\"componentType\":5126",
+            "\"sparse\":{\"count\":3,\"indices\":{\"bufferView\":4,\"componentType\":5121},\"values\":{\"bufferView\":5}},"
+            "\"componentType\":5126");
     write(dir / "sparse.glb", glb(sparse.json, sparse.bin));
     auto sparse_doc = tool::read_document(dir / "sparse.glb", {});
     CHECK(sparse_doc);

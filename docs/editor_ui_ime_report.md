@@ -1,5 +1,8 @@
 # Windows IME prototype report (M0)
 
+> Historical document: the in-repo editor described here has been removed; paths under `source/editor/`
+> no longer exist in this repository.
+
 This is the M0 acceptance item of `docs/editor_ui_library.md` section 7: a real Windows IME
 prototype, whose results decide what M1's text pipeline has to own. It records what was built, what
 was measured, and what could NOT be measured without an installed input method, so M1 does not

@@ -29,8 +29,8 @@ export namespace deren::ui {
             return this->id != 0;
         }
         static scripting::rml_ui_api const& table() {
-            static scripting::rml_ui_api const value{open, close, set_text, set_value, set_visible, poll_event,
-                                                     get_element_rect, set_element_style, set_markup};
+            static scripting::rml_ui_api const value{
+                open, close, set_text, set_value, set_visible, poll_event, get_element_rect, set_element_style, set_markup};
             return value;
         }
 
@@ -50,8 +50,9 @@ export namespace deren::ui {
             return active && active->owner == std::this_thread::get_id();
         }
         static status validate(std::uint64_t id) {
-            return !available() ? status::module_unavailable : id == 0 || id != active->id ? status::invalid_node
-                                                                                           : status::success;
+            return !available()                  ? status::module_unavailable
+                   : id == 0 || id != active->id ? status::invalid_node
+                                                 : status::success;
         }
         static bool valid(scripting::utf8_view value, bool empty = false) {
             return value.length <= 1024 * 1024 && (value.length == 0 ? empty : value.data != nullptr) &&
@@ -64,8 +65,8 @@ export namespace deren::ui {
             auto bytes = view(value);
             return std::filesystem::path(std::u8string_view(reinterpret_cast<char8_t const*>(bytes.data()), bytes.size()));
         }
-        static status open(scripting::utf8_view markup, scripting::utf8_view font,
-                           scripting::utf8_view fallback, std::uint64_t* result) {
+        static status open(scripting::utf8_view markup, scripting::utf8_view font, scripting::utf8_view fallback,
+                           std::uint64_t* result) {
             if (!result) {
                 return status::invalid_argument;
             }

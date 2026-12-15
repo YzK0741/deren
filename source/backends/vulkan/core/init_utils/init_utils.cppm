@@ -97,7 +97,8 @@ export struct device_capabilities {
     //      VK_KHR_deferred_host_operations is in the list because the acceleration-structure extension
     //      requires it (the build commands are specified in terms of it), not because this engine
     //      builds asynchronously - it builds on the frame thread and waits. ----
-    VkPhysicalDeviceAccelerationStructureFeaturesKHR acceleration_structure_features = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR acceleration_structure_features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
     VkPhysicalDeviceRayQueryFeaturesKHR ray_query_features = deren::vulkan::make_ray_query_features();
     // ---- Ray tracing, the rest of it: the RT PIPELINE (with its maintenance1 features) and the OPACITY
     //      MICROMAP. Both are chained AFTER ray query and only when their extensions are advertised,
@@ -106,22 +107,28 @@ export struct device_capabilities {
     //      any-hit shader; the micromap is what makes an alphaMode MASK surface opaque/transparent per
     //      MICROtriangle instead of per triangle - the hardware answer to the limitation rt_mask_bake's
     //      triangle-collapse rule measured as worse than doing nothing. ----
-    VkPhysicalDeviceRayTracingPipelineFeaturesKHR ray_tracing_pipeline_features = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR};
-    VkPhysicalDeviceRayTracingMaintenance1FeaturesKHR ray_tracing_maintenance1_features = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_MAINTENANCE_1_FEATURES_KHR};
-    VkPhysicalDeviceOpacityMicromapFeaturesEXT opacity_micromap_features = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_OPACITY_MICROMAP_FEATURES_EXT};
+    VkPhysicalDeviceRayTracingPipelineFeaturesKHR ray_tracing_pipeline_features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR};
+    VkPhysicalDeviceRayTracingMaintenance1FeaturesKHR ray_tracing_maintenance1_features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_MAINTENANCE_1_FEATURES_KHR};
+    VkPhysicalDeviceOpacityMicromapFeaturesEXT opacity_micromap_features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_OPACITY_MICROMAP_FEATURES_EXT};
     /// the subdivision levels the device allows, queried with the feature that gates them
-    VkPhysicalDeviceOpacityMicromapPropertiesEXT opacity_micromap_properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_OPACITY_MICROMAP_PROPERTIES_EXT};
+    VkPhysicalDeviceOpacityMicromapPropertiesEXT opacity_micromap_properties = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_OPACITY_MICROMAP_PROPERTIES_EXT};
     /// The three numbers a SHADER BINDING TABLE cannot be built without, and they are the reason this is
     /// queried before any pipeline exists: shaderGroupHandleSize is how many bytes one group's handle is,
     /// shaderGroupBaseAlignment is what an SBT REGION's device address must be a multiple of, and
     /// shaderGroupHandleAlignment is what a handle's address inside a region must be. A region whose
     /// stride is the handle size alone is invalid on a device whose handle alignment is larger - the
     /// classic first-attempt VUID - so the stride is this struct's business, not the pass's.
-    VkPhysicalDeviceRayTracingPipelinePropertiesKHR ray_tracing_pipeline_properties = deren::vulkan::make_ray_tracing_pipeline_properties();
+    VkPhysicalDeviceRayTracingPipelinePropertiesKHR ray_tracing_pipeline_properties =
+        deren::vulkan::make_ray_tracing_pipeline_properties();
     // The two limits the builder needs are in here, next to the features that gate them:
     // minAccelerationStructureScratchOffsetAlignment (a scratch buffer's device address must be a
     // multiple of it) and maxInstanceCount/maxGeometryCount (what fits in one level).
-    VkPhysicalDeviceAccelerationStructurePropertiesKHR acceleration_structure_properties = deren::vulkan::make_acceleration_structure_properties();
+    VkPhysicalDeviceAccelerationStructurePropertiesKHR acceleration_structure_properties =
+        deren::vulkan::make_acceleration_structure_properties();
     /**
      * @brief whether the device has the acceleration-structure and ray-query extensions AND both
      *        features, i.e. whether the two structs above are in the query/device chains
@@ -146,7 +153,8 @@ export struct device_capabilities {
      *       reserved before descriptors may be placed after the reserved area - the WithEmbedded one being
      *       for combined image samplers whose sampler part lives in the resource heap.
      */
-    VkPhysicalDeviceDescriptorHeapFeaturesEXT descriptor_heap_features = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_HEAP_FEATURES_EXT};
+    VkPhysicalDeviceDescriptorHeapFeaturesEXT descriptor_heap_features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_HEAP_FEATURES_EXT};
     /**
      * @brief the feature the heap's SHADERS need, and the extension name that provides it
      *
@@ -157,11 +165,13 @@ export struct device_capabilities {
      *       declare one. The name is kept beside the heap's dependency for the same reason that one is: the
      *       device-creation list must not re-derive it.
      */
-    VkPhysicalDeviceShaderUntypedPointersFeaturesKHR untyped_pointers_features = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_UNTYPED_POINTERS_FEATURES_KHR};
+    VkPhysicalDeviceShaderUntypedPointersFeaturesKHR untyped_pointers_features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_UNTYPED_POINTERS_FEATURES_KHR};
     bool untyped_pointers_available = false;
     /// the extension NAME to enable, or nullptr when the feature is not available (see descriptor_heap_extension_name)
     char const* untyped_pointers_dependency = nullptr;
-    VkPhysicalDeviceDescriptorHeapPropertiesEXT descriptor_heap_properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_HEAP_PROPERTIES_EXT};
+    VkPhysicalDeviceDescriptorHeapPropertiesEXT descriptor_heap_properties = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_HEAP_PROPERTIES_EXT};
     /**
      * @brief which extension satisfies the heap's dependency, or nullptr when neither is present
      *
@@ -195,7 +205,8 @@ export struct device_capabilities {
      *       07115/07116) - measured, on the heap-native probe before this feature was enabled.
      */
     VkPhysicalDeviceMeshShaderFeaturesEXT mesh_shader_features = deren::vulkan::make_mesh_shader_features();
-    VkPhysicalDeviceMeshShaderPropertiesEXT mesh_shader_properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT};
+    VkPhysicalDeviceMeshShaderPropertiesEXT mesh_shader_properties = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT};
     /// @brief whether the device has VK_EXT_mesh_shader AND its meshShader feature (taskShader is reported
     ///        separately by mesh_shader_features.taskShader, which is what a task shader must be gated on)
     bool mesh_shader_available = false;
@@ -207,7 +218,8 @@ export struct device_capabilities {
     //      commands, so there is nothing else to enable alongside it.
     //      unifiedImageLayoutsVideo is NOT needed and is forced off below: video layouts are a separate feature
     //      bit that only matters when a video extension is enabled, and none is.
-    VkPhysicalDeviceUnifiedImageLayoutsFeaturesKHR unified_image_layouts_features = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFIED_IMAGE_LAYOUTS_FEATURES_KHR};
+    VkPhysicalDeviceUnifiedImageLayoutsFeaturesKHR unified_image_layouts_features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFIED_IMAGE_LAYOUTS_FEATURES_KHR};
     /// @brief whether the device has VK_KHR_unified_image_layouts AND its unifiedImageLayouts feature.
     ///        Unlike every other extension here this one is REQUIRED rather than optional-fall-back: a device
     ///        without it cannot run this renderer, so core.constructor refuses to create the device instead of
@@ -223,8 +235,10 @@ export struct device_capabilities {
     //      pCopyDstLayouts, while this renderer keeps every image in GENERAL - so availability means "GENERAL is
     //      in the SOURCE list" (read-back) AND "GENERAL is in the DESTINATION list" (upload), checked separately
     //      below because a device may list one and not the other.
-    VkPhysicalDeviceHostImageCopyFeaturesEXT host_image_copy_features = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_IMAGE_COPY_FEATURES_EXT};
-    VkPhysicalDeviceHostImageCopyPropertiesEXT host_image_copy_properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_IMAGE_COPY_PROPERTIES_EXT};
+    VkPhysicalDeviceHostImageCopyFeaturesEXT host_image_copy_features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_IMAGE_COPY_FEATURES_EXT};
+    VkPhysicalDeviceHostImageCopyPropertiesEXT host_image_copy_properties = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_IMAGE_COPY_PROPERTIES_EXT};
     /// @brief the layouts a host copy may read FROM (host_image_copy_properties.pCopySrcLayouts). A fixed array
     ///        because the only question asked of it is "is GENERAL listed": if a device listed more layouts than
     ///        fit here the tail would be invisible, whose worst case is a named startup failure (GENERAL not
@@ -245,8 +259,10 @@ export struct device_capabilities {
     VkPhysicalDeviceProperties2 properties_2 = deren::vulkan::make_properties_2();
     VkPhysicalDeviceDriverProperties driver_properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
     VkPhysicalDeviceSubgroupProperties subgroup_properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};
-    VkPhysicalDeviceDescriptorIndexingProperties descriptor_indexing_properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_PROPERTIES};
-    VkPhysicalDeviceMaintenance4Properties maintenance4_properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_PROPERTIES};
+    VkPhysicalDeviceDescriptorIndexingProperties descriptor_indexing_properties = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_PROPERTIES};
+    VkPhysicalDeviceMaintenance4Properties maintenance4_properties = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_PROPERTIES};
 #ifdef __clang__
 #pragma clang diagnostic pop
 #endif
@@ -315,11 +331,9 @@ export struct device_creation_info {
  * @brief Vulkan debug messenger callback, prints validation layer messages
  */
 export [[maybe_unused]] VKAPI_ATTR VkBool32 VKAPI_CALL
-debug_callback(
-    VkDebugUtilsMessageSeverityFlagBitsEXT const message_severity,
-    [[maybe_unused]] VkDebugUtilsMessageTypeFlagsEXT message_type,
-    VkDebugUtilsMessengerCallbackDataEXT const* callback_data,
-    [[maybe_unused]] void* user_data) noexcept;
+debug_callback(VkDebugUtilsMessageSeverityFlagBitsEXT const message_severity,
+               [[maybe_unused]] VkDebugUtilsMessageTypeFlagsEXT message_type,
+               VkDebugUtilsMessengerCallbackDataEXT const* callback_data, [[maybe_unused]] void* user_data) noexcept;
 
 /**
  * @ingroup vulkan_init_utils
@@ -336,9 +350,8 @@ export bool check_validation_layer_support(deren::utility::vessel::vector<char c
  * @param required_extensions extension names that must be supported
  * @return true if all extensions are supported
  */
-export bool check_device_extension_support(
-    VkPhysicalDevice physical_device,
-    deren::utility::vessel::vector<char const*> const& required_extensions) noexcept;
+export bool check_device_extension_support(VkPhysicalDevice physical_device,
+                                           deren::utility::vessel::vector<char const*> const& required_extensions) noexcept;
 
 /**
  * @ingroup vulkan_init_utils
@@ -347,9 +360,7 @@ export bool check_device_extension_support(
  * @param create_info device features, extensions and validation layers
  * @return logical_device with the device and queue handles filled in on success; panics on failure
  */
-export logical_device create_logical_device(
-    VkPhysicalDevice physical_device,
-    device_creation_info const& create_info) noexcept;
+export logical_device create_logical_device(VkPhysicalDevice physical_device, device_creation_info const& create_info) noexcept;
 
 /**
  * @ingroup vulkan_init_utils
@@ -395,7 +406,9 @@ export swap_chain_support_details query_swap_chain_support(VkPhysicalDevice devi
  */
 export constexpr VkPresentModeKHR present_mode_fifo_latest_ready = static_cast<VkPresentModeKHR>(1000361000);
 
-export VkPresentModeKHR choose_swap_present_mode(deren::utility::vessel::vector<VkPresentModeKHR> const& available_present_modes, bool vsync = false) noexcept;
+export VkPresentModeKHR
+choose_swap_present_mode(deren::utility::vessel::vector<VkPresentModeKHR> const& available_present_modes,
+                         bool vsync = false) noexcept;
 
 /**
  * @ingroup vulkan_init_utils
@@ -403,7 +416,8 @@ export VkPresentModeKHR choose_swap_present_mode(deren::utility::vessel::vector<
  * @param available_formats formats supported by the swap chain
  * @return the chosen surface format
  */
-export VkSurfaceFormatKHR choose_swap_surface_format(deren::utility::vessel::vector<VkSurfaceFormatKHR> const& available_formats) noexcept;
+export VkSurfaceFormatKHR
+choose_swap_surface_format(deren::utility::vessel::vector<VkSurfaceFormatKHR> const& available_formats) noexcept;
 
 /**
  * @ingroup vulkan_init_utils
@@ -415,7 +429,9 @@ export VkSurfaceFormatKHR choose_swap_surface_format(deren::utility::vessel::vec
  * @param requested_height the height `glfwCreateWindow` was asked for, as the fallback
  * @return the chosen extent
  */
-export deren::promise::rhi::image_extent choose_swap_extent(VkSurfaceCapabilitiesKHR capabilities, GLFWwindow* window, std::int32_t requested_width, std::int32_t requested_height) noexcept;
+export deren::promise::rhi::image_extent choose_swap_extent(VkSurfaceCapabilitiesKHR capabilities, GLFWwindow* window,
+                                                            std::int32_t requested_width,
+                                                            std::int32_t requested_height) noexcept;
 
 /**
  * @ingroup vulkan_init_utils
@@ -425,7 +441,8 @@ export deren::promise::rhi::image_extent choose_swap_extent(VkSurfaceCapabilitie
  * @param physical_device the physical device to query
  * @return the matching memory type index; panics if none matches
  */
-export std::uint32_t find_memory_type(std::uint32_t type_filter, VkMemoryPropertyFlags properties, VkPhysicalDevice physical_device) noexcept;
+export std::uint32_t find_memory_type(std::uint32_t type_filter, VkMemoryPropertyFlags properties,
+                                      VkPhysicalDevice physical_device) noexcept;
 
 /**
  * @ingroup vulkan_init_utils
@@ -460,7 +477,8 @@ export VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspe
  *       moment it is used, and a sampler3D binding needs the 3D one. One mip and one layer, like the
  *       2D overload - neither the grid nor any target here is mipped or layered.
  */
-export VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspectFlags aspect_flags, VkDevice device, VkImageViewType view_type) noexcept;
+export VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspectFlags aspect_flags, VkDevice device,
+                                     VkImageViewType view_type) noexcept;
 
 /**
  * @ingroup vulkan_init_utils
@@ -477,14 +495,13 @@ export VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspe
  *       six-layer image is the only user, and it needs all six layers in one view or the sampler sees one
  *       face.
  */
-export VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspectFlags aspect_flags, VkDevice device, VkImageViewType view_type, std::uint32_t layer_count) noexcept;
+export VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspectFlags aspect_flags, VkDevice device,
+                                     VkImageViewType view_type, std::uint32_t layer_count) noexcept;
 
-[[maybe_unused]] VKAPI_ATTR VkBool32 VKAPI_CALL
-debug_callback(
-    VkDebugUtilsMessageSeverityFlagBitsEXT const message_severity,
-    [[maybe_unused]] VkDebugUtilsMessageTypeFlagsEXT message_type,
-    VkDebugUtilsMessengerCallbackDataEXT const* callback_data,
-    [[maybe_unused]] void* user_data) noexcept {
+[[maybe_unused]] VKAPI_ATTR VkBool32 VKAPI_CALL debug_callback(VkDebugUtilsMessageSeverityFlagBitsEXT const message_severity,
+                                                               [[maybe_unused]] VkDebugUtilsMessageTypeFlagsEXT message_type,
+                                                               VkDebugUtilsMessengerCallbackDataEXT const* callback_data,
+                                                               [[maybe_unused]] void* user_data) noexcept {
     if (message_severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) {
         // Errors go through error(): the shared sink queues [ERROR] to deren-debug.log in every build
         deren::utility::error(callback_data->pMessage);
@@ -510,20 +527,18 @@ bool check_validation_layer_support(deren::utility::vessel::vector<char const*> 
         available_names.insert(layer.layerName);
     }
 
-    return std::ranges::all_of(validation_layers,
-                               [&](char const* name) { return available_names.contains(name); });
+    return std::ranges::all_of(validation_layers, [&](char const* name) { return available_names.contains(name); });
 }
 
-bool check_device_extension_support(
-    VkPhysicalDevice physical_device,
-    deren::utility::vessel::vector<char const*> const& required_extensions) noexcept {
+bool check_device_extension_support(VkPhysicalDevice physical_device,
+                                    deren::utility::vessel::vector<char const*> const& required_extensions) noexcept {
     std::uint32_t extension_count;
     vkEnumerateDeviceExtensionProperties(physical_device, nullptr, &extension_count, nullptr);
     deren::utility::vessel::vector<VkExtensionProperties> available_extensions(extension_count);
-    vkEnumerateDeviceExtensionProperties(physical_device, nullptr, &extension_count,
-                                         available_extensions.data());
+    vkEnumerateDeviceExtensionProperties(physical_device, nullptr, &extension_count, available_extensions.data());
 
-    deren::utility::vessel::set<deren::utility::vessel::string> required_set(required_extensions.begin(), required_extensions.end());
+    deren::utility::vessel::set<deren::utility::vessel::string> required_set(required_extensions.begin(),
+                                                                             required_extensions.end());
     for (auto const& [extension_name, spec_version] : available_extensions) {
         required_set.erase(extension_name);
     }
@@ -544,13 +559,16 @@ void device_capabilities::query(VkPhysicalDevice const physical_device, std::uin
             return std::string_view(entry.extensionName) == name;
         });
     };
-    bool const ray_tracing_extensions = has_extension(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) && has_extension(VK_KHR_RAY_QUERY_EXTENSION_NAME) &&
+    bool const ray_tracing_extensions = has_extension(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) &&
+                                        has_extension(VK_KHR_RAY_QUERY_EXTENSION_NAME) &&
                                         has_extension(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
     // The RT pipeline needs the acceleration-structure set as well (it traces the same structures), and
     // the micromap needs the pipeline (its state is consumed by a traced ray, not by a query).
-    bool const ray_tracing_pipeline_extensions = ray_tracing_extensions && has_extension(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) &&
+    bool const ray_tracing_pipeline_extensions = ray_tracing_extensions &&
+                                                 has_extension(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) &&
                                                  has_extension(VK_KHR_RAY_TRACING_MAINTENANCE_1_EXTENSION_NAME);
-    bool const opacity_micromap_extension = ray_tracing_pipeline_extensions && has_extension(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
+    bool const opacity_micromap_extension =
+        ray_tracing_pipeline_extensions && has_extension(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
     // DESCRIPTOR HEAP, and it is an extension of the BINDING MODEL rather than of ray tracing: it replaces
     // descriptor sets with descriptors the application writes into a buffer, so it shares nothing with the two
     // conditions above and joins the chains as their FIRST extension link rather than after them.
@@ -565,14 +583,16 @@ void device_capabilities::query(VkPhysicalDevice const physical_device, std::uin
     } else if (has_extension(VK_KHR_EXTENDED_FLAGS_EXTENSION_NAME)) {
         descriptor_heap_dependency = VK_KHR_EXTENDED_FLAGS_EXTENSION_NAME;
     }
-    bool const descriptor_heap_extension = has_extension(VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME) && descriptor_heap_dependency != nullptr;
+    bool const descriptor_heap_extension =
+        has_extension(VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME) && descriptor_heap_dependency != nullptr;
     // ... and the heap's SHADERS need one more extension and feature, which nothing declared until the
     // heap-native probe did: GL_EXT_descriptor_heap compiles every `descriptor_heap` declaration to an UNTYPED
     // POINTER (SPIR-V UntypedPointersKHR), and validation refuses such a module unless
     // VK_KHR_shader_untyped_pointers is enabled AND its feature is on ("SPIR-V Capability UntypedPointersKHR was
     // declared, but ... shaderUntypedPointers" - measured, on the probe's first run). It hangs off the heap's
     // link because a device without the heap has no heap shaders to compile.
-    bool const untyped_pointers_extension = descriptor_heap_extension && has_extension(VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME);
+    bool const untyped_pointers_extension =
+        descriptor_heap_extension && has_extension(VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME);
     // MESH SHADERS, the other independent extension: like the heap it changes how work is submitted rather
     // than how rays are traced, and unlike the heap it has no extension dependency left to resolve -
     // VK_EXT_mesh_shader depends on VK_KHR_spirv_1_4 and VK_VERSION_1_2, and the second one is satisfied by
@@ -642,23 +662,29 @@ void device_capabilities::query(VkPhysicalDevice const physical_device, std::uin
         independent_tail->pNext = reinterpret_cast<VkBaseOutStructure*>(&host_image_copy_features);
         independent_tail = reinterpret_cast<VkBaseOutStructure*>(&host_image_copy_features);
     }
-    independent_tail->pNext = ray_tracing_extensions ? reinterpret_cast<VkBaseOutStructure*>(&acceleration_structure_features) : nullptr;
+    independent_tail->pNext =
+        ray_tracing_extensions ? reinterpret_cast<VkBaseOutStructure*>(&acceleration_structure_features) : nullptr;
     acceleration_structure_features.pNext = ray_tracing_extensions ? &ray_query_features : nullptr;
     // ... and the rest of the ray-tracing chain hangs off ray query, each link present only when its
     // extensions are: an extension feature struct whose extension is NOT enabled must not appear in the
     // vkCreateDevice chain at all.
-    ray_query_features.pNext = ray_tracing_pipeline_extensions ? reinterpret_cast<VkBaseOutStructure*>(&ray_tracing_pipeline_features) : nullptr;
+    ray_query_features.pNext =
+        ray_tracing_pipeline_extensions ? reinterpret_cast<VkBaseOutStructure*>(&ray_tracing_pipeline_features) : nullptr;
     ray_tracing_pipeline_features.pNext = ray_tracing_pipeline_extensions ? &ray_tracing_maintenance1_features : nullptr;
-    ray_tracing_maintenance1_features.pNext = opacity_micromap_extension ? reinterpret_cast<VkBaseOutStructure*>(&opacity_micromap_features) : nullptr;
+    ray_tracing_maintenance1_features.pNext =
+        opacity_micromap_extension ? reinterpret_cast<VkBaseOutStructure*>(&opacity_micromap_features) : nullptr;
     opacity_micromap_features.pNext = nullptr;
     vkGetPhysicalDeviceFeatures2(physical_device, &features_2);
 
     // Both feature bits have to be true for the two structs to be worth keeping in the chain: the
     // extensions can be advertised by a device that does not actually support ray queries. Unlinking
     // here is what keeps "enabled at device creation" and "available to the renderer" the same thing.
-    ray_query_available = ray_tracing_extensions && acceleration_structure_features.accelerationStructure == VK_TRUE && ray_query_features.rayQuery == VK_TRUE;
-    ray_tracing_pipeline_available = ray_tracing_pipeline_extensions && ray_query_available && ray_tracing_pipeline_features.rayTracingPipeline == VK_TRUE;
-    opacity_micromap_available = opacity_micromap_extension && ray_tracing_pipeline_available && opacity_micromap_features.micromap == VK_TRUE;
+    ray_query_available = ray_tracing_extensions && acceleration_structure_features.accelerationStructure == VK_TRUE &&
+                          ray_query_features.rayQuery == VK_TRUE;
+    ray_tracing_pipeline_available =
+        ray_tracing_pipeline_extensions && ray_query_available && ray_tracing_pipeline_features.rayTracingPipeline == VK_TRUE;
+    opacity_micromap_available =
+        opacity_micromap_extension && ray_tracing_pipeline_available && opacity_micromap_features.micromap == VK_TRUE;
     descriptor_heap_available = descriptor_heap_extension && descriptor_heap_features.descriptorHeap == VK_TRUE;
     untyped_pointers_available = untyped_pointers_extension && untyped_pointers_features.shaderUntypedPointers == VK_TRUE;
     // The mesh shader is available when the extension is there and its meshShader feature is on. taskShader is
@@ -668,7 +694,8 @@ void device_capabilities::query(VkPhysicalDevice const physical_device, std::uin
     // Both the extension and its feature bit have to be there: the extension can be advertised by a device
     // that reports unifiedImageLayouts == VK_FALSE, and that device would create fine while still needing the
     // per-layout transitions the renderer no longer performs - so it must NOT count as available.
-    unified_image_layouts_available = unified_image_layouts_extension && unified_image_layouts_features.unifiedImageLayouts == VK_TRUE;
+    unified_image_layouts_available =
+        unified_image_layouts_extension && unified_image_layouts_features.unifiedImageLayouts == VK_TRUE;
     // The host image copy flag needs two answers and only the first is known here: the feature bit (queried just
     // above) and whether GENERAL is one of the layouts a host copy may read from (a PROPERTY, queried below with
     // the rest of the property chain) - so this line is deliberately amended after that query.
@@ -762,7 +789,8 @@ void device_capabilities::query(VkPhysicalDevice const physical_device, std::uin
         host_image_copy_upload_available = general_dst_listed;
     }
 
-    // ---- Feature policy: pass through driver support except explicitly disabled ones (take most features except ray tracing) ----
+    // ---- Feature policy: pass through driver support except explicitly disabled ones (take most features except ray tracing)
+    // ----
     features_1_1.protectedMemory = VK_FALSE; // protected memory not needed for now
     // The mesh-shader feature struct is passed through like the core ones, with ONE exception:
     // primitiveFragmentShadingRateMeshShader is only legal when
@@ -839,18 +867,14 @@ void print_device_capabilities(device_capabilities const& capabilities) {
     deren::utility::log("{}", box_line);
 
     static constexpr deren::utility::vessel::array<char const*, 5> device_type_names = {
-        "other",
-        "integrated gpu",
-        "discrete gpu",
-        "virtual gpu",
-        "cpu",
+        "other", "integrated gpu", "discrete gpu", "virtual gpu", "cpu",
     };
     std::uint32_t const device_type = static_cast<std::uint32_t>(capabilities.properties_2.properties.deviceType);
     char const* type_name = device_type < device_type_names.size() ? device_type_names[device_type] : "unknown";
 
-    deren::utility::log(" driver        : {} {}", capabilities.driver_properties.driverName, capabilities.driver_properties.driverInfo);
-    deren::utility::log(" api version   : {}.{}.{}",
-                        VK_API_VERSION_MAJOR(capabilities.properties_2.properties.apiVersion),
+    deren::utility::log(" driver        : {} {}", capabilities.driver_properties.driverName,
+                        capabilities.driver_properties.driverInfo);
+    deren::utility::log(" api version   : {}.{}.{}", VK_API_VERSION_MAJOR(capabilities.properties_2.properties.apiVersion),
                         VK_API_VERSION_MINOR(capabilities.properties_2.properties.apiVersion),
                         VK_API_VERSION_PATCH(capabilities.properties_2.properties.apiVersion));
     deren::utility::log(" device        : {} ({})", capabilities.properties_2.properties.deviceName, type_name);
@@ -861,94 +885,103 @@ void print_device_capabilities(device_capabilities const& capabilities) {
     using feature_1_3 = VkPhysicalDeviceVulkan13Features;
 
     deren::utility::vessel::string enabled_1_1;
-    std::size_t const count_1_1 = append_enabled_features(enabled_1_1, capabilities.features_1_1, {
-                                                                                                      {"storageBuffer16BitAccess", &feature_1_1::storageBuffer16BitAccess},
-                                                                                                      {"uniformAndStorageBuffer16BitAccess", &feature_1_1::uniformAndStorageBuffer16BitAccess},
-                                                                                                      {"storagePushConstant16", &feature_1_1::storagePushConstant16},
-                                                                                                      {"storageInputOutput16", &feature_1_1::storageInputOutput16},
-                                                                                                      {"multiview", &feature_1_1::multiview},
-                                                                                                      {"multiviewGeometryShader", &feature_1_1::multiviewGeometryShader},
-                                                                                                      {"multiviewTessellationShader", &feature_1_1::multiviewTessellationShader},
-                                                                                                      {"variablePointersStorageBuffer", &feature_1_1::variablePointersStorageBuffer},
-                                                                                                      {"variablePointers", &feature_1_1::variablePointers},
-                                                                                                      {"protectedMemory", &feature_1_1::protectedMemory},
-                                                                                                      {"samplerYcbcrConversion", &feature_1_1::samplerYcbcrConversion},
-                                                                                                      {"shaderDrawParameters", &feature_1_1::shaderDrawParameters},
-                                                                                                  });
+    std::size_t const count_1_1 =
+        append_enabled_features(enabled_1_1, capabilities.features_1_1,
+                                {
+                                    {"storageBuffer16BitAccess", &feature_1_1::storageBuffer16BitAccess},
+                                    {"uniformAndStorageBuffer16BitAccess", &feature_1_1::uniformAndStorageBuffer16BitAccess},
+                                    {"storagePushConstant16", &feature_1_1::storagePushConstant16},
+                                    {"storageInputOutput16", &feature_1_1::storageInputOutput16},
+                                    {"multiview", &feature_1_1::multiview},
+                                    {"multiviewGeometryShader", &feature_1_1::multiviewGeometryShader},
+                                    {"multiviewTessellationShader", &feature_1_1::multiviewTessellationShader},
+                                    {"variablePointersStorageBuffer", &feature_1_1::variablePointersStorageBuffer},
+                                    {"variablePointers", &feature_1_1::variablePointers},
+                                    {"protectedMemory", &feature_1_1::protectedMemory},
+                                    {"samplerYcbcrConversion", &feature_1_1::samplerYcbcrConversion},
+                                    {"shaderDrawParameters", &feature_1_1::shaderDrawParameters},
+                                });
     deren::utility::log(" vulkan 1.1 features ({})", count_1_1);
     print_wrapped(enabled_1_1, 100, "   ");
 
     deren::utility::vessel::string enabled_1_2;
-    std::size_t const count_1_2 = append_enabled_features(enabled_1_2, capabilities.features_1_2, {
-                                                                                                      {"samplerMirrorClampToEdge", &feature_1_2::samplerMirrorClampToEdge},
-                                                                                                      {"drawIndirectCount", &feature_1_2::drawIndirectCount},
-                                                                                                      {"storageBuffer8BitAccess", &feature_1_2::storageBuffer8BitAccess},
-                                                                                                      {"uniformAndStorageBuffer8BitAccess", &feature_1_2::uniformAndStorageBuffer8BitAccess},
-                                                                                                      {"storagePushConstant8", &feature_1_2::storagePushConstant8},
-                                                                                                      {"shaderBufferInt64Atomics", &feature_1_2::shaderBufferInt64Atomics},
-                                                                                                      {"shaderSharedInt64Atomics", &feature_1_2::shaderSharedInt64Atomics},
-                                                                                                      {"shaderFloat16", &feature_1_2::shaderFloat16},
-                                                                                                      {"shaderInt8", &feature_1_2::shaderInt8},
-                                                                                                      {"descriptorIndexing", &feature_1_2::descriptorIndexing},
-                                                                                                      {"shaderInputAttachmentArrayDynamicIndexing", &feature_1_2::shaderInputAttachmentArrayDynamicIndexing},
-                                                                                                      {"shaderUniformTexelBufferArrayDynamicIndexing", &feature_1_2::shaderUniformTexelBufferArrayDynamicIndexing},
-                                                                                                      {"shaderStorageTexelBufferArrayDynamicIndexing", &feature_1_2::shaderStorageTexelBufferArrayDynamicIndexing},
-                                                                                                      {"shaderUniformBufferArrayNonUniformIndexing", &feature_1_2::shaderUniformBufferArrayNonUniformIndexing},
-                                                                                                      {"shaderSampledImageArrayNonUniformIndexing", &feature_1_2::shaderSampledImageArrayNonUniformIndexing},
-                                                                                                      {"shaderStorageBufferArrayNonUniformIndexing", &feature_1_2::shaderStorageBufferArrayNonUniformIndexing},
-                                                                                                      {"shaderStorageImageArrayNonUniformIndexing", &feature_1_2::shaderStorageImageArrayNonUniformIndexing},
-                                                                                                      {"shaderInputAttachmentArrayNonUniformIndexing", &feature_1_2::shaderInputAttachmentArrayNonUniformIndexing},
-                                                                                                      {"shaderUniformTexelBufferArrayNonUniformIndexing", &feature_1_2::shaderUniformTexelBufferArrayNonUniformIndexing},
-                                                                                                      {"shaderStorageTexelBufferArrayNonUniformIndexing", &feature_1_2::shaderStorageTexelBufferArrayNonUniformIndexing},
-                                                                                                      {"descriptorBindingUniformBufferUpdateAfterBind", &feature_1_2::descriptorBindingUniformBufferUpdateAfterBind},
-                                                                                                      {"descriptorBindingSampledImageUpdateAfterBind", &feature_1_2::descriptorBindingSampledImageUpdateAfterBind},
-                                                                                                      {"descriptorBindingStorageImageUpdateAfterBind", &feature_1_2::descriptorBindingStorageImageUpdateAfterBind},
-                                                                                                      {"descriptorBindingStorageBufferUpdateAfterBind", &feature_1_2::descriptorBindingStorageBufferUpdateAfterBind},
-                                                                                                      {"descriptorBindingUniformTexelBufferUpdateAfterBind", &feature_1_2::descriptorBindingUniformTexelBufferUpdateAfterBind},
-                                                                                                      {"descriptorBindingStorageTexelBufferUpdateAfterBind", &feature_1_2::descriptorBindingStorageTexelBufferUpdateAfterBind},
-                                                                                                      {"descriptorBindingUpdateUnusedWhilePending", &feature_1_2::descriptorBindingUpdateUnusedWhilePending},
-                                                                                                      {"descriptorBindingPartiallyBound", &feature_1_2::descriptorBindingPartiallyBound},
-                                                                                                      {"descriptorBindingVariableDescriptorCount", &feature_1_2::descriptorBindingVariableDescriptorCount},
-                                                                                                      {"runtimeDescriptorArray", &feature_1_2::runtimeDescriptorArray},
-                                                                                                      {"samplerFilterMinmax", &feature_1_2::samplerFilterMinmax},
-                                                                                                      {"scalarBlockLayout", &feature_1_2::scalarBlockLayout},
-                                                                                                      {"imagelessFramebuffer", &feature_1_2::imagelessFramebuffer},
-                                                                                                      {"uniformBufferStandardLayout", &feature_1_2::uniformBufferStandardLayout},
-                                                                                                      {"shaderSubgroupExtendedTypes", &feature_1_2::shaderSubgroupExtendedTypes},
-                                                                                                      {"separateDepthStencilLayouts", &feature_1_2::separateDepthStencilLayouts},
-                                                                                                      {"hostQueryReset", &feature_1_2::hostQueryReset},
-                                                                                                      {"timelineSemaphore", &feature_1_2::timelineSemaphore},
-                                                                                                      {"bufferDeviceAddress", &feature_1_2::bufferDeviceAddress},
-                                                                                                      {"bufferDeviceAddressCaptureReplay", &feature_1_2::bufferDeviceAddressCaptureReplay},
-                                                                                                      {"bufferDeviceAddressMultiDevice", &feature_1_2::bufferDeviceAddressMultiDevice},
-                                                                                                      {"vulkanMemoryModel", &feature_1_2::vulkanMemoryModel},
-                                                                                                      {"vulkanMemoryModelDeviceScope", &feature_1_2::vulkanMemoryModelDeviceScope},
-                                                                                                      {"vulkanMemoryModelAvailabilityVisibilityChains", &feature_1_2::vulkanMemoryModelAvailabilityVisibilityChains},
-                                                                                                      {"shaderOutputViewportIndex", &feature_1_2::shaderOutputViewportIndex},
-                                                                                                      {"shaderOutputLayer", &feature_1_2::shaderOutputLayer},
-                                                                                                      {"subgroupBroadcastDynamicId", &feature_1_2::subgroupBroadcastDynamicId},
-                                                                                                  });
+    std::size_t const count_1_2 = append_enabled_features(
+        enabled_1_2, capabilities.features_1_2,
+        {
+            {"samplerMirrorClampToEdge", &feature_1_2::samplerMirrorClampToEdge},
+            {"drawIndirectCount", &feature_1_2::drawIndirectCount},
+            {"storageBuffer8BitAccess", &feature_1_2::storageBuffer8BitAccess},
+            {"uniformAndStorageBuffer8BitAccess", &feature_1_2::uniformAndStorageBuffer8BitAccess},
+            {"storagePushConstant8", &feature_1_2::storagePushConstant8},
+            {"shaderBufferInt64Atomics", &feature_1_2::shaderBufferInt64Atomics},
+            {"shaderSharedInt64Atomics", &feature_1_2::shaderSharedInt64Atomics},
+            {"shaderFloat16", &feature_1_2::shaderFloat16},
+            {"shaderInt8", &feature_1_2::shaderInt8},
+            {"descriptorIndexing", &feature_1_2::descriptorIndexing},
+            {"shaderInputAttachmentArrayDynamicIndexing", &feature_1_2::shaderInputAttachmentArrayDynamicIndexing},
+            {"shaderUniformTexelBufferArrayDynamicIndexing", &feature_1_2::shaderUniformTexelBufferArrayDynamicIndexing},
+            {"shaderStorageTexelBufferArrayDynamicIndexing", &feature_1_2::shaderStorageTexelBufferArrayDynamicIndexing},
+            {"shaderUniformBufferArrayNonUniformIndexing", &feature_1_2::shaderUniformBufferArrayNonUniformIndexing},
+            {"shaderSampledImageArrayNonUniformIndexing", &feature_1_2::shaderSampledImageArrayNonUniformIndexing},
+            {"shaderStorageBufferArrayNonUniformIndexing", &feature_1_2::shaderStorageBufferArrayNonUniformIndexing},
+            {"shaderStorageImageArrayNonUniformIndexing", &feature_1_2::shaderStorageImageArrayNonUniformIndexing},
+            {"shaderInputAttachmentArrayNonUniformIndexing", &feature_1_2::shaderInputAttachmentArrayNonUniformIndexing},
+            {"shaderUniformTexelBufferArrayNonUniformIndexing", &feature_1_2::shaderUniformTexelBufferArrayNonUniformIndexing},
+            {"shaderStorageTexelBufferArrayNonUniformIndexing", &feature_1_2::shaderStorageTexelBufferArrayNonUniformIndexing},
+            {"descriptorBindingUniformBufferUpdateAfterBind", &feature_1_2::descriptorBindingUniformBufferUpdateAfterBind},
+            {"descriptorBindingSampledImageUpdateAfterBind", &feature_1_2::descriptorBindingSampledImageUpdateAfterBind},
+            {"descriptorBindingStorageImageUpdateAfterBind", &feature_1_2::descriptorBindingStorageImageUpdateAfterBind},
+            {"descriptorBindingStorageBufferUpdateAfterBind", &feature_1_2::descriptorBindingStorageBufferUpdateAfterBind},
+            {"descriptorBindingUniformTexelBufferUpdateAfterBind",
+             &feature_1_2::descriptorBindingUniformTexelBufferUpdateAfterBind},
+            {"descriptorBindingStorageTexelBufferUpdateAfterBind",
+             &feature_1_2::descriptorBindingStorageTexelBufferUpdateAfterBind},
+            {"descriptorBindingUpdateUnusedWhilePending", &feature_1_2::descriptorBindingUpdateUnusedWhilePending},
+            {"descriptorBindingPartiallyBound", &feature_1_2::descriptorBindingPartiallyBound},
+            {"descriptorBindingVariableDescriptorCount", &feature_1_2::descriptorBindingVariableDescriptorCount},
+            {"runtimeDescriptorArray", &feature_1_2::runtimeDescriptorArray},
+            {"samplerFilterMinmax", &feature_1_2::samplerFilterMinmax},
+            {"scalarBlockLayout", &feature_1_2::scalarBlockLayout},
+            {"imagelessFramebuffer", &feature_1_2::imagelessFramebuffer},
+            {"uniformBufferStandardLayout", &feature_1_2::uniformBufferStandardLayout},
+            {"shaderSubgroupExtendedTypes", &feature_1_2::shaderSubgroupExtendedTypes},
+            {"separateDepthStencilLayouts", &feature_1_2::separateDepthStencilLayouts},
+            {"hostQueryReset", &feature_1_2::hostQueryReset},
+            {"timelineSemaphore", &feature_1_2::timelineSemaphore},
+            {"bufferDeviceAddress", &feature_1_2::bufferDeviceAddress},
+            {"bufferDeviceAddressCaptureReplay", &feature_1_2::bufferDeviceAddressCaptureReplay},
+            {"bufferDeviceAddressMultiDevice", &feature_1_2::bufferDeviceAddressMultiDevice},
+            {"vulkanMemoryModel", &feature_1_2::vulkanMemoryModel},
+            {"vulkanMemoryModelDeviceScope", &feature_1_2::vulkanMemoryModelDeviceScope},
+            {"vulkanMemoryModelAvailabilityVisibilityChains", &feature_1_2::vulkanMemoryModelAvailabilityVisibilityChains},
+            {"shaderOutputViewportIndex", &feature_1_2::shaderOutputViewportIndex},
+            {"shaderOutputLayer", &feature_1_2::shaderOutputLayer},
+            {"subgroupBroadcastDynamicId", &feature_1_2::subgroupBroadcastDynamicId},
+        });
     deren::utility::log(" vulkan 1.2 features ({})", count_1_2);
     print_wrapped(enabled_1_2, 100, "   ");
 
     deren::utility::vessel::string enabled_1_3;
-    std::size_t const count_1_3 = append_enabled_features(enabled_1_3, capabilities.features_1_3, {
-                                                                                                      {"robustImageAccess", &feature_1_3::robustImageAccess},
-                                                                                                      {"inlineUniformBlock", &feature_1_3::inlineUniformBlock},
-                                                                                                      {"descriptorBindingInlineUniformBlockUpdateAfterBind", &feature_1_3::descriptorBindingInlineUniformBlockUpdateAfterBind},
-                                                                                                      {"pipelineCreationCacheControl", &feature_1_3::pipelineCreationCacheControl},
-                                                                                                      {"privateData", &feature_1_3::privateData},
-                                                                                                      {"shaderDemoteToHelperInvocation", &feature_1_3::shaderDemoteToHelperInvocation},
-                                                                                                      {"shaderTerminateInvocation", &feature_1_3::shaderTerminateInvocation},
-                                                                                                      {"subgroupSizeControl", &feature_1_3::subgroupSizeControl},
-                                                                                                      {"computeFullSubgroups", &feature_1_3::computeFullSubgroups},
-                                                                                                      {"synchronization2", &feature_1_3::synchronization2},
-                                                                                                      {"textureCompressionASTC_HDR", &feature_1_3::textureCompressionASTC_HDR},
-                                                                                                      {"shaderZeroInitializeWorkgroupMemory", &feature_1_3::shaderZeroInitializeWorkgroupMemory},
-                                                                                                      {"dynamicRendering", &feature_1_3::dynamicRendering},
-                                                                                                      {"shaderIntegerDotProduct", &feature_1_3::shaderIntegerDotProduct},
-                                                                                                      {"maintenance4", &feature_1_3::maintenance4},
-                                                                                                  });
+    std::size_t const count_1_3 =
+        append_enabled_features(enabled_1_3, capabilities.features_1_3,
+                                {
+                                    {"robustImageAccess", &feature_1_3::robustImageAccess},
+                                    {"inlineUniformBlock", &feature_1_3::inlineUniformBlock},
+                                    {"descriptorBindingInlineUniformBlockUpdateAfterBind",
+                                     &feature_1_3::descriptorBindingInlineUniformBlockUpdateAfterBind},
+                                    {"pipelineCreationCacheControl", &feature_1_3::pipelineCreationCacheControl},
+                                    {"privateData", &feature_1_3::privateData},
+                                    {"shaderDemoteToHelperInvocation", &feature_1_3::shaderDemoteToHelperInvocation},
+                                    {"shaderTerminateInvocation", &feature_1_3::shaderTerminateInvocation},
+                                    {"subgroupSizeControl", &feature_1_3::subgroupSizeControl},
+                                    {"computeFullSubgroups", &feature_1_3::computeFullSubgroups},
+                                    {"synchronization2", &feature_1_3::synchronization2},
+                                    {"textureCompressionASTC_HDR", &feature_1_3::textureCompressionASTC_HDR},
+                                    {"shaderZeroInitializeWorkgroupMemory", &feature_1_3::shaderZeroInitializeWorkgroupMemory},
+                                    {"dynamicRendering", &feature_1_3::dynamicRendering},
+                                    {"shaderIntegerDotProduct", &feature_1_3::shaderIntegerDotProduct},
+                                    {"maintenance4", &feature_1_3::maintenance4},
+                                });
     deren::utility::log(" vulkan 1.3 features ({})", count_1_3);
     print_wrapped(enabled_1_3, 100, "   ");
 
@@ -963,8 +996,15 @@ void print_device_capabilities(device_capabilities const& capabilities) {
                                 capabilities.ray_tracing_pipeline_properties.maxRayRecursionDepth);
         }
         deren::utility::log("                 {} / opacity micromap {}",
-                            capabilities.ray_tracing_pipeline_available ? "ray pipeline available (VK_KHR_ray_tracing_pipeline + maintenance1)" : "ray pipeline NOT available",
-                            capabilities.opacity_micromap_available ? deren::utility::vessel::format("available (VK_EXT_opacity_micromap, max subdivision level {} 2-state / {} 4-state)", capabilities.opacity_micromap_properties.maxOpacity2StateSubdivisionLevel, capabilities.opacity_micromap_properties.maxOpacity4StateSubdivisionLevel) : "not available");
+                            capabilities.ray_tracing_pipeline_available
+                                ? "ray pipeline available (VK_KHR_ray_tracing_pipeline + maintenance1)"
+                                : "ray pipeline NOT available",
+                            capabilities.opacity_micromap_available
+                                ? deren::utility::vessel::format(
+                                      "available (VK_EXT_opacity_micromap, max subdivision level {} 2-state / {} 4-state)",
+                                      capabilities.opacity_micromap_properties.maxOpacity2StateSubdivisionLevel,
+                                      capabilities.opacity_micromap_properties.maxOpacity4StateSubdivisionLevel)
+                                : "not available");
         deren::utility::log("   limits      : {} instances, {} geometries, scratch alignment {}",
                             capabilities.acceleration_structure_properties.maxInstanceCount,
                             capabilities.acceleration_structure_properties.maxGeometryCount,
@@ -984,15 +1024,17 @@ void print_device_capabilities(device_capabilities const& capabilities) {
                             capabilities.descriptor_heap_properties.samplerDescriptorSize,
                             capabilities.descriptor_heap_properties.samplerDescriptorAlignment);
         deren::utility::log("   heaps       : resource max {} MiB (alignment {}), sampler max {} KiB (alignment {})",
-                            capabilities.descriptor_heap_properties.maxResourceHeapSize / (static_cast<VkDeviceSize>(1024) * 1024),
+                            capabilities.descriptor_heap_properties.maxResourceHeapSize /
+                                (static_cast<VkDeviceSize>(1024) * 1024),
                             capabilities.descriptor_heap_properties.resourceHeapAlignment,
                             capabilities.descriptor_heap_properties.maxSamplerHeapSize / 1024,
                             capabilities.descriptor_heap_properties.samplerHeapAlignment);
-        deren::utility::log("   reserved    : {} KiB resource, {} KiB sampler with embedded samplers, {} embedded samplers max, push data {} B",
-                            capabilities.descriptor_heap_properties.minResourceHeapReservedRange / 1024,
-                            capabilities.descriptor_heap_properties.minSamplerHeapReservedRangeWithEmbedded / 1024,
-                            capabilities.descriptor_heap_properties.maxDescriptorHeapEmbeddedSamplers,
-                            capabilities.descriptor_heap_properties.maxPushDataSize);
+        deren::utility::log(
+            "   reserved    : {} KiB resource, {} KiB sampler with embedded samplers, {} embedded samplers max, push data {} B",
+            capabilities.descriptor_heap_properties.minResourceHeapReservedRange / 1024,
+            capabilities.descriptor_heap_properties.minSamplerHeapReservedRangeWithEmbedded / 1024,
+            capabilities.descriptor_heap_properties.maxDescriptorHeapEmbeddedSamplers,
+            capabilities.descriptor_heap_properties.maxPushDataSize);
     } else {
         deren::utility::log(" descriptor heap: not available (the heap is the only binding model this renderer has)");
     }
@@ -1001,12 +1043,13 @@ void print_device_capabilities(device_capabilities const& capabilities) {
     if (capabilities.mesh_shader_available) {
         deren::utility::log(" mesh shaders  : available (VK_EXT_mesh_shader, task shaders {})",
                             capabilities.mesh_shader_features.taskShader == VK_TRUE ? "available" : "NOT available");
-        deren::utility::log("   output      : {} vertices / {} primitives / {} components / {} B per workgroup, {} invocations max",
-                            capabilities.mesh_shader_properties.maxMeshOutputVertices,
-                            capabilities.mesh_shader_properties.maxMeshOutputPrimitives,
-                            capabilities.mesh_shader_properties.maxMeshOutputComponents,
-                            capabilities.mesh_shader_properties.maxMeshOutputMemorySize,
-                            capabilities.mesh_shader_properties.maxMeshWorkGroupInvocations);
+        deren::utility::log(
+            "   output      : {} vertices / {} primitives / {} components / {} B per workgroup, {} invocations max",
+            capabilities.mesh_shader_properties.maxMeshOutputVertices,
+            capabilities.mesh_shader_properties.maxMeshOutputPrimitives,
+            capabilities.mesh_shader_properties.maxMeshOutputComponents,
+            capabilities.mesh_shader_properties.maxMeshOutputMemorySize,
+            capabilities.mesh_shader_properties.maxMeshWorkGroupInvocations);
         deren::utility::log("   workgroup   : mesh {}x{}x{}, task {}x{}x{}",
                             capabilities.mesh_shader_properties.maxMeshWorkGroupSize[0],
                             capabilities.mesh_shader_properties.maxMeshWorkGroupSize[1],
@@ -1027,24 +1070,24 @@ void print_device_capabilities(device_capabilities const& capabilities) {
 
     // ---- Host image copy: REQUIRED (device creation refuses a device without it), so this line reports the two
     //      direction-specific layout facts the checks above measured rather than a choice of path ---------------
-    deren::utility::log(" host image copy: REQUIRED - GENERAL in the copy-source layouts: {}, in the copy-destination layouts: {} "
-                        "(VK_EXT_host_image_copy; the swapchain read-back still uses the copy command, because a swapchain image's "
-                        "usage is bounded by the surface's supportedUsageFlags)",
-                        capabilities.host_image_copy_available,
-                        capabilities.host_image_copy_upload_available);
+    deren::utility::log(
+        " host image copy: REQUIRED - GENERAL in the copy-source layouts: {}, in the copy-destination layouts: {} "
+        "(VK_EXT_host_image_copy; the swapchain read-back still uses the copy command, because a swapchain image's "
+        "usage is bounded by the surface's supportedUsageFlags)",
+        capabilities.host_image_copy_available, capabilities.host_image_copy_upload_available);
 
     deren::utility::log("{}", box_line);
 }
 
-logical_device create_logical_device(
-    VkPhysicalDevice const physical_device, // NOLINT(*-misplaced-const)
-    device_creation_info const& create_info) noexcept {
+logical_device create_logical_device(VkPhysicalDevice const physical_device, // NOLINT(*-misplaced-const)
+                                     device_creation_info const& create_info) noexcept {
     if (!create_info.queue_families.is_complete()) {
         deren::utility::error("Queue families not complete");
         deren::utility::panic("Queue families not complete");
     }
 
-    if (!create_info.queue_families.compute_family || !create_info.queue_families.graphics_family || !create_info.queue_families.present_family) {
+    if (!create_info.queue_families.compute_family || !create_info.queue_families.graphics_family ||
+        !create_info.queue_families.present_family) {
         deren::utility::panic("queue family is empty");
     }
 
@@ -1092,8 +1135,7 @@ logical_device create_logical_device(
 
     // Extensions - must handle empty vectors correctly
     device_create_info.enabledExtensionCount = static_cast<std::uint32_t>(create_info.extensions.size());
-    device_create_info.ppEnabledExtensionNames =
-        create_info.extensions.empty() ? nullptr : create_info.extensions.data();
+    device_create_info.ppEnabledExtensionNames = create_info.extensions.empty() ? nullptr : create_info.extensions.data();
 
     // Validation layers - modern Vulkan usually doesn't enable them at device level
     device_create_info.enabledLayerCount = static_cast<std::uint32_t>(create_info.validation_layers.size());
@@ -1114,7 +1156,8 @@ logical_device create_logical_device(
     VkDevice device = {};
     VkResult const result = vkCreateDevice(physical_device, &device_create_info, nullptr, &device);
     if (result != VK_SUCCESS) {
-        deren::utility::panic(std::source_location::current(), "Failed to create logical device: {}", deren::utility::vessel::to_string(static_cast<std::int32_t>(result)));
+        deren::utility::panic(std::source_location::current(), "Failed to create logical device: {}",
+                              deren::utility::vessel::to_string(static_cast<std::int32_t>(result)));
     }
 
     // Get queues
@@ -1123,15 +1166,14 @@ logical_device create_logical_device(
     logical_device.graphics_family_index = create_info.queue_families.graphics_family.value();
     logical_device.present_family_index = create_info.queue_families.present_family.value();
 
-    vkGetDeviceQueue(device, logical_device.graphics_family_index, 0,
-                     &logical_device.graphics_queue);
-    vkGetDeviceQueue(device, logical_device.present_family_index, 0,
-                     &logical_device.present_queue);
+    vkGetDeviceQueue(device, logical_device.graphics_family_index, 0, &logical_device.graphics_queue);
+    vkGetDeviceQueue(device, logical_device.present_family_index, 0, &logical_device.present_queue);
 
     return logical_device;
 }
 
-queue_family_indices find_queue_families(VkPhysicalDevice device, VkSurfaceKHR surface) noexcept { // NOLINT(*-function-cognitive-complexity)
+queue_family_indices find_queue_families(VkPhysicalDevice device,
+                                         VkSurfaceKHR surface) noexcept { // NOLINT(*-function-cognitive-complexity)
     queue_family_indices indices;
 
     // Get queue family properties
@@ -1151,17 +1193,14 @@ queue_family_indices find_queue_families(VkPhysicalDevice device, VkSurfaceKHR s
         }
 
         // Check compute support (non-graphics queue)
-        if ((queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT) &&
-            !indices.compute_family.has_value() &&
+        if ((queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT) && !indices.compute_family.has_value() &&
             !(queue_family.queueFlags & VK_QUEUE_GRAPHICS_BIT)) {
             indices.compute_family = i;
         }
 
         // Check transfer support (non-graphics/compute queue)
-        if ((queue_family.queueFlags & VK_QUEUE_TRANSFER_BIT) &&
-            !indices.transfer_family.has_value() &&
-            !(queue_family.queueFlags & VK_QUEUE_GRAPHICS_BIT) &&
-            !(queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT)) {
+        if ((queue_family.queueFlags & VK_QUEUE_TRANSFER_BIT) && !indices.transfer_family.has_value() &&
+            !(queue_family.queueFlags & VK_QUEUE_GRAPHICS_BIT) && !(queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT)) {
             indices.transfer_family = i;
         }
 
@@ -1293,7 +1332,8 @@ swap_chain_support_details query_swap_chain_support(VkPhysicalDevice device, VkS
     return details;
 }
 
-VkPresentModeKHR choose_swap_present_mode(deren::utility::vessel::vector<VkPresentModeKHR> const& available_present_modes, bool const vsync) noexcept {
+VkPresentModeKHR choose_swap_present_mode(deren::utility::vessel::vector<VkPresentModeKHR> const& available_present_modes,
+                                          bool const vsync) noexcept {
     if (vsync) {
         // FIFO_LATEST_READY when the surface offers it (the core enables the extension only when the
         // device has it): vsync-locked like FIFO, but it presents the newest ready image at each
@@ -1311,34 +1351,38 @@ VkPresentModeKHR choose_swap_present_mode(deren::utility::vessel::vector<VkPrese
     return VK_PRESENT_MODE_FIFO_KHR;
 }
 
-VkSurfaceFormatKHR choose_swap_surface_format(deren::utility::vessel::vector<VkSurfaceFormatKHR> const& available_formats) noexcept {
+VkSurfaceFormatKHR
+choose_swap_surface_format(deren::utility::vessel::vector<VkSurfaceFormatKHR> const& available_formats) noexcept {
     for (auto const& available_format : available_formats) {
-        if (available_format.format == VK_FORMAT_B8G8R8A8_SRGB && available_format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+        if (available_format.format == VK_FORMAT_B8G8R8A8_SRGB &&
+            available_format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
             return available_format;
         }
     }
     return available_formats[0];
 }
 
-deren::promise::rhi::image_extent choose_swap_extent(VkSurfaceCapabilitiesKHR capabilities, GLFWwindow* window, std::int32_t requested_width, std::int32_t requested_height) noexcept {
+deren::promise::rhi::image_extent choose_swap_extent(VkSurfaceCapabilitiesKHR capabilities, GLFWwindow* window,
+                                                     std::int32_t requested_width, std::int32_t requested_height) noexcept {
     // ONE LINE, AND IT IS THE MEASUREMENT RATHER THAN A TIDY-UP: this function has two paths and only one
     // of them asks the window anything. VK_EXT_headless_surface and Wayland report `currentExtent` as
-    // std::numeric_limits<std::uint32_t>::max() and leave the extent to the application; the Win32 surface this renderer runs on ANSWERS
-    // the question, and the branch below this line is then never entered - measured, `surface currentExtent
-    // 1080x960 (the surface answers, the window is not consulted)` for a HIDDEN 1080x960 window, i.e. a
-    // window's visibility is not what this surface reads. That matters to the hidden-window path, because
-    // this branch is the one place a zero extent could come from: on a surface that does not answer, a
-    // window that is not shown (or is minimized, or has not been mapped yet) can report a 0x0 framebuffer,
-    // and this renderer sizes its whole frame from that number. The log makes which path ran a fact of
-    // every run rather than something deduced from the platform.
-    deren::utility::log("swapchain extent: surface currentExtent {}x{} ({})",
-                        capabilities.currentExtent.width,
+    // std::numeric_limits<std::uint32_t>::max() and leave the extent to the application; the Win32 surface this renderer runs
+    // on ANSWERS the question, and the branch below this line is then never entered - measured, `surface currentExtent 1080x960
+    // (the surface answers, the window is not consulted)` for a HIDDEN 1080x960 window, i.e. a window's visibility is not what
+    // this surface reads. That matters to the hidden-window path, because this branch is the one place a zero extent could come
+    // from: on a surface that does not answer, a window that is not shown (or is minimized, or has not been mapped yet) can
+    // report a 0x0 framebuffer, and this renderer sizes its whole frame from that number. The log makes which path ran a fact
+    // of every run rather than something deduced from the platform.
+    deren::utility::log("swapchain extent: surface currentExtent {}x{} ({})", capabilities.currentExtent.width,
                         capabilities.currentExtent.height,
-                        capabilities.currentExtent.width != std::numeric_limits<std::uint32_t>::max() ? "the surface answers, the window is not consulted" : "unspecified - the window is consulted");
+                        capabilities.currentExtent.width != std::numeric_limits<std::uint32_t>::max()
+                            ? "the surface answers, the window is not consulted"
+                            : "unspecified - the window is consulted");
     if (capabilities.currentExtent.width != std::numeric_limits<std::uint32_t>::max()) {
         // THE SURFACE'S SIZE, IN THE CONTRACT'S TYPE (plan X5 B3.2): `currentExtent` is a `VkExtent2D`, and the
         // return type no longer is, so the conversion happens here where the Vulkan value is read.
-        return deren::promise::rhi::image_extent{.width = capabilities.currentExtent.width, .height = capabilities.currentExtent.height};
+        return deren::promise::rhi::image_extent{.width = capabilities.currentExtent.width,
+                                                 .height = capabilities.currentExtent.height};
     }
     std::int32_t width = 0;
     std::int32_t height = 0;
@@ -1355,11 +1399,9 @@ deren::promise::rhi::image_extent choose_swap_extent(VkSurfaceCapabilitiesKHR ca
     // not a value invented here. `requested_*` is clamped up only so that the fallback cannot itself be a
     // zero-sized image on a config that asks for 0.
     if (width <= 0 || height <= 0) {
-        deren::utility::log("swapchain extent: the window reports a {}x{} framebuffer (surface extent unspecified), so the {}x{} the window was REQUESTED at is used instead",
-                            width,
-                            height,
-                            requested_width,
-                            requested_height);
+        deren::utility::log("swapchain extent: the window reports a {}x{} framebuffer (surface extent unspecified), so the "
+                            "{}x{} the window was REQUESTED at is used instead",
+                            width, height, requested_width, requested_height);
         width = requested_width;
         height = requested_height;
     }
@@ -1369,17 +1411,15 @@ deren::promise::rhi::image_extent choose_swap_extent(VkSurfaceCapabilitiesKHR ca
         .height = static_cast<std::uint32_t>(std::max(height, 1)),
     };
 
-    actual_extent.width = std::clamp(actual_extent.width,
-                                     capabilities.minImageExtent.width,
-                                     capabilities.maxImageExtent.width);
-    actual_extent.height = std::clamp(actual_extent.height,
-                                      capabilities.minImageExtent.height,
-                                      capabilities.maxImageExtent.height);
+    actual_extent.width = std::clamp(actual_extent.width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
+    actual_extent.height =
+        std::clamp(actual_extent.height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
 
     return actual_extent;
 }
 
-std::uint32_t find_memory_type(std::uint32_t type_filter, VkMemoryPropertyFlags properties, VkPhysicalDevice physical_device) noexcept {
+std::uint32_t find_memory_type(std::uint32_t type_filter, VkMemoryPropertyFlags properties,
+                               VkPhysicalDevice physical_device) noexcept {
     // Get the physical device's memory properties
     VkPhysicalDeviceMemoryProperties mem_properties;
     vkGetPhysicalDeviceMemoryProperties(physical_device, &mem_properties);
@@ -1400,11 +1440,8 @@ std::uint32_t find_memory_type(std::uint32_t type_filter, VkMemoryPropertyFlags 
 VkFormat find_depth_format(VkPhysicalDevice physical_device) noexcept {
     // Try to find a supported depth format, in order of preference
     deren::utility::vessel::vector<VkFormat> const candidates = {
-        VK_FORMAT_D32_SFLOAT_S8_UINT,
-        VK_FORMAT_D32_SFLOAT,
-        VK_FORMAT_D24_UNORM_S8_UINT,
-        VK_FORMAT_D16_UNORM_S8_UINT,
-        VK_FORMAT_D16_UNORM,
+        VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D32_SFLOAT, VK_FORMAT_D24_UNORM_S8_UINT,
+        VK_FORMAT_D16_UNORM_S8_UINT,  VK_FORMAT_D16_UNORM,
     };
 
     for (VkFormat format : candidates) {
@@ -1424,7 +1461,8 @@ VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspectFlags
     return create_image_view(image, format, aspect_flags, device, VK_IMAGE_VIEW_TYPE_2D);
 }
 
-VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspectFlags aspect_flags, VkDevice device, VkImageViewType view_type) noexcept {
+VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspectFlags aspect_flags, VkDevice device,
+                              VkImageViewType view_type) noexcept {
     // identity swizzle, one mip + one layer (see deren::vulkan::make_image_view_info); only the
     // dimensionality differs between callers
     VkImageViewCreateInfo const view_info = deren::vulkan::make_image_view_info(image, format, view_type, aspect_flags, 1, 1);
@@ -1436,10 +1474,12 @@ VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspectFlags
 
     return image_view;
 }
-VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspectFlags aspect_flags, VkDevice device, VkImageViewType view_type, std::uint32_t layer_count) noexcept {
+VkImageView create_image_view(VkImage image, VkFormat format, VkImageAspectFlags aspect_flags, VkDevice device,
+                              VkImageViewType view_type, std::uint32_t layer_count) noexcept {
     // identity swizzle, one mip, and the caller''s layer count: the sixth parameter is the whole reason this
     // overload exists (a cube view covers six layers, and the other two overloads fix it at one)
-    VkImageViewCreateInfo const view_info = deren::vulkan::make_image_view_info(image, format, view_type, aspect_flags, 1, layer_count);
+    VkImageViewCreateInfo const view_info =
+        deren::vulkan::make_image_view_info(image, format, view_type, aspect_flags, 1, layer_count);
 
     VkImageView image_view;
     if (vkCreateImageView(device, &view_info, nullptr, &image_view) != VK_SUCCESS) {

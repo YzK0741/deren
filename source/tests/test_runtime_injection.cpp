@@ -105,7 +105,8 @@ namespace {
 
     namespace managed = deren::engine::render_resource::instances;
     template <typename Chain>
-    rhi::error upload_slot(Chain& chain, uint32_t slot, deren::engine::render_resource::resource_id id, std::span<std::byte const> bytes) {
+    rhi::error upload_slot(Chain& chain, uint32_t slot, deren::engine::render_resource::resource_id id,
+                           std::span<std::byte const> bytes) {
         if constexpr (requires { chain.write_frame_buffer(slot, id, bytes); }) {
             return chain.write_frame_buffer(slot, id, bytes);
         } else {
@@ -119,7 +120,8 @@ namespace {
             : shared_pipeline_provider(nullptr)
             , need(value) {
         }
-        void describe_resources(managed::resource_context const&, deren::utility::vessel::vector<managed::request>& out) const override {
+        void describe_resources(managed::resource_context const&,
+                                deren::utility::vessel::vector<managed::request>& out) const override {
             out.push_back(need);
         }
         void bind_resources(managed::resource_snapshot const& value) override {
@@ -173,8 +175,8 @@ namespace {
         SECURITY_ATTRIBUTES inherited{};
         inherited.nLength = sizeof(inherited);
         inherited.bInheritHandle = TRUE;
-        HANDLE const capture = CreateFileW(L"child_output.txt", GENERIC_WRITE, FILE_SHARE_READ, &inherited,
-                                           CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        HANDLE const capture = CreateFileW(L"child_output.txt", GENERIC_WRITE, FILE_SHARE_READ, &inherited, CREATE_ALWAYS,
+                                           FILE_ATTRIBUTE_NORMAL, nullptr);
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup);
         if (capture != INVALID_HANDLE_VALUE) {
@@ -211,8 +213,8 @@ namespace {
     /// The whole of a file in this directory, or an empty string when it does not exist.
     [[nodiscard]] deren::utility::vessel::string read_file(wchar_t const* const name) {
         deren::utility::vessel::string text;
-        HANDLE const file = CreateFileW(name, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                                        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        HANDLE const file = CreateFileW(name, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                                        FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file == INVALID_HANDLE_VALUE) {
             return text;
         }
@@ -331,8 +333,8 @@ namespace {
         auto mutable_snapshot = deren::engine::share_texture_source(mutable_input);
         (*mutable_pixels)[0] = 99;
         CHECK(mutable_snapshot->front() == 55);
-        auto copied = deren::engine::share_texture_source(deren::engine::texture_input_from(
-            view_image{std::span(referenced)}, rhi::image_format::rgba8_unorm));
+        auto copied = deren::engine::share_texture_source(
+            deren::engine::texture_input_from(view_image{std::span(referenced)}, rhi::image_format::rgba8_unorm));
         referenced[0] = 99;
         CHECK(copied->front() == 23 && copied->data() != referenced.data());
         std::weak_ptr<texture_bytes const> lifetime = pixels;
@@ -400,7 +402,8 @@ int main(int const argc, char** const argv) {
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
         auto history = application.resources().snapshot().find(need.id);
         CHECK(history != nullptr);
-        CHECK(deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::taa_history)) == history->objects[0].image.get());
+        CHECK(deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::taa_history)) ==
+              history->objects[0].image.get());
         CHECK(history->description.life == managed::lifetime::history);
         CHECK(!history->description.zero_on_frame);
         CHECK(application.begin_frame(0) == rhi::error::ok);
@@ -429,13 +432,18 @@ int main(int const argc, char** const argv) {
         io.extent = {.width = 4, .height = 4, .depth = 1};
         deren::utility::vessel::array<pass::resolved_binding, 4> local_bindings{};
         io.local = local_bindings;
-        local_bindings[0].image_handle = const_cast<rhi::image*>(deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::taa_current)));
+        local_bindings[0].image_handle = const_cast<rhi::image*>(
+            deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::taa_current)));
         local_bindings[1].image_handle = history->objects[0].image.get();
-        local_bindings[2].image_handle = const_cast<rhi::image*>(deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::gbuffer_velocity)));
-        local_bindings[3].image_handle = const_cast<rhi::image*>(deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::gbuffer_depth)));
-        auto* hdr = const_cast<rhi::image*>(deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::post_color)));
+        local_bindings[2].image_handle = const_cast<rhi::image*>(
+            deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::gbuffer_velocity)));
+        local_bindings[3].image_handle = const_cast<rhi::image*>(
+            deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::gbuffer_depth)));
+        auto* hdr = const_cast<rhi::image*>(
+            deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::post_color)));
         rhi::unique_object<rhi::image_view> hdr_view{hdr->make_view({})};
-        deren::utility::vessel::array<pass::resolved_binding, 1> targets{pass::resolved_binding{.image_handle = hdr, .view_handle = hdr_view.get()}};
+        deren::utility::vessel::array<pass::resolved_binding, 1> targets{
+            pass::resolved_binding{.image_handle = hdr, .view_handle = hdr_view.get()}};
         io.targets = targets;
         io.push_block.parent = &observed_history;
         io.push_block.push = [](void* parent, rhi::command_buffer&, std::span<std::byte const> bytes, uint32_t) {
@@ -449,7 +457,8 @@ int main(int const argc, char** const argv) {
         };
         taa.record(io);
         CHECK(taa.wrote_history() && observed_history == 0);
-        managed::resource_context context{.output_images = rhi::max_swapchain_images, .render_extent = {.width = 4, .height = 4, .depth = 1}};
+        managed::resource_context context{.output_images = rhi::max_swapchain_images,
+                                          .render_extent = {.width = 4, .height = 4, .depth = 1}};
         CHECK(application.prepare_resources(device, context) == rhi::error::ok);
         CHECK(taa.wrote_history()); // rebinding an unchanged generation must preserve state
         taa.record(io);
@@ -541,7 +550,8 @@ int main(int const argc, char** const argv) {
         request.life = managed::lifetime::output_size;
         request.image.extent = {.width = 4, .height = 4, .depth = 1};
         request.image.format = layout::hdr_format;
-        request.image.flags = rhi::to_bits(rhi::image_flag::color_attachment) | rhi::to_bits(rhi::image_flag::sampled) | rhi::to_bits(rhi::image_flag::transfer_source) |
+        request.image.flags = rhi::to_bits(rhi::image_flag::color_attachment) | rhi::to_bits(rhi::image_flag::sampled) |
+                              rhi::to_bits(rhi::image_flag::transfer_source) |
                               // the G-buffer/HDR family's STORAGE usage joined the contract with visibility-buffer v0.4
                               // (the resolve writes these targets from a compute shader), and an injected provider must
                               // satisfy every flag the declaration requires - the check below is what says so.
@@ -551,7 +561,8 @@ int main(int const argc, char** const argv) {
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
         auto hdr = application->resources().snapshot().find(request.id);
         CHECK(hdr != nullptr);
-        CHECK(deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::post_color)) == hdr->objects[0].image.get());
+        CHECK(deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(layout::heap_slots::post_color)) ==
+              hdr->objects[0].image.get());
         auto finish_frame = [&] {
             CHECK(engine.begin_recording() == deren::engine::frame_status::proceed);
             engine.prepare_scene_recording();
@@ -576,10 +587,13 @@ int main(int const argc, char** const argv) {
             auto value = selected.find(pass::output_targets_pass::ids[family]);
             CHECK(value != nullptr);
             bool const per_slot = pass::output_targets_pass::ids[family] == rr::resource_id::rt_shadow_visibility;
-            CHECK(value->description.scope == (per_slot ? rr::resource_scope::per_frame_slot : rr::resource_scope::per_swapchain_image));
+            CHECK(value->description.scope ==
+                  (per_slot ? rr::resource_scope::per_frame_slot : rr::resource_scope::per_swapchain_image));
             CHECK(value->objects.size() == (per_slot ? rhi::max_frames_in_flight : rhi::max_swapchain_images));
             for (size_t i = 0; i < value->objects.size(); ++i) {
-                CHECK(deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(pass::output_targets_pass::heap_slots[family] + i)) == value->objects[i].image.get());
+                CHECK(deren::vk_test::probe_heap_image(
+                          *device, layout::heap_slot_offset(pass::output_targets_pass::heap_slots[family] + i)) ==
+                      value->objects[i].image.get());
             }
         }
         CHECK(selected.find(rr::resource_id::software_depth) == nullptr);
@@ -614,7 +628,8 @@ int main(int const argc, char** const argv) {
         // A standalone producer validates extent changes and transactional allocation failure.
         pass::pass_chain dynamic;
         dynamic.emplace<pass::output_targets_pass>();
-        managed::resource_context context{.frame_slots = 2, .output_images = 3, .render_extent = {.width = 9, .height = 7, .depth = 1}};
+        managed::resource_context context{
+            .frame_slots = 2, .output_images = 3, .render_extent = {.width = 9, .height = 7, .depth = 1}};
         CHECK(dynamic.prepare_resources(device, context) == rhi::error::ok);
         auto old = dynamic.resources().snapshot();
         auto old_hdr = old.find(rr::resource_id::hdr);
@@ -698,7 +713,13 @@ int main(int const argc, char** const argv) {
         engine.set_scene(scene);
         deren::utility::vessel::array<uint8_t, 48> cube{};
         deren::utility::vessel::array<uint8_t, 4> lut{};
-        deren::engine::ibl_input input{.prefiltered_env = cube, .irradiance = cube, .brdf_lut = lut, .env_size = 1, .env_mip_count = 1, .irr_size = 1, .lut_size = 1};
+        deren::engine::ibl_input input{.prefiltered_env = cube,
+                                       .irradiance = cube,
+                                       .brdf_lut = lut,
+                                       .env_size = 1,
+                                       .env_mip_count = 1,
+                                       .irr_size = 1,
+                                       .lut_size = 1};
         auto heap = [&](uint32_t slot) { return deren::vk_test::probe_heap_image(*device, layout::heap_slot_offset(slot)); };
         auto check_publication = [&] {
             CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
@@ -739,10 +760,13 @@ int main(int const argc, char** const argv) {
         engine.set_goo_fgd_lut(lut, 1, 1);
         CHECK(heap(layout::heap_slots::goo_fgd_lut));
         for (int fail_at = 0; fail_at < 3; ++fail_at) {
-            deren::utility::vessel::array<rhi::image const*, 3> old{heap(layout::heap_slots::env_cube), heap(layout::heap_slots::irradiance_cube), heap(layout::heap_slots::brdf_lut)};
+            deren::utility::vessel::array<rhi::image const*, 3> old{heap(layout::heap_slots::env_cube),
+                                                                    heap(layout::heap_slots::irradiance_cube),
+                                                                    heap(layout::heap_slots::brdf_lut)};
             deren::vk_test::probe_heap_image_failure(*device, fail_at);
             engine.set_ibl(input);
-            CHECK(heap(layout::heap_slots::env_cube) == old[0] && heap(layout::heap_slots::irradiance_cube) == old[1] && heap(layout::heap_slots::brdf_lut) == old[2]);
+            CHECK(heap(layout::heap_slots::env_cube) == old[0] && heap(layout::heap_slots::irradiance_cube) == old[1] &&
+                  heap(layout::heap_slots::brdf_lut) == old[2]);
             check_publication();
         }
         deren::vk_test::probe_heap_image_failure(*device, 0);
@@ -761,7 +785,8 @@ int main(int const argc, char** const argv) {
         if (refused != deren::engine::frame_status::acquire_failed) {
             return deren::vk_test::finish("shared_assets");
         }
-        CHECK(heap(layout::heap_slots::env_cube)->extent().width == 1); // Partial publication stays in place while rendering is refused.
+        CHECK(heap(layout::heap_slots::env_cube)->extent().width ==
+              1); // Partial publication stays in place while rendering is refused.
         deren::vk_test::probe_heap_image_failure(*device, -1);
         engine.set_ibl(input);
         check_publication();
@@ -780,7 +805,8 @@ int main(int const argc, char** const argv) {
         auto original = deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::materials));
         CHECK(!original.empty());
         deren::utility::vessel::vector<std::byte> material_bytes(original.begin(), original.end());
-        deren::utility::vessel::array<deren::utility::vessel::vector<std::byte>, pass::scene_tables_pass::resource_count> table_bytes;
+        deren::utility::vessel::array<deren::utility::vessel::vector<std::byte>, pass::scene_tables_pass::resource_count>
+            table_bytes;
         for (size_t i = 0; i < table_bytes.size(); ++i) {
             auto slot = pass::scene_tables_pass::heap_slots[i];
             if (slot == 0) {
@@ -812,14 +838,16 @@ int main(int const argc, char** const argv) {
         CHECK(actual.data() == generation->objects[0].buffer->mapped().data());
         CHECK(generation->objects.size() == 1);
         CHECK(std::equal(material_bytes.begin(), material_bytes.end(), generation->objects[0].buffer->mapped().begin()));
-        auto required_tables = pass::scene_tables_pass::descriptions(managed::resource_context{.frame_slots = rhi::max_frames_in_flight});
+        auto required_tables =
+            pass::scene_tables_pass::descriptions(managed::resource_context{.frame_slots = rhi::max_frames_in_flight});
         for (size_t i = 0; i < required_tables.size(); ++i) {
             auto value = tables_provider.resources().find(required_tables[i].id);
             CHECK(value != nullptr && value->objects.size() == 1);
             CHECK(value->description.life == required_tables[i].life);
             CHECK(!value->description.zero_on_frame);
             if (i == 6) {
-                CHECK(value->description.buffer.size == uint64_t(rhi::max_frames_in_flight) * 4u * deren::engine::meshlet_capacity * rhi::mesh_task_command_size);
+                CHECK(value->description.buffer.size ==
+                      uint64_t(rhi::max_frames_in_flight) * 4u * deren::engine::meshlet_capacity * rhi::mesh_task_command_size);
                 CHECK((value->description.buffer.flags & rhi::to_bits(rhi::buffer_flag::indirect)) != 0);
                 CHECK((value->description.buffer.flags & rhi::to_bits(rhi::buffer_flag::device_address)) != 0);
                 auto bytes = value->objects[0].buffer->mapped();
@@ -829,7 +857,9 @@ int main(int const argc, char** const argv) {
                 auto bytes = value->objects[0].buffer->mapped();
                 CHECK(std::equal(table_bytes[i].begin(), table_bytes[i].end(), bytes.begin()));
                 if (pass::scene_tables_pass::heap_slots[i] != 0) {
-                    CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(pass::scene_tables_pass::heap_slots[i])).data() == bytes.data());
+                    CHECK(deren::vk_test::probe_heap_buffer(*device,
+                                                            layout::heap_slot_offset(pass::scene_tables_pass::heap_slots[i]))
+                              .data() == bytes.data());
                 }
             }
         }
@@ -874,7 +904,8 @@ int main(int const argc, char** const argv) {
         auto* old_binding = actual.data();
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::acquire_failed);
         CHECK(device->frames->begin_commands() == nullptr);
-        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::materials)).data() == old_binding);
+        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::materials)).data() ==
+              old_binding);
         invalid_provider.need.buffer.size = required_tables[0].buffer.size;
         invalid_provider.need.scope = rr::resource_scope::per_frame_slot;
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::acquire_failed);
@@ -885,7 +916,8 @@ int main(int const argc, char** const argv) {
         invalid_provider.need.zero_on_frame = false;
         deren::vk_test::probe_resource_failure(*device, 0);
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::acquire_failed);
-        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::materials)).data() == old_binding);
+        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::materials)).data() ==
+              old_binding);
         deren::vk_test::probe_resource_failure(*device, -1);
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
         finish();
@@ -942,7 +974,8 @@ int main(int const argc, char** const argv) {
             CHECK(generation != nullptr);
             CHECK(generation->objects.size() == rhi::max_frames_in_flight);
             for (uint32_t slot = 0; slot < rhi::max_frames_in_flight; ++slot) {
-                CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(slots[i] + slot)).data() == generation->objects[slot].buffer->mapped().data());
+                CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(slots[i] + slot)).data() ==
+                      generation->objects[slot].buffer->mapped().data());
             }
         }
         auto check_morph = [&] {
@@ -991,7 +1024,8 @@ int main(int const argc, char** const argv) {
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
         CHECK(!retired.expired());
         check_morph();
-        auto skin_bytes = deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::skin_matrices + second));
+        auto skin_bytes =
+            deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::skin_matrices + second));
         CHECK(std::memcmp(skin_bytes.data(), pose.data(), sizeof(pose)) == 0);
         finish();
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
@@ -1057,7 +1091,8 @@ int main(int const argc, char** const argv) {
         CHECK(!camera->description.zero_on_frame);
         CHECK(camera->objects.size() == rhi::max_frames_in_flight);
         auto bytes = [&](uint32_t slot) {
-            auto view = deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_camera + slot));
+            auto view =
+                deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_camera + slot));
             CHECK(view.size() >= sizeof(deren::engine::camera_ubo));
             CHECK(view.data() == camera->objects[slot].buffer->mapped().data());
             return deren::utility::vessel::vector<std::byte>(view.begin(), view.end());
@@ -1090,7 +1125,8 @@ int main(int const argc, char** const argv) {
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
         CHECK(!fallback_only.resources().snapshot().find(rr::resource_id::camera_ubo));
         CHECK(!retired.expired()); // another submitted slot keeps the application resource set valid
-        auto fallback_bytes = deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_camera + first));
+        auto fallback_bytes =
+            deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_camera + first));
         CHECK(fallback_bytes.size() >= sizeof(deren::engine::camera_ubo));
         CHECK(fallback_bytes.data() != nullptr);
         finish();
@@ -1109,10 +1145,12 @@ int main(int const argc, char** const argv) {
         pass::pass_chain invalid;
         auto& invalid_producer = invalid.emplace<resource_provider>(bad);
         engine.set_pass_chain(invalid, {});
-        auto const old_binding = deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_camera)).data();
+        auto const old_binding =
+            deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_camera)).data();
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::acquire_failed);
         CHECK(device->frames->begin_commands() == nullptr);
-        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_camera)).data() == old_binding);
+        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_camera)).data() ==
+              old_binding);
         invalid_producer.need.buffer.size = sizeof(deren::engine::camera_ubo);
         invalid_producer.need.zero_on_frame = true;
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::acquire_failed);
@@ -1125,13 +1163,15 @@ int main(int const argc, char** const argv) {
         deren::vk_test::probe_resource_failure(*device, 0);
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::acquire_failed);
         CHECK(device->frames->begin_commands() == nullptr);
-        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_camera)).data() == old_binding);
+        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_camera)).data() ==
+              old_binding);
         deren::vk_test::probe_resource_failure(*device, -1);
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
         finish();
         pass::pass_chain camera_only;
         camera_only.emplace<pass::scene_constants_pass>().select_resources(false, false, true);
-        CHECK(camera_only.prepare_resources(device, managed::resource_context{.frame_slots = 2, .output_images = 3}) == rhi::error::ok);
+        CHECK(camera_only.prepare_resources(device, managed::resource_context{.frame_slots = 2, .output_images = 3}) ==
+              rhi::error::ok);
         CHECK(camera_only.resources().snapshot().size() == 1);
         CHECK(camera_only.resources().snapshot().find(rr::resource_id::camera_ubo)->objects.size() == 2);
         return deren::vk_test::finish("camera_resources");
@@ -1198,7 +1238,8 @@ int main(int const argc, char** const argv) {
         namespace layout = deren::engine::render_layout;
         auto read_light = [&](uint32_t slot) {
             deren::engine::light_ubo result{};
-            auto bytes = deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_light + slot));
+            auto bytes =
+                deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_light + slot));
             CHECK(bytes.size() >= sizeof(result));
             if (bytes.size() >= sizeof(result)) {
                 std::memcpy(&result, bytes.data(), sizeof(result));
@@ -1207,7 +1248,8 @@ int main(int const argc, char** const argv) {
         };
         auto read_head = [&](uint32_t slot) {
             deren::engine::head_ubo result{};
-            auto bytes = deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_head + slot));
+            auto bytes =
+                deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_head + slot));
             CHECK(bytes.size() >= sizeof(result));
             if (bytes.size() >= sizeof(result)) {
                 std::memcpy(&result, bytes.data(), sizeof(result));
@@ -1237,7 +1279,8 @@ int main(int const argc, char** const argv) {
         auto fixture_head = producer.resources().find(rr::resource_id::head_ubo);
         CHECK(fixture_light != nullptr && fixture_head != nullptr);
         CHECK(!fixture_light->description.zero_on_frame && !fixture_head->description.zero_on_frame);
-        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_light + first)).data() == fixture_light->objects[first].buffer->mapped().data());
+        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_light + first))
+                  .data() == fixture_light->objects[first].buffer->mapped().data());
         finish_frame();
         engine.set_exposure(0.5f);
         head.center = glm::vec4(4, 5, 6, 1);
@@ -1261,7 +1304,8 @@ int main(int const argc, char** const argv) {
         CHECK(!replacement.resources().snapshot().find(rr::resource_id::light_ubo));
         CHECK(read_light(first).light_count.y == 0.5f && read_head(first).center == head.center);
         auto replacement_head = partial.resources().find(rr::resource_id::head_ubo);
-        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_head + first)).data() == replacement_head->objects[first].buffer->mapped().data());
+        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_head + first))
+                  .data() == replacement_head->objects[first].buffer->mapped().data());
         CHECK(!prior_light.expired()); // another submitted slot still keeps the former resource set valid
         finish_frame();
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
@@ -1272,10 +1316,12 @@ int main(int const argc, char** const argv) {
         bad.zero_on_frame = true; // would wipe a head upload in begin_frame
         invalid_provider.emplace<resource_provider>(bad);
         engine.set_pass_chain(invalid_provider, {});
-        auto head_before = deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_head)).data();
+        auto head_before =
+            deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_head)).data();
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::acquire_failed);
         CHECK(device->frames->begin_commands() == nullptr);
-        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_head)).data() == head_before);
+        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::scene_head)).data() ==
+              head_before);
         return deren::vk_test::finish("scene_constants");
     }
 
@@ -1352,8 +1398,12 @@ int main(int const argc, char** const argv) {
                 return;
             }
             for (uint32_t slot = 0; slot < 2; ++slot) {
-                CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::cluster_counts + slot)).data() == count_generation->objects[slot].buffer->mapped().data());
-                CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::cluster_indices + slot)).data() == index_generation->objects[slot].buffer->mapped().data());
+                CHECK(deren::vk_test::probe_heap_buffer(*device,
+                                                        layout::heap_slot_offset(layout::heap_slots::cluster_counts + slot))
+                          .data() == count_generation->objects[slot].buffer->mapped().data());
+                CHECK(deren::vk_test::probe_heap_buffer(*device,
+                                                        layout::heap_slot_offset(layout::heap_slots::cluster_indices + slot))
+                          .data() == index_generation->objects[slot].buffer->mapped().data());
             }
         };
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
@@ -1371,7 +1421,8 @@ int main(int const argc, char** const argv) {
         shadow_only.emplace<pass::shadow_pass>();
         engine.set_pass_chain(shadow_only, {});
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
-        auto fallback_count_bytes = deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::cluster_counts));
+        auto fallback_count_bytes =
+            deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::cluster_counts));
         CHECK(fallback_count_bytes.data() != original_counts->objects[0].buffer->mapped().data());
         finish_frame();
         pass::pass_chain incomplete;
@@ -1379,7 +1430,8 @@ int main(int const argc, char** const argv) {
         engine.set_pass_chain(incomplete, {});
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::acquire_failed);
         CHECK(device->frames->begin_commands() == nullptr);
-        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::cluster_counts)).data() == fallback_count_bytes.data());
+        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::cluster_counts)).data() ==
+              fallback_count_bytes.data());
         pass::pass_chain wrong_usage;
         auto wrong_counts = original_counts->description;
         wrong_counts.buffer.usage = rhi::buffer_usage::uniform_coherent;
@@ -1392,7 +1444,8 @@ int main(int const argc, char** const argv) {
         engine.set_pass_chain(wrong_usage, {});
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::acquire_failed);
         CHECK(device->frames->begin_commands() == nullptr);
-        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::cluster_counts)).data() == fallback_count_bytes.data());
+        CHECK(deren::vk_test::probe_heap_buffer(*device, layout::heap_slot_offset(layout::heap_slots::cluster_counts)).data() ==
+              fallback_count_bytes.data());
         engine.set_pass_chain(installed, {});
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
         check_heap(installed.resources().snapshot());
@@ -1561,7 +1614,8 @@ int main(int const argc, char** const argv) {
             return deren::vk_test::finish("managed_frames");
         }
         uint32_t const first = root->frames->walk_frames()->position();
-        std::fill(allocated->objects[first].buffer->mapped().begin(), allocated->objects[first].buffer->mapped().end(), std::byte{9});
+        std::fill(allocated->objects[first].buffer->mapped().begin(), allocated->objects[first].buffer->mapped().end(),
+                  std::byte{9});
         finish_frame();
         std::weak_ptr<managed::generation const> submitted = allocated;
         allocated.reset();
@@ -1573,7 +1627,8 @@ int main(int const argc, char** const argv) {
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
         CHECK(submitted.expired());
         auto slot = root->frames->walk_frames()->position();
-        CHECK(provider.bound.find(request.id)->objects[slot].buffer->mapped()[0] == std::byte{9}); // persistent motion survives reuse/growth
+        CHECK(provider.bound.find(request.id)->objects[slot].buffer->mapped()[0] ==
+              std::byte{9}); // persistent motion survives reuse/growth
         finish_frame();
         provider.need.buffer.size = request.buffer.size + 32;
         deren::vk_test::probe_resource_failure(*root, 1);
@@ -1602,7 +1657,8 @@ int main(int const argc, char** const argv) {
         CHECK(expanded->description.image.array_layers == 4);
         namespace layout = deren::engine::render_layout;
         for (uint32_t index = 0; index < 2; ++index) {
-            CHECK(deren::vk_test::probe_heap_image(*root, layout::heap_slot_offset(layout::heap_slots::shadow_map + index)) == expanded->objects[index].image.get());
+            CHECK(deren::vk_test::probe_heap_image(*root, layout::heap_slot_offset(layout::heap_slots::shadow_map + index)) ==
+                  expanded->objects[index].image.get());
         }
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
         finish_frame();
@@ -1689,7 +1745,8 @@ int main(int const argc, char** const argv) {
         if (previous.empty()) {
             return deren::vk_test::finish("skin_history");
         }
-        CHECK_MSG(matrix(previous, 0) == glm::mat4(0.0f), "a frame with no skin uploads must leave the previous buffer untouched");
+        CHECK_MSG(matrix(previous, 0) == glm::mat4(0.0f),
+                  "a frame with no skin uploads must leave the previous buffer untouched");
         finish_frame();
 
         glm::mat4 const untouched(99);
@@ -1698,8 +1755,10 @@ int main(int const argc, char** const argv) {
             std::memcpy(bytes.data() + 6 * sizeof(untouched), &untouched, sizeof(untouched));
         }
 
-        deren::utility::vessel::array<glm::mat4, 5> const a = {glm::mat4(2), glm::mat4(3), glm::mat4(4), glm::mat4(5), glm::mat4(6)};
-        deren::utility::vessel::array<glm::mat4, 6> const b = {glm::mat4(12), glm::mat4(13), glm::mat4(14), glm::mat4(15), glm::mat4(16), glm::mat4(17)};
+        deren::utility::vessel::array<glm::mat4, 5> const a = {glm::mat4(2), glm::mat4(3), glm::mat4(4), glm::mat4(5),
+                                                               glm::mat4(6)};
+        deren::utility::vessel::array<glm::mat4, 6> const b = {glm::mat4(12), glm::mat4(13), glm::mat4(14),
+                                                               glm::mat4(15), glm::mat4(16), glm::mat4(17)};
         engine.set_skin_matrices(a, second);
         engine.set_skin_matrices(b, first);
         // The upload allocation is write-oriented: history must come from the CPU upload source,
@@ -1756,11 +1815,14 @@ int main(int const argc, char** const argv) {
         CHECK(&engine.rhi_face() == identity);
         auto* const frames = root->frames->walk_frames();
         auto const initial_slot = frames->position();
-        deren::utility::vessel::array<glm::mat4, 5> const first_pose = {glm::mat4(1), glm::mat4(1), glm::mat4(1), glm::mat4(1), glm::mat4(9)};
+        deren::utility::vessel::array<glm::mat4, 5> const first_pose = {glm::mat4(1), glm::mat4(1), glm::mat4(1), glm::mat4(1),
+                                                                        glm::mat4(9)};
         engine.set_skin_matrices(first_pose, initial_slot);
         CHECK(engine.pace_and_acquire() == deren::engine::frame_status::proceed);
         CHECK(engine.begin_recording() == deren::engine::frame_status::proceed);
-        auto first_history = deren::vk_test::probe_heap_buffer(*root, deren::engine::render_layout::heap_slot_offset(deren::engine::render_layout::heap_slots::skin_matrices_previous + initial_slot));
+        auto first_history = deren::vk_test::probe_heap_buffer(
+            *root, deren::engine::render_layout::heap_slot_offset(
+                       deren::engine::render_layout::heap_slots::skin_matrices_previous + initial_slot));
         CHECK(!first_history.empty());
         if (!first_history.empty()) {
             glm::mat4 value;
@@ -1824,8 +1886,7 @@ int main(int const argc, char** const argv) {
     child_outcome const empty = run_child(argv[0], empty_root_mode);
     CHECK_MSG(mismatch.ran && mismatch.status != 0, "a root reporting the wrong abi must make the runtime abort");
     CHECK_MSG(empty.ran && empty.status != 0, "an empty root must make the runtime abort");
-    CHECK_MSG(mismatch_panic.find("reports abi") != deren::utility::vessel::string::npos,
-              "the abi refusal names both numbers");
+    CHECK_MSG(mismatch_panic.find("reports abi") != deren::utility::vessel::string::npos, "the abi refusal names both numbers");
     CHECK_MSG(mismatch_panic.find(deren::utility::vessel::to_string(rhi::abi_version)) != deren::utility::vessel::string::npos,
               "the abi refusal names the number this image compiled");
 
@@ -1858,7 +1919,8 @@ int main(int const argc, char** const argv) {
               "a non-Vulkan root must construct, record, submit and present one frame (and the child must "
               "actually have run: a failure to start it is not a pass)");
     child_outcome const skin = run_child(argv[0], skin_history_mode);
-    CHECK_MSG(skin.ran && skin.status == 0, "skin history must preserve CPU upload sources and rendered-frame ordering without touching unused matrices");
+    CHECK_MSG(skin.ran && skin.status == 0,
+              "skin history must preserve CPU upload sources and rendered-frame ordering without touching unused matrices");
     child_outcome const managed_child = run_child(argv[0], "--child-managed-resources");
     CHECK(managed_child.ran && managed_child.status == 0u);
     child_outcome const first_output_failure = run_child(argv[0], "--child-output-first-failure");
@@ -1884,7 +1946,8 @@ int main(int const argc, char** const argv) {
     child_outcome const managed_frames = run_child(argv[0], "--child-managed-frames");
     CHECK(managed_frames.ran && managed_frames.status == 0u);
     child_outcome const async = run_child(argv[0], async_present_mode);
-    CHECK_MSG(async.ran && async.status == 0, "next-frame preparation must overlap an unfinished present and deferred errors must be collected");
+    CHECK_MSG(async.ran && async.status == 0,
+              "next-frame preparation must overlap an unfinished present and deferred errors must be collected");
 
     return deren::vk_test::finish("test_runtime_injection");
 }

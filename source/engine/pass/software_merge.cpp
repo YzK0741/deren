@@ -25,16 +25,20 @@ namespace deren::engine::pass {
         if (this->merge_pipeline.has_value()) {
             return; // already built for this device
         }
-        std::span<std::uint8_t const> const vertex_spirv = context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
-        std::span<std::uint8_t const> const fragment_spirv = context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const vertex_spirv =
+            context.shader != nullptr ? context.shader(context.parent, vertex_shader_name) : std::span<std::uint8_t const>{};
+        std::span<std::uint8_t const> const fragment_spirv =
+            context.shader != nullptr ? context.shader(context.parent, fragment_shader_name) : std::span<std::uint8_t const>{};
         if (vertex_spirv.empty() || fragment_spirv.empty()) {
-            deren::utility::log("software merge disabled: the parent has no {} or {}", vertex_shader_name, fragment_shader_name);
+            deren::utility::log("software merge disabled: the parent has no {} or {}", vertex_shader_name,
+                                fragment_shader_name);
             return;
         }
         // THE DEPTH FORMAT IS THE CONTRACT'S `depth` ROLE: the backend picks the device's concrete format, exactly as
         // the shadow pass's pipeline does. A fallback keeps a context that did not fill the field from building a
         // pipeline with `unknown`.
-        rhi::image_format const depth_format = context.depth_format != rhi::image_format::unknown ? context.depth_format : rhi::image_format::depth;
+        rhi::image_format const depth_format =
+            context.depth_format != rhi::image_format::unknown ? context.depth_format : rhi::image_format::depth;
         auto built = pipelines::build_software_merge(*context.face, depth_format, vertex_spirv, fragment_spirv);
         if (!built) {
             deren::utility::log("software merge disabled: {}", built.error());
@@ -46,8 +50,9 @@ namespace deren::engine::pass {
     }
 
     rhi::error software_merge_pass::record_content(resolved_io const& io) noexcept {
-        if (!this->has_pipeline() || io.list == nullptr || io.targets.empty() || io.pipelines.empty() || io.pipelines[0] == nullptr ||
-            io.targets[0].view_handle == nullptr || io.extent.width == 0u || io.extent.height == 0u) {
+        if (!this->has_pipeline() || io.list == nullptr || io.targets.empty() || io.pipelines.empty() ||
+            io.pipelines[0] == nullptr || io.targets[0].view_handle == nullptr || io.extent.width == 0u ||
+            io.extent.height == 0u) {
             return rhi::error::invalid_argument; // the record step resolves this or does not record the pass at all
         }
         // THE FRAME'S RECORD STEP BOUND THE PIPELINE (from `pipeline_handle()`) and, because the behaviour says

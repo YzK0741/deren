@@ -66,7 +66,9 @@ namespace {
     static_assert(offsetof(rhi::draw_indirect_command, instance_count) == 4u);
 
     static_assert(requires(rhi::command_buffer& commands, rhi::buffer const& args) { commands.dispatch_indirect(args, 0u); });
-    static_assert(requires(rhi::mergeable_command_buffer& commands, rhi::buffer const& args) { commands.dispatch_indirect(args, 0u); });
+    static_assert(requires(rhi::mergeable_command_buffer& commands, rhi::buffer const& args) {
+        commands.dispatch_indirect(args, 0u);
+    });
     static_assert(sizeof(rhi::dispatch_indirect_command) == 12u);
     static_assert(rhi::validate_dispatch_indirect_range(12u, 0u) == rhi::error::ok);
     static_assert(rhi::validate_dispatch_indirect_range(16u, 4u) == rhi::error::ok);
@@ -74,7 +76,9 @@ namespace {
     static_assert(rhi::validate_dispatch_indirect_range(12u, 4u) == rhi::error::invalid_argument);
     static_assert(rhi::validate_dispatch_indirect_range(16u, 1u) == rhi::error::invalid_argument);
     static_assert(rhi::validate_dispatch_indirect_range(11u, 0u) == rhi::error::invalid_argument);
-    static_assert(rhi::validate_dispatch_indirect_range(std::numeric_limits<std::uint64_t>::max(), std::numeric_limits<std::uint64_t>::max() - 3u) == rhi::error::invalid_argument);
+    static_assert(rhi::validate_dispatch_indirect_range(std::numeric_limits<std::uint64_t>::max(),
+                                                        std::numeric_limits<std::uint64_t>::max() - 3u) ==
+                  rhi::error::invalid_argument);
     static_assert(rhi::validate_draw_indirect_range(16u, 0u, 1u, 16u) == rhi::error::ok);
 
     static_assert(rhi::validate_draw_indirect_range(36u, 4u, 2u, 16u) == rhi::error::ok);
@@ -101,7 +105,9 @@ namespace {
     static_assert(rhi::validate_indirect_range(24u, 0u, 2u, 12u, 12u) == rhi::error::ok);
     static_assert(rhi::validate_indirect_range(23u, 0u, 2u, 12u, 12u) == rhi::error::invalid_argument);
 
-    static_assert(rhi::validate_draw_indirect_range(std::numeric_limits<std::uint64_t>::max(), std::numeric_limits<std::uint64_t>::max() - 3u, 1u, 16u) == rhi::error::invalid_argument);
+    static_assert(rhi::validate_draw_indirect_range(std::numeric_limits<std::uint64_t>::max(),
+                                                    std::numeric_limits<std::uint64_t>::max() - 3u, 1u,
+                                                    16u) == rhi::error::invalid_argument);
 
     static_assert(rhi::has_ability(rhi::all_abilities(), rhi::extension_kind::gpu_sorting));
 
@@ -123,7 +129,8 @@ namespace {
 
     static_assert(rhi::validate_push_constants_range(12u, 4u, 8u) == rhi::error::invalid_argument);
 
-    static_assert(rhi::validate_push_constants_range(4u, std::numeric_limits<std::uint64_t>::max() - 3u, 8u) == rhi::error::invalid_argument);
+    static_assert(rhi::validate_push_constants_range(4u, std::numeric_limits<std::uint64_t>::max() - 3u, 8u) ==
+                  rhi::error::invalid_argument);
 
     // ABI 参数误标、截断及未知扩展必须被拒绝；这些用例在编译时执行，不需要GPU。
 
@@ -136,7 +143,8 @@ namespace {
 
         info.header.s_type = rhi::structure_type::heap_push;
 
-        return rhi::validate_structure(info.header, rhi::structure_type::heap_buffer_write, sizeof(info)) == rhi::error::invalid_argument;
+        return rhi::validate_structure(info.header, rhi::structure_type::heap_buffer_write, sizeof(info)) ==
+               rhi::error::invalid_argument;
     }());
 
     static_assert([] {
@@ -144,7 +152,8 @@ namespace {
 
         info.header.struct_size = sizeof(rhi::structure_header) - 1u;
 
-        return rhi::validate_structure(info.header, rhi::structure_type::heap_buffer_write, sizeof(info)) == rhi::error::invalid_argument;
+        return rhi::validate_structure(info.header, rhi::structure_type::heap_buffer_write, sizeof(info)) ==
+               rhi::error::invalid_argument;
     }());
 
     static_assert([] {
@@ -154,7 +163,8 @@ namespace {
 
         info.header.next = &extra;
 
-        return rhi::validate_structure(info.header, rhi::structure_type::heap_buffer_write, sizeof(info)) == rhi::error::unsupported;
+        return rhi::validate_structure(info.header, rhi::structure_type::heap_buffer_write, sizeof(info)) ==
+               rhi::error::unsupported;
     }());
 
     static_assert([] {
@@ -162,7 +172,8 @@ namespace {
 
         info.header.struct_size = sizeof(info) - 1u;
 
-        return rhi::validate_structure(info.header, rhi::structure_type::heap_buffer_write, sizeof(info)) == rhi::error::invalid_argument;
+        return rhi::validate_structure(info.header, rhi::structure_type::heap_buffer_write, sizeof(info)) ==
+               rhi::error::invalid_argument;
     }());
 
     static_assert([] {
@@ -190,7 +201,8 @@ namespace {
 
         info.header.next = &extra;
 
-        return rhi::validate_structure(info.header, rhi::structure_type::heap_image_write, sizeof(info)) == rhi::error::unsupported;
+        return rhi::validate_structure(info.header, rhi::structure_type::heap_image_write, sizeof(info)) ==
+               rhi::error::unsupported;
     }());
 
     // THE CONTRACT-LEVEL CONCRETE IDENTITY PAIR (`is_concrete` / `do_concrete`): the validate-then-cast
@@ -290,7 +302,8 @@ namespace {
             return rhi::error::invalid_argument;
         }
 
-        [[nodiscard]] rhi::error copy_image_to_buffer(rhi::buffer&, rhi::image const&, rhi::image_copy_region const&) noexcept override {
+        [[nodiscard]] rhi::error copy_image_to_buffer(rhi::buffer&, rhi::image const&,
+                                                      rhi::image_copy_region const&) noexcept override {
 
             return rhi::error::invalid_argument;
         }
@@ -370,7 +383,8 @@ namespace {
             return rhi::error::unsupported;
         }
 
-        [[nodiscard]] rhi::error draw_mesh_tasks_indirect(rhi::buffer const&, std::uint64_t, std::uint32_t, std::uint32_t) override {
+        [[nodiscard]] rhi::error draw_mesh_tasks_indirect(rhi::buffer const&, std::uint64_t, std::uint32_t,
+                                                          std::uint32_t) override {
 
             return rhi::error::invalid_argument;
         }
@@ -381,9 +395,11 @@ namespace {
 
         // the same slot at the same index.
 
-        void trace_rays(rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&,
+        void trace_rays(rhi::shader_binding_table_region const&, rhi::shader_binding_table_region const&,
+                        rhi::shader_binding_table_region const&,
 
-                        rhi::shader_binding_table_region const&, std::uint32_t, std::uint32_t, std::uint32_t) noexcept override {
+                        rhi::shader_binding_table_region const&, std::uint32_t, std::uint32_t,
+                        std::uint32_t) noexcept override {
         }
 
         void set_viewport(rhi::viewport const&) noexcept override {
@@ -416,12 +432,14 @@ namespace {
             return rhi::error::invalid_argument;
         }
 
-        [[nodiscard]] rhi::error copy_buffer(rhi::buffer&, rhi::buffer const&, std::uint64_t, std::uint64_t, std::uint64_t) override {
+        [[nodiscard]] rhi::error copy_buffer(rhi::buffer&, rhi::buffer const&, std::uint64_t, std::uint64_t,
+                                             std::uint64_t) override {
 
             return rhi::error::invalid_argument;
         }
 
-        [[nodiscard]] rhi::error clear_color_image(rhi::image const&, deren::utility::vessel::array<float, 4> const&, rhi::subresource_range const&) override {
+        [[nodiscard]] rhi::error clear_color_image(rhi::image const&, deren::utility::vessel::array<float, 4> const&,
+                                                   rhi::subresource_range const&) override {
 
             return rhi::error::invalid_argument;
         }
@@ -740,7 +758,8 @@ namespace {
 
         CHECK(group_error == rhi::error::ok);
 
-        CHECK_MSG(core->get_tag() == "deren_api_core_probe", "object.get_tag() must identify the concrete implementation across static and DLL boundaries");
+        CHECK_MSG(core->get_tag() == "deren_api_core_probe",
+                  "object.get_tag() must identify the concrete implementation across static and DLL boundaries");
 
         // Destruction is real and it came WITH the answer: the control block carries the backend's
 
@@ -898,7 +917,8 @@ namespace {
 
         if (first_mergeable != nullptr && second_mergeable != nullptr) {
 
-            CHECK(first_mergeable->begin_recording({.usage = rhi::to_bits(rhi::command_buffer_usage::render_pass_continue)}) == rhi::error::ok);
+            CHECK(first_mergeable->begin_recording({.usage = rhi::to_bits(rhi::command_buffer_usage::render_pass_continue)}) ==
+                  rhi::error::ok);
 
             CHECK(first_mergeable->end_recording() == rhi::error::ok);
 
@@ -908,13 +928,15 @@ namespace {
 
             rhi::mergeable_command_buffer_ref const batch[] = {first_mergeable, second_mergeable};
 
-            CHECK_MSG(core->commands->submit(std::span<rhi::mergeable_command_buffer_ref const>(batch)) == rhi::error::ok, which_half);
+            CHECK_MSG(core->commands->submit(std::span<rhi::mergeable_command_buffer_ref const>(batch)) == rhi::error::ok,
+                      which_half);
 
             // the same segment twice is not one batch (refused whole, nothing queued)
 
             rhi::mergeable_command_buffer_ref const duplicate[] = {second_mergeable, second_mergeable};
 
-            CHECK(core->commands->submit(std::span<rhi::mergeable_command_buffer_ref const>(duplicate)) == rhi::error::invalid_argument);
+            CHECK(core->commands->submit(std::span<rhi::mergeable_command_buffer_ref const>(duplicate)) ==
+                  rhi::error::invalid_argument);
 
             // an empty batch is a caller bug
 
@@ -927,7 +949,8 @@ namespace {
 
         // path the engine's multithreaded passes will use); the batch rules are the submission's.
 
-        rhi::shared_object<rhi::command_buffer> recording_target = core->commands->make_command_buffer({.kind = rhi::command_buffer_kind::primary});
+        rhi::shared_object<rhi::command_buffer> recording_target =
+            core->commands->make_command_buffer({.kind = rhi::command_buffer_kind::primary});
 
         CHECK_MSG(recording_target != nullptr, which_half);
 
@@ -935,13 +958,15 @@ namespace {
 
             CHECK(recording_target->begin_recording({}) == rhi::error::ok);
 
-            CHECK(recording_target->execute(std::span<rhi::mergeable_command_buffer_ref const>{}) == rhi::error::invalid_argument);
+            CHECK(recording_target->execute(std::span<rhi::mergeable_command_buffer_ref const>{}) ==
+                  rhi::error::invalid_argument);
 
             if (first_mergeable != nullptr && second_mergeable != nullptr) {
 
                 rhi::mergeable_command_buffer_ref const segments[] = {first_mergeable, second_mergeable};
 
-                CHECK(recording_target->execute(std::span<rhi::mergeable_command_buffer_ref const>(segments)) == rhi::error::ok);
+                CHECK(recording_target->execute(std::span<rhi::mergeable_command_buffer_ref const>(segments)) ==
+                      rhi::error::ok);
             }
 
             CHECK(recording_target->end_recording() == rhi::error::ok);
@@ -1198,7 +1223,8 @@ namespace {
 
         // answers with the SAME pointer, and what this block measures is the LIFE CYCLE, not identity.
 
-        rhi::unique_object<rhi::command_buffer> recorded = core->commands->create_command_buffer(rhi::command_buffer_desc{.kind = rhi::command_buffer_kind::primary});
+        rhi::unique_object<rhi::command_buffer> recorded =
+            core->commands->create_command_buffer(rhi::command_buffer_desc{.kind = rhi::command_buffer_kind::primary});
 
         CHECK_MSG(static_cast<bool>(recorded), which_half);
 
@@ -1218,7 +1244,8 @@ namespace {
 
             // the recording lifecycle, portable usage bits and all
 
-            CHECK(recorded->begin_recording(rhi::command_buffer_begin_info{.usage = rhi::to_bits(rhi::command_buffer_usage::one_time_submit)}) == rhi::error::ok);
+            CHECK(recorded->begin_recording(rhi::command_buffer_begin_info{
+                      .usage = rhi::to_bits(rhi::command_buffer_usage::one_time_submit)}) == rhi::error::ok);
 
             CHECK(recorded->end_recording() == rhi::error::ok);
             CHECK(recorded->apply_operations() == rhi::error::not_ready);
@@ -1236,7 +1263,8 @@ namespace {
             CHECK(recorded->begin_recording({}) == rhi::error::ok);
             CHECK(recorded->end_recording() == rhi::error::ok);
 
-            CHECK_MSG(recorded->begin_gpu_timing() == rhi::error::not_ready, which_half); // the frame's range is not this buffer's
+            CHECK_MSG(recorded->begin_gpu_timing() == rhi::error::not_ready,
+                      which_half); // the frame's range is not this buffer's
 
             // ABI 37: THE SECONDARY KIND IS RETIRED. The factory refuses it by name (nullptr, the contract's
 
@@ -1244,7 +1272,9 @@ namespace {
 
             // which the mergeable blocks above drive end to end.
 
-            CHECK_MSG(!core->commands->create_command_buffer(rhi::command_buffer_desc{.kind = rhi::command_buffer_kind::secondary}), which_half);
+            CHECK_MSG(
+                !core->commands->create_command_buffer(rhi::command_buffer_desc{.kind = rhi::command_buffer_kind::secondary}),
+                which_half);
 
             // DROPPING the container drops the one reference, and the probe echoes it: every later verb is
 
@@ -1259,7 +1289,8 @@ namespace {
 
         // a kind outside the two roles is the factory's one refusal (`nullptr`, the contract's rule)
 
-        CHECK(!core->commands->create_command_buffer(rhi::command_buffer_desc{.kind = static_cast<rhi::command_buffer_kind>(99u)}));
+        CHECK(!core->commands->create_command_buffer(
+            rhi::command_buffer_desc{.kind = static_cast<rhi::command_buffer_kind>(99u)}));
 
         // ---- the abi 16 surface: THE WIDENED SAMPLER DESCRIPTOR -----------------------------------
 
@@ -1490,7 +1521,8 @@ namespace {
             CHECK(empty.error().message.find("empty") != deren::utility::vessel::string::npos);
         }
 
-        auto loaded = deren::utility::dynamic_link::load((directory / deren::utility::vessel::string{probe_file_name}).string());
+        auto loaded =
+            deren::utility::dynamic_link::load((directory / deren::utility::vessel::string{probe_file_name}).string());
 
         CHECK(loaded.has_value());
 
@@ -1696,7 +1728,8 @@ int main(int argc, char** argv) {
 
     // pinned by the static_assert above rather than by a test that would terminate the process.)
 
-    CHECK(rhi::do_concrete<concrete_identity_probe>(contract_identity_probe, "deren_contract_identity_probe") == &contract_identity_probe);
+    CHECK(rhi::do_concrete<concrete_identity_probe>(contract_identity_probe, "deren_contract_identity_probe") ==
+          &contract_identity_probe);
 
     test_a_missing_file_is_a_returned_error(directory);
 

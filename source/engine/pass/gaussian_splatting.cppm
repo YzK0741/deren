@@ -10,7 +10,8 @@ import deren.engine.gaussian_splatting.gpu_frame;
 export namespace deren::engine::pass {
     class gaussian_splatting_pass final : public frame_pass {
     public:
-        explicit gaussian_splatting_pass(deren::promise::rhi::image_format color = deren::promise::rhi::image_format::r16g16b16a16_sfloat)
+        explicit gaussian_splatting_pass(
+            deren::promise::rhi::image_format color = deren::promise::rhi::image_format::r16g16b16a16_sfloat)
             : color_format(color) {
         }
         [[nodiscard]] render_resource::pass_io const& io() const noexcept override;

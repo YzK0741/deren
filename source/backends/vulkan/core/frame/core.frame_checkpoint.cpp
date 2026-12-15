@@ -49,7 +49,8 @@ namespace deren::vulkan {
         {
             std::lock_guard lock(parent->command.submissions_mutex);
             for (auto const& secondary : submission->secondaries) {
-                if (!secondary->executable || (!secondary->simultaneous_use && secondary->pending.load(std::memory_order_acquire))) {
+                if (!secondary->executable ||
+                    (!secondary->simultaneous_use && secondary->pending.load(std::memory_order_acquire))) {
                     return rhi::error::not_ready;
                 }
             }
@@ -72,7 +73,8 @@ namespace deren::vulkan {
             return commands.recording_error;
         }
         // Do not take the queue lock during the host wait. A failed final wait cannot safely free/reset.
-        status = vkWaitForFences(parent->device.logical_device, 1, &submission->fence, VK_TRUE, std::numeric_limits<std::uint64_t>::max());
+        status = vkWaitForFences(parent->device.logical_device, 1, &submission->fence, VK_TRUE,
+                                 std::numeric_limits<std::uint64_t>::max());
         if (status != VK_SUCCESS) {
             deren::utility::fast_panic("frame checkpoint completion wait failed");
         }

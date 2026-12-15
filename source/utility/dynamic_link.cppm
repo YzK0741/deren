@@ -34,18 +34,16 @@ import deren.vstd;
 #ifdef _WIN32
 
 // ---- Win32, declared by hand (see the header comment) ----------------------
-extern "C" __declspec(dllimport) void* __stdcall LoadLibraryExW(wchar_t const* file_name, void* file,
-                                                                unsigned long flags);
+extern "C" __declspec(dllimport) void* __stdcall LoadLibraryExW(wchar_t const* file_name, void* file, unsigned long flags);
 extern "C" __declspec(dllimport) int __stdcall FreeLibrary(void* module);
 extern "C" __declspec(dllimport) void* __stdcall GetProcAddress(void* module, char const* name);
 extern "C" __declspec(dllimport) unsigned long __stdcall GetLastError();
 extern "C" __declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned int code_page, unsigned long flags,
-                                                                   char const* multi_byte, int multi_byte_length,
-                                                                   wchar_t* wide, int wide_length);
+                                                                   char const* multi_byte, int multi_byte_length, wchar_t* wide,
+                                                                   int wide_length);
 extern "C" __declspec(dllimport) unsigned long __stdcall FormatMessageA(unsigned long flags, void const* source,
-                                                                        unsigned long message_id,
-                                                                        unsigned long language_id, char* buffer,
-                                                                        unsigned long size, void* arguments);
+                                                                        unsigned long message_id, unsigned long language_id,
+                                                                        char* buffer, unsigned long size, void* arguments);
 extern "C" __declspec(dllimport) void* __stdcall LocalFree(void* memory);
 
 namespace {
@@ -246,14 +244,12 @@ namespace {
         if (utf8.empty()) {
             return false;
         }
-        int const length =
-            MultiByteToWideChar(code_page_utf8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
+        int const length = MultiByteToWideChar(code_page_utf8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
         if (length <= 0) {
             return false;
         }
         wide.assign(static_cast<std::size_t>(length) + 1, L'\0');
-        return MultiByteToWideChar(code_page_utf8, 0, utf8.data(), static_cast<int>(utf8.size()), wide.data(),
-                                   length) > 0;
+        return MultiByteToWideChar(code_page_utf8, 0, utf8.data(), static_cast<int>(utf8.size()), wide.data(), length) > 0;
     }
 
     /** @brief true for "C:\x", "C:/x" and "\\server\share\x"; false for a name without a separator */
@@ -269,8 +265,8 @@ namespace {
     deren::utility::vessel::string system_message(unsigned long code) {
         char* buffer = nullptr;
         unsigned long const length =
-            FormatMessageA(format_message_allocate_buffer | format_message_from_system | format_message_ignore_inserts,
-                           nullptr, code, 0, reinterpret_cast<char*>(&buffer), 0, nullptr);
+            FormatMessageA(format_message_allocate_buffer | format_message_from_system | format_message_ignore_inserts, nullptr,
+                           code, 0, reinterpret_cast<char*>(&buffer), 0, nullptr);
         if (length == 0 || buffer == nullptr) {
             return {};
         }

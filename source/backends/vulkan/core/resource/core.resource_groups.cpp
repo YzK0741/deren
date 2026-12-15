@@ -46,7 +46,8 @@ namespace deren::vulkan {
                             continue;
                         }
                         bool exact = member.absolute_offset == binding.push_byte_offset && member.size == 4 &&
-                                     member.type_description && member.type_description->type_flags == SPV_REFLECT_TYPE_FLAG_INT &&
+                                     member.type_description &&
+                                     member.type_description->type_flags == SPV_REFLECT_TYPE_FLAG_INT &&
                                      member.numeric.scalar.width == 32 && member.numeric.scalar.signedness == 0;
                         valid &= exact && !found;
                         found = true;
@@ -57,22 +58,26 @@ namespace deren::vulkan {
                 }
             }
             spvReflectDestroyShaderModule(&module);
-            bool const consumes = std::ranges::any_of(desc.resource_group,
-                                                      [stage](auto const& binding) { return (binding.shader_stage_bits & stage) != 0; });
+            bool const consumes = std::ranges::any_of(
+                desc.resource_group, [stage](auto const& binding) { return (binding.shader_stage_bits & stage) != 0; });
             return valid && (!consumes || heap);
         };
         auto const first = desc.first_stage == rhi::shader_stage::mesh ? 8u : 1u;
-        auto const allowed = desc.first_stage == rhi::shader_stage::compute ? 4u : first | (desc.fragment_code.empty() ? 0u : 2u);
+        auto const allowed =
+            desc.first_stage == rhi::shader_stage::compute ? 4u : first | (desc.fragment_code.empty() ? 0u : 2u);
         for (auto const& binding : desc.resource_group) {
             if ((binding.shader_stage_bits & ~allowed) ||
-                rhi::validate_push_constants_range(binding.push_byte_offset, 4, resource.descriptor_heaps.limits().max_push_data) != rhi::error::ok) {
+                rhi::validate_push_constants_range(binding.push_byte_offset, 4,
+                                                   resource.descriptor_heaps.limits().max_push_data) != rhi::error::ok) {
                 return rhi::error::invalid_argument;
             }
         }
         if (desc.first_stage == rhi::shader_stage::compute) {
             return inspect(desc.compute_code, 4u) ? rhi::error::ok : rhi::error::invalid_argument;
         }
-        return inspect(desc.vertex_code, first) && (desc.fragment_code.empty() || inspect(desc.fragment_code, 2u)) ? rhi::error::ok : rhi::error::invalid_argument;
+        return inspect(desc.vertex_code, first) && (desc.fragment_code.empty() || inspect(desc.fragment_code, 2u))
+                   ? rhi::error::ok
+                   : rhi::error::invalid_argument;
     }
 
     core::resource_group::~resource_group() noexcept {
@@ -83,7 +88,8 @@ namespace deren::vulkan {
         std::lock_guard lock(parent->resource.resource_groups_mutex);
         parent->resource.resource_groups.erase(this);
         for (auto allocation : allocations) {
-            (allocation.sampler ? parent->resource.sampler_slots : parent->resource.resource_slots).push_back(allocation.offset);
+            (allocation.sampler ? parent->resource.sampler_slots : parent->resource.resource_slots)
+                .push_back(allocation.offset);
         }
     }
 

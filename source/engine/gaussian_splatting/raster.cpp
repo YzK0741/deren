@@ -45,7 +45,8 @@ namespace deren::engine::gaussian_splatting {
             double const xy = d / scale;
             double const xz = e / scale;
             double const yz = f / scale;
-            return x * y - xy * xy >= 0 && x * z - xz * xz >= 0 && y * z - yz * yz >= 0 && x * y * z + 2 * xy * xz * yz - x * yz * yz - y * xz * xz - z * xy * xy >= 0;
+            return x * y - xy * xy >= 0 && x * z - xz * xz >= 0 && y * z - yz * yz >= 0 &&
+                   x * y * z + 2 * xy * xz * yz - x * yz * yz - y * xz * xz - z * xy * xy >= 0;
         }
         glm::dmat3 covariance(geometry_record const& g) {
             return {
@@ -88,7 +89,8 @@ namespace deren::engine::gaussian_splatting {
         }
         return sort_camera{camera.position, glm::vec3{forward}};
     }
-    std::expected<projected_splat, foundation_error> project_splat(geometry_record const& g, glm::mat4 const& transform, raster_camera const& camera) {
+    std::expected<projected_splat, foundation_error> project_splat(geometry_record const& g, glm::mat4 const& transform,
+                                                                   raster_camera const& camera) {
         auto valid_camera = validate_raster_camera(camera);
         if (!valid_camera) {
             return std::unexpected(valid_camera.error());
@@ -159,12 +161,13 @@ namespace deren::engine::gaussian_splatting {
         double const by = xy / bx;
         double const cy = std::sqrt(std::max(0.3, yy - by * by));
         glm::dvec2 const pixel{(ndc.x + 1) * 0.5 * camera.extent.width, (ndc.y + 1) * 0.5 * camera.extent.height};
-        if (!float_finite(xx) || !float_finite(xy) || !float_finite(yy) || !float_finite(bx) || !float_finite(by) || !float_finite(cy) || !float_finite(pixel.x) || !float_finite(pixel.y)) {
+        if (!float_finite(xx) || !float_finite(xy) || !float_finite(yy) || !float_finite(bx) || !float_finite(by) ||
+            !float_finite(cy) || !float_finite(pixel.x) || !float_finite(pixel.y)) {
             return invalid("projected covariance exceeds float32 range");
         }
         glm::dvec2 const radius{3 * bx, 3 * std::hypot(by, cy)};
-        if (pixel.x + radius.x < 0 || pixel.x - radius.x > camera.extent.width ||
-            pixel.y + radius.y < 0 || pixel.y - radius.y > camera.extent.height) {
+        if (pixel.x + radius.x < 0 || pixel.x - radius.x > camera.extent.width || pixel.y + radius.y < 0 ||
+            pixel.y - radius.y > camera.extent.height) {
             return out;
         }
         out.visibility = projection_visibility::visible;
@@ -175,7 +178,8 @@ namespace deren::engine::gaussian_splatting {
         out.depth = static_cast<float>(std::min(1.0, clip.z / clip.w));
         return out;
     }
-    std::expected<glm::vec3, foundation_error> evaluate_sh(sh_record const& sh, std::uint32_t degree, glm::vec3 const& direction) {
+    std::expected<glm::vec3, foundation_error> evaluate_sh(sh_record const& sh, std::uint32_t degree,
+                                                           glm::vec3 const& direction) {
         if (degree > 3) {
             return invalid("SH degree exceeds three");
         }
@@ -226,7 +230,8 @@ namespace deren::engine::gaussian_splatting {
         return glm::vec3{glm::max(color, glm::dvec3{0})};
     }
     float fragment_alpha(float opacity, glm::vec2 const& coordinate) noexcept {
-        if (!std::isfinite(opacity) || opacity < 0 || opacity > 1 || !std::isfinite(coordinate.x) || !std::isfinite(coordinate.y)) {
+        if (!std::isfinite(opacity) || opacity < 0 || opacity > 1 || !std::isfinite(coordinate.x) ||
+            !std::isfinite(coordinate.y)) {
             return 0;
         }
         double const radius = glm::dot(glm::dvec2{coordinate}, glm::dvec2{coordinate});

@@ -100,8 +100,7 @@ namespace {
             .where = where,
         };
         deren::utility::error("backend_loader: {} (error code {}, native {}, at {}:{}) - {}", what,
-                              static_cast<std::uint32_t>(info.code), info.native_code, where.file_name(), where.line(),
-                              detail);
+                              static_cast<std::uint32_t>(info.code), info.native_code, where.file_name(), where.line(), detail);
     }
 
     /// THE ENTRY, LOADED AND RESOLVED ONCE PER PROCESS, or nullptr after a reported failure.
@@ -112,7 +111,8 @@ namespace {
     /// caller still sees an empty `shared_ptr` every time, so its error path stays simple.
     [[nodiscard]] deren_make_api_core_fn backend_entry() {
         static deren_make_api_core_fn const resolved = []() -> deren_make_api_core_fn {
-            std::filesystem::path const dll = deren::utility::executable_directory() / deren::utility::vessel::string{backend_file_name};
+            std::filesystem::path const dll =
+                deren::utility::executable_directory() / deren::utility::vessel::string{backend_file_name};
             auto loaded = deren::utility::dynamic_link::load(dll.string());
             if (!loaded.has_value()) {
                 report("the backend library could not be loaded", rhi::error::initialization_failed, loaded.error().code,

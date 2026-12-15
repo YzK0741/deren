@@ -219,6 +219,16 @@ namespace deren {
             return status == script_status.success;
         }
 
+        /// <summary>Blends from the current pose into a clip starting at time zero.</summary>
+        public static bool try_cross_fade(node_id node, int index, float seconds) {
+            if (index < 0 || !float.IsFinite(seconds) || seconds < 0.0F) {
+                return false;
+            }
+            var status = scene_api.assign_animation_cross_fade(node.tree_handle, node.handle, (uint)index, seconds);
+            report(status, $"blend to clip {index}");
+            return status == script_status.success;
+        }
+
         /// <summary>Sets the scene's first player's playback-rate multiplier (clamped to <see cref="max_speed"/>).</summary>
         public static bool try_set_speed(float speed) {
             return try_set_speed(default, speed, out _);

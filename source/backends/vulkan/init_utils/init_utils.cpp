@@ -11,16 +11,13 @@ import deren.vulkan.core;
 
 namespace deren::vulkan::init_utils {
 
-    void create_host_buffer(core& device,
-                            std::span<std::byte const> const initial,
-                            buffer_type const type,
-                            std::string_view const what,
-                            vk_buffer& buffer,
-                            void*& mapped,
+    void create_host_buffer(core& device, std::span<std::byte const> const initial, buffer_type const type,
+                            std::string_view const what, vk_buffer& buffer, void*& mapped,
                             VkBufferUsageFlags const extra_usage) {
         // The raw pointer overload, not the span template: the template wants a non-const span (it
         // reinterpret_casts the data to `uint8_t*`), and every caller here has const bytes.
-        buffer = device.device.vma.create_buffer(reinterpret_cast<std::uint8_t const*>(initial.data()), initial.size_bytes(), type, extra_usage);
+        buffer = device.device.vma.create_buffer(reinterpret_cast<std::uint8_t const*>(initial.data()), initial.size_bytes(),
+                                                 type, extra_usage);
         if (!buffer.valid()) {
             deren::utility::panic(std::source_location::current(), "failed to create {}", what);
         }
@@ -31,14 +28,10 @@ namespace deren::vulkan::init_utils {
         mapped = detail->allocation_info.pMappedData;
     }
 
-    void create_host_buffers(core& device,
-                             std::uint32_t const slots,
-                             std::span<std::byte const> const initial,
-                             buffer_type const type,
-                             std::string_view const what,
+    void create_host_buffers(core& device, std::uint32_t const slots, std::span<std::byte const> const initial,
+                             buffer_type const type, std::string_view const what,
                              deren::utility::vessel::vector<vk_buffer>& buffers,
-                             deren::utility::vessel::vector<void*>* const mapped,
-                             VkBufferUsageFlags const extra_usage) {
+                             deren::utility::vessel::vector<void*>* const mapped, VkBufferUsageFlags const extra_usage) {
         buffers.reserve(buffers.size() + slots);
         if (mapped != nullptr) {
             mapped->reserve(mapped->size() + slots);
@@ -54,9 +47,7 @@ namespace deren::vulkan::init_utils {
         }
     }
 
-    texture_2d create_texture_2d(core& device,
-                                 std::span<std::byte const> const pixels,
-                                 image_create_info const& info,
+    texture_2d create_texture_2d(core& device, std::span<std::byte const> const pixels, image_create_info const& info,
                                  std::string_view const what) {
         texture_2d texture = {};
         // the SPAN overload: it takes span<T const> and does the byte cast itself, which also means this

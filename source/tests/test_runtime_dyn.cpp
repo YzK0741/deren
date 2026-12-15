@@ -98,29 +98,30 @@ namespace {
 
         unsigned count = 0;
 
-        EnumWindows([](HWND window, LPARAM state) -> BOOL {
-            DWORD process = 0;
+        EnumWindows(
+            [](HWND window, LPARAM state) -> BOOL {
+                DWORD process = 0;
 
-            GetWindowThreadProcessId(window, &process);
+                GetWindowThreadProcessId(window, &process);
 
-            if (process == GetCurrentProcessId()) {
+                if (process == GetCurrentProcessId()) {
 
-                char name[256]{};
+                    char name[256]{};
 
-                GetClassNameA(window, name, sizeof(name));
+                    GetClassNameA(window, name, sizeof(name));
 
-                // The Vulkan driver may create its temporary D3D HWND.
+                    // The Vulkan driver may create its temporary D3D HWND.
 
-                if (std::string_view{name} == "GLFW30") {
+                    if (std::string_view{name} == "GLFW30") {
 
-                    ++*reinterpret_cast<unsigned*>(state);
+                        ++*reinterpret_cast<unsigned*>(state);
+                    }
                 }
-            }
 
-            return TRUE;
-        },
+                return TRUE;
+            },
 
-                    reinterpret_cast<LPARAM>(&count));
+            reinterpret_cast<LPARAM>(&count));
 
         return count;
     }
@@ -174,7 +175,8 @@ int main(int const argc, char** const argv) {
 
     // contract's constant, and the two spellings must never drift (see test_dynamic_link.cpp's note).
 
-    deren::vk_test::write_line("runtime_dyn: this executable compiled abi {} (the entry takes it as its first argument)", rhi::abi_version);
+    deren::vk_test::write_line("runtime_dyn: this executable compiled abi {} (the entry takes it as its first argument)",
+                               rhi::abi_version);
 
     // ABI34: the native-vocabulary cleanup removed a virtual from vulkan_escape (vtable shift), so the
 
@@ -602,12 +604,14 @@ int main(int const argc, char** const argv) {
 
         for (auto const usage : {rhi::buffer_usage::storage_coherent, rhi::buffer_usage::vertex, rhi::buffer_usage::index}) {
 
-            rhi::unique_object<rhi::buffer> invalid{face.resources->create_buffer({.size = bytes.size(), .usage = usage, .initial_bytes = short_input})};
+            rhi::unique_object<rhi::buffer> invalid{
+                face.resources->create_buffer({.size = bytes.size(), .usage = usage, .initial_bytes = short_input})};
 
             CHECK_MSG(!invalid, "a nonempty initialization span shorter than the allocation must be refused");
         }
 
-        rhi::unique_object<rhi::buffer> initialized{face.resources->create_buffer({.size = short_input.size(), .usage = rhi::buffer_usage::storage_coherent, .initial_bytes = short_input})};
+        rhi::unique_object<rhi::buffer> initialized{face.resources->create_buffer(
+            {.size = short_input.size(), .usage = rhi::buffer_usage::storage_coherent, .initial_bytes = short_input})};
 
         CHECK(initialized);
 
@@ -616,7 +620,8 @@ int main(int const argc, char** const argv) {
             CHECK(std::equal(short_input.begin(), short_input.end(), initialized->mapped().begin()));
         }
 
-        rhi::unique_object<rhi::buffer> allocation_only{face.resources->create_buffer({.size = bytes.size(), .usage = rhi::buffer_usage::storage_coherent})};
+        rhi::unique_object<rhi::buffer> allocation_only{
+            face.resources->create_buffer({.size = bytes.size(), .usage = rhi::buffer_usage::storage_coherent})};
 
         CHECK(allocation_only);
 

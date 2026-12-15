@@ -31,7 +31,8 @@ namespace deren::vulkan {
             std::uint32_t const declared = desc.struct_size;
             constexpr std::uint32_t known = static_cast<std::uint32_t>(sizeof(rhi_buffer_desc));
             if (declared != known) {
-                deren::utility::log("core: the RHI buffer_desc is {} B here and {} B in the caller -> the caller's structure is treated as TOO SHORT: "
+                deren::utility::log("core: the RHI buffer_desc is {} B here and {} B in the caller -> the caller's structure "
+                                    "is treated as TOO SHORT: "
                                     "a field whose whole extent is not inside those {} B keeps this build's default",
                                     known, declared, declared);
             }
@@ -55,7 +56,8 @@ namespace deren::vulkan {
         /// the contract's format name in this backend's spelling; UNDEFINED means "refuse" (unknown),
         /// and the `depth` ROLE resolves to the device's depth attachment format - which concrete
         /// depth format a device serves is the backend's capability question, not the caller's (§17).
-        [[nodiscard]] VkFormat native_image_format(deren::promise::rhi::image_format const format, VkFormat const depth_format) noexcept {
+        [[nodiscard]] VkFormat native_image_format(deren::promise::rhi::image_format const format,
+                                                   VkFormat const depth_format) noexcept {
             using rhi_image_format = deren::promise::rhi::image_format;
             switch (format) {
             case rhi_image_format::bc5_unorm:
@@ -134,8 +136,9 @@ namespace deren::vulkan {
             std::uint32_t const declared = desc.struct_size;
             constexpr std::uint32_t known = sizeof(rhi_image_desc);
             if (declared != known) {
-                deren::utility::log("core: the RHI image_desc is {} B here and {} B in the caller -> only the caller's declared prefix is read",
-                                    known, declared);
+                deren::utility::log(
+                    "core: the RHI image_desc is {} B here and {} B in the caller -> only the caller's declared prefix is read",
+                    known, declared);
             }
 
             rhi_image_desc options = {};
@@ -170,7 +173,8 @@ namespace deren::vulkan {
             std::uint32_t const declared = desc.struct_size;
             constexpr std::uint32_t known = sizeof(rhi_shader_desc);
             if (declared != known) {
-                deren::utility::log("core: the RHI shader_desc is {} B here and {} B in the caller -> only the caller's declared prefix is read",
+                deren::utility::log("core: the RHI shader_desc is {} B here and {} B in the caller -> only the caller's "
+                                    "declared prefix is read",
                                     known, declared);
             }
 
@@ -188,13 +192,15 @@ namespace deren::vulkan {
         }
 
         /// the same ABI guard for `pipeline_desc`.
-        [[nodiscard]] deren::promise::rhi::pipeline_desc sanitize_pipeline_desc(deren::promise::rhi::pipeline_desc const& desc) {
+        [[nodiscard]] deren::promise::rhi::pipeline_desc
+        sanitize_pipeline_desc(deren::promise::rhi::pipeline_desc const& desc) {
             using rhi_pipeline_desc = deren::promise::rhi::pipeline_desc;
 
             std::uint32_t const declared = desc.struct_size;
             constexpr std::uint32_t known = sizeof(rhi_pipeline_desc);
             if (declared != known) {
-                deren::utility::log("core: the RHI pipeline_desc is {} B here and {} B in the caller -> only the caller's declared prefix is read",
+                deren::utility::log("core: the RHI pipeline_desc is {} B here and {} B in the caller -> only the caller's "
+                                    "declared prefix is read",
                                     known, declared);
             }
 
@@ -220,13 +226,16 @@ namespace deren::vulkan {
             if (covered_by(declared, offsetof(rhi_pipeline_desc, depth_test), sizeof(rhi_pipeline_desc::depth_test))) {
                 options.depth_test = desc.depth_test;
             }
-            if (covered_by(declared, offsetof(rhi_pipeline_desc, depth_bias_constant_factor), sizeof(rhi_pipeline_desc::depth_bias_constant_factor))) {
+            if (covered_by(declared, offsetof(rhi_pipeline_desc, depth_bias_constant_factor),
+                           sizeof(rhi_pipeline_desc::depth_bias_constant_factor))) {
                 options.depth_bias_constant_factor = desc.depth_bias_constant_factor;
             }
-            if (covered_by(declared, offsetof(rhi_pipeline_desc, depth_bias_slope_factor), sizeof(rhi_pipeline_desc::depth_bias_slope_factor))) {
+            if (covered_by(declared, offsetof(rhi_pipeline_desc, depth_bias_slope_factor),
+                           sizeof(rhi_pipeline_desc::depth_bias_slope_factor))) {
                 options.depth_bias_slope_factor = desc.depth_bias_slope_factor;
             }
-            if (covered_by(declared, offsetof(rhi_pipeline_desc, depth_bias_clamp), sizeof(rhi_pipeline_desc::depth_bias_clamp))) {
+            if (covered_by(declared, offsetof(rhi_pipeline_desc, depth_bias_clamp),
+                           sizeof(rhi_pipeline_desc::depth_bias_clamp))) {
                 options.depth_bias_clamp = desc.depth_bias_clamp;
             }
             if (covered_by(declared, offsetof(rhi_pipeline_desc, blend_modes), sizeof(rhi_pipeline_desc::blend_modes))) {
@@ -246,16 +255,20 @@ namespace deren::vulkan {
             }
             // THE RAY-TRACING SPELLING (appended with it): same rule - an older caller's prefix keeps the three
             // fields empty, which is "not a ray-tracing pipeline" rather than a mis-read.
-            if (covered_by(declared, offsetof(rhi_pipeline_desc, ray_tracing_stages), sizeof(rhi_pipeline_desc::ray_tracing_stages))) {
+            if (covered_by(declared, offsetof(rhi_pipeline_desc, ray_tracing_stages),
+                           sizeof(rhi_pipeline_desc::ray_tracing_stages))) {
                 options.ray_tracing_stages = desc.ray_tracing_stages;
             }
-            if (covered_by(declared, offsetof(rhi_pipeline_desc, ray_tracing_groups), sizeof(rhi_pipeline_desc::ray_tracing_groups))) {
+            if (covered_by(declared, offsetof(rhi_pipeline_desc, ray_tracing_groups),
+                           sizeof(rhi_pipeline_desc::ray_tracing_groups))) {
                 options.ray_tracing_groups = desc.ray_tracing_groups;
             }
-            if (covered_by(declared, offsetof(rhi_pipeline_desc, max_ray_recursion), sizeof(rhi_pipeline_desc::max_ray_recursion))) {
+            if (covered_by(declared, offsetof(rhi_pipeline_desc, max_ray_recursion),
+                           sizeof(rhi_pipeline_desc::max_ray_recursion))) {
                 options.max_ray_recursion = desc.max_ray_recursion;
             }
-            if (covered_by(declared, offsetof(rhi_pipeline_desc, acceleration_structure_bindings), sizeof(rhi_pipeline_desc::acceleration_structure_bindings))) {
+            if (covered_by(declared, offsetof(rhi_pipeline_desc, acceleration_structure_bindings),
+                           sizeof(rhi_pipeline_desc::acceleration_structure_bindings))) {
                 options.acceleration_structure_bindings = desc.acceleration_structure_bindings;
             }
             if (covered_by(declared, offsetof(rhi_pipeline_desc, texture_group), sizeof(rhi_pipeline_desc::texture_group))) {
@@ -274,7 +287,8 @@ namespace deren::vulkan {
             std::uint32_t const declared = desc.struct_size;
             constexpr std::uint32_t known = sizeof(rhi_sampler_desc);
             if (declared != known) {
-                deren::utility::log("core: the RHI sampler_desc is {} B here and {} B in the caller -> only the caller's declared prefix is read",
+                deren::utility::log("core: the RHI sampler_desc is {} B here and {} B in the caller -> only the caller's "
+                                    "declared prefix is read",
                                     known, declared);
             }
 
@@ -318,16 +332,18 @@ namespace deren::vulkan {
         rhi::buffer_desc const desc = sanitize_buffer_desc(declared_desc);
 
         if (rhi::validate_buffer_initialization(desc.size, desc.initial_bytes.size()) != rhi::error::ok) {
-            deren::utility::log("rhi: create_buffer refused: size {} requires either no initial data or exactly {} bytes (got {})",
-                                desc.size, desc.size, desc.initial_bytes.size());
+            deren::utility::log(
+                "rhi: create_buffer refused: size {} requires either no initial data or exactly {} bytes (got {})", desc.size,
+                desc.size, desc.initial_bytes.size());
             return nullptr;
         }
-        if (!desc.initial_bytes.empty() &&
-            (desc.usage == rhi::buffer_usage::storage_gpu_only || desc.usage == rhi::buffer_usage::acceleration_structure_storage ||
-             desc.usage == rhi::buffer_usage::acceleration_structure_scratch)) {
+        if (!desc.initial_bytes.empty() && (desc.usage == rhi::buffer_usage::storage_gpu_only ||
+                                            desc.usage == rhi::buffer_usage::acceleration_structure_storage ||
+                                            desc.usage == rhi::buffer_usage::acceleration_structure_scratch)) {
             // These native allocation paths have no upload mechanism. Refuse caller input before
             // allocating, rather than reaching the allocator's fatal upload-failure path.
-            deren::utility::log("rhi: create_buffer refused: initial data upload is unsupported for usage {}", static_cast<std::uint32_t>(desc.usage));
+            deren::utility::log("rhi: create_buffer refused: initial data upload is unsupported for usage {}",
+                                static_cast<std::uint32_t>(desc.usage));
             return nullptr;
         }
 
@@ -382,11 +398,11 @@ namespace deren::vulkan {
         // micromap storage) and for nothing else.
         // Slang heap ConstantBuffer lowers through a StorageBuffer pointer. Keep the logical
         // uniform role while making its native allocation usable by the general binding path.
-        std::uint32_t extra_usage = (desc.usage == rhi::buffer_usage::uniform_gpu_only ||
-                                     desc.usage == rhi::buffer_usage::uniform_coherent ||
-                                     desc.usage == rhi::buffer_usage::uniform_cached)
-                                        ? VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
-                                        : 0u;
+        std::uint32_t extra_usage =
+            (desc.usage == rhi::buffer_usage::uniform_gpu_only || desc.usage == rhi::buffer_usage::uniform_coherent ||
+             desc.usage == rhi::buffer_usage::uniform_cached)
+                ? VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
+                : 0u;
         if (rhi::has_flag(desc.flags, rhi::buffer_flag::device_address)) {
             extra_usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
         }
@@ -432,7 +448,8 @@ namespace deren::vulkan {
         // the cast is the boundary between the contract's byte type and VMA's, spelled here so neither
         // side has to know the other's.
         answer->allocation = this->full_core.device.vma.create_buffer(
-            desc.initial_bytes.empty() ? nullptr : reinterpret_cast<std::uint8_t const*>(desc.initial_bytes.data()), desc.size, type, extra_usage);
+            desc.initial_bytes.empty() ? nullptr : reinterpret_cast<std::uint8_t const*>(desc.initial_bytes.data()), desc.size,
+            type, extra_usage);
         if (!answer->allocation.valid()) {
             deren::utility::log("rhi: create_buffer could not allocate {} B (usage {}, flags {:#x})", desc.size,
                                 static_cast<std::uint32_t>(desc.usage), desc.flags);
@@ -455,8 +472,8 @@ namespace deren::vulkan {
             answer->native = detail->buffer;
             answer->mapped_bytes = detail->allocation_info.pMappedData;
         }
-        deren::utility::log("rhi: create_buffer {} B usage {} flags {:#x} -> extra {:#x}, native {:#x}, mapped {}",
-                            desc.size, static_cast<std::uint32_t>(desc.usage), desc.flags, extra_usage,
+        deren::utility::log("rhi: create_buffer {} B usage {} flags {:#x} -> extra {:#x}, native {:#x}, mapped {}", desc.size,
+                            static_cast<std::uint32_t>(desc.usage), desc.flags, extra_usage,
                             reinterpret_cast<std::uintptr_t>(answer->native), answer->mapped_bytes != nullptr);
         {
             std::lock_guard const lock(this->contract_buffers_mutex);
@@ -484,7 +501,8 @@ namespace deren::vulkan {
         // The contract's answer to "this descriptor cannot be honoured" is nullptr plus a log line
         // (§4.2: no throwing path) - a caller that needs the reason looks at the log the name marks.
         if (desc.extent.width == 0 || desc.extent.height == 0) {
-            deren::utility::log("rhi: create_image {} refused: zero extent ({}x{})", what, desc.extent.width, desc.extent.height);
+            deren::utility::log("rhi: create_image {} refused: zero extent ({}x{})", what, desc.extent.width,
+                                desc.extent.height);
             return nullptr;
         }
         if (desc.format == rhi::image_format::unknown) {
@@ -514,7 +532,8 @@ namespace deren::vulkan {
             type = image_type::texture_2d_depth;
         } else if (rhi::has_flag(desc.flags, rhi::image_flag::cube_compatible)) {
             if (desc.array_layers != 6) {
-                deren::utility::log("rhi: create_image {} refused: cube_compatible needs 6 layers, asked for {}", what, desc.array_layers);
+                deren::utility::log("rhi: create_image {} refused: cube_compatible needs 6 layers, asked for {}", what,
+                                    desc.array_layers);
                 return nullptr;
             }
             type = image_type::texture_cubemap;
@@ -564,8 +583,8 @@ namespace deren::vulkan {
             std::lock_guard const lock(this->contract_images_mutex);
             this->contract_images.insert(answer);
         }
-        deren::utility::log("rhi: create_image {} {}x{} layers {} mips {} -> handle {:#x}",
-                            what, create_info.width, create_info.height, create_info.array_layers, create_info.mip_levels, allocation.handle());
+        deren::utility::log("rhi: create_image {} {}x{} layers {} mips {} -> handle {:#x}", what, create_info.width,
+                            create_info.height, create_info.array_layers, create_info.mip_levels, allocation.handle());
         return rhi::unique_object<rhi::image>{answer};
     }
 
@@ -599,11 +618,13 @@ namespace deren::vulkan {
         VkSamplerCreateInfo info = make_texture_sampler_info(mode, desc.max_lod);
         info.magFilter = desc.mag_filter == rhi::sampler_filter::nearest ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
         info.minFilter = desc.min_filter == rhi::sampler_filter::nearest ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
-        info.mipmapMode = desc.mipmap_mode == rhi::sampler_mipmap_mode::nearest ? VK_SAMPLER_MIPMAP_MODE_NEAREST : VK_SAMPLER_MIPMAP_MODE_LINEAR;
+        info.mipmapMode = desc.mipmap_mode == rhi::sampler_mipmap_mode::nearest ? VK_SAMPLER_MIPMAP_MODE_NEAREST
+                                                                                : VK_SAMPLER_MIPMAP_MODE_LINEAR;
         info.compareEnable = desc.compare_enable ? VK_TRUE : VK_FALSE;
         info.compareOp = desc.compare_enable ? VK_COMPARE_OP_LESS_OR_EQUAL : VK_COMPARE_OP_NEVER;
         VkSampler handle = VK_NULL_HANDLE;
-        if (vkCreateSampler(this->full_core.device.logical_device, &info, nullptr, &handle) != VK_SUCCESS || handle == VK_NULL_HANDLE) {
+        if (vkCreateSampler(this->full_core.device.logical_device, &info, nullptr, &handle) != VK_SUCCESS ||
+            handle == VK_NULL_HANDLE) {
             deren::utility::log("rhi: create_sampler refused: vkCreateSampler failed (mode {}, max lod {})",
                                 static_cast<int>(desc.address_mode), desc.max_lod);
             return nullptr;
@@ -695,7 +716,8 @@ namespace deren::vulkan {
         // wrong reason).
         if (!desc.acceleration_structure_bindings.empty() &&
             (desc.first_stage == rhi::shader_stage::compute || desc.ray_tracing_stages.empty())) {
-            deren::utility::log("rhi: create_pipeline {} refused: acceleration-structure bindings require a ray-tracing pipeline", what);
+            deren::utility::log(
+                "rhi: create_pipeline {} refused: acceleration-structure bindings require a ray-tracing pipeline", what);
             return nullptr;
         }
         if (desc.first_stage == rhi::shader_stage::compute) {
@@ -715,15 +737,18 @@ namespace deren::vulkan {
         // VK_FORMAT_UNDEFINED spelling).
         deren::utility::vessel::vector<VkFormat> color_formats(desc.color_formats.size());
         for (std::size_t index = 0; index < desc.color_formats.size(); ++index) {
-            color_formats[index] = native_image_format(desc.color_formats[index], this->full_core.frame.depth_attachment_format);
+            color_formats[index] =
+                native_image_format(desc.color_formats[index], this->full_core.frame.depth_attachment_format);
             if (color_formats[index] == VK_FORMAT_UNDEFINED) {
-                deren::utility::log("rhi: create_pipeline {} refused: color attachment {} is image_format::unknown", what, index);
+                deren::utility::log("rhi: create_pipeline {} refused: color attachment {} is image_format::unknown", what,
+                                    index);
                 return nullptr;
             }
         }
-        VkFormat const depth_format = desc.depth_format == rhi::image_format::unknown
-                                          ? VK_FORMAT_UNDEFINED
-                                          : native_image_format(desc.depth_format, this->full_core.frame.depth_attachment_format);
+        VkFormat const depth_format =
+            desc.depth_format == rhi::image_format::unknown
+                ? VK_FORMAT_UNDEFINED
+                : native_image_format(desc.depth_format, this->full_core.frame.depth_attachment_format);
 
         // The blend modes are the FOUR RECIPES the survey found; empty means every target is
         // overwritten (opaque), which is the default make_pipeline itself spells.
@@ -763,19 +788,15 @@ namespace deren::vulkan {
             // carries the same default. Routed here because the mesh stage REPLACES the vertex stage.
         }
         std::expected<vk_pipeline, std::string_view> pipeline = make_pipeline(
-            this->full_core.device.logical_device,
-            std::span<VkFormat const>(color_formats.data(), color_formats.size()),
+            this->full_core.device.logical_device, std::span<VkFormat const>(color_formats.data(), color_formats.size()),
             depth_format,
-            std::span<std::uint8_t const>(reinterpret_cast<std::uint8_t const*>(desc.vertex_code.data()), desc.vertex_code.size()),
-            std::span<std::uint8_t const>(reinterpret_cast<std::uint8_t const*>(desc.fragment_code.data()), desc.fragment_code.size()),
-            samples,
-            desc.depth_test,
-            desc.depth_bias_constant_factor,
-            desc.depth_bias_slope_factor,
-            desc.depth_bias_clamp,
+            std::span<std::uint8_t const>(reinterpret_cast<std::uint8_t const*>(desc.vertex_code.data()),
+                                          desc.vertex_code.size()),
+            std::span<std::uint8_t const>(reinterpret_cast<std::uint8_t const*>(desc.fragment_code.data()),
+                                          desc.fragment_code.size()),
+            samples, desc.depth_test, desc.depth_bias_constant_factor, desc.depth_bias_slope_factor, desc.depth_bias_clamp,
             std::span<VkPipelineColorBlendAttachmentState const>(blends.data(), blends.size()),
-            desc.first_stage == rhi::shader_stage::mesh ? VK_SHADER_STAGE_MESH_BIT_EXT : VK_SHADER_STAGE_VERTEX_BIT,
-            compare);
+            desc.first_stage == rhi::shader_stage::mesh ? VK_SHADER_STAGE_MESH_BIT_EXT : VK_SHADER_STAGE_VERTEX_BIT, compare);
         if (!pipeline.has_value()) {
             deren::utility::log("rhi: create_pipeline {} refused: {}", what, pipeline.error());
             return nullptr;
@@ -841,16 +862,18 @@ namespace deren::vulkan {
             format = declared_desc.format;
         }
         if (triangle_count == 0 || data.empty() || triangles.size() < triangle_count || indices.size() < triangle_count) {
-            deren::utility::log("rhi: create_micromap refused: a micromap needs {}+ attributes, {}+ records and {}+ indices for {} triangles",
-                                data.empty() ? 1u : data.size(), triangle_count, triangle_count, triangle_count);
+            deren::utility::log(
+                "rhi: create_micromap refused: a micromap needs {}+ attributes, {}+ records and {}+ indices for {} triangles",
+                data.empty() ? 1u : data.size(), triangle_count, triangle_count, triangle_count);
             return nullptr;
         }
         // THE STRIDE IS WHAT SAYS THE ATTRIBUTES ARE ACTUALLY THERE: a span shorter than one record per
         // micro-triangle would build a micromap whose later lookups read past the data (the format decides how
         // many bytes a record is, and `data_stride` is how the caller laid them out).
         if (data_stride == 0u || data.size() < static_cast<std::size_t>(triangle_count) * data_stride) {
-            deren::utility::log("rhi: create_micromap refused: {} bytes of attributes do not cover {} micro-triangles at a stride of {}",
-                                data.size(), triangle_count, data_stride);
+            deren::utility::log(
+                "rhi: create_micromap refused: {} bytes of attributes do not cover {} micro-triangles at a stride of {}",
+                data.size(), triangle_count, data_stride);
             return nullptr;
         }
 
@@ -859,7 +882,8 @@ namespace deren::vulkan {
         out->triangle_count = triangle_count;
         out->triangle_array_stride = sizeof(VkMicromapTriangleEXT);
         out->index_stride = static_cast<std::uint32_t>(sizeof(std::uint32_t));
-        out->usage = VkMicromapUsageEXT{.count = triangle_count, .subdivisionLevel = 0u, .format = static_cast<std::uint32_t>(format)};
+        out->usage =
+            VkMicromapUsageEXT{.count = triangle_count, .subdivisionLevel = 0u, .format = static_cast<std::uint32_t>(format)};
 
         // ---- THE SETUP BUFFERS, AND THE separate ALIGNMENT THE API REQUIRES ADDRESSES --------------------
         // 256 BYTES ON THE DEVICE ADDRESS, not on the buffer: the allocator gives no such promise and the address
@@ -891,7 +915,8 @@ namespace deren::vulkan {
         };
         out->data = setup(data, out->data_address);
         std::span<std::byte const> const triangle_bytes{reinterpret_cast<std::byte const*>(triangles.data()),
-                                                        static_cast<std::size_t>(triangle_count) * sizeof(rhi::micromap_triangle)};
+                                                        static_cast<std::size_t>(triangle_count) *
+                                                            sizeof(rhi::micromap_triangle)};
         out->triangles = setup(triangle_bytes, out->triangles_address);
         std::span<std::byte const> const index_bytes{reinterpret_cast<std::byte const*>(indices.data()),
                                                      static_cast<std::size_t>(triangle_count) * sizeof(std::uint32_t)};
@@ -902,13 +927,14 @@ namespace deren::vulkan {
             return nullptr;
         }
 
-        VkMicromapBuildInfoEXT const info = make_micromap_build_info(
-            VK_MICROMAP_TYPE_OPACITY_MICROMAP_EXT, VK_BUILD_MICROMAP_PREFER_FAST_TRACE_BIT_EXT,
-            VK_BUILD_MICROMAP_MODE_BUILD_EXT, VK_NULL_HANDLE, 1, &out->usage,
-            out->data_address, out->triangles_address, out->triangle_array_stride);
+        VkMicromapBuildInfoEXT const info =
+            make_micromap_build_info(VK_MICROMAP_TYPE_OPACITY_MICROMAP_EXT, VK_BUILD_MICROMAP_PREFER_FAST_TRACE_BIT_EXT,
+                                     VK_BUILD_MICROMAP_MODE_BUILD_EXT, VK_NULL_HANDLE, 1, &out->usage, out->data_address,
+                                     out->triangles_address, out->triangle_array_stride);
 
         VkMicromapBuildSizesInfoEXT sizes = make_micromap_build_sizes_info();
-        this->full_core.device.micromap_build_sizes(this->full_core.device.logical_device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &info, &sizes);
+        this->full_core.device.micromap_build_sizes(this->full_core.device.logical_device,
+                                                    VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &info, &sizes);
         if (sizes.micromapSize == 0) {
             deren::utility::log("rhi: create_micromap refused: the build-size query answered zero bytes");
             delete out;
@@ -949,7 +975,9 @@ namespace deren::vulkan {
         create_info.size = sizes.micromapSize;
         create_info.type = VK_MICROMAP_TYPE_OPACITY_MICROMAP_EXT;
         create_info.deviceAddress = 0;
-        if (this->full_core.device.micromap_create(this->full_core.device.logical_device, &create_info, nullptr, &out->native) != VK_SUCCESS || out->native == VK_NULL_HANDLE) {
+        if (this->full_core.device.micromap_create(this->full_core.device.logical_device, &create_info, nullptr,
+                                                   &out->native) != VK_SUCCESS ||
+            out->native == VK_NULL_HANDLE) {
             deren::utility::log("rhi: create_micromap refused: vkCreateMicromapEXT failed");
             delete out;
             return nullptr;
@@ -961,7 +989,8 @@ namespace deren::vulkan {
 
     // ==== core.api_core.cpp:3883-4133 ====
 
-    rhi::unique_object<rhi::acceleration_structure> core::resource_facet::create_acceleration_structure(rhi::acceleration_structure_desc const& declared_desc) {
+    rhi::unique_object<rhi::acceleration_structure>
+    core::resource_facet::create_acceleration_structure(rhi::acceleration_structure_desc const& declared_desc) {
         // ---- THE ABI GUARD, THEN WHAT A CREATE ACTUALLY IS (tier-1 since abi 26) ------------------------
         //
         //   1. THE GEOMETRY, in the driver's words, built ONCE: the caller's records are PODs of the CONTRACT's
@@ -975,8 +1004,10 @@ namespace deren::vulkan {
         // THE SCRATCH IS ALLOCATED HERE TOO, not at a later first build: both sizes are known at creation (a
         // bottom level's geometry is fixed; a top level is sized for its capacity), so recording a build never
         // allocates - which is what keeps the recording verbs free of a failure mode in the middle of a frame.
-        if (this->full_core.device.acceleration_structure_create == nullptr || this->full_core.device.acceleration_structure_build_sizes == nullptr ||
-            this->full_core.device.acceleration_structure_address == nullptr || this->full_core.device.acceleration_structure_build == nullptr) {
+        if (this->full_core.device.acceleration_structure_create == nullptr ||
+            this->full_core.device.acceleration_structure_build_sizes == nullptr ||
+            this->full_core.device.acceleration_structure_address == nullptr ||
+            this->full_core.device.acceleration_structure_build == nullptr) {
             if (!this->full_core.device.acceleration_structure_refusal_logged) {
                 this->full_core.device.acceleration_structure_refusal_logged = true;
                 deren::utility::log("rhi: create_acceleration_structure refused: this device has no "
@@ -992,25 +1023,31 @@ namespace deren::vulkan {
         rhi::acceleration_structure_geometry const* geometries = nullptr;
         std::uint32_t geometry_count = 0;
         std::uint32_t instance_capacity = 0;
-        if (covered_by(declared, offsetof(rhi::acceleration_structure_desc, type), sizeof(rhi::acceleration_structure_desc::type))) {
+        if (covered_by(declared, offsetof(rhi::acceleration_structure_desc, type),
+                       sizeof(rhi::acceleration_structure_desc::type))) {
             type = declared_desc.type;
         }
-        if (covered_by(declared, offsetof(rhi::acceleration_structure_desc, flags), sizeof(rhi::acceleration_structure_desc::flags))) {
+        if (covered_by(declared, offsetof(rhi::acceleration_structure_desc, flags),
+                       sizeof(rhi::acceleration_structure_desc::flags))) {
             flags = declared_desc.flags;
         }
-        if (covered_by(declared, offsetof(rhi::acceleration_structure_desc, geometries), sizeof(decltype(rhi::acceleration_structure_desc::geometries)))) { // decltype for avoid missing warning
+        if (covered_by(declared, offsetof(rhi::acceleration_structure_desc, geometries),
+                       sizeof(decltype(rhi::acceleration_structure_desc::geometries)))) { // decltype for avoid missing warning
             geometries = declared_desc.geometries;
         }
-        if (covered_by(declared, offsetof(rhi::acceleration_structure_desc, geometry_count), sizeof(rhi::acceleration_structure_desc::geometry_count))) {
+        if (covered_by(declared, offsetof(rhi::acceleration_structure_desc, geometry_count),
+                       sizeof(rhi::acceleration_structure_desc::geometry_count))) {
             geometry_count = declared_desc.geometry_count;
         }
-        if (covered_by(declared, offsetof(rhi::acceleration_structure_desc, instance_capacity), sizeof(rhi::acceleration_structure_desc::instance_capacity))) {
+        if (covered_by(declared, offsetof(rhi::acceleration_structure_desc, instance_capacity),
+                       sizeof(rhi::acceleration_structure_desc::instance_capacity))) {
             instance_capacity = declared_desc.instance_capacity;
         }
 
         bool const top_level = type == rhi::acceleration_structure_type::top_level;
         if (!top_level && (geometries == nullptr || geometry_count == 0)) {
-            deren::utility::log("rhi: create_acceleration_structure refused: a bottom-level structure needs at least one geometry");
+            deren::utility::log(
+                "rhi: create_acceleration_structure refused: a bottom-level structure needs at least one geometry");
             return nullptr; // a structure with nothing to trace is a caller bug, refused by name
         }
         if (top_level && instance_capacity == 0) {
@@ -1029,7 +1066,8 @@ namespace deren::vulkan {
             rhi::buffer* const records = this->full_core.create_buffer_raw(rhi::buffer_desc{
                 .size = static_cast<std::uint64_t>(instance_capacity) * sizeof(rhi::acceleration_structure_instance),
                 .usage = rhi::buffer_usage::storage_coherent,
-                .flags = rhi::to_bits(rhi::buffer_flag::device_address) | rhi::to_bits(rhi::buffer_flag::acceleration_structure_input),
+                .flags = rhi::to_bits(rhi::buffer_flag::device_address) |
+                         rhi::to_bits(rhi::buffer_flag::acceleration_structure_input),
             });
             if (records == nullptr || records->mapped().data() == nullptr) {
                 deren::utility::log("rhi: create_acceleration_structure refused: the instance buffer could not be allocated");
@@ -1056,7 +1094,8 @@ namespace deren::vulkan {
                 .geometry = {.instances = instances_data},
                 .flags = 0,
             });
-            structure->ranges.push_back(VkAccelerationStructureBuildRangeInfoKHR{.primitiveCount = 0u, .primitiveOffset = 0u, .firstVertex = 0u, .transformOffset = 0u});
+            structure->ranges.push_back(VkAccelerationStructureBuildRangeInfoKHR{
+                .primitiveCount = 0u, .primitiveOffset = 0u, .firstVertex = 0u, .transformOffset = 0u});
         } else {
             structure->geometries.reserve(geometry_count);
             structure->ranges.reserve(geometry_count);
@@ -1071,7 +1110,8 @@ namespace deren::vulkan {
                 triangles.vertexStride = source.vertex_stride;
                 triangles.maxVertex = source.vertex_count == 0 ? 0u : source.vertex_count - 1u;
                 // Zero index address denotes triangle soup (for example the MASK bake's output).
-                triangles.indexType = source.index_address == 0 ? VK_INDEX_TYPE_NONE_KHR : static_cast<VkIndexType>(source.index_format);
+                triangles.indexType =
+                    source.index_address == 0 ? VK_INDEX_TYPE_NONE_KHR : static_cast<VkIndexType>(source.index_format);
                 triangles.indexData.deviceAddress = source.index_address;
                 triangles.transformData.deviceAddress = 0;
                 // THE OPACITY MICROMAP, CHAINED INTO THE TRIANGLES DATA (not into the geometry: the geometry's
@@ -1080,13 +1120,15 @@ namespace deren::vulkan {
                 // and creates the buffer - which is what makes the contract's attachment one handle and a usage record.
                 if (source.opacity_micromap != nullptr) {
                     if (!rhi::is_concrete(*source.opacity_micromap, concrete::micromap)) {
-                        deren::utility::log("rhi: create_acceleration_structure refused: a geometry's opacity micromap is not a handle this backend handed out");
+                        deren::utility::log("rhi: create_acceleration_structure refused: a geometry's opacity micromap is not "
+                                            "a handle this backend handed out");
                         delete structure;
                         return nullptr;
                     }
                     auto& micromap = static_cast<core::micromap&>(*source.opacity_micromap);
                     if (micromap.parent != &this->full_core) {
-                        deren::utility::log("rhi: create_acceleration_structure refused: a geometry's opacity micromap belongs to another device");
+                        deren::utility::log("rhi: create_acceleration_structure refused: a geometry's opacity micromap belongs "
+                                            "to another device");
                         delete structure;
                         return nullptr;
                     }
@@ -1128,7 +1170,8 @@ namespace deren::vulkan {
         // ---- 2. THE SIZES, THEN THE MEMORY --------------------------------------------------------------
         VkAccelerationStructureBuildGeometryInfoKHR const size_info = make_acceleration_structure_build_info(
             top_level ? VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR : VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
-            (top_level ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR : VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR) |
+            (top_level ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR
+                       : VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR) |
                 (structure->refittable ? VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR : 0u),
             VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR, VK_NULL_HANDLE, VK_NULL_HANDLE,
             static_cast<std::uint32_t>(structure->geometries.size()), structure->geometries.data(), 0);
@@ -1138,32 +1181,40 @@ namespace deren::vulkan {
             primitive_counts.push_back(top_level ? instance_capacity : range.primitiveCount);
         }
         VkAccelerationStructureBuildSizesInfoKHR sizes = make_acceleration_structure_build_sizes_info();
-        this->full_core.device.acceleration_structure_build_sizes(this->full_core.device.logical_device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &size_info, primitive_counts.data(), &sizes);
+        this->full_core.device.acceleration_structure_build_sizes(this->full_core.device.logical_device,
+                                                                  VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &size_info,
+                                                                  primitive_counts.data(), &sizes);
         if (sizes.accelerationStructureSize == 0) {
             deren::utility::log("rhi: create_acceleration_structure refused: the build-size query answered zero bytes");
             delete structure;
             return nullptr;
         }
 
-        structure->storage = this->full_core.create_buffer_raw(
-            rhi::buffer_desc{.size = sizes.accelerationStructureSize, .usage = rhi::buffer_usage::acceleration_structure_storage});
+        structure->storage = this->full_core.create_buffer_raw(rhi::buffer_desc{
+            .size = sizes.accelerationStructureSize, .usage = rhi::buffer_usage::acceleration_structure_storage});
         if (structure->storage == nullptr) {
-            deren::utility::log("rhi: create_acceleration_structure refused: the structure's storage could not be allocated ({} bytes)", sizes.accelerationStructureSize);
+            deren::utility::log(
+                "rhi: create_acceleration_structure refused: the structure's storage could not be allocated ({} bytes)",
+                sizes.accelerationStructureSize);
             delete structure;
             return nullptr;
         }
         structure->structure_size = sizes.accelerationStructureSize;
 
-        std::uint64_t const scratch_size = std::max(sizes.buildScratchSize, structure->refittable ? sizes.updateScratchSize : 0u);
+        std::uint64_t const scratch_size =
+            std::max(sizes.buildScratchSize, structure->refittable ? sizes.updateScratchSize : 0u);
         if (scratch_size != 0) {
-            std::uint64_t const alignment = std::max<std::uint64_t>(this->full_core.device.acceleration_structure_properties.minAccelerationStructureScratchOffsetAlignment, 1u);
+            std::uint64_t const alignment = std::max<std::uint64_t>(
+                this->full_core.device.acceleration_structure_properties.minAccelerationStructureScratchOffsetAlignment, 1u);
             structure->scratch = this->full_core.create_buffer_raw(rhi::buffer_desc{
                 .size = scratch_size + alignment - 1u,
                 .usage = rhi::buffer_usage::acceleration_structure_scratch,
                 .flags = rhi::to_bits(rhi::buffer_flag::device_address),
             });
             if (structure->scratch == nullptr) {
-                deren::utility::log("rhi: create_acceleration_structure refused: the build scratch could not be allocated ({} bytes)", scratch_size);
+                deren::utility::log(
+                    "rhi: create_acceleration_structure refused: the build scratch could not be allocated ({} bytes)",
+                    scratch_size);
                 delete structure;
                 return nullptr;
             }
@@ -1188,7 +1239,8 @@ namespace deren::vulkan {
         create_info.size = sizes.accelerationStructureSize;
         create_info.type = size_info.type;
         create_info.deviceAddress = 0;
-        if (this->full_core.device.acceleration_structure_create(this->full_core.device.logical_device, &create_info, nullptr, &structure->native) != VK_SUCCESS) {
+        if (this->full_core.device.acceleration_structure_create(this->full_core.device.logical_device, &create_info, nullptr,
+                                                                 &structure->native) != VK_SUCCESS) {
             deren::utility::log("rhi: create_acceleration_structure refused: vkCreateAccelerationStructureKHR failed");
             delete structure;
             return nullptr;
@@ -1197,8 +1249,10 @@ namespace deren::vulkan {
         address_info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR;
         address_info.pNext = nullptr;
         address_info.accelerationStructure = structure->native;
-        structure->address = this->full_core.device.acceleration_structure_address(this->full_core.device.logical_device, &address_info);
-        deren::utility::log("rhi: create_acceleration_structure: {} level, {} geometries, {} bytes of storage, {} bytes of scratch, address {:#x}",
+        structure->address =
+            this->full_core.device.acceleration_structure_address(this->full_core.device.logical_device, &address_info);
+        deren::utility::log("rhi: create_acceleration_structure: {} level, {} geometries, {} bytes of storage, {} bytes of "
+                            "scratch, address {:#x}",
                             top_level ? "top" : "bottom", structure->geometries.size(), structure->structure_size,
                             structure->scratch_size, static_cast<std::uint64_t>(structure->address));
         {
@@ -1250,14 +1304,15 @@ namespace deren::vulkan {
 
     std::expected<rhi::unique_object<rhi::lazy_image>, rhi::error>
     core::resource_facet::create_lazy_image(rhi::lazy_image_desc const& request) {
-        if (request.struct_size < sizeof(request) || request.resource.struct_size < sizeof(rhi::image_desc) ||
-            !request.data || request.data->empty() || !request.resource.initial_bytes.empty()) {
+        if (request.struct_size < sizeof(request) || request.resource.struct_size < sizeof(rhi::image_desc) || !request.data ||
+            request.data->empty() || !request.resource.initial_bytes.empty()) {
             return std::unexpected(rhi::error::invalid_argument);
         }
         auto desc = request.resource;
         auto const format = this->full_core.resolve_format(desc.format);
-        if (constexpr auto allowed = rhi::to_bits(rhi::image_flag::sampled) | rhi::to_bits(rhi::image_flag::cube_compatible); !rhi::has_flag(desc.flags, rhi::image_flag::sampled) || (desc.flags & ~allowed) ||
-                                                                                                                              desc.format == rhi::image_format::depth || format == VK_FORMAT_UNDEFINED) {
+        if (constexpr auto allowed = rhi::to_bits(rhi::image_flag::sampled) | rhi::to_bits(rhi::image_flag::cube_compatible);
+            !rhi::has_flag(desc.flags, rhi::image_flag::sampled) || (desc.flags & ~allowed) ||
+            desc.format == rhi::image_format::depth || format == VK_FORMAT_UNDEFINED) {
             return std::unexpected(rhi::error::unsupported);
         }
         if (!desc.extent.width || !desc.extent.height || desc.extent.depth != 1 || !desc.array_layers ||
@@ -1272,15 +1327,18 @@ namespace deren::vulkan {
         if (desc.mip_levels > max_mips) {
             return std::unexpected(rhi::error::invalid_argument);
         }
-        auto packed = detail::packed_image_size(format, desc.extent.width, desc.extent.height, desc.array_layers, desc.mip_levels);
+        auto packed =
+            detail::packed_image_size(format, desc.extent.width, desc.extent.height, desc.array_layers, desc.mip_levels);
         if (!packed || *packed != request.data->size()) {
             return std::unexpected(rhi::error::invalid_argument);
         }
         VkImageFormatProperties properties{};
         auto flags = rhi::has_flag(desc.flags, rhi::image_flag::cube_compatible) ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0u;
-        auto supported = vkGetPhysicalDeviceImageFormatProperties(this->full_core.device.physical_device, format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
-                                                                  VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT,
-                                                                  flags, &properties);
+        auto supported = vkGetPhysicalDeviceImageFormatProperties(
+            this->full_core.device.physical_device, format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
+            VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT,
+            flags, &properties);
         if (supported != VK_SUCCESS) {
             return std::unexpected(rhi::error::unsupported);
         }
@@ -1315,8 +1373,11 @@ namespace deren::vulkan {
 
     // ==== core.resource_groups.cpp:76-258 ====
 
-    std::expected<rhi::resource_group_ref, rhi::error> core::resource_facet::create_resource_group(rhi::resource_group_desc const& desc) {
-        auto fail = [](rhi::error error) -> std::expected<rhi::resource_group_ref, rhi::error> { return std::unexpected(error); };
+    std::expected<rhi::resource_group_ref, rhi::error>
+    core::resource_facet::create_resource_group(rhi::resource_group_desc const& desc) {
+        auto fail = [](rhi::error error) -> std::expected<rhi::resource_group_ref, rhi::error> {
+            return std::unexpected(error);
+        };
         if (desc.struct_size < sizeof(desc) || desc.entries.empty() || desc.entries.size() > rhi::resource_group_capacity) {
             return fail(rhi::error::invalid_argument);
         }
@@ -1338,7 +1399,9 @@ namespace deren::vulkan {
             }
             if (entry.kind == rhi::resource_kind::uniform_buffer || entry.kind == rhi::resource_kind::storage_buffer) {
                 std::unique_lock lock(this->contract_buffers_mutex);
-                auto found = std::ranges::find_if(this->contract_buffers, [&](auto* p) { return static_cast<rhi::object const*>(p) == entry.resource.get(); });
+                auto found = std::ranges::find_if(this->contract_buffers, [&](auto* p) {
+                    return static_cast<rhi::object const*>(p) == entry.resource.get();
+                });
                 if (found == this->contract_buffers.end()) {
                     return fail(rhi::error::invalid_argument);
                 }
@@ -1350,7 +1413,8 @@ namespace deren::vulkan {
                 }
             } else if (entry.kind == rhi::resource_kind::sampled_image || entry.kind == rhi::resource_kind::storage_image) {
                 std::unique_lock lock(this->contract_images_mutex);
-                auto found = std::ranges::find_if(this->contract_images, [&](auto* p) { return static_cast<rhi::object const*>(p) == entry.resource.get(); });
+                auto found = std::ranges::find_if(
+                    this->contract_images, [&](auto* p) { return static_cast<rhi::object const*>(p) == entry.resource.get(); });
                 if (found == this->contract_images.end()) {
                     return fail(rhi::error::invalid_argument);
                 }
@@ -1362,11 +1426,13 @@ namespace deren::vulkan {
                 }
             } else if (entry.kind == rhi::resource_kind::texture_group) {
                 std::lock_guard lock(this->texture_groups.mutex);
-                if (!this->texture_groups.tokens_by_group.contains(static_cast<rhi::texture_group const*>(entry.resource.get()))) {
+                if (!this->texture_groups.tokens_by_group.contains(
+                        static_cast<rhi::texture_group const*>(entry.resource.get()))) {
                     return fail(rhi::error::invalid_argument);
                 }
                 auto const& value = *static_cast<core::texture_group const*>(entry.resource.get());
-                group->deferred |= std::ranges::any_of(value.deferred_images, [](auto const& p) { return static_cast<bool>(p); });
+                group->deferred |=
+                    std::ranges::any_of(value.deferred_images, [](auto const& p) { return static_cast<bool>(p); });
             }
         }
         for (std::size_t index = 0; index < group->entries.size(); ++index) {
@@ -1378,8 +1444,9 @@ namespace deren::vulkan {
             auto const* entry_resource = entry.resource.get();
             if (entry.kind == rhi::resource_kind::texture_group) {
                 std::lock_guard lock(this->texture_groups.mutex);
-                auto found = std::ranges::find_if(this->texture_groups.tokens_by_group,
-                                                  [entry_resource](auto const& item) { return static_cast<rhi::object const*>(item.first) == entry_resource; });
+                auto found = std::ranges::find_if(this->texture_groups.tokens_by_group, [entry_resource](auto const& item) {
+                    return static_cast<rhi::object const*>(item.first) == entry_resource;
+                });
                 if (found == this->texture_groups.tokens_by_group.end()) {
                     return fail(rhi::error::invalid_argument);
                 }
@@ -1393,8 +1460,9 @@ namespace deren::vulkan {
             case rhi::resource_kind::uniform_buffer:
             case rhi::resource_kind::storage_buffer: {
                 std::lock_guard lock(this->contract_buffers_mutex);
-                auto found = std::ranges::find_if(this->contract_buffers,
-                                                  [entry_resource](auto* item) { return static_cast<rhi::object const*>(item) == entry_resource; });
+                auto found = std::ranges::find_if(this->contract_buffers, [entry_resource](auto* item) {
+                    return static_cast<rhi::object const*>(item) == entry_resource;
+                });
                 if (found == this->contract_buffers.end()) {
                     return fail(rhi::error::invalid_argument);
                 }
@@ -1402,8 +1470,10 @@ namespace deren::vulkan {
                 auto const& concrete = *static_cast<core::buffer const*>(buffer);
                 bool uniform = entry.kind == rhi::resource_kind::uniform_buffer;
                 bool usage = uniform ? (concrete.declared_usage == rhi::buffer_usage::uniform_gpu_only ||
-                                        concrete.declared_usage == rhi::buffer_usage::uniform_coherent || concrete.declared_usage == rhi::buffer_usage::uniform_cached)
-                                     : (concrete.declared_usage == rhi::buffer_usage::storage_gpu_only || concrete.declared_usage == rhi::buffer_usage::storage_coherent);
+                                        concrete.declared_usage == rhi::buffer_usage::uniform_coherent ||
+                                        concrete.declared_usage == rhi::buffer_usage::uniform_cached)
+                                     : (concrete.declared_usage == rhi::buffer_usage::storage_gpu_only ||
+                                        concrete.declared_usage == rhi::buffer_usage::storage_coherent);
                 if (!usage || !concrete.addressable) {
                     return fail(rhi::error::unsupported);
                 }
@@ -1411,15 +1481,18 @@ namespace deren::vulkan {
                     return fail(rhi::error::invalid_argument);
                 }
                 size = entry.size ? entry.size : concrete.size_bytes - entry.offset;
-                auto alignment = uniform ? properties.limits.minUniformBufferOffsetAlignment : properties.limits.minStorageBufferOffsetAlignment;
+                auto alignment = uniform ? properties.limits.minUniformBufferOffsetAlignment
+                                         : properties.limits.minStorageBufferOffsetAlignment;
                 auto limit = uniform ? properties.limits.maxUniformBufferRange : properties.limits.maxStorageBufferRange;
                 if (size > concrete.size_bytes - entry.offset || size > limit || (alignment && entry.offset % alignment)) {
                     return fail(rhi::error::invalid_argument);
                 }
                 address = this->full_core.internal_address(concrete, entry.offset);
                 // Uniforms lower to native storage descriptors; satisfy both sets of constraints.
-                if ((!group->deferred && !address) || (address && address % properties.limits.minStorageBufferOffsetAlignment) ||
-                    size > properties.limits.maxStorageBufferRange || (address && size > std::numeric_limits<std::uint64_t>::max() - address)) {
+                if ((!group->deferred && !address) ||
+                    (address && address % properties.limits.minStorageBufferOffsetAlignment) ||
+                    size > properties.limits.maxStorageBufferRange ||
+                    (address && size > std::numeric_limits<std::uint64_t>::max() - address)) {
                     return fail(rhi::error::invalid_argument);
                 }
                 // Heap ConstantBuffer is an OpBufferPointerEXT StorageBuffer in the current shader ABI.
@@ -1429,14 +1502,16 @@ namespace deren::vulkan {
             case rhi::resource_kind::sampled_image:
             case rhi::resource_kind::storage_image: {
                 std::lock_guard lock(this->contract_images_mutex);
-                if (std::ranges::none_of(this->contract_images,
-                                         [entry_resource](auto* item) { return static_cast<rhi::object const*>(item) == entry_resource; })) {
+                if (std::ranges::none_of(this->contract_images, [entry_resource](auto* item) {
+                        return static_cast<rhi::object const*>(item) == entry_resource;
+                    })) {
                     return fail(rhi::error::invalid_argument);
                 }
                 auto const& image = *static_cast<core::image const*>(entry_resource);
                 auto const& view = entry.view;
                 bool sampled = entry.kind == rhi::resource_kind::sampled_image;
-                if (view.struct_size < sizeof(view) || view.base_mip >= image.mip_levels || view.base_layer >= image.array_layers ||
+                if (view.struct_size < sizeof(view) || view.base_mip >= image.mip_levels ||
+                    view.base_layer >= image.array_layers ||
                     (view.mip_count && view.mip_count > image.mip_levels - view.base_mip) ||
                     (view.layer_count && view.layer_count > image.array_layers - view.base_layer)) {
                     return fail(rhi::error::invalid_argument);
@@ -1509,8 +1584,12 @@ namespace deren::vulkan {
                     return fail(rhi::error::operation_failed);
                 }
             } else if (entry.kind == rhi::resource_kind::sampled_image || entry.kind == rhi::resource_kind::storage_image) {
-                auto const descriptor = entry.kind == rhi::resource_kind::sampled_image ? rhi::descriptor_type::sampled_image : rhi::descriptor_type::storage_image;
-                rhi::heap_image_write_info info{.offset = offset, .resource = static_cast<rhi::image const*>(entry_resource), .view = &entry.view, .type = descriptor};
+                auto const descriptor = entry.kind == rhi::resource_kind::sampled_image ? rhi::descriptor_type::sampled_image
+                                                                                        : rhi::descriptor_type::storage_image;
+                rhi::heap_image_write_info info{.offset = offset,
+                                                .resource = static_cast<rhi::image const*>(entry_resource),
+                                                .view = &entry.view,
+                                                .type = descriptor};
                 auto const status = this->heap_view.write_image_native(info, true);
                 if (status != rhi::error::ok) {
                     return fail(status);

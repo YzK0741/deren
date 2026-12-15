@@ -6,15 +6,16 @@ export import deren.engine.subtilis.dag_asset;
 import deren.asset.subtilis.dag;
 import deren.engine.subtilis;
 export namespace deren::engine::subtilis {
-    enum class import_failure { invalid_payload,
-                                profile_mismatch,
-                                material_not_opaque,
-                                source_mismatch,
-                                invalid_dag,
-                                lod0_only,
-                                capacity_item,
-                                capacity_table,
-                                count,
+    enum class import_failure {
+        invalid_payload,
+        profile_mismatch,
+        material_not_opaque,
+        source_mismatch,
+        invalid_dag,
+        lod0_only,
+        capacity_item,
+        capacity_table,
+        count,
     };
     /// The payload format only bounds each section by `limits::max_records` (16M records), which a
     /// crafted payload can reach before the leaf admission budget rejects it. Every legal hierarchy's
@@ -53,7 +54,11 @@ export namespace deren::engine::subtilis {
         std::uint32_t vertex_stride_ = 0;
         import_key key_;
         import_digest build_hash_;
-        imported_asset(dag_asset hierarchy, utility::vessel::vector<std::uint8_t> vertices, utility::vessel::vector<std::uint32_t> indices, utility::vessel::vector<deren::asset::subtilis::page_entry> pages, utility::vessel::vector<std::uint32_t> page_dependencies, std::uint32_t count, std::uint32_t stride, import_key key, import_digest build_hash)
+        imported_asset(dag_asset hierarchy, utility::vessel::vector<std::uint8_t> vertices,
+                       utility::vessel::vector<std::uint32_t> indices,
+                       utility::vessel::vector<deren::asset::subtilis::page_entry> pages,
+                       utility::vessel::vector<std::uint32_t> page_dependencies, std::uint32_t count, std::uint32_t stride,
+                       import_key key, import_digest build_hash)
             : hierarchy_(std::move(hierarchy))
             , vertices_(std::move(vertices))
             , indices_(std::move(indices))
@@ -67,8 +72,10 @@ export namespace deren::engine::subtilis {
         friend std::expected<imported_asset, import_failure> import_payload(import_input const&);
 
     public:
-        imported_asset(imported_asset const&) = delete ("imported_asset is non-copyable: pass it by reference or construct a new instance");
-        imported_asset& operator=(imported_asset const&) = delete ("imported_asset is non-copyable: modify the existing instance instead");
+        imported_asset(imported_asset const&) =
+            delete ("imported_asset is non-copyable: pass it by reference or construct a new instance");
+        imported_asset&
+        operator=(imported_asset const&) = delete ("imported_asset is non-copyable: modify the existing instance instead");
         imported_asset(imported_asset&&) = default;
         imported_asset& operator=(imported_asset&&) = default;
         dag_asset const& hierarchy() const noexcept {
@@ -125,7 +132,8 @@ export namespace deren::engine::subtilis {
         // Bound the decoded hierarchy tables from the leaf budget before structural validation and
         // make() build their per-cluster copies: a legal payload's tables are proportional to its
         // leaves, so a larger table is a capacity failure rather than a slow rejection.
-        if (decoded->clusters.size() > import_record_limit || decoded->groups.size() > import_record_limit || decoded->references.size() > import_record_limit) {
+        if (decoded->clusters.size() > import_record_limit || decoded->groups.size() > import_record_limit ||
+            decoded->references.size() > import_record_limit) {
             return std::unexpected(import_failure::capacity_item);
         }
         auto structure = wire::validate_structure(*decoded, limits);
@@ -138,11 +146,15 @@ export namespace deren::engine::subtilis {
         if (decoded->groups.empty()) {
             return std::unexpected(import_failure::lod0_only);
         }
-        std::uint64_t vertex_bytes = std::uint64_t(input.vertex_count) * input.vertex_stride, index_bytes = std::uint64_t(input.index_count) * input.index_width;
-        if (input.vertex_count > limits.max_records || input.index_count > limits.max_records || vertex_bytes > limits.max_input_bytes || index_bytes > limits.max_input_bytes - vertex_bytes) {
+        std::uint64_t vertex_bytes = std::uint64_t(input.vertex_count) * input.vertex_stride,
+                      index_bytes = std::uint64_t(input.index_count) * input.index_width;
+        if (input.vertex_count > limits.max_records || input.index_count > limits.max_records ||
+            vertex_bytes > limits.max_input_bytes || index_bytes > limits.max_input_bytes - vertex_bytes) {
             return std::unexpected(import_failure::capacity_item);
         }
-        if (input.vertex_stride != 80 || !input.vertex_count || !input.index_count || input.index_count % 3 || (input.index_width != 2 && input.index_width != 4) || vertex_bytes > input.vertex_bytes.size() || index_bytes > input.index_bytes.size()) {
+        if (input.vertex_stride != 80 || !input.vertex_count || !input.index_count || input.index_count % 3 ||
+            (input.index_width != 2 && input.index_width != 4) || vertex_bytes > input.vertex_bytes.size() ||
+            index_bytes > input.index_bytes.size()) {
             return std::unexpected(import_failure::source_mismatch);
         }
         wire::source_geometry source;
@@ -198,16 +210,27 @@ export namespace deren::engine::subtilis {
             clusters.push_back({record, c.producer, c.consumer});
         }
         for (auto const& g : decoded->groups) {
-            groups.push_back({{g.fine_first, g.fine_count}, {g.coarse_first, g.coarse_count}, {g.lod.x, g.lod.y, g.lod.z, g.lod.radius}, g.error});
+            groups.push_back({{g.fine_first, g.fine_count},
+                              {g.coarse_first, g.coarse_count},
+                              {g.lod.x, g.lod.y, g.lod.z, g.lod.radius},
+                              g.error});
         }
-        auto hierarchy = dag_asset::make(clusters, groups, decoded->references, decoded->leaves, decoded->roots, input.index_count, static_cast<std::uint32_t>(decoded->indices.size()));
+        auto hierarchy = dag_asset::make(clusters, groups, decoded->references, decoded->leaves, decoded->roots,
+                                         input.index_count, static_cast<std::uint32_t>(decoded->indices.size()));
         if (!hierarchy) {
-            return std::unexpected(hierarchy.error() == dag_error::capacity ? import_failure::capacity_item : import_failure::invalid_dag);
+            return std::unexpected(hierarchy.error() == dag_error::capacity ? import_failure::capacity_item
+                                                                            : import_failure::invalid_dag);
         }
         import_key key{*source_hash, wire::sha256(bytes)};
-        return imported_asset(std::move(*hierarchy), utility::vessel::vector<std::uint8_t>(input.vertex_bytes.begin(), input.vertex_bytes.begin() + static_cast<std::size_t>(vertex_bytes)), std::move(decoded->indices), std::move(decoded->pages), std::move(decoded->page_dependencies), input.vertex_count, input.vertex_stride, key, decoded->build_hash);
+        return imported_asset(
+            std::move(*hierarchy),
+            utility::vessel::vector<std::uint8_t>(input.vertex_bytes.begin(),
+                                                  input.vertex_bytes.begin() + static_cast<std::size_t>(vertex_bytes)),
+            std::move(decoded->indices), std::move(decoded->pages), std::move(decoded->page_dependencies), input.vertex_count,
+            input.vertex_stride, key, decoded->build_hash);
     }
-    [[nodiscard]] inline std::expected<void, import_failure> admit_table(imported_asset const& asset, std::uint64_t used, std::uint32_t capacity) noexcept {
+    [[nodiscard]] inline std::expected<void, import_failure> admit_table(imported_asset const& asset, std::uint64_t used,
+                                                                         std::uint32_t capacity) noexcept {
         if (used > capacity || asset.lod0_clusters().size() > capacity - used) {
             return std::unexpected(import_failure::capacity_table);
         }

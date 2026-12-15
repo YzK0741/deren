@@ -34,7 +34,8 @@ namespace {
     sub::payload fixture() {
         sub::payload p;
         p.indices = {0, 1, 2, 0, 2, 3, 0, 1, 3};
-        p.clusters = {{0, 3, sub::none, 0, {0, 0, 0, 1}}, {3, 3, sub::none, 0, {1, 0, 0, 2}}, {6, 3, 0, sub::none, {0, 0, 0, 3}}};
+        p.clusters = {
+            {0, 3, sub::none, 0, {0, 0, 0, 1}}, {3, 3, sub::none, 0, {1, 0, 0, 2}}, {6, 3, 0, sub::none, {0, 0, 0, 3}}};
         p.groups = {{0, 2, 2, 1, {0, 0, 0, 4}, .25f}};
         p.references = {0, 1, 2};
         p.leaves = {0, 1};
@@ -71,11 +72,16 @@ int main() {
     if (decoded) {
         CHECK(decoded->indices == p.indices && decoded->clusters == p.clusters && decoded->groups == p.groups);
         CHECK(decoded->references == p.references && decoded->leaves == p.leaves && decoded->roots == p.roots);
-        CHECK(decoded->source_hash == p.source_hash && decoded->build_hash == p.build_hash && decoded->build_meta == p.build_meta);
+        CHECK(decoded->source_hash == p.source_hash && decoded->build_hash == p.build_hash &&
+              decoded->build_meta == p.build_meta);
         auto again = sub::encode(*decoded, {});
         CHECK(again && *again == bytes);
     }
-    auto rejects = [&](size_t at, uint64_t value, size_t width) { auto bad = bytes; put(bad, at, value, width); CHECK(!sub::decode(bad, {})); };
+    auto rejects = [&](size_t at, uint64_t value, size_t width) {
+        auto bad = bytes;
+        put(bad, at, value, width);
+        CHECK(!sub::decode(bad, {}));
+    };
     rejects(0, 0, 1);
     rejects(8, 2, 2);
     rejects(10, 1, 2);
@@ -182,9 +188,11 @@ int main() {
 
     CHECK(hex(sub::sha256({})) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
     char const abc[] = "abc";
-    CHECK(hex(sub::sha256(std::as_bytes(std::span(abc, 3)))) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(hex(sub::sha256(std::as_bytes(std::span(abc, 3)))) ==
+          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     char const multi[] = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
-    CHECK(hex(sub::sha256(std::as_bytes(std::span(multi, 56)))) == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+    CHECK(hex(sub::sha256(std::as_bytes(std::span(multi, 56)))) ==
+          "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
     v::vector<byte> million(1000000, byte{'a'});
     CHECK(hex(sub::sha256(million)) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
     sub::source_geometry geometry;
@@ -194,7 +202,9 @@ int main() {
     geometry.indices = {0, 1, 2};
     auto original = sub::source_digest(geometry);
     CHECK(original);
-    CHECK(original && hex(*original) == "d69c2d5399f6166777eb4b68e6c80e68c85aafc1b669386408f349187b25eec4"); // independent Python struct/hashlib fixture
+    CHECK(original &&
+          hex(*original) ==
+              "d69c2d5399f6166777eb4b68e6c80e68c85aafc1b669386408f349187b25eec4"); // independent Python struct/hashlib fixture
     geometry.positions[0][0] = -0.f;
     CHECK(sub::source_digest(geometry) == original);
     geometry.indices = {0, 2, 1};

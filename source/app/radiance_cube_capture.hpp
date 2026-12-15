@@ -1,5 +1,4 @@
 #pragma once
-#include <array>
 #include <bit>
 #include <chrono>
 #include <cmath>
@@ -37,7 +36,7 @@ namespace deren::app::radiance_capture {
         glm::vec3 position{};
         for (unsigned i = 0; i < 3; ++i) {
             auto comma = text.find(',');
-            if ((i < 2 && comma == text.npos) || (i == 2 && comma != text.npos)) {
+            if ((i < 2 && comma == std::string_view::npos) || (i == 2 && comma != std::string_view::npos)) {
                 return {};
             }
             auto value = number(text.substr(0, comma));
@@ -79,8 +78,7 @@ namespace deren::app::radiance_capture {
         }
         if (key == "--probe-position") {
             o.touched = true;
-            auto p = parse_position(value);
-            if (p) {
+            if (auto p = parse_position(value)) {
                 o.position = *p;
             } else {
                 o.invalid = true;
@@ -132,7 +130,7 @@ namespace deren::app::radiance_capture {
         if constexpr (std::endian::native != std::endian::little) {
             return std::unexpected(write_error::invalid_pixels);
         }
-        if (size < 16 || size > 512 || (size & (size - 1)) || pixels.size() != std::size_t(6) * size * size * 4) {
+        if (size < 16 || size > 512 || (size & (size - 1)) || pixels.size() != static_cast<std::size_t>(6) * size * size * 4) {
             return std::unexpected(write_error::invalid_pixels);
         }
         for (std::size_t i = 0; i < pixels.size(); ++i) {
@@ -150,7 +148,8 @@ namespace deren::app::radiance_capture {
         if (!out) {
             return std::unexpected(write_error::open);
         }
-        std::uint32_t width = static_cast<std::uint32_t>(size), mips = 1;
+        std::uint32_t width = static_cast<std::uint32_t>(size);
+        std::uint32_t mips = 1;
         out.write("IBL1", 4);
         out.write(reinterpret_cast<char*>(&width), 4);
         out.write(reinterpret_cast<char*>(&mips), 4);

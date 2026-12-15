@@ -33,8 +33,10 @@ export module deren.app.renderer;
 import deren.vstd;
 import deren.engine.runtime;
 import deren.engine.pass;
-import deren.engine.pass.chain;              // pass_chain: the chain the runtime keeps its passes in, looked up by declaration name
-import deren.engine.pass.gaussian_splatting; // the splat cloud's pass: an immutable upload per frame, recorded between the lighting stage and the blended geometry
+import deren.engine.pass.chain; // pass_chain: the chain the runtime keeps its passes in, looked up by declaration name
+// the splat cloud's pass: an immutable upload per frame, recorded between the lighting stage and the blended
+// geometry
+import deren.engine.pass.gaussian_splatting;
 import deren.engine.pass.cluster;
 import deren.engine.pass.scene_constants;
 import deren.engine.pass.scene_deformation;
@@ -57,8 +59,8 @@ import deren.engine.pass.upscale;             // the resolve: the render chain's
 
 export namespace deren::app {
 
-    using deren::engine::runtime;
-    namespace pass = deren::engine::pass;
+    using engine::runtime;
+    namespace pass = engine::pass;
 
     /**
      * @brief the demo's wiring: this app's passes, found by declaration name, fed stage by stage
@@ -158,8 +160,7 @@ export namespace deren::app {
         static void recreated(void* parent);
 
         /// the typed references, looked up once by `attach` (a pass whose declaration is missing stays null)
-        template <typename PassT>
-        [[nodiscard]] PassT* find(std::string_view const name) noexcept {
+        template <typename PassT> [[nodiscard]] PassT* find(std::string_view const name) noexcept {
             return static_cast<PassT*>(this->passes != nullptr ? this->passes->find(name) : nullptr);
         }
 

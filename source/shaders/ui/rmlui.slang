@@ -27,16 +27,24 @@ UiVertex vertex_main(uint vertex_id : SV_VertexID) {
     return result;
 }
 
-[shader("fragment")]
-float4 fragment_main(UiVertex vertex) : SV_Target {
+float4 sample_ui_texture(float2 uv) {
     DescriptorHandle<Texture2D<float4>> texture = (DescriptorHandle<Texture2D<float4>>)uint2(push.texture_index, 0);
     DescriptorHandle<SamplerState> sampler = (DescriptorHandle<SamplerState>)uint2(push.sampler_index, 0);
-    float4 sampled = texture.SampleLevel(sampler, vertex.uv, 0);
-    float4 premultiplied = sampled * vertex.color;
-    // The RHI's alpha mode expects straight RGB.
-    float3 color = premultiplied.rgb / max(premultiplied.a, 1e-6);
-    if (push.srgb_output != 0) {
-        color = select(color <= 0.04045, color / 12.92, pow((color + 0.055) / 1.055, 2.4));
-    }
-    return float4(color, premultiplied.a);
+    return texture.SampleLevel(sampler, uv, 0);
 }
+
+float3 to_framebuffer_color(float3 color) {
+    if (push.srgb_output != 0) {
+        return select(color <= 0.04045, color / 12.92, pow((color + 0.055) / 1.055, 2.4));
+    }
+    return color;
+}
+
+[shader("fragment")]
+float4 fragment_main(UiVertex vertex) : SV_Target {
+    float4 premultiplied = sample_ui_texture(vertex.uv) * vertex.color;
+    // RmlUi supplies premultiplied colors. The RHI's alpha mode expects straight RGB.
+    float3 color = premultiplied.rgb / max(premultiplied.a, 1e-6);
+    return float4(to_framebuffer_color(color), premultiplied.a);
+}
+

@@ -34,11 +34,12 @@ export namespace deren::engine::texture_cache {
         return true;
     }
 
-    inline deren::utility::vessel::string source_key(std::span<std::uint8_t const> source,
-                                                     std::uint32_t width, std::uint32_t height,
-                                                     std::uint32_t levels, bool srgb, rhi::image_format format = rhi::image_format::unknown) {
+    inline deren::utility::vessel::string source_key(std::span<std::uint8_t const> source, std::uint32_t width,
+                                                     std::uint32_t height, std::uint32_t levels, bool srgb,
+                                                     rhi::image_format format = rhi::image_format::unknown) {
         auto const digest = deren::utility::xxh3_128bits(source);
-        return deren::utility::vessel::format("{}-{}x{}-{}-{}-{}", digest.to_hex_string(), width, height, levels, srgb ? "srgb" : "linear",
+        return deren::utility::vessel::format("{}-{}x{}-{}-{}-{}", digest.to_hex_string(), width, height, levels,
+                                              srgb ? "srgb" : "linear",
                                               format == rhi::image_format::bc5_unorm ? "bc5-normal-rg-v1" : "bc7-basic-v1");
     }
 
@@ -53,7 +54,8 @@ export namespace deren::engine::texture_cache {
         }
         std::uint64_t size = 0;
         for (std::uint32_t mip = 0; mip < levels; ++mip) {
-            auto const bytes = rhi::image_mip_bytes(rhi::image_format::bc7_unorm, std::max(1u, width >> mip), std::max(1u, height >> mip));
+            auto const bytes =
+                rhi::image_mip_bytes(rhi::image_format::bc7_unorm, std::max(1u, width >> mip), std::max(1u, height >> mip));
             if (!bytes || bytes > std::numeric_limits<std::uint64_t>::max() - size) {
                 return 0;
             }
@@ -63,20 +65,21 @@ export namespace deren::engine::texture_cache {
     }
 
     /// Accept only one 2D DX10 BC7 image with all declared source mip levels. BC5 normals use DXGI format 83.
-    inline bool valid_dds(std::span<std::uint8_t const> file, std::uint32_t width,
-                          std::uint32_t height, std::uint32_t levels, bool srgb, rhi::image_format format = rhi::image_format::unknown) {
+    inline bool valid_dds(std::span<std::uint8_t const> file, std::uint32_t width, std::uint32_t height, std::uint32_t levels,
+                          bool srgb, rhi::image_format format = rhi::image_format::unknown) {
         auto const size = payload_size(width, height, levels);
         if (!size || size > std::numeric_limits<std::size_t>::max() - 148 || file.size() != size + 148) {
             return false;
         }
-        auto const expected_format = dxgi_format(format == rhi::image_format::unknown ? (srgb ? rhi::image_format::bc7_srgb : rhi::image_format::bc7_unorm) : format);
+        auto const expected_format = dxgi_format(format == rhi::image_format::unknown
+                                                     ? (srgb ? rhi::image_format::bc7_srgb : rhi::image_format::bc7_unorm)
+                                                     : format);
         if (!expected_format) {
             return false;
         }
-        return word(file, 0) == 0x20534444u && word(file, 4) == 124 &&
-               word(file, 12) == height && word(file, 16) == width && word(file, 24) <= 1 && word(file, 28) == levels &&
-               word(file, 76) == 32 && (word(file, 80) & 4u) != 0 && word(file, 84) == 0x30315844u &&
-               word(file, 112) == 0 && word(file, 128) == expected_format &&
+        return word(file, 0) == 0x20534444u && word(file, 4) == 124 && word(file, 12) == height && word(file, 16) == width &&
+               word(file, 24) <= 1 && word(file, 28) == levels && word(file, 76) == 32 && (word(file, 80) & 4u) != 0 &&
+               word(file, 84) == 0x30315844u && word(file, 112) == 0 && word(file, 128) == expected_format &&
                word(file, 132) == 3 && word(file, 136) == 0 && word(file, 140) == 1 && word(file, 144) == 0;
     }
 

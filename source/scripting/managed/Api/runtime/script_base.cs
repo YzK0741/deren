@@ -9,6 +9,7 @@ namespace deren {
         private Func<string, bool>? request_scene;
         internal Func<node_id, bool, bool>? play_audio_source;
         internal Func<node_id, bool>? stop_audio_source;
+        internal scene_nodes? nodes;
         internal collision_move_handler? move_with_collision;
 
         protected scene_access scene => new(this);
@@ -75,6 +76,7 @@ namespace deren {
             play_audio_source = null;
             stop_audio_source = null;
             move_with_collision = null;
+            nodes = null;
         }
 
         internal void ensure_bound() {

@@ -6,8 +6,8 @@ import deren.asset.subtilis.types;
 import deren.engine.subtilis.residency;
 
 namespace deren::engine::subtilis {
-    std::expected<page_arena_layout, residency_error>
-    page_arena_layout::create(std::span<page_entry const> pages, std::uint32_t alignment) {
+    std::expected<page_arena_layout, residency_error> page_arena_layout::create(std::span<page_entry const> pages,
+                                                                                std::uint32_t alignment) {
         if (alignment == 0u || (alignment & (alignment - 1u)) != 0u) {
             return std::unexpected(residency_error::invalid_page_table);
         }
@@ -33,8 +33,7 @@ namespace deren::engine::subtilis {
     }
 
     std::expected<page_arena_payload, residency_error>
-    pack_page_arena(std::span<page_entry const> pages, std::span<page_section_view const> sections,
-                    std::uint32_t alignment) {
+    pack_page_arena(std::span<page_entry const> pages, std::span<page_section_view const> sections, std::uint32_t alignment) {
         if (sections.size() != 6u) {
             return std::unexpected(residency_error::invalid_page_table);
         }
@@ -53,15 +52,16 @@ namespace deren::engine::subtilis {
             auto const stride = section.stride;
             auto const elements = stride == 0u ? 0u : section.bytes.size() / stride;
             if (stride == 0u || static_cast<std::uint64_t>(page.count) * stride != page.bytes ||
-                page.bytes > deren::asset::subtilis::page_bytes ||
-                page.first > elements || page.count > elements - page.first) {
+                page.bytes > deren::asset::subtilis::page_bytes || page.first > elements ||
+                page.count > elements - page.first) {
                 return std::unexpected(residency_error::invalid_page_table);
             }
             auto const offset = payload.layout.page_offset(static_cast<std::uint32_t>(i));
             if (!offset) {
                 return std::unexpected(residency_error::invalid_page_table);
             }
-            std::memcpy(payload.bytes.data() + *offset, section.bytes.data() + static_cast<std::size_t>(page.first) * stride, page.bytes);
+            std::memcpy(payload.bytes.data() + *offset, section.bytes.data() + static_cast<std::size_t>(page.first) * stride,
+                        page.bytes);
         }
         return payload;
     }
@@ -95,7 +95,8 @@ namespace deren::engine::subtilis {
 
     page_request_buffer::page_request_buffer(std::uint32_t capacity)
         : capacity_(capacity)
-        , storage_(sizeof(gpu_page_request_header) + static_cast<std::size_t>(capacity) * sizeof(gpu_page_request), std::byte{0}) {
+        , storage_(sizeof(gpu_page_request_header) + static_cast<std::size_t>(capacity) * sizeof(gpu_page_request),
+                   std::byte{0}) {
         clear();
     }
 
@@ -111,7 +112,9 @@ namespace deren::engine::subtilis {
             return std::nullopt;
         }
         gpu_page_request result{};
-        std::memcpy(&result, storage_.data() + sizeof(gpu_page_request_header) + static_cast<std::size_t>(index) * sizeof(result), sizeof(result));
+        std::memcpy(&result,
+                    storage_.data() + sizeof(gpu_page_request_header) + static_cast<std::size_t>(index) * sizeof(result),
+                    sizeof(result));
         return result;
     }
 
@@ -122,7 +125,8 @@ namespace deren::engine::subtilis {
             std::memcpy(storage_.data(), &state, sizeof(state));
             return false;
         }
-        std::memcpy(storage_.data() + sizeof(gpu_page_request_header) + static_cast<std::size_t>(state.count) * sizeof(request), &request, sizeof(request));
+        std::memcpy(storage_.data() + sizeof(gpu_page_request_header) + static_cast<std::size_t>(state.count) * sizeof(request),
+                    &request, sizeof(request));
         ++state.count;
         std::memcpy(storage_.data(), &state, sizeof(state));
         return true;
@@ -139,8 +143,8 @@ namespace deren::engine::subtilis {
         queue_.reserve(capacity);
     }
 
-    std::expected<std::uint64_t, residency_error>
-    page_streamer::request(std::uint32_t page, std::uint32_t priority, std::uint32_t item, std::uint32_t frame) {
+    std::expected<std::uint64_t, residency_error> page_streamer::request(std::uint32_t page, std::uint32_t priority,
+                                                                         std::uint32_t item, std::uint32_t frame) {
         if (page >= manager_.pages().size()) {
             return std::unexpected(residency_error::invalid_page);
         }

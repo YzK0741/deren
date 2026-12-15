@@ -33,7 +33,8 @@ namespace {
         CHECK(is_null(filter.resource(resource_id::camera_ubo, 0)));
         CHECK(is_null(filter.resource(resource_id::none, 0)));
         // an unregistered ELEMENT of a registered resource is null too
-        filter.register_resource(resource_id::camera_ubo, 0, {.view = nullptr, .buffer = reinterpret_cast<buffer*>(&stand_in_0), .image = nullptr});
+        filter.register_resource(resource_id::camera_ubo, 0,
+                                 {.view = nullptr, .buffer = reinterpret_cast<buffer*>(&stand_in_0), .image = nullptr});
         CHECK(is_null(filter.resource(resource_id::camera_ubo, 1)));
     }
 

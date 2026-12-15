@@ -23,7 +23,10 @@ namespace deren::vulkan {
             unsigned phase = 0;
             clock::time_point previous{};
             operation_profile()
-                : enabled([] { static bool const active = std::getenv("DEREN_RENDER_OPERATION_PROFILE") != nullptr; return active; }()) {
+                : enabled([] {
+                    static bool const active = std::getenv("DEREN_RENDER_OPERATION_PROFILE") != nullptr;
+                    return active;
+                }()) {
                 if (enabled) {
                     previous = clock::now();
                 }
@@ -45,9 +48,10 @@ namespace deren::vulkan {
                 if (++calls % std::uint64_t{4096} == 0) {
                     double const sample_count = static_cast<double>(calls);
                     auto const average = [sample_count](double total) noexcept { return total / sample_count; };
-                    deren::utility::log("operation CPU profile: {} calls | prepare {:.3f} us | validate {:.3f} us | demand {:.3f} us | native {:.3f} us | save {:.3f} us | early {:.3f} us",
-                                        calls, average(totals[0]), average(totals[1]), average(totals[2]),
-                                        average(totals[3]), average(totals[4]), average(totals[5]));
+                    deren::utility::log("operation CPU profile: {} calls | prepare {:.3f} us | validate {:.3f} us | demand "
+                                        "{:.3f} us | native {:.3f} us | save {:.3f} us | early {:.3f} us",
+                                        calls, average(totals[0]), average(totals[1]), average(totals[2]), average(totals[3]),
+                                        average(totals[4]), average(totals[5]));
                 }
             }
         };
@@ -101,7 +105,11 @@ namespace deren::vulkan {
         }
         parent->deferred_referenced += batch.size();
         profile.mark(1);
-        auto fail = [&](rhi::error error) noexcept { recording_error = error; executable = false; return error; };
+        auto fail = [&](rhi::error error) noexcept {
+            recording_error = error;
+            executable = false;
+            return error;
+        };
 
         auto valid_pipeline = [&](core::pipeline const* pipeline, std::uint64_t identity) {
             std::lock_guard lock(parent->resource.contract_pipelines_mutex);
@@ -197,8 +205,9 @@ namespace deren::vulkan {
             }
             auto const compute = op->kind() == kind::dispatch || op->kind() == kind::dispatch_indirect;
             auto const trace = op->kind() == kind::trace;
-            if (pipeline->bind_point != (compute ? VK_PIPELINE_BIND_POINT_COMPUTE : trace ? VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR
-                                                                                          : VK_PIPELINE_BIND_POINT_GRAPHICS)) {
+            if (pipeline->bind_point != (compute ? VK_PIPELINE_BIND_POINT_COMPUTE
+                                         : trace ? VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR
+                                                 : VK_PIPELINE_BIND_POINT_GRAPHICS)) {
                 return fail(rhi::error::invalid_argument);
             }
             if (!compute && !trace && has_vertex && !valid_buffer(vertex)) {
@@ -249,12 +258,14 @@ namespace deren::vulkan {
             if (!emitted_pipeline) {
                 return true;
             }
-            if (!emitted_pipeline->resource_layout.empty() && current_resources && compatible_resources(emitted_pipeline, current_resources)) {
+            if (!emitted_pipeline->resource_layout.empty() && current_resources &&
+                compatible_resources(emitted_pipeline, current_resources)) {
                 auto const& group = *static_cast<core::resource_group const*>(current_resources.get());
                 parent->resource.descriptor_heaps.record_bind(command);
                 ++parent->emitted_setters;
                 for (std::size_t i = 0; i < emitted_pipeline->resource_layout.size(); ++i) {
-                    if (!push(emitted_pipeline->resource_layout[i].push_byte_offset, std::as_bytes(std::span(&group.values[i], 1)))) {
+                    if (!push(emitted_pipeline->resource_layout[i].push_byte_offset,
+                              std::as_bytes(std::span(&group.values[i], 1)))) {
                         return false;
                     }
                 }
@@ -304,7 +315,8 @@ namespace deren::vulkan {
                 // dynamic value. Re-establish the logical value after every graphics switch.
                 if (emitted_pipeline->bind_point == VK_PIPELINE_BIND_POINT_GRAPHICS &&
                     (native_state_mask & rec::bit(kind::depth_bias))) {
-                    auto v = rec::unpack<deren::utility::vessel::array<float, 3>>(native_state[static_cast<unsigned>(kind::depth_bias)]);
+                    auto v = rec::unpack<deren::utility::vessel::array<float, 3>>(
+                        native_state[static_cast<unsigned>(kind::depth_bias)]);
                     vkCmdSetDepthBias(command, v[0], v[2], v[1]);
                     ++parent->emitted_setters;
                 }
@@ -332,7 +344,8 @@ namespace deren::vulkan {
             }
             case kind::index:
                 vkCmdBindIndexBuffer(command, reinterpret_cast<core::buffer const*>(d[0])->native, d[2],
-                                     d[3] == static_cast<std::uint64_t>(rhi::index_type::uint32) ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
+                                     d[3] == static_cast<std::uint64_t>(rhi::index_type::uint32) ? VK_INDEX_TYPE_UINT32
+                                                                                                 : VK_INDEX_TYPE_UINT16);
                 ++parent->emitted_setters;
                 break;
             case kind::resource_group:
@@ -368,9 +381,10 @@ namespace deren::vulkan {
             }
             case kind::cull: {
                 auto mode = static_cast<rhi::cull_mode>(d[0]);
-                auto native_mode = mode == rhi::cull_mode::front ? VK_CULL_MODE_FRONT_BIT : mode == rhi::cull_mode::back ? VK_CULL_MODE_BACK_BIT
-                                                                                        : mode == rhi::cull_mode::none   ? VK_CULL_MODE_NONE
-                                                                                                                         : VK_CULL_MODE_FRONT_AND_BACK;
+                auto native_mode = mode == rhi::cull_mode::front  ? VK_CULL_MODE_FRONT_BIT
+                                   : mode == rhi::cull_mode::back ? VK_CULL_MODE_BACK_BIT
+                                   : mode == rhi::cull_mode::none ? VK_CULL_MODE_NONE
+                                                                  : VK_CULL_MODE_FRONT_AND_BACK;
                 vkCmdSetCullMode(command, native_mode);
                 ++parent->emitted_setters;
                 break;
@@ -402,7 +416,8 @@ namespace deren::vulkan {
                 ++parent->emitted_work;
                 break;
             case kind::trace: {
-                VkStridedDeviceAddressRegionKHR raygen{d[0], d[1], d[2]}, miss{d[3], d[4], d[5]}, hit{d[6], d[7], d[8]}, callable{d[9], d[10], d[11]};
+                VkStridedDeviceAddressRegionKHR raygen{d[0], d[1], d[2]}, miss{d[3], d[4], d[5]}, hit{d[6], d[7], d[8]},
+                    callable{d[9], d[10], d[11]};
                 parent->device.ray_trace_launch(command, &raygen, &miss, &hit, &callable, d[12], d[13], d[14]);
                 ++parent->emitted_work;
                 break;
@@ -418,7 +433,8 @@ namespace deren::vulkan {
                 ++parent->emitted_work;
                 break;
             case kind::mesh_indirect:
-                parent->device.mesh_dispatch_indirect(command, reinterpret_cast<core::buffer const*>(d[0])->native, d[2], d[3], d[4]);
+                parent->device.mesh_dispatch_indirect(command, reinterpret_cast<core::buffer const*>(d[0])->native, d[2], d[3],
+                                                      d[4]);
                 ++parent->emitted_work;
                 break;
             case kind::count:

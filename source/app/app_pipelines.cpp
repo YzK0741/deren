@@ -28,12 +28,9 @@ namespace deren::app {
     // Load a fragment/mesh SPIR-V pair for a named pipeline and create it via runtime; panic on failure. THE VERTEX
     // FILE IS GONE (docs/mesh_shaders.md step 4): a named geometry pipeline is built from a MESH stage and the
     // meshlet entry beside it, and the runtime refuses a name with no mesh module rather than falling back.
-    void load_and_create_pipeline(deren::engine::runtime& runtime,
-                                  std::filesystem::path const& shaders_dir,
-                                  std::string_view const pipeline_name,
-                                  std::string_view const fragment_file,
-                                  std::string_view const mesh_file,
-                                  std::string_view const meshlet_file) {
+    void load_and_create_pipeline(deren::engine::runtime& runtime, std::filesystem::path const& shaders_dir,
+                                  std::string_view const pipeline_name, std::string_view const fragment_file,
+                                  std::string_view const mesh_file, std::string_view const meshlet_file) {
         deren::utility::vessel::vector<std::uint8_t> fragment_code;
         deren::utility::vessel::vector<std::uint8_t> mesh_code;
         deren::utility::vessel::vector<std::uint8_t> meshlet_code;
@@ -43,9 +40,11 @@ namespace deren::app {
             load_shader(shaders_dir, meshlet_file, meshlet_code);
         }
 
-        std::expected<void, deren::utility::vessel::string> const result = runtime.make_pipeline(pipeline_name, fragment_code, mesh_code, meshlet_code);
+        std::expected<void, deren::utility::vessel::string> const result =
+            runtime.make_pipeline(pipeline_name, fragment_code, mesh_code, meshlet_code);
         if (!result) {
-            deren::utility::panic(std::source_location::current(), "failed to create pipeline '{}': {}", pipeline_name, result.error());
+            deren::utility::panic(std::source_location::current(), "failed to create pipeline '{}': {}", pipeline_name,
+                                  result.error());
         }
         deren::utility::log("SUCCESS: pipeline '{}' created and cached in the runtime", pipeline_name);
     }
@@ -79,9 +78,11 @@ namespace deren::app {
             // the pass fetches the same two modules through `pass_context::shader`, so they must be REGISTERED
             runtime.register_shader("visibility.mesh.spv", visibility_mesh_code);
             runtime.register_shader("visibility.frag.spv", visibility_fragment_code);
-            std::expected<void, deren::utility::vessel::string> const built = runtime.make_visibility_pipeline(visibility_mesh_code, visibility_fragment_code);
+            std::expected<void, deren::utility::vessel::string> const built =
+                runtime.make_visibility_pipeline(visibility_mesh_code, visibility_fragment_code);
             if (!built) {
-                deren::utility::panic(std::source_location::current(), "failed to create the visibility pipeline: {}", built.error());
+                deren::utility::panic(std::source_location::current(), "failed to create the visibility pipeline: {}",
+                                      built.error());
             }
         }
 
@@ -163,9 +164,12 @@ namespace deren::app {
             load_shader(shaders_dir, "pbr.mesh.spv", character_mesh_code);
             load_shader(shaders_dir, "pbr.meshlet.spv", character_meshlet_code);
             runtime.register_shader("character_forward.frag.spv", character_fragment_code);
-            auto const character_result = runtime.make_character_forward_pipeline("character_forward", character_fragment_code, character_mesh_code, character_meshlet_code);
+            auto const character_result = runtime.make_character_forward_pipeline("character_forward", character_fragment_code,
+                                                                                  character_mesh_code, character_meshlet_code);
             if (!character_result) {
-                deren::utility::log("WARNING: the character-forward pipeline was not created ({}); the toon character stage will draw nothing", character_result.error());
+                deren::utility::log(
+                    "WARNING: the character-forward pipeline was not created ({}); the toon character stage will draw nothing",
+                    character_result.error());
             }
         }
 
@@ -188,9 +192,12 @@ namespace deren::app {
             load_shader(shaders_dir, "pbr.mesh.spv", game_mesh_code);
             load_shader(shaders_dir, "pbr.meshlet.spv", game_meshlet_code);
             runtime.register_shader("game_toon.frag.spv", game_fragment_code);
-            auto const game_result = runtime.make_character_forward_pipeline("game_toon", game_fragment_code, game_mesh_code, game_meshlet_code);
+            auto const game_result =
+                runtime.make_character_forward_pipeline("game_toon", game_fragment_code, game_mesh_code, game_meshlet_code);
             if (!game_result) {
-                deren::utility::log("WARNING: the game toon pipeline was not created ({}); [render] game_toon will draw the previous chain", game_result.error());
+                deren::utility::log(
+                    "WARNING: the game toon pipeline was not created ({}); [render] game_toon will draw the previous chain",
+                    game_result.error());
             }
         }
 
@@ -218,9 +225,12 @@ namespace deren::app {
             load_shader(shaders_dir, "pbr.mesh.spv", overlay_mesh_code);
             load_shader(shaders_dir, "pbr.meshlet.spv", overlay_meshlet_code);
             runtime.register_shader("overlay.frag.spv", overlay_fragment_code);
-            auto const overlay_result = runtime.make_overlay_pipeline("overlay", overlay_fragment_code, overlay_mesh_code, overlay_meshlet_code);
+            auto const overlay_result =
+                runtime.make_overlay_pipeline("overlay", overlay_fragment_code, overlay_mesh_code, overlay_meshlet_code);
             if (!overlay_result) {
-                deren::utility::log("WARNING: the overlay pipeline was not created ({}); the character's eye and hair shadows will not be multiplied", overlay_result.error());
+                deren::utility::log("WARNING: the overlay pipeline was not created ({}); the character's eye and hair shadows "
+                                    "will not be multiplied",
+                                    overlay_result.error());
             }
         }
 
@@ -255,7 +265,9 @@ namespace deren::app {
             runtime.register_shader("outline.frag.spv", outline_fragment_code);
             auto const outline_result = runtime.make_outline_pipeline("outline", outline_fragment_code, outline_mesh_code);
             if (!outline_result) {
-                deren::utility::log("WARNING: the outline pipeline was not created ({}); the character will be drawn without its ① outline", outline_result.error());
+                deren::utility::log(
+                    "WARNING: the outline pipeline was not created ({}); the character will be drawn without its ① outline",
+                    outline_result.error());
             }
         }
 
@@ -442,7 +454,8 @@ namespace deren::app {
             // The AMD FidelityFX reflection denoiser stages. Registered unconditionally with the other shaders;
             // the passes only run when [render] rt_reflections is on, and each fails to create - leaving its
             // pointer null - when the device or the SPIR-V cannot support the chain.
-            for (std::string_view const denoise_name : {"reflection_reproject.comp.spv", "reflection_prefilter.comp.spv", "reflection_resolve.comp.spv", "reflection_copy_history.comp.spv"}) {
+            for (std::string_view const denoise_name : {"reflection_reproject.comp.spv", "reflection_prefilter.comp.spv",
+                                                        "reflection_resolve.comp.spv", "reflection_copy_history.comp.spv"}) {
                 deren::utility::vessel::vector<std::uint8_t> denoise_code;
                 load_shader(shaders_dir, denoise_name, denoise_code);
                 runtime.register_shader(denoise_name, denoise_code);
@@ -465,12 +478,12 @@ namespace deren::app {
             load_shader(shaders_dir, "subtilis_cut.comp.spv", subtilis_cut_code);
             runtime.register_shader("subtilis_cut.comp.spv", subtilis_cut_code);
 
-            // The HEAP-NATIVE PROBE (source/shaders/debug/heap_probe_comp.slang): registered like the jobs above, and for a purpose
-            // of the same kind - it is not part of any frame, it runs once at scene setup in a command buffer of
-            // its (runtime::run_heap_probe) and its answer is a log line. It exists because the migration's
-            // four assumptions about the native path (a heap-flagged pipeline with NO layout, `descriptor_heap`
-            // declarations, a sampler taken from the sampler heap, parameters through vkCmdPushDataEXT) cannot be
-            // tested by a picture until the whole frame is converted.
+            // The HEAP-NATIVE PROBE (source/shaders/debug/heap_probe_comp.slang): registered like the jobs above, and for a
+            // purpose of the same kind - it is not part of any frame, it runs once at scene setup in a command buffer of its
+            // (runtime::run_heap_probe) and its answer is a log line. It exists because the migration's four assumptions about
+            // the native path (a heap-flagged pipeline with NO layout, `descriptor_heap` declarations, a sampler taken from the
+            // sampler heap, parameters through vkCmdPushDataEXT) cannot be tested by a picture until the whole frame is
+            // converted.
             deren::utility::vessel::vector<std::uint8_t> heap_probe_code;
             load_shader(shaders_dir, "heap_probe.comp.spv", heap_probe_code);
             runtime.register_shader("heap_probe.comp.spv", heap_probe_code);
@@ -483,40 +496,49 @@ namespace deren::app {
             runtime.register_shader("gaussian_raster.vert.spv", gaussian_vertex_code);
             runtime.register_shader("gaussian_raster.frag.spv", gaussian_fragment_code);
             deren::utility::vessel::array<deren::utility::vessel::vector<std::uint8_t>, 3> gaussian_compute_code;
-            deren::utility::vessel::array<std::string_view, 3> const gaussian_compute_names = {"gaussian_reset.comp.spv", "gaussian_prepare.comp.spv", "gaussian_finalize.comp.spv"};
+            constexpr utility::vessel::array<std::string_view, 3> gaussian_compute_names = {
+                "gaussian_reset.comp.spv", "gaussian_prepare.comp.spv", "gaussian_finalize.comp.spv"};
             for (std::size_t i = 0; i < gaussian_compute_names.size(); ++i) {
                 load_shader(shaders_dir, gaussian_compute_names[i].data(), gaussian_compute_code[i]);
                 runtime.register_shader(gaussian_compute_names[i], gaussian_compute_code[i]);
             }
-            if (auto const* enabled = std::getenv("DEREN_GPU_SORT_PROBE"); enabled != nullptr && std::string_view{enabled} == "1") {
-                auto report = deren::engine::gaussian_splatting::run_gpu_sort_probe(runtime.rhi_face());
-                if (report) {
+            if (auto const* enabled = std::getenv("DEREN_GPU_SORT_PROBE");
+                enabled != nullptr && std::string_view{enabled} == "1") {
+                if (auto report = deren::engine::gaussian_splatting::run_gpu_sort_probe(runtime.rhi_face())) {
                     deren::utility::log("GPU sort probe: PASS {} cases", *report);
                 } else {
                     deren::utility::log("GPU sort probe: FAIL {}", report.error().message);
                 }
             }
-            if (auto const* enabled = std::getenv("DEREN_GAUSSIAN_PROBE"); enabled != nullptr && std::string_view{enabled} == "1") {
-                auto report = deren::engine::gaussian_splatting::run_raster_probe(runtime.rhi_face(), gaussian_vertex_code, gaussian_fragment_code, {}, false, runtime.device_root());
-                if (report) {
-                    deren::utility::log("Gaussian raster probe: PASS {} cases / {} pixels, maximum RGB error {}", report->cases, report->pixels, report->maximum_error);
+            if (auto const* enabled = std::getenv("DEREN_GAUSSIAN_PROBE");
+                enabled != nullptr && std::string_view{enabled} == "1") {
+                if (auto report = deren::engine::gaussian_splatting::run_raster_probe(
+                        runtime.rhi_face(), gaussian_vertex_code, gaussian_fragment_code, {}, false, runtime.device_root())) {
+                    deren::utility::log("Gaussian raster probe: PASS {} cases / {} pixels, maximum RGB error {}", report->cases,
+                                        report->pixels, report->maximum_error);
                 } else {
                     deren::utility::log("Gaussian raster probe: FAIL {}", report.error().message);
                 }
             }
-            if (auto const* enabled = std::getenv("DEREN_GAUSSIAN_GPU_PROBE"); enabled != nullptr && std::string_view{enabled} == "1") {
-                deren::utility::vessel::array<std::span<std::uint8_t const>, 3> const compute = {gaussian_compute_code[0], gaussian_compute_code[1], gaussian_compute_code[2]};
-                auto report = deren::engine::gaussian_splatting::run_raster_probe(runtime.rhi_face(), gaussian_vertex_code, gaussian_fragment_code, compute, true, runtime.device_root());
-                if (report) {
-                    deren::utility::log("Gaussian GPU raster probe: PASS {} cases / {} pixels, maximum RGB error {}, depth max {} ULP, double-order differences {}", report->cases, report->pixels, report->maximum_error, report->maximum_depth_ulp, report->depth_order_differences);
+            if (auto const* enabled = std::getenv("DEREN_GAUSSIAN_GPU_PROBE");
+                enabled != nullptr && std::string_view{enabled} == "1") {
+                utility::vessel::array<std::span<std::uint8_t const>, 3> const compute = {
+                    gaussian_compute_code[0], gaussian_compute_code[1], gaussian_compute_code[2]};
+                if (auto report = engine::gaussian_splatting::run_raster_probe(runtime.rhi_face(), gaussian_vertex_code,
+                                                                               gaussian_fragment_code, compute, true,
+                                                                               runtime.device_root())) {
+                    deren::utility::log("Gaussian GPU raster probe: PASS {} cases / {} pixels, maximum RGB error {}, depth max "
+                                        "{} ULP, double-order differences {}",
+                                        report->cases, report->pixels, report->maximum_error, report->maximum_depth_ulp,
+                                        report->depth_order_differences);
                 } else {
                     deren::utility::log("Gaussian GPU raster probe: FAIL {}", report.error().message);
                 }
             }
-            deren::utility::vessel::vector<std::uint8_t> heap_probe_vertex_code;
+            utility::vessel::vector<std::uint8_t> heap_probe_vertex_code;
             load_shader(shaders_dir, "heap_probe.vert.spv", heap_probe_vertex_code);
             runtime.register_shader("heap_probe.vert.spv", heap_probe_vertex_code);
-            deren::utility::vessel::vector<std::uint8_t> heap_probe_fragment_code;
+            utility::vessel::vector<std::uint8_t> heap_probe_fragment_code;
             load_shader(shaders_dir, "heap_probe.frag.spv", heap_probe_fragment_code);
             runtime.register_shader("heap_probe.frag.spv", heap_probe_fragment_code);
             // ... and its MESH half (docs/mesh_shaders.md step 0): the same triangle, emitted by a mesh stage

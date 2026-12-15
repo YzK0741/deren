@@ -83,12 +83,14 @@ namespace deren::engine::pass {
         return segment->begin_recording(begin) == rhi::error::ok;
     }
 
-    void scene_pass::record_segment(rhi::mergeable_command_buffer_ref const& segment, std::span<primitive const* const> const leaves) const {
+    void scene_pass::record_segment(rhi::mergeable_command_buffer_ref const& segment,
+                                    std::span<primitive const* const> const leaves) const {
         // THE SESSION'S TARGET: the frame hands a REFERENCED contract buffer (the runtime keeps this segment's
         // buffer for the whole slot), and the session builder takes the handle that references it, so the reference is
-        // spelled with a shared_ptr that controls nothing itself - the control block drops nothing (the shape the probe backend's static
-        // buffer uses for the same reason).
-        render_environment env = this->pass_frame.make_environment(this->pass_frame.parent, recording_target(segment), this->pass_frame.gbuffer);
+        // spelled with a shared_ptr that controls nothing itself - the control block drops nothing (the shape the probe
+        // backend's static buffer uses for the same reason).
+        render_environment env =
+            this->pass_frame.make_environment(this->pass_frame.parent, recording_target(segment), this->pass_frame.gbuffer);
         // NO DESCRIPTOR SET IS BOUND, and there is nothing left to bind: the frame bound the resource and sampler
         // heaps once for this command buffer, and every slot a scene shader reads - the camera, the lights, the
         // clusters, the material table, the textures, the instance transforms - is a heap slot it names itself,
@@ -102,9 +104,11 @@ namespace deren::engine::pass {
 
     rhi::error scene_pass::record_content(resolved_io const& io) noexcept {
         bool const has_draws = !this->pass_frame.leaves.empty();
-        if (io.targets.size() != this->io().targets.size() || io.list == nullptr || this->pass_frame.extent.width == 0 || this->pass_frame.extent.height == 0 ||
+        if (io.targets.size() != this->io().targets.size() || io.list == nullptr || this->pass_frame.extent.width == 0 ||
+            this->pass_frame.extent.height == 0 ||
             (has_draws && (this->pass_frame.make_environment == nullptr || this->pass_frame.segments.empty())) ||
-            (has_draws && this->pass_frame.leaves.size() >= min_leaves_for_parallel && this->pass_frame.segments.size() > 1 && !this->pass_frame.run_tasks)) {
+            (has_draws && this->pass_frame.leaves.size() >= min_leaves_for_parallel && this->pass_frame.segments.size() > 1 &&
+             !this->pass_frame.run_tasks)) {
             return rhi::error::invalid_argument;
         }
         for (auto const& target : io.targets) {
@@ -140,12 +144,16 @@ namespace deren::engine::pass {
                 has_depth = true;
             } else {
                 // every target clears to zero: no geometry, no motion, no emissive
-                color_attachments[color_count++] = rhi::color_attachment{.view = io.targets[t].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}};
+                color_attachments[color_count++] = rhi::color_attachment{
+                    .view = io.targets[t].view_handle, .load = rhi::load_op::clear, .store = rhi::store_op::store, .clear = {}};
             }
         }
         rhi::rendering_info const rendering_info{
             .struct_size = sizeof(rhi::rendering_info),
-            .area = {.offset_x = 0, .offset_y = 0, .width = this->pass_frame.extent.width, .height = this->pass_frame.extent.height},
+            .area = {.offset_x = 0,
+                     .offset_y = 0,
+                     .width = this->pass_frame.extent.width,
+                     .height = this->pass_frame.extent.height},
             .layer_count = 1, // the raw make_rendering_info's layerCount, which is 1 at every site in this engine
             .colors = std::span<rhi::color_attachment const>(color_attachments.data(), color_count),
             .depth = depth_attachment,
@@ -166,7 +174,8 @@ namespace deren::engine::pass {
         // THE SEGMENTS: the renderer's rule, kept exactly - one segment when there is only one, or when
         // there are too few leaves for the fan-out to pay for itself.
         std::size_t const leaf_count = this->pass_frame.leaves.size();
-        std::size_t const segment_count = std::min<std::size_t>(this->pass_frame.segments.size(), std::max<std::size_t>(1, leaf_count));
+        std::size_t const segment_count =
+            std::min<std::size_t>(this->pass_frame.segments.size(), std::max<std::size_t>(1, leaf_count));
         if (segment_count == 1 || leaf_count < min_leaves_for_parallel) {
             rhi::mergeable_command_buffer_ref const& single = this->pass_frame.segments[0].buffer;
             if (single != nullptr && this->begin_segment(single)) {
@@ -177,7 +186,8 @@ namespace deren::engine::pass {
                     rhi::mergeable_command_buffer_ref const batch[] = {single};
                     if (io.list->execute(std::span<rhi::mergeable_command_buffer_ref const>(batch)) != rhi::error::ok) {
                         result = rhi::error::operation_failed;
-                        deren::utility::log("scene pass: executing the main secondary was refused - the frame records no scene content");
+                        deren::utility::log(
+                            "scene pass: executing the main secondary was refused - the frame records no scene content");
                     }
                 } else {
                     result = rhi::error::operation_failed;
@@ -199,7 +209,8 @@ namespace deren::engine::pass {
                 std::size_t const seg_first = leaf_count * s / segment_count;
                 std::size_t const seg_last = leaf_count * (s + 1) / segment_count;
                 rhi::mergeable_command_buffer_ref const segment = this->pass_frame.segments[s].buffer;
-                std::span<primitive const* const> const segment_leaves(this->pass_frame.leaves.data() + seg_first, seg_last - seg_first);
+                std::span<primitive const* const> const segment_leaves(this->pass_frame.leaves.data() + seg_first,
+                                                                       seg_last - seg_first);
                 std::atomic<bool>* const recorded = &segment_recorded[s];
                 tasks.emplace_back([this, segment, segment_leaves, recorded] {
                     if (segment == nullptr || !this->begin_segment(segment)) {
@@ -226,7 +237,8 @@ namespace deren::engine::pass {
                 }
                 batch.push_back(this->pass_frame.segments[s].buffer);
             }
-            if (!batch.empty() && io.list->execute(std::span<rhi::mergeable_command_buffer_ref const>(batch)) != rhi::error::ok) {
+            if (!batch.empty() &&
+                io.list->execute(std::span<rhi::mergeable_command_buffer_ref const>(batch)) != rhi::error::ok) {
                 result = rhi::error::operation_failed;
                 deren::utility::log("scene pass: merging the main segments was refused - their content is missing this frame");
             }

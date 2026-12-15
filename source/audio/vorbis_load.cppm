@@ -29,7 +29,8 @@ export namespace deren::audio {
                 return std::unexpected(audio_file_error::decode_failed);
             }
             samples.resize(base + count);
-            int const read = stb_vorbis_get_samples_float_interleaved(decoder.get(), info.channels, samples.data() + base, count);
+            int const read =
+                stb_vorbis_get_samples_float_interleaved(decoder.get(), info.channels, samples.data() + base, count);
             samples.resize(base + static_cast<std::size_t>(read) * info.channels);
             if (stb_vorbis_get_error(decoder.get()) != VORBIS__no_error) {
                 return std::unexpected(audio_file_error::decode_failed);

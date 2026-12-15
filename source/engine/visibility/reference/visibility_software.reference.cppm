@@ -47,7 +47,8 @@ export namespace deren::engine::visibility::software {
         }
 
         /// @brief `a * b` in the same column-vector sense the shader's `mul(vec, a)` then `* b` computes
-        [[nodiscard]] inline std::array<float, 16> reference_multiply(std::array<float, 16> const& a, std::array<float, 16> const& b) noexcept {
+        [[nodiscard]] inline std::array<float, 16> reference_multiply(std::array<float, 16> const& a,
+                                                                      std::array<float, 16> const& b) noexcept {
             std::array<float, 16> result{};
             for (std::uint32_t row = 0u; row < 4u; ++row) {
                 for (std::uint32_t column = 0u; column < 4u; ++column) {
@@ -143,25 +144,28 @@ export namespace deren::engine::visibility::software {
                         std::array<float, 3> corner_depth{};
                         bool usable = true;
                         for (std::uint32_t corner = 0u; corner < 3u && usable; ++corner) {
-                            std::uint64_t const index_position = static_cast<std::uint64_t>(record.first_index) + triangle * 3u + corner;
+                            std::uint64_t const index_position =
+                                static_cast<std::uint64_t>(record.first_index) + triangle * 3u + corner;
                             if (index_position >= item->indices.size()) {
                                 return std::unexpected{software_error::invalid_reference};
                             }
-                            std::int64_t const vertex_index = static_cast<std::int64_t>(item->indices[index_position]) + record.base_vertex + item->base_vertex;
+                            std::int64_t const vertex_index = static_cast<std::int64_t>(item->indices[index_position]) +
+                                                              record.base_vertex + item->base_vertex;
                             if (vertex_index < 0 || static_cast<std::size_t>(vertex_index) >= item->positions.size()) {
                                 return std::unexpected{software_error::invalid_reference};
                             }
                             std::array<float, 3> const& position = item->positions[static_cast<std::size_t>(vertex_index)];
-                            std::array<double, 4> const clip =
-                                detail::reference_transform(view_projection,
-                                                            detail::reference_transform(item->model, {position[0], position[1], position[2], 1.0}));
-                            if (!std::isfinite(clip[0]) || !std::isfinite(clip[1]) || !std::isfinite(clip[2]) || !std::isfinite(clip[3]) ||
-                                clip[3] <= static_cast<double>(clip_w_epsilon)) {
+                            std::array<double, 4> const clip = detail::reference_transform(
+                                view_projection,
+                                detail::reference_transform(item->model, {position[0], position[1], position[2], 1.0}));
+                            if (!std::isfinite(clip[0]) || !std::isfinite(clip[1]) || !std::isfinite(clip[2]) ||
+                                !std::isfinite(clip[3]) || clip[3] <= static_cast<double>(clip_w_epsilon)) {
                                 usable = false; // behind/clipping the eye plane (v1 never moves such a cluster to software)
                                 break;
                             }
                             auto const mapped = visibility::clip_to_screen(
-                                std::array<float, 4>{static_cast<float>(clip[0]), static_cast<float>(clip[1]), static_cast<float>(clip[2]), static_cast<float>(clip[3])},
+                                std::array<float, 4>{static_cast<float>(clip[0]), static_cast<float>(clip[1]),
+                                                     static_cast<float>(clip[2]), static_cast<float>(clip[3])},
                                 static_cast<float>(image.width), static_cast<float>(image.height));
                             if (!mapped.has_value()) {
                                 usable = false;
@@ -181,29 +185,36 @@ export namespace deren::engine::visibility::software {
                         float const min_y = std::min({screen[0][1], screen[1][1], screen[2][1]});
                         float const max_y = std::max({screen[0][1], screen[1][1], screen[2][1]});
                         std::int32_t const y_begin = std::max<std::int32_t>(0, static_cast<std::int32_t>(std::floor(min_y)));
-                        std::int32_t const y_end = std::min<std::int32_t>(static_cast<std::int32_t>(image.height) - 1, static_cast<std::int32_t>(std::ceil(max_y)));
+                        std::int32_t const y_end = std::min<std::int32_t>(static_cast<std::int32_t>(image.height) - 1,
+                                                                          static_cast<std::int32_t>(std::ceil(max_y)));
                         std::int32_t const x_begin = std::max<std::int32_t>(0, static_cast<std::int32_t>(std::floor(min_x)));
-                        std::int32_t const x_end = std::min<std::int32_t>(static_cast<std::int32_t>(image.width) - 1, static_cast<std::int32_t>(std::ceil(max_x)));
+                        std::int32_t const x_end = std::min<std::int32_t>(static_cast<std::int32_t>(image.width) - 1,
+                                                                          static_cast<std::int32_t>(std::ceil(max_x)));
                         auto const packed = visibility::pack_id(entry.item_index, entry.meshlet_id, triangle);
                         if (!packed.has_value()) {
                             return std::unexpected{software_error::invalid_reference};
                         }
                         for (std::int32_t pixel_y = y_begin; pixel_y <= y_end; ++pixel_y) {
                             for (std::int32_t pixel_x = x_begin; pixel_x <= x_end; ++pixel_x) {
-                                std::array<float, 2> const centre{static_cast<float>(pixel_x) + 0.5f, static_cast<float>(pixel_y) + 0.5f};
-                                visibility::barycentrics const barycentrics = visibility::screen_barycentrics(centre, screen[0], screen[1], screen[2]);
-                                bool const inside = (barycentrics.a >= 0.0f && barycentrics.b >= 0.0f && barycentrics.c >= 0.0f) ||
-                                                    (barycentrics.a <= 0.0f && barycentrics.b <= 0.0f && barycentrics.c <= 0.0f);
+                                std::array<float, 2> const centre{static_cast<float>(pixel_x) + 0.5f,
+                                                                  static_cast<float>(pixel_y) + 0.5f};
+                                visibility::barycentrics const barycentrics =
+                                    visibility::screen_barycentrics(centre, screen[0], screen[1], screen[2]);
+                                bool const inside =
+                                    (barycentrics.a >= 0.0f && barycentrics.b >= 0.0f && barycentrics.c >= 0.0f) ||
+                                    (barycentrics.a <= 0.0f && barycentrics.b <= 0.0f && barycentrics.c <= 0.0f);
                                 if (!inside) {
                                     continue;
                                 }
-                                float depth = barycentrics.a * corner_depth[0] + barycentrics.b * corner_depth[1] + barycentrics.c * corner_depth[2];
+                                float depth = barycentrics.a * corner_depth[0] + barycentrics.b * corner_depth[1] +
+                                              barycentrics.c * corner_depth[2];
                                 if (!std::isfinite(depth)) {
                                     continue;
                                 }
                                 depth = std::clamp(depth, 0.0f, 1.0f);
                                 std::uint32_t const depth_bits = std::bit_cast<std::uint32_t>(depth);
-                                std::size_t const pixel = static_cast<std::size_t>(pixel_y) * image.width + static_cast<std::size_t>(pixel_x);
+                                std::size_t const pixel =
+                                    static_cast<std::size_t>(pixel_y) * image.width + static_cast<std::size_t>(pixel_x);
                                 if (depth_bits < image.depth_bits[pixel] ||
                                     (depth_bits == image.depth_bits[pixel] && packed->value < image.id[pixel])) {
                                     image.depth_bits[pixel] = depth_bits;

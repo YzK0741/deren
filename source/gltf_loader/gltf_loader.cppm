@@ -326,7 +326,8 @@ namespace deren::gltf {
      *                         0.03 on the iris and 0.5 on the brow, and values 0.03/0.5/0.5 over the three
      *                         materials that state the row at all.
      */
-    export inline constexpr deren::utility::vessel::array<std::string_view, 2> claimed_extras_floats = {"_Specular", "_ParallaxScale"};
+    export inline constexpr deren::utility::vessel::array<std::string_view, 2> claimed_extras_floats = {"_Specular",
+                                                                                                        "_ParallaxScale"};
 
     /**
      * @ingroup gltf_loader
@@ -691,7 +692,8 @@ namespace deren::gltf {
             if (a.exhausted || b.exhausted) {
                 return a.exhausted == b.exhausted;
             }
-            return a.iterating_scene == b.iterating_scene && a.scene_i == b.scene_i && a.node_i == b.node_i && a.mesh_i == b.mesh_i && a.prim_i == b.prim_i;
+            return a.iterating_scene == b.iterating_scene && a.scene_i == b.scene_i && a.node_i == b.node_i &&
+                   a.mesh_i == b.mesh_i && a.prim_i == b.prim_i;
         }
 
     private:
@@ -1123,7 +1125,8 @@ namespace deren::gltf {
      * @param scene_index which scene's node pool to resolve the joints against; `skin::joints` holds ASSET node
      *        indices, which are matched through `node::source_index`
      */
-    export std::optional<std::size_t> head_joint_of(scenes const& scene, std::size_t scene_index, std::size_t skin_index) noexcept;
+    export std::optional<std::size_t> head_joint_of(scenes const& scene, std::size_t scene_index,
+                                                    std::size_t skin_index) noexcept;
 
     /**
      * @ingroup gltf_loader
@@ -1227,7 +1230,8 @@ namespace deren::gltf {
     /// generated mip chains as each texture is resolved, instead of being stored alongside them until
     /// release_texture_pixels(). Metadata stays intact; the caller must not rely on the raw pixel bytes
     /// afterwards. Pass false for the ordinary read-only behavior.
-    export deren::utility::vessel::vector<resolved_material> resolve_materials(deren::gltf::scenes& scenes, bool consume_texture_pixels);
+    export deren::utility::vessel::vector<resolved_material> resolve_materials(deren::gltf::scenes& scenes,
+                                                                               bool consume_texture_pixels);
 
     /// Explicitly release decoded pixels after all raw-pixel consumers finish. Metadata and resolved
     /// image entries survive; resolving again requires reloading the source. Returns released payload bytes.
@@ -1238,11 +1242,13 @@ namespace deren::gltf {
      * @brief async twin of resolve_materials(): runs the texture decode + mip generation on a
      *        std::async thread; @p scenes must stay valid until the future is consumed
      */
-    export std::future<deren::utility::vessel::vector<resolved_material>> resolve_materials_async(deren::gltf::scenes const& scenes);
+    export std::future<deren::utility::vessel::vector<resolved_material>>
+    resolve_materials_async(deren::gltf::scenes const& scenes);
 
     /// Async consuming twin; @p scenes must stay valid until the future is consumed. See the
     /// consuming resolve_materials overload for the pixel-preservation contract.
-    export std::future<deren::utility::vessel::vector<resolved_material>> resolve_materials_async(deren::gltf::scenes& scenes, bool consume_texture_pixels);
+    export std::future<deren::utility::vessel::vector<resolved_material>> resolve_materials_async(deren::gltf::scenes& scenes,
+                                                                                                  bool consume_texture_pixels);
 
     /**
      * @ingroup gltf_loader
