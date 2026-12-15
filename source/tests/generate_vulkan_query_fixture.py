@@ -6,11 +6,22 @@ The CMake dependency list regenerates the fixture whenever production changes.
 Only the Vulkan calls below the code under test are replaced; no loader is linked.
 """
 import argparse
+import re
 from pathlib import Path
 
 
+def find_token(text: str, token: str) -> int:
+    """Find a token while tolerating line wrapping and indentation changes."""
+    characters = [re.escape(character) for character in token if not character.isspace()]
+    pattern = r"\s*".join(characters)
+    match = re.search(pattern, text)
+    if match is None:
+        raise ValueError(f"token not found: {token[:60]!r}")
+    return match.start()
+
+
 def extract(text: str, token: str) -> str:
-    start = text.index(token)
+    start = find_token(text, token)
     brace = text.index("{", start)
     depth = 1
     end = brace + 1
