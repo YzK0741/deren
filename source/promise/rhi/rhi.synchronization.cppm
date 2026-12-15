@@ -30,8 +30,8 @@ export namespace deren::promise::rhi::synchronization {
     };
     constexpr stage operator|(stage a, stage b) noexcept {
         // Fixed-underlying enum is a bitmask: combinations need not have individual enumerators.
-        return static_cast<stage>(static_cast<std::uint32_t>(a) |
-                                  static_cast<std::uint32_t>(b)); // NOLINT(clang-analyzer-optin.core.EnumCastOutOfRange)
+        // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): combinations of bit flags
+        return static_cast<stage>(static_cast<std::uint32_t>(a) | static_cast<std::uint32_t>(b));
     }
     enum class access : std::uint32_t {
         none = 0,

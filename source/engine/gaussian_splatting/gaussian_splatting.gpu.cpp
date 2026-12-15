@@ -113,12 +113,14 @@ namespace deren::engine::gaussian_splatting {
         }
         return upload_asset(core, std::make_shared<packed_asset const>(asset), limits, std::move(device_root));
     }
-    // NOLINTNEXTLINE(performance-unnecessary-value-param): Share the source throughout upload and creation of aliasing payload
-    // handles.
+    // Shared ownership is intentional: the upload keeps the source and device handle alive for the
+    // aliasing payload handles it creates.
     std::expected<std::shared_ptr<gpu_asset const>, foundation_error>
-    upload_asset(deren::promise::rhi::api_core& core, std::shared_ptr<packed_asset const> source,
+    upload_asset(deren::promise::rhi::api_core& core,
+                 std::shared_ptr<packed_asset const> source, // NOLINT(performance-unnecessary-value-param)
                  foundation_limits const& limits,
-                 deren::promise::rhi::shared_object<deren::promise::rhi::api_core> device_root) {
+                 deren::promise::rhi::shared_object<deren::promise::rhi::api_core>
+                     device_root) { // NOLINT(performance-unnecessary-value-param)
         if (!source || (device_root && device_root.get() != &core)) {
             return failure(error_code::invalid_argument, "Invalid Gaussian source or device handle");
         }
