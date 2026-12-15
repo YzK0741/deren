@@ -319,6 +319,18 @@ options->animation_seconds_per_frame = 0.02f;   // and/or advance the animation 
 
 The sweep fields advance by frame index, so two runs of one capture are identical. The PNG is written when the game's screenshot request is consumed; it goes to `[paths] screenshot_dir` and the log line prints its full path.
 
+### Integration probes
+
+`source/tests/test_scene_access.py` is a manual end-to-end probe, not a CTest target: it creates a
+temporary project with `scripts/tools/new_game_project.py`, compiles `source/tests/scene_access_probe.cs`
+against `scripts_base.dll`, and runs `deren run` for 10 capture frames. It needs a working Vulkan
+device, the .NET 10 SDK and the sample block asset, so it is not part of CI. Run it against a built
+executable:
+
+```powershell
+python source/tests/test_scene_access.py build/deren.exe
+```
+
 ## Captures and comparisons
 
 There is no built-in pixel gate. A capture is a `deren run ... --capture-frames N` invocation (above); comparing two of them is a file diff of the PNGs, which is what [`scripts/measure/diff.py`](scripts/measure/diff.py) prints (signed per-channel means, changed-pixel counts, and a 4x4 tile table).

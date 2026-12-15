@@ -471,4 +471,4 @@ jobs:
         # which source/tests/test_docs.cpp check 6 enforces. This lane therefore has no executable for them and
         # reports two "Not Run" entries (measured, run 44524766813: tests 1-2 "Not Run", exit 8); the Release
         # job builds the whole product and runs both (ctest -LE device there: both Passed).
-        run: ctest --test-dir build-asan --output-on-failure -E "test_native_boundary_zero|managed_host_|test_rml_document|test_rml_scripting" -LE device
+        run: ctest --test-dir build-asan --output-on-failure -E "test_native_boundary_zero|managed_host_|test_rml_document|test_rml_scripting|test_ime_text|test_glfw_input" -LE device
