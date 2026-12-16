@@ -149,7 +149,7 @@ namespace deren::engine::subtilis {
     };
 
     page_arena_pool::page_arena_pool(std::shared_ptr<state> state) noexcept
-        : state_(std::move(state)) {
+        : state_owner(std::move(state)) {
     }
 
     page_arena_pool::~page_arena_pool() = default;
@@ -196,11 +196,11 @@ namespace deren::engine::subtilis {
     }
 
     std::uint32_t page_arena_pool::capacity_slots() const noexcept {
-        return static_cast<std::uint32_t>(state_->references.size());
+        return static_cast<std::uint32_t>(state_owner->references.size());
     }
 
     std::shared_ptr<render_resource::instances::generation const> const& page_arena_pool::arena() const noexcept {
-        return state_->arena;
+        return state_owner->arena;
     }
 
     bool page_arena_pool::acquire(std::uint32_t count, deren::utility::vessel::vector<std::uint32_t>& out,
@@ -222,28 +222,29 @@ namespace deren::engine::subtilis {
             deren::utility::vessel::vector<victim> victims;
             std::size_t needed = 0;
             {
-                std::scoped_lock guard{state_->lock};
+                std::scoped_lock guard{state_owner->lock};
                 std::size_t available = 0;
-                for (auto const slot : state_->free_slots) {
-                    if (state_->references[slot] == 0 && state_->free_mark[slot] != 0) {
+                for (auto const slot : state_owner->free_slots) {
+                    if (state_owner->references[slot] == 0 && state_owner->free_mark[slot] != 0) {
                         ++available;
                     }
                 }
                 if (available >= count) {
                     out.reserve(count);
-                    for (auto it = state_->free_slots.rbegin(); it != state_->free_slots.rend() && out.size() < count;) {
+                    for (auto it = state_owner->free_slots.rbegin();
+                         it != state_owner->free_slots.rend() && out.size() < count;) {
                         auto const slot = *it;
-                        if (state_->references[slot] != 0 || state_->free_mark[slot] == 0) {
+                        if (state_owner->references[slot] != 0 || state_owner->free_mark[slot] == 0) {
                             ++it;
                             continue;
                         }
                         out.push_back(slot);
-                        state_->free_mark[slot] = 0;
+                        state_owner->free_mark[slot] = 0;
                         // A reverse_iterator's base() points one past the element it dereferences,
                         // so the element to erase is prev(base()). Erasing next.base() - 1 removed
                         // the neighbouring slot and left this one on the free list: with one shared
                         // arena that handed the same physical slot to several sources.
-                        auto const erased = state_->free_slots.erase(std::prev(it.base()));
+                        auto const erased = state_owner->free_slots.erase(std::prev(it.base()));
                         it = std::make_reverse_iterator(erased);
                     }
                     if (evicted) {
@@ -252,10 +253,10 @@ namespace deren::engine::subtilis {
                     return true;
                 }
                 needed = count - available;
-                for (std::uint32_t slot = 0; slot < state_->references.size(); ++slot) {
-                    if (state_->owner_evict[slot] != nullptr && state_->owner_context[slot] != skip_owner &&
-                        state_->references[slot] == 0) {
-                        victims.push_back({state_->owner_context[slot], state_->owner_evict[slot], slot});
+                for (std::uint32_t slot = 0; slot < state_owner->references.size(); ++slot) {
+                    if (state_owner->owner_evict[slot] != nullptr && state_owner->owner_context[slot] != skip_owner &&
+                        state_owner->references[slot] == 0) {
+                        victims.push_back({state_owner->owner_context[slot], state_owner->owner_evict[slot], slot});
                     }
                 }
             }
@@ -279,33 +280,33 @@ namespace deren::engine::subtilis {
     }
 
     void page_arena_pool::set_owner(std::uint32_t slot, void* context, slot_evict_fn evict) {
-        std::scoped_lock guard{state_->lock};
-        if (slot >= state_->references.size()) {
+        std::scoped_lock guard{state_owner->lock};
+        if (slot >= state_owner->references.size()) {
             return;
         }
-        state_->owner_context[slot] = context;
-        state_->owner_evict[slot] = evict;
+        state_owner->owner_context[slot] = context;
+        state_owner->owner_evict[slot] = evict;
     }
 
     void page_arena_pool::clear_owner(std::uint32_t slot) {
-        std::scoped_lock guard{state_->lock};
-        if (slot >= state_->references.size()) {
+        std::scoped_lock guard{state_owner->lock};
+        if (slot >= state_owner->references.size()) {
             return;
         }
-        state_->owner_context[slot] = nullptr;
-        state_->owner_evict[slot] = nullptr;
+        state_owner->owner_context[slot] = nullptr;
+        state_owner->owner_evict[slot] = nullptr;
     }
 
     void page_arena_pool::release(std::uint32_t slot) {
-        std::scoped_lock guard{state_->lock};
-        if (slot >= state_->references.size()) {
+        std::scoped_lock guard{state_owner->lock};
+        if (slot >= state_owner->references.size()) {
             return;
         }
-        if (state_->references[slot] != 0) {
-            state_->pending_free[slot] = 1;
-        } else if (state_->free_mark[slot] == 0) {
-            state_->free_mark[slot] = 1;
-            state_->free_slots.push_back(slot);
+        if (state_owner->references[slot] != 0) {
+            state_owner->pending_free[slot] = 1;
+        } else if (state_owner->free_mark[slot] == 0) {
+            state_owner->free_mark[slot] = 1;
+            state_owner->free_slots.push_back(slot);
         }
     }
 
@@ -316,23 +317,23 @@ namespace deren::engine::subtilis {
     }
 
     void page_arena_pool::retain(std::uint32_t slot) {
-        std::scoped_lock guard{state_->lock};
-        if (slot < state_->references.size()) {
-            ++state_->references[slot];
+        std::scoped_lock guard{state_owner->lock};
+        if (slot < state_owner->references.size()) {
+            ++state_owner->references[slot];
         }
     }
 
     void page_arena_pool::drop(std::uint32_t slot) {
-        std::scoped_lock guard{state_->lock};
-        if (slot >= state_->references.size() || state_->references[slot] == 0) {
+        std::scoped_lock guard{state_owner->lock};
+        if (slot >= state_owner->references.size() || state_owner->references[slot] == 0) {
             return;
         }
-        --state_->references[slot];
-        if (state_->references[slot] == 0 && state_->pending_free[slot] != 0) {
-            state_->pending_free[slot] = 0;
-            if (state_->free_mark[slot] == 0) {
-                state_->free_mark[slot] = 1;
-                state_->free_slots.push_back(slot);
+        --state_owner->references[slot];
+        if (state_owner->references[slot] == 0 && state_owner->pending_free[slot] != 0) {
+            state_owner->pending_free[slot] = 0;
+            if (state_owner->free_mark[slot] == 0) {
+                state_owner->free_mark[slot] = 1;
+                state_owner->free_slots.push_back(slot);
             }
         }
     }
@@ -341,7 +342,7 @@ namespace deren::engine::subtilis {
         if (slot >= this->capacity_slots() || bytes.size() > slot_bytes) {
             return false;
         }
-        auto mapped = state_->buffer->mapped();
+        auto mapped = state_owner->buffer->mapped();
         if (mapped.size() < static_cast<std::size_t>(capacity_slots()) * slot_bytes) {
             return false;
         }
@@ -385,11 +386,11 @@ namespace deren::engine::subtilis {
     }
     double uploaded_geometry::triangle_edge(meshlet const& record) const noexcept {
         auto const key = std::tuple(record.first_index, record.index_count, record.base_vertex);
-        auto const found = std::lower_bound(this->triangle_edges_.begin(), this->triangle_edges_.end(), key,
+        auto const found = std::lower_bound(this->edge_records.begin(), this->edge_records.end(), key,
                                             [](triangle_edge_record const& a, auto const& b) {
                                                 return std::tuple(a.first_index, a.index_count, a.base_vertex) < b;
                                             });
-        if (found == this->triangle_edges_.end() ||
+        if (found == this->edge_records.end() ||
             std::tuple(found->first_index, found->index_count, found->base_vertex) != key) {
             return std::numeric_limits<double>::infinity();
         }
@@ -763,7 +764,7 @@ namespace deren::engine::subtilis {
     }
 
     upload_rhi::error uploaded_geometry::configure_page_frames(std::uint32_t count) const {
-        auto* state = page_state_.get();
+        auto* state = page_state_owner.get();
         if (!state) {
             return upload_rhi::error::ok;
         }
@@ -784,8 +785,8 @@ namespace deren::engine::subtilis {
                 continue;
             }
             if (i == 0) {
-                frames[i].table = {page_table_, this->page_table()};
-                frames[i].requests = {page_requests_, this->page_requests()};
+                frames[i].table = {page_table_owner, this->page_table()};
+                frames[i].requests = {page_request_owner, this->page_requests()};
                 continue;
             }
             constexpr auto flags = upload_rhi::to_bits(upload_rhi::buffer_flag::device_address) |
@@ -805,7 +806,7 @@ namespace deren::engine::subtilis {
                 return upload_rhi::error::operation_failed;
             }
             std::memset(bytes.data(), 0, bytes.size());
-            gpu_page_request_header const header{0, page_request_capacity_, 0, 0};
+            gpu_page_request_header const header{0, request_queue_capacity, 0, 0};
             std::memcpy(bytes.data(), &header, sizeof(header));
         }
         state->frames = std::move(frames);
@@ -813,20 +814,20 @@ namespace deren::engine::subtilis {
     }
 
     upload_rhi::buffer* uploaded_geometry::page_table(std::uint32_t slot) const noexcept {
-        if (!page_state_ || page_state_->frames.empty()) {
+        if (!page_state_owner || page_state_owner->frames.empty()) {
             return slot == 0 ? this->page_table() : nullptr;
         }
-        return slot < page_state_->frames.size() ? page_state_->frames[slot].table.get() : nullptr;
+        return slot < page_state_owner->frames.size() ? page_state_owner->frames[slot].table.get() : nullptr;
     }
     upload_rhi::buffer* uploaded_geometry::page_requests(std::uint32_t slot) const noexcept {
-        if (!page_state_ || page_state_->frames.empty()) {
+        if (!page_state_owner || page_state_owner->frames.empty()) {
             return slot == 0 ? this->page_requests() : nullptr;
         }
-        return slot < page_state_->frames.size() ? page_state_->frames[slot].requests.get() : nullptr;
+        return slot < page_state_owner->frames.size() ? page_state_owner->frames[slot].requests.get() : nullptr;
     }
 
     upload_rhi::error uploaded_geometry::complete_page_frame(std::uint32_t slot) const {
-        auto* state = page_state_.get();
+        auto* state = page_state_owner.get();
         if (!state) {
             return upload_rhi::error::ok;
         }
@@ -849,12 +850,12 @@ namespace deren::engine::subtilis {
         std::memcpy(&header, bytes.data(), sizeof(header));
         frame.collected += header.count;
         frame.page_misses += header.frame;
-        frame.overflow |= header.overflow | (header.count > page_request_capacity_ ? 1u : 0u);
-        for (std::uint32_t i = 0; i < std::min(header.count, page_request_capacity_); ++i) {
+        frame.overflow |= header.overflow | (header.count > request_queue_capacity ? 1u : 0u);
+        for (std::uint32_t i = 0; i < std::min(header.count, request_queue_capacity); ++i) {
             gpu_page_request request{};
             std::memcpy(&request, bytes.data() + sizeof(header) + static_cast<std::size_t>(i) * sizeof(request),
                         sizeof(request));
-            if (request.page < page_count_ && !state->payload->manager.resident(request.page)) {
+            if (request.page < page_total && !state->payload->manager.resident(request.page)) {
                 auto const found = std::ranges::find(state->pending, request.page);
                 if (found == state->pending.end()) {
                     state->pending.push_back(request.page);
@@ -864,7 +865,7 @@ namespace deren::engine::subtilis {
                 }
             }
         }
-        header = {0, page_request_capacity_, 0, 0};
+        header = {0, request_queue_capacity, 0, 0};
         std::memcpy(bytes.data(), &header, sizeof(header));
         for (auto physical : frame.references) {
             state->pool->drop(physical);
@@ -875,7 +876,7 @@ namespace deren::engine::subtilis {
     }
 
     upload_rhi::error uploaded_geometry::publish_page_frame(std::uint32_t slot) const {
-        auto* state = page_state_.get();
+        auto* state = page_state_owner.get();
         if (!state) {
             return upload_rhi::error::ok;
         }
@@ -903,12 +904,12 @@ namespace deren::engine::subtilis {
     }
 
     bool uploaded_geometry::has_pending_page_upload() const noexcept {
-        return page_state_ && page_state_->uploading.has_value();
+        return page_state_owner && page_state_owner->uploading.has_value();
     }
 
     page_install_stats uploaded_geometry::collect_page_uploads() const {
         page_install_stats stats;
-        auto* state = page_state_.get();
+        auto* state = page_state_owner.get();
         if (!state) {
             return stats;
         }
@@ -990,7 +991,7 @@ namespace deren::engine::subtilis {
                                                                   bool time_copy) const noexcept {
         (void)sequence; // The request header's fourth word carries page misses, not the frame sequence.
         page_install_stats stats;
-        auto* state = page_state_.get();
+        auto* state = page_state_owner.get();
         if (!state) {
             return stats;
         }
@@ -1165,7 +1166,7 @@ namespace deren::engine::subtilis {
         stats.pending = static_cast<std::uint32_t>(state->pending.size());
         auto bytes = frame.table->mapped();
         std::memcpy(bytes.data(), table.data(), table.size() * sizeof(gpu_page_table_entry));
-        gpu_page_request_header const header{0, page_request_capacity_, 0, 0};
+        gpu_page_request_header const header{0, request_queue_capacity, 0, 0};
         std::memcpy(frame.requests->mapped().data(), &header, sizeof(header));
         return stats;
     }

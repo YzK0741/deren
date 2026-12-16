@@ -32,7 +32,7 @@ export namespace deren::engine::render_graph {
         builder(builder&&) = delete ("builder is non-movable: construct it in place and keep its address stable");
         builder& operator=(builder&&) = delete ("builder cannot be move-assigned: keep its references and address stable");
         [[nodiscard]] bool contains(pass_ref ref) const noexcept {
-            return ref.incarnation_ == incarnation && ref.index_ < passes.size();
+            return ref.incarnation_id == incarnation && ref.resource_index < passes.size();
         }
         std::expected<texture_ref, graph_error> import_texture(resource_identity, initial_contents, std::string_view name,
                                                                texture_shape = {},

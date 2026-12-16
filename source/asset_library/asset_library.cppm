@@ -165,22 +165,22 @@ namespace deren::asset_library {
 
         /// true when the root was scanned and at least one asset was loaded
         [[nodiscard]] bool valid() const noexcept {
-            return error_.empty();
+            return last_error.empty();
         }
 
         /// why the root could not be used; empty when valid()
         [[nodiscard]] std::string const& error() const noexcept {
-            return error_;
+            return last_error;
         }
 
         /// the absolute root that was scanned
         [[nodiscard]] std::filesystem::path const& root() const noexcept {
-            return root_;
+            return root_path;
         }
 
         /// assets sorted by id, so iteration order never depends on the filesystem
         [[nodiscard]] std::span<asset_entry const> entries() const noexcept {
-            return entries_;
+            return entry_list;
         }
 
         /// the asset named by library.toml's `default`, or the first asset when
@@ -193,14 +193,14 @@ namespace deren::asset_library {
         /// non-fatal problems found while scanning (bad manifests, duplicate ids,
         /// missing optional files), one line each
         [[nodiscard]] std::vector<std::string> const& warnings() const noexcept {
-            return warnings_;
+            return warning_list;
         }
 
     private:
-        std::filesystem::path root_;
-        std::vector<asset_entry> entries_;
-        std::string default_id_;
-        std::string error_;
-        std::vector<std::string> warnings_;
+        std::filesystem::path root_path;
+        std::vector<asset_entry> entry_list;
+        std::string default_identifier;
+        std::string last_error;
+        std::vector<std::string> warning_list;
     };
 } // namespace deren::asset_library

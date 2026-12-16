@@ -42,38 +42,38 @@ export namespace deren::engine::subtilis {
     class asset {
     public:
         asset(asset&& other) noexcept
-            : clusters_(std::move(other.clusters_))
-            , groups_(std::move(other.groups_))
-            , roots_(std::move(other.roots_))
-            , lod0_count_(std::exchange(other.lod0_count_, 0))
-            , maximum_cut_(std::exchange(other.maximum_cut_, 0)) {
+            : cluster_list(std::move(other.cluster_list))
+            , group_list(std::move(other.group_list))
+            , root_list(std::move(other.root_list))
+            , lod0_total(std::exchange(other.lod0_total, 0))
+            , max_cut(std::exchange(other.max_cut, 0)) {
         }
         asset& operator=(asset&& other) noexcept {
             if (this != &other) {
-                clusters_ = std::move(other.clusters_);
-                groups_ = std::move(other.groups_);
-                roots_ = std::move(other.roots_);
-                lod0_count_ = std::exchange(other.lod0_count_, 0);
-                maximum_cut_ = std::exchange(other.maximum_cut_, 0);
+                cluster_list = std::move(other.cluster_list);
+                group_list = std::move(other.group_list);
+                root_list = std::move(other.root_list);
+                lod0_total = std::exchange(other.lod0_total, 0);
+                max_cut = std::exchange(other.max_cut, 0);
             }
             return *this;
         }
         asset(asset const&) = delete ("asset is non-copyable: pass it by reference or construct a new instance");
         asset& operator=(asset const&) = delete ("asset is non-copyable: modify the existing instance instead");
         [[nodiscard]] std::span<meshlet const> clusters() const noexcept {
-            return clusters_;
+            return cluster_list;
         }
         [[nodiscard]] std::span<validated_group const> groups() const noexcept {
-            return groups_;
+            return group_list;
         }
         [[nodiscard]] std::span<std::uint32_t const> roots() const noexcept {
-            return roots_;
+            return root_list;
         }
         [[nodiscard]] std::uint32_t lod0_count() const noexcept {
-            return lod0_count_;
+            return lod0_total;
         }
         [[nodiscard]] std::uint32_t maximum_cut() const noexcept {
-            return maximum_cut_;
+            return max_cut;
         }
         [[nodiscard]] static std::expected<asset, asset_error> make(asset_description const& input) {
             if (input.clusters.size() > std::numeric_limits<std::uint32_t>::max() ||
@@ -100,8 +100,8 @@ export namespace deren::engine::subtilis {
                 }
             }
             asset result;
-            result.clusters_.assign(input.clusters.begin(), input.clusters.end());
-            result.groups_.reserve(input.groups.size());
+            result.cluster_list.assign(input.clusters.begin(), input.clusters.end());
+            result.group_list.reserve(input.groups.size());
             deren::utility::vessel::vector<std::uint8_t> cluster_handle(input.clusters.size(), 0);
             deren::utility::vessel::vector<std::uint8_t> parent(input.groups.size(), 0);
             deren::utility::vessel::vector<std::uint8_t> root_seen(input.groups.size(), 0);
@@ -146,7 +146,7 @@ export namespace deren::engine::subtilis {
                     if (parent[child]++) {
                         return std::unexpected(asset_error::invalid_hierarchy);
                     }
-                    auto const& c = result.groups_[child];
+                    auto const& c = result.group_list[child];
                     if (g.error < c.record.error) {
                         return std::unexpected(asset_error::invalid_error);
                     }
@@ -172,13 +172,13 @@ export namespace deren::engine::subtilis {
                     enclose({{c.center_x, c.center_y, c.center_z}, c.radius});
                 }
                 for (std::uint32_t j = 0; j < g.children.count; ++j) {
-                    enclose(result.groups_[g.children.first + j].bounds);
+                    enclose(result.group_list[g.children.first + j].bounds);
                 }
                 node.bounds.radius = std::nextafter(node.bounds.radius, std::numeric_limits<double>::infinity());
                 if (!std::isfinite(node.bounds.radius)) {
                     return std::unexpected(asset_error::invalid_cluster);
                 }
-                result.groups_.push_back(node);
+                result.group_list.push_back(node);
             }
             if (std::ranges::find(cluster_handle, 0) != cluster_handle.end()) {
                 return std::unexpected(asset_error::invalid_cluster_range);
@@ -187,7 +187,7 @@ export namespace deren::engine::subtilis {
                 if (root >= input.groups.size() || parent[root] || root_seen[root]++) {
                     return std::unexpected(asset_error::invalid_hierarchy);
                 }
-                result.roots_.push_back(root);
+                result.root_list.push_back(root);
             }
             for (std::size_t i = 0; i < parent.size(); ++i) {
                 if (!parent[i] && !root_seen[i]) {
@@ -205,23 +205,23 @@ export namespace deren::engine::subtilis {
             if (cursor != input.lod0_index_count) {
                 return std::unexpected(asset_error::invalid_lod0_coverage);
             }
-            result.lod0_count_ = static_cast<std::uint32_t>(finest.size());
+            result.lod0_total = static_cast<std::uint32_t>(finest.size());
             std::uint64_t budget = 0;
-            for (auto root : result.roots_) {
-                budget += result.groups_[root].worst_cut;
+            for (auto root : result.root_list) {
+                budget += result.group_list[root].worst_cut;
             }
-            if (budget > result.lod0_count_ || budget > (1u << 14)) {
+            if (budget > result.lod0_total || budget > (1u << 14)) {
                 return std::unexpected(asset_error::capacity);
             }
-            result.maximum_cut_ = static_cast<std::uint32_t>(budget);
+            result.max_cut = static_cast<std::uint32_t>(budget);
             return result;
         }
 
     private:
         asset() = default;
-        deren::utility::vessel::vector<meshlet> clusters_;
-        deren::utility::vessel::vector<validated_group> groups_;
-        deren::utility::vessel::vector<std::uint32_t> roots_;
-        std::uint32_t lod0_count_ = 0, maximum_cut_ = 0;
+        deren::utility::vessel::vector<meshlet> cluster_list;
+        deren::utility::vessel::vector<validated_group> group_list;
+        deren::utility::vessel::vector<std::uint32_t> root_list;
+        std::uint32_t lod0_total = 0, max_cut = 0;
     };
 } // namespace deren::engine::subtilis

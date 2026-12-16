@@ -117,41 +117,41 @@ namespace deren::engine::render_graph {
         for (auto const& access : accesses) {
             auto fail = [&](error_code code, resource_range const& range) {
                 auto diagnostic =
-                    error(code, invalid_index, access.incarnation_ == incarnation ? access.resource_ : invalid_index);
+                    error(code, invalid_index, access.incarnation_id == incarnation ? access.resource_slot : invalid_index);
                 diagnostic.pass_name = candidate.name;
                 diagnostic.range = range;
                 return std::unexpected(std::move(diagnostic));
             };
-            if (!access.incarnation_) {
-                return fail(error_code::invalid_ref, access.range_);
+            if (!access.incarnation_id) {
+                return fail(error_code::invalid_ref, access.access_range);
             }
-            if (access.incarnation_ != incarnation) {
-                return fail(error_code::foreign_ref, access.range_);
+            if (access.incarnation_id != incarnation) {
+                return fail(error_code::foreign_ref, access.access_range);
             }
-            if (access.resource_ >= resources.size() || resources[access.resource_].kind != access.kind_) {
-                return fail(error_code::invalid_ref, access.range_);
+            if (access.resource_slot >= resources.size() || resources[access.resource_slot].kind != access.access_kind) {
+                return fail(error_code::invalid_ref, access.access_range);
             }
-            if (access.mode_ < content_access::read || access.mode_ > content_access::invalidate) {
-                return fail(error_code::conflicting_access, access.range_);
+            if (access.access_mode < content_access::read || access.access_mode > content_access::invalidate) {
+                return fail(error_code::conflicting_access, access.access_range);
             }
-            auto normalized = detail::normalize(resources[access.resource_].shape, access.range_);
+            auto normalized = detail::normalize(resources[access.resource_slot].shape, access.access_range);
             if (!normalized) {
-                return fail(normalized.error(), access.range_);
+                return fail(normalized.error(), access.access_range);
             }
-            if (!detail::valid_scope(access.kind_, *normalized, access.mode_, access.scope_)) {
+            if (!detail::valid_scope(access.access_kind, *normalized, access.access_mode, access.scope_mode)) {
                 return fail(error_code::invalid_scope, *normalized);
             }
             // Normalize the union into nonoverlapping operations, including read-write.
             vessel::vector<resource_range> pending{*normalized};
             for (auto const& previous : candidate.accesses) {
-                if (previous.resource != access.resource_) {
+                if (previous.resource != access.resource_slot) {
                     continue;
                 }
                 auto overlap = detail::intersection(previous.range, *normalized);
                 if (!overlap) {
                     continue;
                 }
-                if (previous.mode != access.mode_ || previous.scope != access.scope_) {
+                if (previous.mode != access.access_mode || previous.scope != access.scope_mode) {
                     return fail(error_code::conflicting_access, *overlap);
                 }
                 vessel::vector<resource_range> remainder;
@@ -167,7 +167,7 @@ namespace deren::engine::render_graph {
                 }
             }
             for (auto& range : pending) {
-                candidate.accesses.push_back({access.resource_, access.mode_, std::move(range), access.scope_});
+                candidate.accesses.push_back({access.resource_slot, access.access_mode, std::move(range), access.scope_mode});
             }
         }
         auto index = static_cast<std::uint32_t>(passes.size());
@@ -201,25 +201,25 @@ namespace deren::engine::render_graph {
         return {};
     }
     std::expected<void, graph_error> builder::export_resource(texture_ref ref, texture_range range) {
-        return export_index(ref.incarnation_, ref.index_, resource_kind::texture, range);
+        return export_index(ref.incarnation_id, ref.resource_index, resource_kind::texture, range);
     }
     std::expected<void, graph_error> builder::export_resource(buffer_ref ref, buffer_range range) {
-        return export_index(ref.incarnation_, ref.index_, resource_kind::buffer, range);
+        return export_index(ref.incarnation_id, ref.resource_index, resource_kind::buffer, range);
     }
     std::expected<void, graph_error> builder::order_after(pass_ref pass, pass_ref predecessor) {
         if (frozen) {
             return std::unexpected(error(error_code::frozen_builder));
         }
-        if (!pass.incarnation_ || !predecessor.incarnation_) {
+        if (!pass.incarnation_id || !predecessor.incarnation_id) {
             return std::unexpected(error(error_code::invalid_ref));
         }
-        if (pass.incarnation_ != incarnation || predecessor.incarnation_ != incarnation) {
+        if (pass.incarnation_id != incarnation || predecessor.incarnation_id != incarnation) {
             return std::unexpected(error(error_code::foreign_ref));
         }
-        if (pass.index_ >= passes.size() || predecessor.index_ >= passes.size()) {
+        if (pass.resource_index >= passes.size() || predecessor.resource_index >= passes.size()) {
             return std::unexpected(error(error_code::invalid_ref));
         }
-        auto edge = std::pair{predecessor.index_, pass.index_};
+        auto edge = std::pair{predecessor.resource_index, pass.resource_index};
         if (std::ranges::find(orders, edge) == orders.end()) {
             orders.push_back(edge);
         }

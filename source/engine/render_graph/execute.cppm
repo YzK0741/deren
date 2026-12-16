@@ -60,8 +60,8 @@ export namespace deren::engine::render_graph::execution {
     } // namespace detail
     /// Referenced only for the callback invocation; copying does not keep the resources valid.
     class record_context {
-        detail::state const& state_;
-        std::uint32_t pass_;
+        detail::state const& state_owner;
+        std::uint32_t pass_number;
         bool declared(std::uint32_t index) const noexcept {
             for (auto const& access : pass().accesses) {
                 if (access.resource == index) {
@@ -73,34 +73,34 @@ export namespace deren::engine::render_graph::execution {
 
     public:
         record_context(detail::state const& state, std::uint32_t pass) noexcept
-            : state_(state)
-            , pass_(pass) {
+            : state_owner(state)
+            , pass_number(pass) {
         }
         std::uint32_t pass_index() const noexcept {
-            return pass_;
+            return pass_number;
         }
         pass_record const& pass() const noexcept {
-            return state_.graph.passes[pass_];
+            return state_owner.graph.passes[pass_number];
         }
         rhi::image* image(std::uint32_t index) const noexcept {
-            if (index >= state_.bindings.size() || !declared(index)) {
+            if (index >= state_owner.bindings.size() || !declared(index)) {
                 return nullptr;
             }
-            auto access = std::get_if<resource_handle<rhi::image>>(&state_.bindings[index]);
+            auto access = std::get_if<resource_handle<rhi::image>>(&state_owner.bindings[index]);
             return access ? access->get() : nullptr;
         }
         rhi::buffer* buffer(std::uint32_t index) const noexcept {
-            if (index >= state_.bindings.size() || !declared(index)) {
+            if (index >= state_owner.bindings.size() || !declared(index)) {
                 return nullptr;
             }
-            auto access = std::get_if<resource_handle<rhi::buffer>>(&state_.bindings[index]);
+            auto access = std::get_if<resource_handle<rhi::buffer>>(&state_owner.bindings[index]);
             return access ? access->get() : nullptr;
         }
     };
     class prepared_graph {
         friend struct detail::composition_access;
-        std::shared_ptr<detail::state> state_;
-        std::size_t first_ = 0, last_ = static_cast<std::size_t>(-1);
+        std::shared_ptr<detail::state> state_owner;
+        std::size_t first = 0, last = static_cast<std::size_t>(-1);
 
     public:
         prepared_graph() noexcept = default;
@@ -233,7 +233,7 @@ export namespace deren::engine::render_graph::execution {
                 }
             }
             prepared_graph result;
-            result.state_ = std::move(state);
+            result.state_owner = std::move(state);
             return result;
         }
 
@@ -252,16 +252,16 @@ export namespace deren::engine::render_graph::execution {
             if (!result) {
                 return result;
             }
-            result->state_->bound_actions = true;
-            result->state_->recorders = std::move(recorders);
-            result->state_->attached = std::move(attached);
+            result->state_owner->bound_actions = true;
+            result->state_owner->recorders = std::move(recorders);
+            result->state_owner->attached = std::move(attached);
             return result;
         }
 
         template <typename F>
             requires std::is_nothrow_invocable_r_v<rhi::error, F const&, record_context const&>
         rhi::error record_impl(rhi::command_buffer& commands, F const& callback) const noexcept {
-            auto state = state_;
+            auto state = state_owner;
             if (!state) {
                 return rhi::error::invalid_argument;
             }
@@ -281,8 +281,7 @@ export namespace deren::engine::render_graph::execution {
             if (state->graph.execution_order.empty()) {
                 return state->extension->record(commands, {}, {});
             }
-            for (std::size_t position = first_; position < state->graph.execution_order.size() && position < last_;
-                 ++position) {
+            for (std::size_t position = first; position < state->graph.execution_order.size() && position < last; ++position) {
                 auto pass = state->graph.execution_order[position];
                 for (auto const& access : state->graph.passes[pass].accesses) {
                     auto identity =
@@ -318,17 +317,17 @@ export namespace deren::engine::render_graph::execution {
         /// Partition one compiled schedule at a named pass, keeping its compiled barriers and the objects they refer to.
         /// Record prefix then suffix in order; intervening submission must preserve resource contents.
         rhi::error partition_before(std::uint32_t pass, prepared_graph& prefix, prepared_graph& suffix) const noexcept {
-            if (!state_ || &prefix == &suffix || &prefix == this || &suffix == this) {
+            if (!state_owner || &prefix == &suffix || &prefix == this || &suffix == this) {
                 return rhi::error::invalid_argument;
             }
-            for (std::size_t i = first_; i < state_->graph.execution_order.size() && i < last_; ++i) {
-                if (state_->graph.execution_order[i] != pass) {
+            for (std::size_t i = first; i < state_owner->graph.execution_order.size() && i < last; ++i) {
+                if (state_owner->graph.execution_order[i] != pass) {
                     continue;
                 }
                 prefix = *this;
                 suffix = *this;
-                prefix.last_ = i;
-                suffix.first_ = i;
+                prefix.last = i;
+                suffix.first = i;
                 return rhi::error::ok;
             }
             return rhi::error::invalid_argument;
@@ -336,22 +335,22 @@ export namespace deren::engine::render_graph::execution {
         template <typename F>
             requires std::is_nothrow_invocable_r_v<rhi::error, F const&, record_context const&>
         rhi::error record(rhi::command_buffer& commands, F const& callback) const noexcept {
-            if (!state_ || state_->bound_actions) {
+            if (!state_owner || state_owner->bound_actions) {
                 return rhi::error::invalid_argument;
             }
             return record_impl(commands, callback);
         }
         rhi::error record(rhi::command_buffer& commands) const noexcept {
-            if (!state_ || !state_->bound_actions) {
+            if (!state_owner || !state_owner->bound_actions) {
                 return rhi::error::invalid_argument;
             }
-            auto state = state_;
+            auto state = state_owner;
             return record_impl(commands, [&](record_context const& context) noexcept {
                 return state->recorders[context.pass_index()]->record(commands, context);
             });
         }
         std::shared_ptr<void const> shared_state() const noexcept {
-            return state_;
+            return state_owner;
         }
     };
     namespace detail {

@@ -67,13 +67,13 @@ export namespace deren::app {
         void place_candidate_window(void* window, void* context) noexcept;
         static std::int32_t candidate_count(void* window) noexcept;
 
-        void* window_ = nullptr;
-        void* previous_proc_ = nullptr;
-        sink sink_ = nullptr;
-        void* sink_opaque_ = nullptr;
-        float caret_x_ = 0.0F;
-        float caret_y_ = 0.0F;
-        float caret_width_ = 1.0F;
-        float caret_height_ = 16.0F;
+        void* window_handle = nullptr;
+        void* previous_window_proc = nullptr;
+        sink event_sink = nullptr;
+        void* event_sink_context = nullptr;
+        float caret_left = 0.0F;
+        float caret_top = 0.0F;
+        float caret_width_value = 1.0F;
+        float caret_height_value = 16.0F;
     };
 }

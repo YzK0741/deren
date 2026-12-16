@@ -41,78 +41,78 @@ export namespace deren::engine::subtilis {
         built_geometry&
         operator=(built_geometry const&) = delete ("built_geometry is non-copyable: modify the existing instance instead");
         built_geometry(built_geometry&& other) noexcept
-            : vertices_(std::move(other.vertices_))
-            , indices_(std::move(other.indices_))
-            , hierarchy_(std::move(other.hierarchy_))
-            , options_(other.options_)
-            , statistics_(std::exchange(other.statistics_, {}))
-            , stride_(std::exchange(other.stride_, 0))
-            , vertex_count_(std::exchange(other.vertex_count_, 0))
-            , lod0_count_(std::exchange(other.lod0_count_, 0)) {
-            imported_ = std::move(other.imported_);
-            dag_ = std::move(other.dag_);
+            : vertex_list(std::move(other.vertex_list))
+            , vertex_indices(std::move(other.vertex_indices))
+            , hierarchy_data(std::move(other.hierarchy_data))
+            , option_values(other.option_values)
+            , output_statistics(std::exchange(other.output_statistics, {}))
+            , element_stride(std::exchange(other.element_stride, 0))
+            , vertex_total(std::exchange(other.vertex_total, 0))
+            , lod0_total(std::exchange(other.lod0_total, 0)) {
+            imported = std::move(other.imported);
+            built_dag = std::move(other.built_dag);
         }
         built_geometry& operator=(built_geometry&& other) noexcept {
             if (this != &other) {
-                vertices_ = std::move(other.vertices_);
-                indices_ = std::move(other.indices_);
-                hierarchy_ = std::move(other.hierarchy_);
-                options_ = other.options_;
-                statistics_ = std::exchange(other.statistics_, {});
-                stride_ = std::exchange(other.stride_, 0);
-                vertex_count_ = std::exchange(other.vertex_count_, 0);
-                lod0_count_ = std::exchange(other.lod0_count_, 0);
-                imported_ = std::move(other.imported_);
-                dag_ = std::move(other.dag_);
+                vertex_list = std::move(other.vertex_list);
+                vertex_indices = std::move(other.vertex_indices);
+                hierarchy_data = std::move(other.hierarchy_data);
+                option_values = other.option_values;
+                output_statistics = std::exchange(other.output_statistics, {});
+                element_stride = std::exchange(other.element_stride, 0);
+                vertex_total = std::exchange(other.vertex_total, 0);
+                lod0_total = std::exchange(other.lod0_total, 0);
+                imported = std::move(other.imported);
+                built_dag = std::move(other.built_dag);
             }
             return *this;
         }
         [[nodiscard]] std::span<std::uint8_t const> vertices() const noexcept {
-            return imported_ ? imported_->vertices() : std::span<std::uint8_t const>(vertices_);
+            return imported ? imported->vertices() : std::span<std::uint8_t const>(vertex_list);
         }
         [[nodiscard]] std::span<std::uint32_t const> indices() const noexcept {
-            return imported_ ? imported_->indices() : std::span<std::uint32_t const>(indices_);
+            return imported ? imported->indices() : std::span<std::uint32_t const>(vertex_indices);
         }
         [[nodiscard]] asset const& hierarchy() const noexcept {
-            return hierarchy_;
+            return hierarchy_data;
         }
         [[nodiscard]] build_options const& options() const noexcept {
-            return options_;
+            return option_values;
         }
         [[nodiscard]] build_statistics const& statistics() const noexcept {
-            return statistics_;
+            return output_statistics;
         }
         [[nodiscard]] std::uint32_t vertex_stride() const noexcept {
-            return stride_;
+            return element_stride;
         }
         [[nodiscard]] std::uint32_t vertex_count() const noexcept {
-            return vertex_count_;
+            return vertex_total;
         }
         [[nodiscard]] std::uint32_t lod0_index_count() const noexcept {
-            return lod0_count_;
+            return lod0_total;
         }
         [[nodiscard]] std::span<meshlet const> lod0_clusters() const noexcept {
-            if (imported_) {
-                return imported_->lod0_clusters();
+            if (imported) {
+                return imported->lod0_clusters();
             }
-            return hierarchy_.clusters().first(hierarchy_.lod0_count());
+            return hierarchy_data.clusters().first(hierarchy_data.lod0_count());
         }
         [[nodiscard]] dag_asset const* hierarchy_dag() const noexcept {
-            if (imported_) {
-                return &imported_->hierarchy();
+            if (imported) {
+                return &imported->hierarchy();
             }
-            return dag_ ? &*dag_ : nullptr;
+            return built_dag ? &*built_dag : nullptr;
         }
         [[nodiscard]] bool imported_payload() const noexcept {
-            return static_cast<bool>(imported_);
+            return static_cast<bool>(imported);
         }
         /// Empty for a locally built LOD0 mesh; an imported version-1.1 payload supplies the complete
         /// page cover and the dependency table the residency manager validates.
         [[nodiscard]] std::span<deren::asset::subtilis::page_entry const> pages() const noexcept {
-            return imported_ ? imported_->pages() : std::span<deren::asset::subtilis::page_entry const>{};
+            return imported ? imported->pages() : std::span<deren::asset::subtilis::page_entry const>{};
         }
         [[nodiscard]] std::span<std::uint32_t const> page_dependencies() const noexcept {
-            return imported_ ? imported_->page_dependencies() : std::span<std::uint32_t const>{};
+            return imported ? imported->page_dependencies() : std::span<std::uint32_t const>{};
         }
         static std::expected<built_geometry, build_error> adopt_imported(std::shared_ptr<imported_asset const> source) {
             if (!source || source->vertices().empty() || source->indices().empty()) {
@@ -134,7 +134,7 @@ export namespace deren::engine::subtilis {
             // clang-tidy 23 misidentifies the separator after an empty braced argument as a trailing comma.
             built_geometry out({}, {}, std::move(*empty), {}, std::move(stats), source->vertex_stride(), source->vertex_count(),
                                source->lod0_index_count()); // NOLINT(readability-trailing-comma)
-            out.imported_ = std::move(source);
+            out.imported = std::move(source);
             return out;
         }
 
@@ -144,23 +144,23 @@ export namespace deren::engine::subtilis {
                        deren::utility::vessel::vector<std::uint32_t>&& indices, asset&& hierarchy, build_options const& options,
                        build_statistics&& statistics, std::uint32_t stride, std::uint32_t vertex_count,
                        std::uint32_t lod0_count)
-            : vertices_(std::move(vertices))
-            , indices_(std::move(indices))
-            , hierarchy_(std::move(hierarchy))
-            , options_(options)
-            , statistics_(std::move(statistics))
-            , stride_(stride)
-            , vertex_count_(vertex_count)
-            , lod0_count_(lod0_count) {
+            : vertex_list(std::move(vertices))
+            , vertex_indices(std::move(indices))
+            , hierarchy_data(std::move(hierarchy))
+            , option_values(options)
+            , output_statistics(std::move(statistics))
+            , element_stride(stride)
+            , vertex_total(vertex_count)
+            , lod0_total(lod0_count) {
         }
-        deren::utility::vessel::vector<std::uint8_t> vertices_;
-        deren::utility::vessel::vector<std::uint32_t> indices_;
-        asset hierarchy_;
-        build_options options_;
-        build_statistics statistics_;
-        std::uint32_t stride_, vertex_count_, lod0_count_;
-        std::shared_ptr<imported_asset const> imported_;
-        std::optional<dag_asset> dag_;
+        deren::utility::vessel::vector<std::uint8_t> vertex_list;
+        deren::utility::vessel::vector<std::uint32_t> vertex_indices;
+        asset hierarchy_data;
+        build_options option_values;
+        build_statistics output_statistics;
+        std::uint32_t element_stride, vertex_total, lod0_total;
+        std::shared_ptr<imported_asset const> imported;
+        std::optional<dag_asset> built_dag;
     };
     /// @brief build a hierarchical cluster LOD from LOD0 geometry and options.
     /// @details The feature overview, the measured numbers and the document index are in @ref md_docs_2subtilis.

@@ -26,7 +26,7 @@ namespace deren::engine::pass {
         if (this->build_pipeline.has_value()) {
             return;
         }
-        std::string_view const shader_name = reflection_denoise_shader_name(this->stage_);
+        std::string_view const shader_name = reflection_denoise_shader_name(this->denoise_stage);
         std::span<std::uint8_t const> const spirv =
             context.shader != nullptr ? context.shader(context.parent, shader_name) : std::span<std::uint8_t const>{};
         if (spirv.empty()) {
@@ -34,15 +34,16 @@ namespace deren::engine::pass {
             return;
         }
         auto built =
-            pipelines::build_reflection_denoise(*context.face, spirv, reflection_denoise_pass_name(this->stage_).data());
+            pipelines::build_reflection_denoise(*context.face, spirv, reflection_denoise_pass_name(this->denoise_stage).data());
         if (!built) {
-            deren::utility::log("reflection denoise ({}) disabled: {}", reflection_denoise_pass_name(this->stage_),
+            deren::utility::log("reflection denoise ({}) disabled: {}", reflection_denoise_pass_name(this->denoise_stage),
                                 built.error());
             this->build_pipeline.reset();
             return;
         }
         this->build_pipeline = std::move(built->trace);
-        deren::utility::log("SUCCESS: reflection denoise pipeline created ({})", reflection_denoise_pass_name(this->stage_));
+        deren::utility::log("SUCCESS: reflection denoise pipeline created ({})",
+                            reflection_denoise_pass_name(this->denoise_stage));
     }
 
     rhi::error reflection_denoise_pass::record_content(resolved_io const& io) noexcept {

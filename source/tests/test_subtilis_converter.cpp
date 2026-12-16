@@ -528,40 +528,40 @@ namespace {
         int rename_calls = 0;
     };
     class fault_sink final : public tool::package_detail::byte_sink {
-        std::ofstream out_;
-        fault_plan* plan_ = nullptr;
-        bool injected_ = false;
+        std::ofstream output_stream;
+        fault_plan* failure_plan = nullptr;
+        bool fault_injected = false;
 
     public:
         fault_sink(tool::path const& file, fault_plan* plan, bool injected)
-            : out_(file, std::ios::binary)
-            , plan_(plan)
-            , injected_(injected) {
+            : output_stream(file, std::ios::binary)
+            , failure_plan(plan)
+            , fault_injected(injected) {
         }
         bool is_open() const {
-            return out_.is_open();
+            return output_stream.is_open();
         }
         tool::result<void> write(std::span<std::byte const> bytes) override {
             auto count = bytes.size();
-            if (injected_ &&
-                (plan_->mode == fault_plan::write_mode::error_short || plan_->mode == fault_plan::write_mode::silent_short)) {
-                count = std::min(count, plan_->limit);
+            if (fault_injected && (failure_plan->mode == fault_plan::write_mode::error_short ||
+                                   failure_plan->mode == fault_plan::write_mode::silent_short)) {
+                count = std::min(count, failure_plan->limit);
             }
-            out_.write(reinterpret_cast<char const*>(bytes.data()), static_cast<std::streamsize>(count));
-            if (injected_ && plan_->mode == fault_plan::write_mode::error_short) {
+            output_stream.write(reinterpret_cast<char const*>(bytes.data()), static_cast<std::streamsize>(count));
+            if (fault_injected && failure_plan->mode == fault_plan::write_mode::error_short) {
                 return std::unexpected(sub::error{sub::error_code::io, "simulated short write", {}, {}});
             }
-            if (!out_) {
+            if (!output_stream) {
                 return std::unexpected(sub::error{sub::error_code::io, "output write failed", {}, {}});
             }
             return {};
         }
         tool::result<void> close() override {
-            out_.close();
-            if (injected_ && plan_->mode == fault_plan::write_mode::close_failure) {
+            output_stream.close();
+            if (fault_injected && failure_plan->mode == fault_plan::write_mode::close_failure) {
                 return std::unexpected(sub::error{sub::error_code::io, "simulated close failure", {}, {}});
             }
-            if (!out_) {
+            if (!output_stream) {
                 return std::unexpected(sub::error{sub::error_code::io, "output close failed", {}, {}});
             }
             return {};

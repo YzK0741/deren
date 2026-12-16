@@ -220,25 +220,25 @@ namespace deren::tools::subtilis {
                 return {};
             }
             class file_sink final : public byte_sink {
-                std::ofstream out_;
+                std::ofstream output_stream;
 
             public:
                 explicit file_sink(path const& file)
-                    : out_(file, std::ios::binary) {
+                    : output_stream(file, std::ios::binary) {
                 }
                 bool is_open() const {
-                    return out_.is_open();
+                    return output_stream.is_open();
                 }
                 result<void> write(std::span<std::byte const> bytes) override {
-                    out_.write(reinterpret_cast<char const*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-                    if (!out_) {
+                    output_stream.write(reinterpret_cast<char const*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+                    if (!output_stream) {
                         return std::unexpected(asset::error{asset::error_code::io, "output write failed", {}, {}});
                     }
                     return {};
                 }
                 result<void> close() override {
-                    out_.close();
-                    if (!out_) {
+                    output_stream.close();
+                    if (!output_stream) {
                         return std::unexpected(asset::error{asset::error_code::io, "output close failed", {}, {}});
                     }
                     return {};

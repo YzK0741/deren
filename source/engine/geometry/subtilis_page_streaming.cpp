@@ -12,8 +12,8 @@ namespace deren::engine::subtilis {
             return std::unexpected(residency_error::invalid_page_table);
         }
         page_arena_layout layout;
-        layout.alignment_ = alignment;
-        layout.offsets_.reserve(pages.size());
+        layout.layout_alignment = alignment;
+        layout.offsets.reserve(pages.size());
         std::uint64_t cursor = 0;
         for (auto const& page : pages) {
             if (page.count == 0u || page.bytes == 0u || page.bytes > deren::asset::subtilis::page_bytes) {
@@ -25,10 +25,10 @@ namespace deren::engine::subtilis {
                 static_cast<std::uint64_t>(page.bytes) > std::numeric_limits<std::uint32_t>::max() - aligned) {
                 return std::unexpected(residency_error::capacity);
             }
-            layout.offsets_.push_back(static_cast<std::uint32_t>(aligned));
+            layout.offsets.push_back(static_cast<std::uint32_t>(aligned));
             cursor = aligned + page.bytes;
         }
-        layout.bytes_ = cursor;
+        layout.layout_bytes = cursor;
         return layout;
     }
 
@@ -94,128 +94,128 @@ namespace deren::engine::subtilis {
     }
 
     page_request_buffer::page_request_buffer(std::uint32_t capacity)
-        : capacity_(capacity)
-        , storage_(sizeof(gpu_page_request_header) + static_cast<std::size_t>(capacity) * sizeof(gpu_page_request),
-                   std::byte{0}) {
+        : request_capacity(capacity)
+        , storage(sizeof(gpu_page_request_header) + static_cast<std::size_t>(capacity) * sizeof(gpu_page_request),
+                  std::byte{0}) {
         clear();
     }
 
     gpu_page_request_header page_request_buffer::header() const noexcept {
         gpu_page_request_header result{};
-        std::memcpy(&result, storage_.data(), sizeof(result));
+        std::memcpy(&result, storage.data(), sizeof(result));
         return result;
     }
 
     std::optional<gpu_page_request> page_request_buffer::request(std::uint32_t index) const noexcept {
         auto const state = header();
-        if (index >= state.count || index >= capacity_) {
+        if (index >= state.count || index >= request_capacity) {
             return std::nullopt;
         }
         gpu_page_request result{};
         std::memcpy(&result,
-                    storage_.data() + sizeof(gpu_page_request_header) + static_cast<std::size_t>(index) * sizeof(result),
+                    storage.data() + sizeof(gpu_page_request_header) + static_cast<std::size_t>(index) * sizeof(result),
                     sizeof(result));
         return result;
     }
 
     bool page_request_buffer::push(gpu_page_request const& request) noexcept { // NOLINT
         auto state = header();
-        if (state.count >= capacity_) {
+        if (state.count >= request_capacity) {
             state.overflow = 1;
-            std::memcpy(storage_.data(), &state, sizeof(state));
+            std::memcpy(storage.data(), &state, sizeof(state));
             return false;
         }
-        std::memcpy(storage_.data() + sizeof(gpu_page_request_header) + static_cast<std::size_t>(state.count) * sizeof(request),
+        std::memcpy(storage.data() + sizeof(gpu_page_request_header) + static_cast<std::size_t>(state.count) * sizeof(request),
                     &request, sizeof(request));
         ++state.count;
-        std::memcpy(storage_.data(), &state, sizeof(state));
+        std::memcpy(storage.data(), &state, sizeof(state));
         return true;
     }
 
     void page_request_buffer::clear(std::uint32_t frame) noexcept {
-        gpu_page_request_header const state{.count = 0, .capacity = capacity_, .overflow = 0, .frame = frame};
-        std::memcpy(storage_.data(), &state, sizeof(state));
+        gpu_page_request_header const state{.count = 0, .capacity = request_capacity, .overflow = 0, .frame = frame};
+        std::memcpy(storage.data(), &state, sizeof(state));
     }
 
     page_streamer::page_streamer(page_manager manager, std::uint32_t capacity)
-        : manager_(std::move(manager))
-        , capacity_(capacity) {
-        queue_.reserve(capacity);
+        : stream_manager(std::move(manager))
+        , request_capacity(capacity) {
+        queue.reserve(capacity);
     }
 
     std::expected<std::uint64_t, residency_error> page_streamer::request(std::uint32_t page, std::uint32_t priority,
                                                                          std::uint32_t item, std::uint32_t frame) {
-        if (page >= manager_.pages().size()) {
+        if (page >= stream_manager.pages().size()) {
             return std::unexpected(residency_error::invalid_page);
         }
-        ++stats_.requests;
-        if (active_ && active_->page == page) {
-            ++stats_.coalesced;
-            return active_->id;
+        ++page_stats.requests;
+        if (active_page && active_page->page == page) {
+            ++page_stats.coalesced;
+            return active_page->id;
         }
-        for (auto const& queued : queue_) {
+        for (auto const& queued : queue) {
             if (queued.page == page) {
-                ++stats_.coalesced;
+                ++page_stats.coalesced;
                 return queued.id;
             }
         }
-        if (queue_.size() >= capacity_) {
+        if (queue.size() >= request_capacity) {
             return std::unexpected(residency_error::capacity);
         }
-        auto const id = next_id_++;
-        queue_.push_back({.id = id, .page = page, .priority = priority, .item = item, .frame = frame});
+        auto const id = next_identifier++;
+        queue.push_back({.id = id, .page = page, .priority = priority, .item = item, .frame = frame});
         return id;
     }
 
     std::expected<std::optional<page_transfer>, residency_error> page_streamer::begin() {
-        if (active_) {
+        if (active_page) {
             return std::optional<page_transfer>{};
         }
-        if (queue_.empty()) {
+        if (queue.empty()) {
             return std::optional<page_transfer>{};
         }
-        auto const request = queue_.front();
-        queue_.erase(queue_.begin());
-        auto planned = manager_.plan_request(request.page);
+        auto const request = queue.front();
+        queue.erase(queue.begin());
+        auto planned = stream_manager.plan_request(request.page);
         if (!planned) {
-            ++stats_.failures;
+            ++page_stats.failures;
             return std::unexpected(planned.error());
         }
-        active_ = request;
-        active_plan_ = std::move(*planned);
-        ++stats_.starts;
+        active_page = request;
+        current_plan = std::move(*planned);
+        ++page_stats.starts;
         return std::optional<page_transfer>{page_transfer{
             .id = request.id,
             .page = request.page,
-            .bytes = manager_.pages()[request.page].bytes,
+            .bytes = stream_manager.pages()[request.page].bytes,
         }};
     }
 
     std::expected<void, residency_error> page_streamer::complete() {
-        if (!active_ || !active_plan_) {
+        if (!active_page || !current_plan) {
             return std::unexpected(residency_error::invalid_page);
         }
-        auto applied = manager_.apply(std::move(*active_plan_));
-        active_plan_.reset();
-        active_.reset();
+        auto applied = stream_manager.apply(std::move(*current_plan));
+        current_plan.reset();
+        active_page.reset();
         if (!applied) {
-            ++stats_.failures;
+            ++page_stats.failures;
             return applied;
         }
-        ++stats_.completions;
+        ++page_stats.completions;
         return {};
     }
 
     bool page_streamer::pending(std::uint32_t page) const noexcept {
-        if (active_ && active_->page == page) {
+        if (active_page && active_page->page == page) {
             return true;
         }
-        return std::ranges::any_of(queue_, [page](auto const& queued) { return queued.page == page; });
+        return std::ranges::any_of(queue, [page](auto const& queued) { return queued.page == page; });
     }
 
     streaming_stats page_streamer::stats() const noexcept {
-        auto result = stats_;
-        result.queued = static_cast<std::uint32_t>(queue_.size());
+        auto result = page_stats;
+        result.queued = static_cast<std::uint32_t>(queue.size());
         return result;
     }
 } // namespace deren::engine::subtilis

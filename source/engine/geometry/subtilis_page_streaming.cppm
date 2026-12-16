@@ -14,9 +14,9 @@ export namespace deren::engine::subtilis {
     // for one asset's page payload, and the records below are the byte-stable GPU ABI that the
     // streaming cut will read. Keeping the plan device-free is what lets its invariants run in CI.
     class page_arena_layout {
-        std::uint32_t alignment_ = 64;
-        utility::vessel::vector<std::uint32_t> offsets_;
-        std::uint64_t bytes_ = 0;
+        std::uint32_t layout_alignment = 64;
+        utility::vessel::vector<std::uint32_t> offsets;
+        std::uint64_t layout_bytes = 0;
         page_arena_layout() = default;
 
     public:
@@ -25,19 +25,19 @@ export namespace deren::engine::subtilis {
         [[nodiscard]] static std::expected<page_arena_layout, residency_error> create(std::span<page_entry const> pages,
                                                                                       std::uint32_t alignment = 64);
         [[nodiscard]] std::uint32_t alignment() const noexcept {
-            return alignment_;
+            return layout_alignment;
         }
         [[nodiscard]] std::uint64_t bytes() const noexcept {
-            return bytes_;
+            return layout_bytes;
         }
         [[nodiscard]] std::size_t page_count() const noexcept {
-            return offsets_.size();
+            return offsets.size();
         }
         [[nodiscard]] std::optional<std::uint32_t> page_offset(std::uint32_t page) const noexcept {
-            if (page >= offsets_.size()) {
+            if (page >= offsets.size()) {
                 return std::nullopt;
             }
-            return offsets_[page];
+            return offsets[page];
         }
     };
 
@@ -109,16 +109,16 @@ export namespace deren::engine::subtilis {
     /// Host-side image of the GPU request buffer. push() never reallocates and reports overflow in
     /// the header, so the shader-side append has a bounded target.
     class page_request_buffer {
-        std::uint32_t capacity_ = 0;
-        utility::vessel::vector<std::byte> storage_;
+        std::uint32_t request_capacity = 0;
+        utility::vessel::vector<std::byte> storage;
 
     public:
         explicit page_request_buffer(std::uint32_t capacity);
         [[nodiscard]] std::uint32_t capacity() const noexcept {
-            return capacity_;
+            return request_capacity;
         }
         [[nodiscard]] std::span<std::byte const> bytes() const noexcept {
-            return {storage_.data(), storage_.size()};
+            return {storage.data(), storage.size()};
         }
         [[nodiscard]] gpu_page_request_header header() const noexcept;
         [[nodiscard]] std::optional<gpu_page_request> request(std::uint32_t index) const noexcept;
@@ -150,13 +150,13 @@ export namespace deren::engine::subtilis {
     /// whose payload the renderer is about to copy, and complete() applies it after the transfer
     /// fence. At most one plan is in flight, so a stale plan can never race a second request.
     class page_streamer {
-        page_manager manager_;
-        std::uint32_t capacity_ = 0;
-        utility::vessel::vector<page_transfer_request> queue_;
-        std::optional<page_transfer_request> active_;
-        std::optional<residency_plan> active_plan_;
-        std::uint64_t next_id_ = 0;
-        streaming_stats stats_;
+        page_manager stream_manager;
+        std::uint32_t request_capacity = 0;
+        utility::vessel::vector<page_transfer_request> queue;
+        std::optional<page_transfer_request> active_page;
+        std::optional<residency_plan> current_plan;
+        std::uint64_t next_identifier = 0;
+        streaming_stats page_stats;
 
     public:
         explicit page_streamer(page_manager manager, std::uint32_t capacity = 64);
@@ -171,11 +171,11 @@ export namespace deren::engine::subtilis {
         [[nodiscard]] std::expected<void, residency_error> complete();
         [[nodiscard]] bool pending(std::uint32_t page) const noexcept;
         [[nodiscard]] bool active() const noexcept {
-            return active_.has_value();
+            return active_page.has_value();
         }
         [[nodiscard]] streaming_stats stats() const noexcept;
         [[nodiscard]] page_manager const& manager() const noexcept {
-            return manager_;
+            return stream_manager;
         }
     };
 } // namespace deren::engine::subtilis

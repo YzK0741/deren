@@ -80,7 +80,7 @@ export namespace deren::engine::subtilis {
     /// upload makes `resident_page_bytes` a real global budget instead of a per-source allowance.
     class page_arena_pool {
         struct state;
-        std::shared_ptr<state> state_;
+        std::shared_ptr<state> state_owner;
 
         explicit page_arena_pool(std::shared_ptr<state> state) noexcept;
 
@@ -132,15 +132,15 @@ export namespace deren::engine::subtilis {
         struct construction_key {
             explicit construction_key() = default;
         };
-        std::shared_ptr<void const> resources_;
-        std::shared_ptr<built_geometry const> source_;
-        deren::utility::vessel::vector<triangle_edge_record> triangle_edges_;
-        std::shared_ptr<render_resource::instances::generation const> vertices_, indices_;
-        std::shared_ptr<render_resource::instances::generation const> cut_groups_, cut_references_, cut_clusters_;
-        std::shared_ptr<render_resource::instances::generation const> page_arena_, page_table_, page_requests_;
-        std::uint32_t cut_group_count_ = 0, cut_reference_count_ = 0, cut_cluster_count_ = 0;
-        std::uint32_t page_count_ = 0, page_request_capacity_ = 0;
-        std::shared_ptr<page_state> page_state_;
+        std::shared_ptr<void const> resource_owner;
+        std::shared_ptr<built_geometry const> source_model;
+        deren::utility::vessel::vector<triangle_edge_record> edge_records;
+        std::shared_ptr<render_resource::instances::generation const> vertex_list, vertex_indices;
+        std::shared_ptr<render_resource::instances::generation const> cut_group_owner, cut_reference_owner, cut_cluster_owner;
+        std::shared_ptr<render_resource::instances::generation const> page_arena_owner, page_table_owner, page_request_owner;
+        std::uint32_t cut_group_total = 0, cut_reference_total = 0, cut_cluster_total = 0;
+        std::uint32_t page_total = 0, request_queue_capacity = 0;
+        std::shared_ptr<page_state> page_state_owner;
         friend std::expected<std::shared_ptr<uploaded_geometry const>, upload_rhi::error>
         upload_geometry(upload_rhi::shared_object<upload_rhi::api_core> const&, std::shared_ptr<built_geometry const>,
                         upload_rhi::buffer_flags, geometry_upload_mode, std::uint64_t, std::shared_ptr<page_arena_pool>);
@@ -159,23 +159,23 @@ export namespace deren::engine::subtilis {
                           std::shared_ptr<render_resource::instances::generation const> page_requests, std::uint32_t page_count,
                           std::uint32_t page_request_capacity, deren::utility::vessel::vector<triangle_edge_record> edges,
                           std::shared_ptr<page_state> page_state)
-            : resources_(std::move(resources))
-            , source_(std::move(source))
-            , triangle_edges_(std::move(edges))
-            , vertices_(std::move(vertices))
-            , indices_(std::move(indices))
-            , cut_groups_(std::move(cut_groups))
-            , cut_references_(std::move(cut_references))
-            , cut_clusters_(std::move(cut_clusters))
-            , page_arena_(std::move(page_arena))
-            , page_table_(std::move(page_table))
-            , page_requests_(std::move(page_requests))
-            , cut_group_count_(cut_group_count)
-            , cut_reference_count_(cut_reference_count)
-            , cut_cluster_count_(cut_cluster_count)
-            , page_count_(page_count)
-            , page_request_capacity_(page_request_capacity)
-            , page_state_(std::move(page_state)) {
+            : resource_owner(std::move(resources))
+            , source_model(std::move(source))
+            , edge_records(std::move(edges))
+            , vertex_list(std::move(vertices))
+            , vertex_indices(std::move(indices))
+            , cut_group_owner(std::move(cut_groups))
+            , cut_reference_owner(std::move(cut_references))
+            , cut_cluster_owner(std::move(cut_clusters))
+            , page_arena_owner(std::move(page_arena))
+            , page_table_owner(std::move(page_table))
+            , page_request_owner(std::move(page_requests))
+            , cut_group_total(cut_group_count)
+            , cut_reference_total(cut_reference_count)
+            , cut_cluster_total(cut_cluster_count)
+            , page_total(page_count)
+            , request_queue_capacity(page_request_capacity)
+            , page_state_owner(std::move(page_state)) {
         }
 
         uploaded_geometry(uploaded_geometry const&) =
@@ -184,46 +184,46 @@ export namespace deren::engine::subtilis {
             delete ("uploaded_geometry is non-copyable: modify the existing instance instead");
         [[nodiscard]] double triangle_edge(meshlet const& record) const noexcept;
         [[nodiscard]] built_geometry const& source() const noexcept {
-            return *source_;
+            return *source_model;
         }
         [[nodiscard]] std::shared_ptr<built_geometry const> const& source_handle() const noexcept {
-            return source_;
+            return source_model;
         }
         [[nodiscard]] upload_rhi::buffer* vertices() const noexcept {
-            return vertices_->objects[0].buffer.get();
+            return vertex_list->objects[0].buffer.get();
         }
         [[nodiscard]] upload_rhi::buffer* indices() const noexcept {
-            return indices_->objects[0].buffer.get();
+            return vertex_indices->objects[0].buffer.get();
         }
         /// Null when the source has no DAG payload (a plain LOD0 mesh).
         [[nodiscard]] upload_rhi::buffer* cut_groups() const noexcept {
-            return cut_groups_ ? cut_groups_->objects[0].buffer.get() : nullptr;
+            return cut_group_owner ? cut_group_owner->objects[0].buffer.get() : nullptr;
         }
         [[nodiscard]] upload_rhi::buffer* cut_references() const noexcept {
-            return cut_references_ ? cut_references_->objects[0].buffer.get() : nullptr;
+            return cut_reference_owner ? cut_reference_owner->objects[0].buffer.get() : nullptr;
         }
         [[nodiscard]] upload_rhi::buffer* cut_clusters() const noexcept {
-            return cut_clusters_ ? cut_clusters_->objects[0].buffer.get() : nullptr;
+            return cut_cluster_owner ? cut_cluster_owner->objects[0].buffer.get() : nullptr;
         }
         [[nodiscard]] std::uint32_t cut_group_count() const noexcept {
-            return cut_group_count_;
+            return cut_group_total;
         }
         [[nodiscard]] std::uint32_t cut_reference_count() const noexcept {
-            return cut_reference_count_;
+            return cut_reference_total;
         }
         [[nodiscard]] std::uint32_t cut_cluster_count() const noexcept {
-            return cut_cluster_count_;
+            return cut_cluster_total;
         }
         /// Null when the source has no streaming pages (a locally built LOD0 mesh or an imported
         /// version-1.0 payload). The arena bytes use the encoded page-record layout, not engine structs.
         [[nodiscard]] upload_rhi::buffer* page_arena() const noexcept {
-            return page_arena_ ? page_arena_->objects[0].buffer.get() : nullptr;
+            return page_arena_owner ? page_arena_owner->objects[0].buffer.get() : nullptr;
         }
         [[nodiscard]] upload_rhi::buffer* page_table() const noexcept {
-            return page_table_ ? page_table_->objects[0].buffer.get() : nullptr;
+            return page_table_owner ? page_table_owner->objects[0].buffer.get() : nullptr;
         }
         [[nodiscard]] upload_rhi::buffer* page_requests() const noexcept {
-            return page_requests_ ? page_requests_->objects[0].buffer.get() : nullptr;
+            return page_request_owner ? page_request_owner->objects[0].buffer.get() : nullptr;
         }
         /// Configure before any snapshot is published. Growth preserves slot-zero buffers.
         [[nodiscard]] upload_rhi::error configure_page_frames(std::uint32_t count) const;
@@ -238,10 +238,10 @@ export namespace deren::engine::subtilis {
         [[nodiscard]] page_install_stats collect_page_uploads() const;
         [[nodiscard]] bool has_pending_page_upload() const noexcept;
         [[nodiscard]] std::uint32_t page_count() const noexcept {
-            return page_count_;
+            return page_total;
         }
         [[nodiscard]] std::uint32_t page_request_capacity() const noexcept {
-            return page_request_capacity_;
+            return request_queue_capacity;
         }
         /// Prepare a completed, unpublished slot under a byte budget. Pending requests
         /// survive in a shared CPU backlog. Copies submit without waiting; only unreferenced
