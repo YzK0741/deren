@@ -9,7 +9,7 @@ namespace deren {
     ///
     /// These keys used to be read only by the native host. The managed side now parses them from
     /// the same files so the project keeps ownership of its lighting, and applies them through the
-    /// runtime setters (`deren.lighting`, `deren.post_processing`). Defaults match
+    /// runtime setters (`render_settings.lighting`, `render_settings.environment`). Defaults match
     /// `source/configuration/configuration.cppm` exactly, so a file that omits a key behaves as it
     /// always did.
     /// </summary>

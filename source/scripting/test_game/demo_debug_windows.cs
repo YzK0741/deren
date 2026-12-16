@@ -126,13 +126,13 @@ namespace game {
 
         private void draw_rendering() {
             var render = project_config.render;
-            if (exposure.number != render.exposure && post_processing.try_set_exposure(exposure.number)) {
+            if (exposure.number != render.exposure && render_settings.post.set_exposure(exposure.number)) {
                 render.exposure = exposure.number;
             }
             exposure.number = render.exposure;
             debug_ui.slider("Exposure", exposure, 0.05f, 4.0f);
             var curve = render.effective_tone_mapping();
-            if (tone.selected != curve && post_processing.try_set_tone_mapping(tone.selected)) {
+            if (tone.selected != curve && render_settings.post.set_tone_mapping(tone.selected)) {
                 render.tone_mapping = tone.selected;
                 curve = tone.selected;
             }
@@ -144,7 +144,7 @@ namespace game {
             if (!area.enabled || !lighting.area_light_irradiance) {
                 var value = sun.vector;
                 if ((value.x != direction.x || value.y != direction.y || value.z != direction.z) &&
-                    scene_lighting.try_set_sun_direction(value)) {
+                    render_settings.lighting.set_sun_direction(value)) {
                     lighting.sun_direction = value;
                     direction = value;
                 }
@@ -153,12 +153,12 @@ namespace game {
             } else {
                 debug_ui.text("Sun direction follows the area light");
             }
-            checkbox("Bloom", bloom, ref render.bloom, enabled => post_processing.try_set_bloom(enabled ? 1.0f : 0.0f, 0.75f));
-            checkbox("FXAA", fxaa, ref render.fxaa, enabled => post_processing.try_set_fxaa(enabled));
-            checkbox("TAA", taa, ref render.taa, enabled => post_processing.try_set_taa(enabled, render.taa_blend_static, render.taa_blend_min));
-            checkbox("SSAO", ssao, ref render.ssao, enabled => post_processing.try_set_ssao(enabled, render.ssao_radius, render.ssao_intensity, (uint)render.ssao_samples));
-            checkbox("Raster shadows", shadow, ref render.shadow, enabled => scene_lighting.try_set_shadow_enabled(enabled));
-            checkbox("G-buffer debug", gbuffer, ref render.gbuffer_debug, enabled => post_processing.try_set_gbuffer_debug(enabled));
+            checkbox("Bloom", bloom, ref render.bloom, enabled => render_settings.post.set_bloom(enabled ? 1.0f : 0.0f, 0.75f));
+            checkbox("FXAA", fxaa, ref render.fxaa, enabled => render_settings.post.set_fxaa(enabled));
+            checkbox("TAA", taa, ref render.taa, enabled => render_settings.post.set_taa(enabled, render.taa_blend_static, render.taa_blend_min));
+            checkbox("SSAO", ssao, ref render.ssao, enabled => render_settings.post.set_ssao(enabled, render.ssao_radius, render.ssao_intensity, (uint)render.ssao_samples));
+            checkbox("Raster shadows", shadow, ref render.shadow, enabled => render_settings.lighting.set_shadow_enabled(enabled));
+            checkbox("G-buffer debug", gbuffer, ref render.gbuffer_debug, enabled => render_settings.post.set_gbuffer_debug(enabled));
         }
 
         private static void checkbox(string label, ui_value cell, ref bool current, Func<bool, bool> apply) {

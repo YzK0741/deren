@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using deren.scripting;
 
 namespace deren {
@@ -61,36 +63,6 @@ namespace deren {
                 return status == script_status.success;
             }
 
-            /// <summary>
-            /// IBL calibration: rotation in degrees (wraps), strength 0..64, background mode 0..3,
-            /// background colour 0..1 per channel, blur 0..1.
-            /// </summary>
-            public static bool set_environment(float rotation_degrees, float strength, int background,
-                                               float color_r, float color_g, float color_b, float blur) =>
-                set_environment(rotation_degrees, strength, background, color_r, color_g, color_b, blur, out _);
-
-            public static bool set_environment(float rotation_degrees, float strength, int background,
-                                               float color_r, float color_g, float color_b, float blur,
-                                               out script_status status) {
-                status = render_settings_api.is_ready()
-                             ? render_settings_api.assign_environment(rotation_degrees, strength, background,
-                                                                      color_r, color_g, color_b, blur)
-                             : scene_api.assign_environment(rotation_degrees, strength, background, color_r, color_g,
-                                                            color_b, blur);
-                report(status, "set_environment");
-                return status == script_status.success;
-            }
-
-            /// <summary>Sun radiance scale, 0..3 (1.0 = unchanged).</summary>
-            public static bool set_sun_intensity(float scale) => set_sun_intensity(scale, out _);
-
-            public static bool set_sun_intensity(float scale, out script_status status) {
-                status = render_settings_api.is_ready() ? render_settings_api.assign_sun_intensity(scale)
-                                                         : scene_api.assign_sun_intensity(scale);
-                report(status, "set_sun_intensity");
-                return status == script_status.success;
-            }
-
             /// <summary>Bloom blend weight 0..4 (0 disables) and bright-pass threshold 0..0.75.</summary>
             public static bool set_bloom(float intensity, float threshold) =>
                 set_bloom(intensity, threshold, out _);
@@ -149,26 +121,6 @@ namespace deren {
                 status = render_settings_api.is_ready() ? render_settings_api.assign_gbuffer_debug(enabled)
                                                          : scene_api.assign_gbuffer_debug(enabled);
                 report(status, "set_gbuffer_debug");
-                return status == script_status.success;
-            }
-
-            /// <summary>The directional shadow pass on or off.</summary>
-            public static bool set_shadow_enabled(bool enabled) => set_shadow_enabled(enabled, out _);
-
-            public static bool set_shadow_enabled(bool enabled, out script_status status) {
-                status = render_settings_api.is_ready() ? render_settings_api.assign_shadow_enabled(enabled)
-                                                         : scene_api.assign_shadow_enabled(enabled);
-                report(status, "set_shadow_enabled");
-                return status == script_status.success;
-            }
-
-            /// <summary>Screen-tile clustered light culling on or off.</summary>
-            public static bool set_clustered_lights(bool enabled) => set_clustered_lights(enabled, out _);
-
-            public static bool set_clustered_lights(bool enabled, out script_status status) {
-                status = render_settings_api.is_ready() ? render_settings_api.assign_clustered_lights(enabled)
-                                                         : scene_api.assign_clustered_lights(enabled);
-                report(status, "set_clustered_lights");
                 return status == script_status.success;
             }
 
@@ -351,6 +303,186 @@ namespace deren {
             public static bool set(bool easu, out script_status status) {
                 status = render_settings_api.assign_upscale_filter(easu);
                 report(status, "set_upscale_filter");
+                return status == script_status.success;
+            }
+        }
+
+        /// <summary>Lighting as runtime state: the sun, the optional area emitter and the punctual rig.</summary>
+        public static class lighting {
+            /// <summary>The largest set the engine's light UBO can hold; a longer rig is rejected, not truncated.</summary>
+            public const int max_point_lights = 128;
+
+            /// <summary>
+            /// Points the sun: the vector goes FROM the surface TOWARD the sun and must be non-zero.
+            /// The shadow frustum follows it, so the next frame relights.
+            /// </summary>
+            public static bool set_sun_direction(vector_3 to_sun) => set_sun_direction(to_sun, out _);
+
+            public static bool set_sun_direction(vector_3 to_sun, out script_status status) {
+                status = scene_api.assign_sun_direction(to_sun.x, to_sun.y, to_sun.z);
+                report(status, "set_sun_direction");
+                return status == script_status.success;
+            }
+
+            /// <summary>
+            /// Places the square area emitter: centre, half side length (half &lt;= 0 clears it), the
+            /// irradiance energy mode, the emitter's normal (axis) and the softness penumbra.
+            /// </summary>
+            public static bool set_area_light(vector_3 centre, float half, bool irradiance, vector_3 axis,
+                                              float penumbra = 0.0f) =>
+                set_area_light(centre, half, irradiance, axis, penumbra, out _);
+
+            public static bool set_area_light(vector_3 centre, float half, bool irradiance, vector_3 axis,
+                                              float penumbra, out script_status status) {
+                status = scene_api.assign_area_light(centre.x, centre.y, centre.z, half, irradiance,
+                                                     axis.x, axis.y, axis.z, penumbra);
+                report(status, "set_area_light");
+                return status == script_status.success;
+            }
+
+            /// <summary>Removes the area emitter (equivalent to a half length of zero).</summary>
+            public static bool clear_area_light() => clear_area_light(out _);
+
+            public static bool clear_area_light(out script_status status) {
+                status = scene_api.assign_area_light(0.0f, 0.0f, 0.0f, 0.0f, false,
+                                                     0.0f, 0.0f, 0.0f, 0.0f);
+                report(status, "clear_area_light");
+                return status == script_status.success;
+            }
+
+            /// <summary>Sun radiance scale, 0..3 (1.0 = unchanged).</summary>
+            public static bool set_sun_intensity(float scale) => set_sun_intensity(scale, out _);
+
+            public static bool set_sun_intensity(float scale, out script_status status) {
+                status = render_settings_api.is_ready() ? render_settings_api.assign_sun_intensity(scale)
+                                                         : scene_api.assign_sun_intensity(scale);
+                report(status, "set_sun_intensity");
+                return status == script_status.success;
+            }
+
+            /// <summary>
+            /// Replaces the WHOLE punctual light set. An empty array (or null) clears every light.
+            /// The host validates every field; a false return leaves the previous rig in place.
+            /// </summary>
+            public static bool set_point_lights(point_light[]? lights) =>
+                set_point_lights(lights, out _);
+
+            public static unsafe bool set_point_lights(point_light[]? lights, out script_status status) {
+                var count = lights?.Length ?? 0;
+                if (count > max_point_lights) {
+                    status = script_status.invalid_argument;
+                    report(status, "set_point_lights (too many lights)");
+                    return false;
+                }
+                var records = stackalloc point_light_desc[count == 0 ? 1 : count];
+                for (var index = 0; index < count; ++index) {
+                    lights![index].write_to(&records[index]);
+                }
+                status = scene_api.assign_point_lights(records, (uint)count);
+                report(status, "set_point_lights");
+                return status == script_status.success;
+            }
+
+            /// <summary>Screen-tile clustered light culling on or off.</summary>
+            public static bool set_clustered_lights(bool enabled) => set_clustered_lights(enabled, out _);
+
+            public static bool set_clustered_lights(bool enabled, out script_status status) {
+                status = render_settings_api.is_ready() ? render_settings_api.assign_clustered_lights(enabled)
+                                                         : scene_api.assign_clustered_lights(enabled);
+                report(status, "set_clustered_lights");
+                return status == script_status.success;
+            }
+
+            /// <summary>The directional shadow pass on or off.</summary>
+            public static bool set_shadow_enabled(bool enabled) => set_shadow_enabled(enabled, out _);
+
+            public static bool set_shadow_enabled(bool enabled, out script_status status) {
+                status = render_settings_api.is_ready() ? render_settings_api.assign_shadow_enabled(enabled)
+                                                         : scene_api.assign_shadow_enabled(enabled);
+                report(status, "set_shadow_enabled");
+                return status == script_status.success;
+            }
+        }
+
+        /// <summary>Image-based lighting of a rendered scene, one environment slot at a time.</summary>
+        public static class environment {
+            /// <summary>The number of environment slots the renderer has (0 is the scene-wide one).</summary>
+            public const int slot_count = 16;
+
+            /// <summary>
+            /// IBL calibration: rotation in degrees (wraps), strength 0..64, background mode 0..3,
+            /// background colour 0..1 per channel, blur 0..1.
+            /// </summary>
+            public static bool set_environment(float rotation_degrees, float strength, int background,
+                                               float color_r, float color_g, float color_b, float blur) =>
+                set_environment(rotation_degrees, strength, background, color_r, color_g, color_b, blur, out _);
+
+            public static bool set_environment(float rotation_degrees, float strength, int background,
+                                               float color_r, float color_g, float color_b, float blur,
+                                               out script_status status) {
+                status = render_settings_api.is_ready()
+                             ? render_settings_api.assign_environment(rotation_degrees, strength, background,
+                                                                      color_r, color_g, color_b, blur)
+                             : scene_api.assign_environment(rotation_degrees, strength, background, color_r, color_g,
+                                                            color_b, blur);
+                report(status, "set_environment");
+                return status == script_status.success;
+            }
+
+            /// <summary>
+            /// Replaces the SCENE-WIDE environment (slot 0) with the file at <paramref name="path"/>:
+            /// a baked .ibl or an equirectangular .hdr, resolved against the executable directory when
+            /// relative. An empty path returns that slot to the procedural sky.
+            /// </summary>
+            public static bool set_hdr(string? path) => set_hdr(path, out _);
+
+            public static bool set_hdr(string? path, out script_status status) =>
+                set_slot_hdr(0, path, out status);
+
+            /// <summary>
+            /// Replaces ONE environment slot with the file at <paramref name="path"/>: a baked .ibl or
+            /// an equirectangular .hdr. An empty path loads the procedural sky into that slot.
+            /// The host applies the change between frames; a later decode failure leaves the slot as it was.
+            /// </summary>
+            public static bool set_slot_hdr(int environment_slot, string? path) =>
+                set_slot_hdr(environment_slot, path, out _);
+
+            public static bool set_slot_hdr(int environment_slot, string? path, out script_status status) {
+                if (environment_slot is < 0 or >= slot_count) {
+                    status = script_status.invalid_argument;
+                    host_logger.write(
+                        $"Game: environment slot {environment_slot} is out of range (0..{slot_count - 1})");
+                    return false;
+                }
+                path ??= string.Empty;
+                try {
+                    using var text = native_string.create(path);
+                    status = scene_api.assign_environment_hdr(text.view, (uint)environment_slot);
+                    if (status == script_status.success) {
+                        return true;
+                    }
+                    host_logger.write(
+                        $"Game: cannot set the environment of slot {environment_slot} '{path}' ({status})");
+                    return false;
+                } catch (Exception error) {
+                    status = script_status.script_failure;
+                    host_logger.write(
+                        $"Game: environment slot {environment_slot} request failed: {error.GetBaseException().Message}");
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>Frame pacing knobs that belong to the renderer rather than the frame callback queue.</summary>
+        public static class frame {
+            /// <summary>0 runs uncapped; a positive value paces the loop.</summary>
+            public static bool set_max_fps(double fps) => set_max_fps(fps, out _);
+
+            public static bool set_max_fps(double fps, out script_status status) {
+                status = scene_api.assign_max_fps(fps);
+                host_logger.write(status == script_status.success
+                    ? $"Game: max fps: {(fps > 0.0 ? fps.ToString("0.##", CultureInfo.InvariantCulture) : "uncapped")}"
+                    : $"Game: max fps {fps} rejected ({status})");
                 return status == script_status.success;
             }
         }

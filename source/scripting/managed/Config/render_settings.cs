@@ -22,7 +22,7 @@ namespace deren {
     /// visibility_buffer, subtilis, software_raster, ray_tracing, fsr) move the render knobs between
     /// frames and expose the optional feature lanes and their status. When the optional native
     /// render_settings module is absent, the older knobs fall back to scene_api and the feature
-    /// lanes return module_unavailable; post_processing remains as a compatibility wrapper.
+    /// lanes return module_unavailable.
     /// </summary>
     public sealed partial class render_settings {
         /// <summary>`[render] exposure`: the linear multiplier the tone mapping stage takes.</summary>
@@ -102,12 +102,12 @@ namespace deren {
         internal render_settings copy() => (render_settings)MemberwiseClone();
 
         internal bool apply_post_processing() =>
-            post_processing.try_set_exposure(exposure) &
-            post_processing.try_set_tone_mapping(effective_tone_mapping()) &
-            post_processing.try_set_bloom(bloom ? bloom_intensity : 0.0f, bloom_threshold) &
-            post_processing.try_set_fxaa(fxaa, fxaa_subpixel, fxaa_edge_threshold) &
-            post_processing.try_set_taa(taa, taa_blend_static, taa_blend_min) &
-            post_processing.try_set_ssao(ssao, ssao_radius, ssao_intensity, (uint)ssao_samples);
+            post.set_exposure(exposure) &
+            post.set_tone_mapping(effective_tone_mapping()) &
+            post.set_bloom(bloom ? bloom_intensity : 0.0f, bloom_threshold) &
+            post.set_fxaa(fxaa, fxaa_subpixel, fxaa_edge_threshold) &
+            post.set_taa(taa, taa_blend_static, taa_blend_min) &
+            post.set_ssao(ssao, ssao_radius, ssao_intensity, (uint)ssao_samples);
 
         /// <summary>The tone mapping lane the frame ends up on: the game-toon model forces its curve.</summary>
         public int effective_tone_mapping() {

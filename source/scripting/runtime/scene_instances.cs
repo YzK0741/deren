@@ -23,8 +23,8 @@ internal static class scene_instances {
         var stack = new HashSet<string>(path_comparer);
         if (owner_path != null) { stack.Add(Path.GetFullPath(owner_path)); }
         if (!expand(project, nodes, stack, out error)) { return false; }
-        if (scene_lights.count(nodes) <= scene_lighting.max_point_lights) { return true; }
-        error = $"A scene supports at most {scene_lighting.max_point_lights} point lights including instances.";
+        if (scene_lights.count(nodes) <= render_settings.lighting.max_point_lights) { return true; }
+        error = $"A scene supports at most {render_settings.lighting.max_point_lights} point lights including instances.";
         return false;
     }
 

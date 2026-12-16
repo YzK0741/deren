@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 
 namespace deren.scripting {
     /// <summary>
@@ -8,22 +7,6 @@ namespace deren.scripting {
     /// the queue and the completion notice the render loop waits for.
     /// </summary>
     public static class frame_scheduler {
-        /// <summary>
-        /// Sets the frame rate cap: 0 runs uncapped (what a throughput measurement wants), a positive
-        /// value paces the loop. The host rejects a negative or non-finite value instead of clamping.
-        /// </summary>
-        public static bool try_set_max_fps(double fps) {
-            return try_set_max_fps(fps, out _);
-        }
-
-        public static bool try_set_max_fps(double fps, out script_status status) {
-            status = scene_api.assign_max_fps(fps);
-            host_logger.write(status == script_status.success
-                ? $"Game: max fps: {(fps > 0.0 ? fps.ToString("0.##", CultureInfo.InvariantCulture) : "uncapped")}"
-                : $"Game: max fps {fps} rejected ({status})");
-            return status == script_status.success;
-        }
-
         /// <summary>
         /// Sets how long the host waits for one frame boundary before it treats the managed host as
         /// dead. 0 waits indefinitely, which a debugger breakpoint or a deliberately long blocking
