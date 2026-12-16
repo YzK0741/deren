@@ -361,6 +361,24 @@ namespace deren::app {
                                                                                 : scripting::script_status::script_failure;
     }
 
+    scripting::script_status script_scene::query_render_feature(std::uint32_t const feature,
+                                                               std::uint8_t* const requested,
+                                                               std::uint8_t* const available) {
+        if (requested == nullptr || available == nullptr ||
+            feature > static_cast<std::uint32_t>(scripting::render_feature::ray_tracing_reflections)) {
+            return scripting::script_status::invalid_argument;
+        }
+        *requested = 0;
+        *available = 0;
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.query_render_feature == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.query_render_feature(owner->host.context, feature, requested, available)
+                   ? scripting::script_status::success
+                   : scripting::script_status::script_failure;
+    }
+
     scripting::script_status script_scene::set_head_basis(std::uint32_t const index,
                                                           scripting::head_basis_desc const* const value) {
         if (value == nullptr || index >= deren::engine::max_game_toon_characters) {

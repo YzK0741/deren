@@ -1,0 +1,343 @@
+using deren.scripting;
+
+namespace deren {
+    /// <summary>Read-only request/capability state for one optional renderer lane.</summary>
+    public readonly struct feature_status {
+        public bool requested { get; init; }
+        public bool available { get; init; }
+    }
+
+    /// <summary>The two independent ray-tracing lanes share the device and the acceleration structures.</summary>
+    public readonly struct ray_tracing_status {
+        public feature_status shadows { get; init; }
+        public feature_status reflections { get; init; }
+    }
+
+    public sealed partial class render_settings {
+        private const uint feature_visibility_buffer = 0;
+        private const uint feature_subtilis = 1;
+        private const uint feature_software_raster = 2;
+        private const uint feature_ray_tracing_shadows = 3;
+        private const uint feature_ray_tracing_reflections = 4;
+
+        private static void report(script_status status, string what) {
+            if (status == script_status.success) {
+                return;
+            }
+            host_logger.write($"Game: {what} rejected ({status})");
+        }
+
+        private static bool try_get_feature(uint feature, string what, out feature_status value,
+                                            out script_status status) {
+            value = default;
+            status = render_settings_api.query_render_feature(feature, out var requested, out var available);
+            if (status != script_status.success) {
+                report(status, what);
+                return false;
+            }
+            value = new feature_status { requested = requested, available = available };
+            return true;
+        }
+
+        /// <summary>Frame/post-processing knobs that already had runtime setters before render_settings.</summary>
+        public static class post {
+            /// <summary>Exposure scale, 0.05..20 (1.0 = unchanged).</summary>
+            public static bool set_exposure(float exposure) => set_exposure(exposure, out _);
+
+            public static bool set_exposure(float exposure, out script_status status) {
+                status = render_settings_api.is_ready() ? render_settings_api.assign_exposure(exposure)
+                                                         : scene_api.assign_exposure(exposure);
+                report(status, "set_exposure");
+                return status == script_status.success;
+            }
+
+            /// <summary>Tone mapping: 0 = linear/none, 1 = ACES, 2 = character-forward.</summary>
+            public static bool set_tone_mapping(int mode) => set_tone_mapping(mode, out _);
+
+            public static bool set_tone_mapping(int mode, out script_status status) {
+                status = render_settings_api.is_ready() ? render_settings_api.assign_tone_mapping(mode)
+                                                         : scene_api.assign_tone_mapping(mode);
+                report(status, "set_tone_mapping");
+                return status == script_status.success;
+            }
+
+            /// <summary>
+            /// IBL calibration: rotation in degrees (wraps), strength 0..64, background mode 0..3,
+            /// background colour 0..1 per channel, blur 0..1.
+            /// </summary>
+            public static bool set_environment(float rotation_degrees, float strength, int background,
+                                               float color_r, float color_g, float color_b, float blur) =>
+                set_environment(rotation_degrees, strength, background, color_r, color_g, color_b, blur, out _);
+
+            public static bool set_environment(float rotation_degrees, float strength, int background,
+                                               float color_r, float color_g, float color_b, float blur,
+                                               out script_status status) {
+                status = render_settings_api.is_ready()
+                             ? render_settings_api.assign_environment(rotation_degrees, strength, background,
+                                                                      color_r, color_g, color_b, blur)
+                             : scene_api.assign_environment(rotation_degrees, strength, background, color_r, color_g,
+                                                            color_b, blur);
+                report(status, "set_environment");
+                return status == script_status.success;
+            }
+
+            /// <summary>Sun radiance scale, 0..3 (1.0 = unchanged).</summary>
+            public static bool set_sun_intensity(float scale) => set_sun_intensity(scale, out _);
+
+            public static bool set_sun_intensity(float scale, out script_status status) {
+                status = render_settings_api.is_ready() ? render_settings_api.assign_sun_intensity(scale)
+                                                         : scene_api.assign_sun_intensity(scale);
+                report(status, "set_sun_intensity");
+                return status == script_status.success;
+            }
+
+            /// <summary>Bloom blend weight 0..4 (0 disables) and bright-pass threshold 0..0.75.</summary>
+            public static bool set_bloom(float intensity, float threshold) =>
+                set_bloom(intensity, threshold, out _);
+
+            public static bool set_bloom(float intensity, float threshold, out script_status status) {
+                status = render_settings_api.is_ready() ? render_settings_api.assign_bloom(intensity, threshold)
+                                                         : scene_api.assign_bloom(intensity, threshold);
+                report(status, "set_bloom");
+                return status == script_status.success;
+            }
+
+            /// <summary>FXAA on/off with its two shader knobs (defaults match the shader: 0.75, 0.166).</summary>
+            public static bool set_fxaa(bool enabled, float subpixel = 0.75f, float edge_threshold = 0.166f) =>
+                set_fxaa(enabled, subpixel, edge_threshold, out _);
+
+            public static bool set_fxaa(bool enabled, float subpixel, float edge_threshold,
+                                        out script_status status) {
+                status = render_settings_api.is_ready()
+                             ? render_settings_api.assign_fxaa(enabled, subpixel, edge_threshold)
+                             : scene_api.assign_fxaa(enabled, subpixel, edge_threshold);
+                report(status, "set_fxaa");
+                return status == script_status.success;
+            }
+
+            /// <summary>TAA on/off with its blend weights (defaults match deren.toml: 0.9, 0.5).</summary>
+            public static bool set_taa(bool enabled, float blend_static = 0.9f, float blend_min = 0.5f) =>
+                set_taa(enabled, blend_static, blend_min, out _);
+
+            public static bool set_taa(bool enabled, float blend_static, float blend_min,
+                                       out script_status status) {
+                status = render_settings_api.is_ready()
+                             ? render_settings_api.assign_taa(enabled, blend_static, blend_min)
+                             : scene_api.assign_taa(enabled, blend_static, blend_min);
+                report(status, "set_taa");
+                return status == script_status.success;
+            }
+
+            /// <summary>SSAO on/off with radius, intensity (0..1) and sample count (0..16).</summary>
+            public static bool set_ssao(bool enabled, float radius = 0.5f, float intensity = 1.0f,
+                                        uint samples = 8) =>
+                set_ssao(enabled, radius, intensity, samples, out _);
+
+            public static bool set_ssao(bool enabled, float radius, float intensity, uint samples,
+                                        out script_status status) {
+                status = render_settings_api.is_ready()
+                             ? render_settings_api.assign_ssao(enabled, radius, intensity, samples)
+                             : scene_api.assign_ssao(enabled, radius, intensity, samples);
+                report(status, "set_ssao");
+                return status == script_status.success;
+            }
+
+            /// <summary>The G-buffer diagnostic view (a debug switch, not a shading mode).</summary>
+            public static bool set_gbuffer_debug(bool enabled) => set_gbuffer_debug(enabled, out _);
+
+            public static bool set_gbuffer_debug(bool enabled, out script_status status) {
+                status = render_settings_api.is_ready() ? render_settings_api.assign_gbuffer_debug(enabled)
+                                                         : scene_api.assign_gbuffer_debug(enabled);
+                report(status, "set_gbuffer_debug");
+                return status == script_status.success;
+            }
+
+            /// <summary>The directional shadow pass on or off.</summary>
+            public static bool set_shadow_enabled(bool enabled) => set_shadow_enabled(enabled, out _);
+
+            public static bool set_shadow_enabled(bool enabled, out script_status status) {
+                status = render_settings_api.is_ready() ? render_settings_api.assign_shadow_enabled(enabled)
+                                                         : scene_api.assign_shadow_enabled(enabled);
+                report(status, "set_shadow_enabled");
+                return status == script_status.success;
+            }
+
+            /// <summary>Screen-tile clustered light culling on or off.</summary>
+            public static bool set_clustered_lights(bool enabled) => set_clustered_lights(enabled, out _);
+
+            public static bool set_clustered_lights(bool enabled, out script_status status) {
+                status = render_settings_api.is_ready() ? render_settings_api.assign_clustered_lights(enabled)
+                                                         : scene_api.assign_clustered_lights(enabled);
+                report(status, "set_clustered_lights");
+                return status == script_status.success;
+            }
+
+            /// <summary>
+            /// Cel shading for the toon stages: the number of diffuse bands (0 keeps the shading smooth)
+            /// and how soft each step is (0..1).
+            /// </summary>
+            public static bool set_toon_shading(float steps, float softness = 0.15f) =>
+                set_toon_shading(steps, softness, out _);
+
+            public static bool set_toon_shading(float steps, float softness, out script_status status) {
+                status = render_settings_api.is_ready() ? render_settings_api.assign_toon_shading(steps, softness)
+                                                         : scene_api.assign_toon_shading(steps, softness);
+                report(status, "set_toon_shading");
+                return status == script_status.success;
+            }
+        }
+
+        /// <summary>Optional GPU-driven visibility raster and resolve lane.</summary>
+        public static class visibility_buffer {
+            public static bool set(bool enabled) => set(enabled, out _);
+
+            public static bool set(bool enabled, out script_status status) {
+                status = render_settings_api.assign_visibility_buffer(enabled);
+                report(status, "set_visibility_buffer");
+                return status == script_status.success;
+            }
+
+            public static bool set_texture_streaming(bool enabled) => set_texture_streaming(enabled, out _);
+
+            public static bool set_texture_streaming(bool enabled, out script_status status) {
+                status = render_settings_api.assign_visibility_texture_streaming(enabled);
+                report(status, "set_visibility_texture_streaming");
+                return status == script_status.success;
+            }
+
+            public static bool try_get_status(out feature_status value) => try_get_status(out value, out _);
+
+            public static bool try_get_status(out feature_status value, out script_status status) =>
+                try_get_feature(feature_visibility_buffer, "get_visibility_buffer_status", out value, out status);
+        }
+
+        public static class subtilis {
+            public static bool set(bool enabled) => set(enabled, out _);
+
+            public static bool set(bool enabled, out script_status status) {
+                status = render_settings_api.assign_subtilis(enabled);
+                report(status, "set_subtilis");
+                return status == script_status.success;
+            }
+
+            public static bool set_error_px(float value) => set_error_px(value, out _);
+
+            public static bool set_error_px(float value, out script_status status) {
+                status = render_settings_api.assign_subtilis_error_px(value);
+                report(status, "set_subtilis_error_px");
+                return status == script_status.success;
+            }
+
+            public static bool set_hysteresis(bool enabled) => set_hysteresis(enabled, out _);
+
+            public static bool set_hysteresis(bool enabled, out script_status status) {
+                status = render_settings_api.assign_subtilis_hysteresis(enabled);
+                report(status, "set_subtilis_hysteresis");
+                return status == script_status.success;
+            }
+
+            public static bool set_gpu_cut(bool enabled) => set_gpu_cut(enabled, out _);
+
+            public static bool set_gpu_cut(bool enabled, out script_status status) {
+                status = render_settings_api.assign_subtilis_gpu_cut(enabled);
+                report(status, "set_subtilis_gpu_cut");
+                return status == script_status.success;
+            }
+
+            public static bool set_page_upload_bytes(ulong value) => set_page_upload_bytes(value, out _);
+
+            public static bool set_page_upload_bytes(ulong value, out script_status status) {
+                status = render_settings_api.assign_subtilis_page_upload_bytes(value);
+                report(status, "set_subtilis_page_upload_bytes");
+                return status == script_status.success;
+            }
+
+            public static bool set_resident_page_bytes(ulong value) => set_resident_page_bytes(value, out _);
+
+            public static bool set_resident_page_bytes(ulong value, out script_status status) {
+                status = render_settings_api.assign_subtilis_resident_page_bytes(value);
+                report(status, "set_subtilis_resident_page_bytes");
+                return status == script_status.success;
+            }
+
+            public static bool try_get_status(out feature_status value) => try_get_status(out value, out _);
+
+            public static bool try_get_status(out feature_status value, out script_status status) =>
+                try_get_feature(feature_subtilis, "get_subtilis_status", out value, out status);
+        }
+
+        /// <summary>Optional per-tile software visibility producer and depth merge.</summary>
+        public static class software_raster {
+            public static bool set(bool enabled) => set(enabled, out _);
+
+            public static bool set(bool enabled, out script_status status) {
+                status = render_settings_api.assign_software_raster(enabled);
+                report(status, "set_software_raster");
+                return status == script_status.success;
+            }
+
+            public static bool set_threshold_px(float value) => set_threshold_px(value, out _);
+
+            public static bool set_threshold_px(float value, out script_status status) {
+                status = render_settings_api.assign_software_raster_threshold_px(value);
+                report(status, "set_software_raster_threshold_px");
+                return status == script_status.success;
+            }
+
+            public static bool try_get_status(out feature_status value) => try_get_status(out value, out _);
+
+            public static bool try_get_status(out feature_status value, out script_status status) =>
+                try_get_feature(feature_software_raster, "get_software_raster_status", out value, out status);
+        }
+
+        /// <summary>Ray-traced shadows and reflections, sharing one device capability and structure set.</summary>
+        public static class ray_tracing {
+            public static bool set_shadows(bool enabled) => set_shadows(enabled, out _);
+
+            public static bool set_shadows(bool enabled, out script_status status) {
+                status = render_settings_api.assign_rt_shadows(enabled);
+                report(status, "set_rt_shadows");
+                return status == script_status.success;
+            }
+
+            public static bool set_reflections(bool enabled) => set_reflections(enabled, out _);
+
+            public static bool set_reflections(bool enabled, out script_status status) {
+                status = render_settings_api.assign_rt_reflections(enabled);
+                report(status, "set_rt_reflections");
+                return status == script_status.success;
+            }
+
+            public static bool set_reflection_samples(uint samples) => set_reflection_samples(samples, out _);
+
+            public static bool set_reflection_samples(uint samples, out script_status status) {
+                status = render_settings_api.assign_rt_reflection_samples(samples);
+                report(status, "set_rt_reflection_samples");
+                return status == script_status.success;
+            }
+
+            public static bool set_skin_bake(bool enabled) => set_skin_bake(enabled, out _);
+
+            public static bool set_skin_bake(bool enabled, out script_status status) {
+                status = render_settings_api.assign_rt_skin_bake(enabled);
+                report(status, "set_rt_skin_bake");
+                return status == script_status.success;
+            }
+
+            public static bool try_get_status(out ray_tracing_status value) =>
+                try_get_status(out value, out _);
+
+            public static bool try_get_status(out ray_tracing_status value, out script_status status) {
+                value = default;
+                if (!try_get_feature(feature_ray_tracing_shadows, "get_rt_shadows_status", out var shadows,
+                                     out status) ||
+                    !try_get_feature(feature_ray_tracing_reflections, "get_rt_reflections_status", out var reflections,
+                                     out status)) {
+                    return false;
+                }
+                value = new ray_tracing_status { shadows = shadows, reflections = reflections };
+                return true;
+            }
+        }
+    }
+}

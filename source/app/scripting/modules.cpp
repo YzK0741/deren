@@ -164,7 +164,8 @@ namespace deren::app {
             .set_rt_shadows = set_rt_shadows,
             .set_rt_reflections = set_rt_reflections,
             .set_rt_reflection_samples = set_rt_reflection_samples,
-            .set_rt_skin_bake = set_rt_skin_bake};
+            .set_rt_skin_bake = set_rt_skin_bake,
+            .query_feature = query_render_feature};
         return {.address = &settings, .size = static_cast<std::uint32_t>(sizeof(settings))};
     }
 

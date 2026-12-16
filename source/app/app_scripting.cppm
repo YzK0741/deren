@@ -204,6 +204,9 @@ export namespace deren::app {
         bool (*set_rt_reflections)(void* context, bool enabled) = nullptr;
         bool (*set_rt_reflection_samples)(void* context, std::uint32_t samples) = nullptr;
         bool (*set_rt_skin_bake)(void* context, bool enabled) = nullptr;
+        /** Read-only feature state; requested/available are written only on success. */
+        bool (*query_render_feature)(void* context, std::uint32_t feature, std::uint8_t* requested,
+                                     std::uint8_t* available) = nullptr;
         // Reserved for C++ layout compatibility. ABI 29 reads the face frame directly from the asset cache.
         bool (*asset_face_frame)(void* context, scripting::asset_handle asset, scripting::face_frame_desc& value) = nullptr;
         /**
@@ -566,6 +569,8 @@ export namespace deren::app {
         static scripting::script_status set_rt_reflections(std::uint8_t enabled);
         static scripting::script_status set_rt_reflection_samples(std::uint32_t samples);
         static scripting::script_status set_rt_skin_bake(std::uint8_t enabled);
+        static scripting::script_status query_render_feature(std::uint32_t feature, std::uint8_t* requested,
+                                                             std::uint8_t* available);
         /** ABI 29: read the face frame directly from the asset cache. */
         static scripting::script_status asset_face_frame(scripting::asset_handle asset, scripting::face_frame_desc* value);
         /** ABI 29: one character's head frame; see managed_scene_host::set_head_basis. */

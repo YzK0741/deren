@@ -66,7 +66,9 @@ namespace deren {
                    Marshal.OffsetOf(typeof(scene_api_layout), "destroy_roots").ToInt32() == 79 * IntPtr.Size &&
                    Marshal.OffsetOf(typeof(ui_api_layout), "wants_mouse").ToInt32() == 8 * IntPtr.Size &&
                    Marshal.OffsetOf(typeof(render_settings_api.render_settings_api_layout), "set_subtilis").ToInt32() ==
-                   14 * IntPtr.Size;
+                   14 * IntPtr.Size &&
+                   Marshal.OffsetOf(typeof(render_settings_api.render_settings_api_layout), "query_feature").ToInt32() ==
+                   26 * IntPtr.Size;
         }
 
         private static script_status run() {
@@ -129,16 +131,30 @@ namespace deren {
             if (!render_settings_api.is_ready()) {
                 return script_status.script_failure;
             }
-            if (!render_settings.try_set_bloom(0.5f, 0.2f, out var render_status) ||
+            if (!render_settings.post.set_bloom(0.5f, 0.2f, out var render_status) ||
                 render_status != script_status.success ||
-                !render_settings.try_set_subtilis(true, out render_status) ||
+                !render_settings.subtilis.set(true, out render_status) ||
                 render_status != script_status.success ||
-                !render_settings.try_set_visibility_buffer(true, out render_status) ||
+                !render_settings.visibility_buffer.set(true, out render_status) ||
                 render_status != script_status.success ||
-                !render_settings.try_set_ray_tracing_reflections(true, out render_status) ||
+                !render_settings.software_raster.set(true, out render_status) ||
                 render_status != script_status.success ||
-                !render_settings.try_set_ray_tracing_reflection_samples(2, out render_status) ||
+                !render_settings.ray_tracing.set_reflections(true, out render_status) ||
+                render_status != script_status.success ||
+                !render_settings.ray_tracing.set_reflection_samples(2, out render_status) ||
                 render_status != script_status.success) {
+                return script_status.script_failure;
+            }
+            if (!render_settings.visibility_buffer.try_get_status(out var visibility_status, out render_status) ||
+                render_status != script_status.success || !visibility_status.requested || !visibility_status.available ||
+                !render_settings.subtilis.try_get_status(out var subtilis_status, out render_status) ||
+                render_status != script_status.success || !subtilis_status.requested || !subtilis_status.available ||
+                !render_settings.software_raster.try_get_status(out var software_status, out render_status) ||
+                render_status != script_status.success || !software_status.requested || !software_status.available ||
+                !render_settings.ray_tracing.try_get_status(out var tracing_status, out render_status) ||
+                render_status != script_status.success || !tracing_status.shadows.requested ||
+                !tracing_status.shadows.available || !tracing_status.reflections.requested ||
+                !tracing_status.reflections.available) {
                 return script_status.script_failure;
             }
             // The optional render_settings table must fail cleanly when the fake native_api has no
@@ -149,7 +165,7 @@ namespace deren {
                 render_settings_api.assign_subtilis(true) != script_status.module_unavailable) {
                 return script_status.script_failure;
             }
-            if (!render_settings.try_set_bloom(0.5f, 0.2f, out var fallback_status) ||
+            if (!render_settings.post.set_bloom(0.5f, 0.2f, out var fallback_status) ||
                 fallback_status != script_status.success) {
                 return script_status.script_failure;
             }

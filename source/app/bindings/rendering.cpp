@@ -199,6 +199,45 @@ namespace deren::app::bindings {
             return true;
         }
 
+        auto query_managed_render_feature(void* opaque, std::uint32_t feature, std::uint8_t* requested,
+                                          std::uint8_t* available) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr || requested == nullptr ||
+                available == nullptr) {
+                return false;
+            }
+            auto& runtime = *context->services.runtime;
+            bool requested_value = false;
+            bool available_value = false;
+            switch (feature) {
+            case 0: // visibility_buffer
+                requested_value = runtime.visibility_buffer_requested();
+                available_value = runtime.visibility_available();
+                break;
+            case 1: // subtilis: only an admitted visibility session can run it
+                requested_value = runtime.subtilis_enabled();
+                available_value = runtime.visibility_available();
+                break;
+            case 2: // software_raster
+                requested_value = runtime.software_raster_requested();
+                available_value = runtime.software_raster_available();
+                break;
+            case 3: // ray_tracing_shadows
+                requested_value = runtime.rt_shadows_requested();
+                available_value = runtime.rt_shadows_available();
+                break;
+            case 4: // ray_tracing_reflections
+                requested_value = runtime.rt_reflections_requested();
+                available_value = runtime.rt_reflections_available();
+                break;
+            default:
+                return false;
+            }
+            *requested = requested_value ? 1 : 0;
+            *available = available_value ? 1 : 0;
+            return true;
+        }
+
         auto set_managed_max_fps(void* opaque, double fps) -> bool {
             auto* context = static_cast<managed_bind_context*>(opaque);
             if (context == nullptr || context->services.runtime == nullptr) {
@@ -242,6 +281,7 @@ namespace deren::app::bindings {
         host.set_rt_reflections = set_managed_rt_reflections;
         host.set_rt_reflection_samples = set_managed_rt_reflection_samples;
         host.set_rt_skin_bake = set_managed_rt_skin_bake;
+        host.query_render_feature = query_managed_render_feature;
         host.set_max_fps = set_managed_max_fps;
         host.reset_temporal_history = reset_managed_temporal_history;
     }

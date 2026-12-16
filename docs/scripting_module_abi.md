@@ -678,23 +678,28 @@ bool post_processing.try_set_gbuffer_debug(bool enabled);
 Each call returns whether the host accepted the value; a rejected call leaves the previous state
 and logs `Game: ... rejected (status)` through the bridge.
 
-The same runtime controls are now also static methods on the existing `deren.render_settings`
+The same runtime controls are now also organized as domains on the existing `deren.render_settings`
 type, together with the optional renderer feature lanes:
 
 ```csharp
-bool render_settings.try_set_bloom(float intensity, float threshold);
-bool render_settings.try_set_visibility_buffer(bool enabled);
-bool render_settings.try_set_subtilis(bool enabled);
-bool render_settings.try_set_subtilis_error_px(float value);
-bool render_settings.try_set_software_raster(bool enabled);
-bool render_settings.try_set_ray_tracing_shadows(bool enabled);
-bool render_settings.try_set_ray_tracing_reflections(bool enabled);
-bool render_settings.try_set_ray_tracing_reflection_samples(uint samples);
+bool render_settings.post.set_bloom(float intensity, float threshold);
+bool render_settings.visibility_buffer.set(bool enabled);
+bool render_settings.subtilis.set(bool enabled);
+bool render_settings.subtilis.set_error_px(float value);
+bool render_settings.software_raster.set(bool enabled);
+bool render_settings.ray_tracing.set_shadows(bool enabled);
+bool render_settings.ray_tracing.set_reflections(bool enabled);
+bool render_settings.ray_tracing.set_reflection_samples(uint samples);
+
+bool render_settings.subtilis.try_get_status(out feature_status status);
+bool render_settings.ray_tracing.try_get_status(out ray_tracing_status status);
 ```
 
 `post_processing` remains available as a compatibility wrapper. The full first-batch list is the
 existing post-processing knobs plus visibility buffer, subtilis, software raster and the
-runtime-safe ray-tracing controls; the `out script_status` overloads follow the usual paired shape.
+run-time-safe ray-tracing controls; the `out script_status` overloads follow the usual paired shape.
+`feature_status` carries `requested` and `available`; `ray_tracing_status` carries those two records
+for shadows and reflections.
 
 The lighting knobs use the same pattern:
 
@@ -1310,10 +1315,13 @@ Status values are returned through the ABI; no exception crosses the native boun
   with their `out script_status` twins. No payload record changed.
 - Optional module id 12 (`render_settings`) lands in the same managed ABI version. It groups the
   runtime render knobs already exposed by `scene_api` with the visibility buffer, subtilis,
-  software-raster and ray-tracing feature lanes; C# exposes the same controls on the existing
-  `deren.render_settings` type (`render_settings.try_set_*`), while `deren.post_processing` remains
-  a compatibility delegate for the old subset. The module is optional and carries only function
-  pointers, so it adds no payload record and leaves `managed_abi_version` at 48.
+  software-raster and ray-tracing feature lanes; C# exposes them as domains beneath the existing
+  `deren.render_settings` type (`render_settings.post.*`, `.visibility_buffer.*`, `.subtilis.*`,
+  `.software_raster.*`, `.ray_tracing.*`), while `deren.post_processing` remains a compatibility
+  delegate for the old subset. The module is optional and carries only function pointers, so it
+  adds no payload record and leaves `managed_abi_version` at 48. The read-only requested/available
+  queries also add `deren.engine.runtime` 1.4.0 getters; that module's additive MINOR bump is
+  separate from the managed ABI version.
 
 ## Audio module
 
@@ -1558,6 +1566,7 @@ The remaining entries are the optional renderer feature lanes:
 | `set_rt_reflections` | uint8 enabled |
 | `set_rt_reflection_samples` | uint32 samples |
 | `set_rt_skin_bake` | uint8 enabled |
+| `query_feature` | uint32 feature, uint8 requested output, uint8 available output |
 
 The feature setters validate their arguments in `deren::app::scripting` and return
 `invalid_argument` for an out-of-range value; bool lanes accept only 0/1, `subtilis_error_px` and
@@ -1570,11 +1579,19 @@ subtilis plus visibility. `rt_skin_bake` is read per frame; `set_rt_mask_bake` a
 whitelist are not part of this first table because they have to be set before the first structure
 build or scene import.
 
-C# reads the module through `deren.scripting.render_settings_api` and exposes the controls as static
-methods on the existing `deren.render_settings` type, so bloom and the feature lanes sit in one
-surface. When the module is absent, the older knobs fall back to the existing `scene_api` entries and
-the feature lanes return `module_unavailable`. `deren.post_processing` remains as a compatibility
-delegate to the same `render_settings` methods.
+`query_feature` answers the requested/available pair for five feature ids: `0` visibility buffer,
+`1` subtilis, `2` software raster, `3` ray-traced shadows and `4` ray-traced reflections. Requested
+is the runtime knob; available is the session's device/pipeline/dependency answer (subtilis follows
+the visibility session, software raster checks its passes and resources, and the RT lanes check the
+device's ray-query capability plus the corresponding pass). A null output or an unknown id is
+`invalid_argument`; outputs are written only on success.
+
+C# reads the module through `deren.scripting.render_settings_api` and exposes the controls as nested
+domains on the existing `deren.render_settings` type, so bloom and the feature lanes sit in one
+surface. Each feature domain owns its status query, returning `feature_status` (requested/available)
+or `ray_tracing_status` for the two RT lanes. When the module is absent, the older knobs fall back to
+the existing `scene_api` entries and the feature lanes return `module_unavailable`.
+`deren.post_processing` remains as a compatibility delegate to `render_settings.post`.
 
 ## Collision module
 

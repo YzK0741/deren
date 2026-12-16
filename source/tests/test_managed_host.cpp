@@ -36,6 +36,7 @@ namespace {
     static_assert(offsetof(ui_api, wants_mouse) == 8 * sizeof(void*));
     static_assert(offsetof(collision_api, find_floor) == 5 * sizeof(void*));
     static_assert(offsetof(render_settings_api, set_subtilis) == 14 * sizeof(void*));
+    static_assert(offsetof(render_settings_api, query_feature) == 26 * sizeof(void*));
 
     struct scene_fixture {
         enum class module_mode { ok, unavailable, invalid };
@@ -1438,6 +1439,16 @@ namespace {
         return script_status::success;
     }
 
+    script_status render_settings_query_fake(std::uint32_t const feature, std::uint8_t* const requested,
+                                             std::uint8_t* const available) {
+        if (feature > 4u || requested == nullptr || available == nullptr) {
+            return script_status::invalid_argument;
+        }
+        *requested = 1;
+        *available = 1;
+        return script_status::success;
+    }
+
     script_status get_scene_module(std::uint32_t module, void const** table, std::uint32_t* byte_size) {
         if (table == nullptr || byte_size == nullptr) {
             return script_status::invalid_argument;
@@ -1507,7 +1518,8 @@ namespace {
                 .set_rt_shadows = &render_settings_ok<std::uint8_t>,
                 .set_rt_reflections = &render_settings_ok<std::uint8_t>,
                 .set_rt_reflection_samples = &render_settings_ok<std::uint32_t>,
-                .set_rt_skin_bake = &render_settings_ok<std::uint8_t>};
+                .set_rt_skin_bake = &render_settings_ok<std::uint8_t>,
+                .query_feature = &render_settings_query_fake};
             *table = &settings;
             *byte_size = sizeof(settings);
             return script_status::success;

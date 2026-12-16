@@ -500,6 +500,14 @@ export namespace deren::scripting {
     // the existing scene_api entries remain for older managed clients and are the fallback for the
     // old settings. Only function pointers live here, so adding the module does not change the
     // global managed ABI version or the abi_layout manifest.
+    enum class render_feature : std::uint32_t {
+        visibility_buffer = 0,
+        subtilis = 1,
+        software_raster = 2,
+        ray_tracing_shadows = 3,
+        ray_tracing_reflections = 4,
+    };
+
     struct render_settings_api {
         script_status (*set_exposure)(float exposure) = nullptr;
         script_status (*set_tone_mapping)(std::int32_t mode) = nullptr;
@@ -528,8 +536,11 @@ export namespace deren::scripting {
         script_status (*set_rt_reflections)(std::uint8_t enabled) = nullptr;
         script_status (*set_rt_reflection_samples)(std::uint32_t samples) = nullptr;
         script_status (*set_rt_skin_bake)(std::uint8_t enabled) = nullptr;
+        // Read-only feature state: requested is the current knob, available is the session's
+        // capability/dependency answer. Outputs are written only on success.
+        script_status (*query_feature)(std::uint32_t feature, std::uint8_t* requested, std::uint8_t* available) = nullptr;
     };
-    static_assert(sizeof(render_settings_api) == 26 * sizeof(void*));
+    static_assert(sizeof(render_settings_api) == 27 * sizeof(void*));
     // ONE BOX OF THE COLLISION WORLD (ABI 45). The box is stored in WORLD space: centre, one unit axis
     // per local direction and the world half extents along them. The kernel works in world space on
     // purpose - a rotated or non-uniformly scaled document node would turn a capsule into an ellipsoid
