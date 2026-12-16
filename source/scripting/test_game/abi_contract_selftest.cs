@@ -5,8 +5,8 @@ using System.Runtime.InteropServices;
 
 namespace deren {
     // `--abi-contract-selftest <absent|legacy|full>`: checks the unified module resolver directly and
-    // then the optional node_bounds and asset_catalog modules. The fake host selects the module mode;
-    // this side only states what each mode must expose.
+    // then the optional node_bounds, asset_catalog and render_settings modules. The fake host
+    // selects the module mode; this side only states what each mode must expose.
     internal static unsafe class abi_contract_selftest {
         internal static string? mode;
         private static bool checked_once;
@@ -64,7 +64,9 @@ namespace deren {
                    Marshal.OffsetOf(typeof(native_api), "get_module").ToInt32() == IntPtr.Size &&
                    Marshal.OffsetOf(typeof(scene_api_layout), "set_transform").ToInt32() == IntPtr.Size &&
                    Marshal.OffsetOf(typeof(scene_api_layout), "destroy_roots").ToInt32() == 79 * IntPtr.Size &&
-                   Marshal.OffsetOf(typeof(ui_api_layout), "wants_mouse").ToInt32() == 8 * IntPtr.Size;
+                   Marshal.OffsetOf(typeof(ui_api_layout), "wants_mouse").ToInt32() == 8 * IntPtr.Size &&
+                   Marshal.OffsetOf(typeof(render_settings_api.render_settings_api_layout), "set_subtilis").ToInt32() ==
+                   14 * IntPtr.Size;
         }
 
         private static script_status run() {
@@ -122,6 +124,36 @@ namespace deren {
                 return script_status.script_failure;
             }
             if (collision_api.initialize(&core) != script_status.success || !collision_api.is_ready()) {
+                return script_status.script_failure;
+            }
+            if (!render_settings_api.is_ready()) {
+                return script_status.script_failure;
+            }
+            if (!render_settings.try_set_bloom(0.5f, 0.2f, out var render_status) ||
+                render_status != script_status.success ||
+                !render_settings.try_set_subtilis(true, out render_status) ||
+                render_status != script_status.success ||
+                !render_settings.try_set_visibility_buffer(true, out render_status) ||
+                render_status != script_status.success ||
+                !render_settings.try_set_ray_tracing_reflections(true, out render_status) ||
+                render_status != script_status.success ||
+                !render_settings.try_set_ray_tracing_reflection_samples(2, out render_status) ||
+                render_status != script_status.success) {
+                return script_status.script_failure;
+            }
+            // The optional render_settings table must fail cleanly when the fake native_api has no
+            // module, while the old settings fall back to the legacy scene_api entries.
+            fake_mode = 0;
+            if (render_settings_api.initialize(&fake) != script_status.module_unavailable ||
+                render_settings_api.is_ready() ||
+                render_settings_api.assign_subtilis(true) != script_status.module_unavailable) {
+                return script_status.script_failure;
+            }
+            if (!render_settings.try_set_bloom(0.5f, 0.2f, out var fallback_status) ||
+                fallback_status != script_status.success) {
+                return script_status.script_failure;
+            }
+            if (render_settings_api.initialize(&core) != script_status.success || !render_settings_api.is_ready()) {
                 return script_status.script_failure;
             }
 

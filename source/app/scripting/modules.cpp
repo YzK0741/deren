@@ -39,6 +39,9 @@ namespace deren::app {
         case static_cast<std::uint32_t>(scripting::native_module::asset_catalog):
             published = get_asset_catalog_module();
             break;
+        case static_cast<std::uint32_t>(scripting::native_module::render_settings):
+            published = get_render_settings_module();
+            break;
         default:
             return scripting::script_status::module_unavailable;
         }
@@ -132,6 +135,37 @@ namespace deren::app {
                                                         .destroy_children_range = destroy_children_range,
                                                         .destroy_roots = destroy_roots};
         return {.address = &scene_api, .size = static_cast<std::uint32_t>(sizeof(scene_api))};
+    }
+
+    script_scene::module_table script_scene::get_render_settings_module() {
+        static constexpr scripting::render_settings_api settings{
+            .set_exposure = set_exposure,
+            .set_tone_mapping = set_tone_mapping,
+            .set_environment = set_environment,
+            .set_sun_intensity = set_sun_intensity,
+            .set_bloom = set_bloom,
+            .set_fxaa = set_fxaa,
+            .set_taa = set_taa,
+            .set_ssao = set_ssao,
+            .set_gbuffer_debug = set_gbuffer_debug,
+            .set_shadow_enabled = set_shadow_enabled,
+            .set_clustered_lights = set_clustered_lights,
+            .set_toon_shading = set_toon_shading,
+            .set_visibility_buffer = set_visibility_buffer,
+            .set_visibility_texture_streaming = set_visibility_texture_streaming,
+            .set_subtilis = set_subtilis,
+            .set_subtilis_error_px = set_subtilis_error_px,
+            .set_subtilis_hysteresis = set_subtilis_hysteresis,
+            .set_subtilis_gpu_cut = set_subtilis_gpu_cut,
+            .set_subtilis_page_upload_bytes = set_subtilis_page_upload_bytes,
+            .set_subtilis_resident_page_bytes = set_subtilis_resident_page_bytes,
+            .set_software_raster = set_software_raster,
+            .set_software_raster_threshold_px = set_software_raster_threshold_px,
+            .set_rt_shadows = set_rt_shadows,
+            .set_rt_reflections = set_rt_reflections,
+            .set_rt_reflection_samples = set_rt_reflection_samples,
+            .set_rt_skin_bake = set_rt_skin_bake};
+        return {.address = &settings, .size = static_cast<std::uint32_t>(sizeof(settings))};
     }
 
     script_scene::module_table script_scene::get_rml_ui_module(std::uint32_t const module) {

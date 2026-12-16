@@ -73,6 +73,132 @@ namespace deren::app::bindings {
             return true;
         }
 
+        auto set_managed_visibility_buffer(void* opaque, bool enabled) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_visibility_buffer(enabled);
+            return true;
+        }
+
+        auto set_managed_visibility_texture_streaming(void* opaque, bool enabled) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_visibility_texture_streaming(enabled);
+            return true;
+        }
+
+        auto set_managed_subtilis(void* opaque, bool enabled) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_subtilis(enabled);
+            return true;
+        }
+
+        auto set_managed_subtilis_error_px(void* opaque, float value) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_subtilis_error_px(value);
+            return true;
+        }
+
+        auto set_managed_subtilis_hysteresis(void* opaque, bool enabled) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_subtilis_hysteresis(enabled);
+            return true;
+        }
+
+        auto set_managed_subtilis_gpu_cut(void* opaque, bool enabled) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_subtilis_gpu_cut(enabled);
+            return true;
+        }
+
+        auto set_managed_subtilis_page_upload_bytes(void* opaque, std::uint64_t value) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_subtilis_page_upload_bytes(value);
+            return true;
+        }
+
+        auto set_managed_subtilis_resident_page_bytes(void* opaque, std::uint64_t value) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_subtilis_resident_page_bytes(value);
+            return true;
+        }
+
+        auto set_managed_software_raster(void* opaque, bool enabled) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_software_raster(enabled);
+            return true;
+        }
+
+        auto set_managed_software_raster_threshold_px(void* opaque, float value) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_software_raster_threshold_px(value);
+            return true;
+        }
+
+        auto set_managed_rt_shadows(void* opaque, bool enabled) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_rt_shadows(enabled);
+            return true;
+        }
+
+        auto set_managed_rt_reflections(void* opaque, bool enabled) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_rt_reflections(enabled);
+            return true;
+        }
+
+        auto set_managed_rt_reflection_samples(void* opaque, std::uint32_t samples) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_rt_reflection_samples(samples);
+            return true;
+        }
+
+        auto set_managed_rt_skin_bake(void* opaque, bool enabled) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.runtime == nullptr) {
+                return false;
+            }
+            context->services.runtime->set_rt_skin_bake(enabled);
+            return true;
+        }
+
         auto set_managed_max_fps(void* opaque, double fps) -> bool {
             auto* context = static_cast<managed_bind_context*>(opaque);
             if (context == nullptr || context->services.runtime == nullptr) {
@@ -102,6 +228,20 @@ namespace deren::app::bindings {
         host.set_taa = set_managed_taa;
         host.set_ssao = set_managed_ssao;
         host.set_gbuffer_debug = set_managed_gbuffer_debug;
+        host.set_visibility_buffer = set_managed_visibility_buffer;
+        host.set_visibility_texture_streaming = set_managed_visibility_texture_streaming;
+        host.set_subtilis = set_managed_subtilis;
+        host.set_subtilis_error_px = set_managed_subtilis_error_px;
+        host.set_subtilis_hysteresis = set_managed_subtilis_hysteresis;
+        host.set_subtilis_gpu_cut = set_managed_subtilis_gpu_cut;
+        host.set_subtilis_page_upload_bytes = set_managed_subtilis_page_upload_bytes;
+        host.set_subtilis_resident_page_bytes = set_managed_subtilis_resident_page_bytes;
+        host.set_software_raster = set_managed_software_raster;
+        host.set_software_raster_threshold_px = set_managed_software_raster_threshold_px;
+        host.set_rt_shadows = set_managed_rt_shadows;
+        host.set_rt_reflections = set_managed_rt_reflections;
+        host.set_rt_reflection_samples = set_managed_rt_reflection_samples;
+        host.set_rt_skin_bake = set_managed_rt_skin_bake;
         host.set_max_fps = set_managed_max_fps;
         host.reset_temporal_history = reset_managed_temporal_history;
     }

@@ -142,6 +142,10 @@ namespace deren.scripting {
                 // without collision rather than a failure, so a missing module is not logged as an error.
                 var collision_status = collision_api.initialize(api);
                 log_optional_module_failure(api, "collision", collision_status);
+                // Optional render settings/feature controls. The legacy scene_api entries remain the
+                // fallback for the old knobs; the feature lanes require this module.
+                var render_settings_status = render_settings_api.initialize(api);
+                log_optional_module_failure(api, "render settings", render_settings_status);
                 // Framework baseline first: the project's initialize can still move anything after.
                 if (!check_project) { project_config.apply(); }
                 var status = game.initialize(api, scripts);
@@ -184,6 +188,7 @@ namespace deren.scripting {
                 ui_api.shutdown();
                 audio_api.shutdown();
                 collision_api.shutdown();
+                render_settings_api.shutdown();
             }
         }
 

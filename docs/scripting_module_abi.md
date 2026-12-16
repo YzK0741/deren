@@ -678,6 +678,24 @@ bool post_processing.try_set_gbuffer_debug(bool enabled);
 Each call returns whether the host accepted the value; a rejected call leaves the previous state
 and logs `Game: ... rejected (status)` through the bridge.
 
+The same runtime controls are now also static methods on the existing `deren.render_settings`
+type, together with the optional renderer feature lanes:
+
+```csharp
+bool render_settings.try_set_bloom(float intensity, float threshold);
+bool render_settings.try_set_visibility_buffer(bool enabled);
+bool render_settings.try_set_subtilis(bool enabled);
+bool render_settings.try_set_subtilis_error_px(float value);
+bool render_settings.try_set_software_raster(bool enabled);
+bool render_settings.try_set_ray_tracing_shadows(bool enabled);
+bool render_settings.try_set_ray_tracing_reflections(bool enabled);
+bool render_settings.try_set_ray_tracing_reflection_samples(uint samples);
+```
+
+`post_processing` remains available as a compatibility wrapper. The full first-batch list is the
+existing post-processing knobs plus visibility buffer, subtilis, software raster and the
+runtime-safe ray-tracing controls; the `out script_status` overloads follow the usual paired shape.
+
 The lighting knobs use the same pattern:
 
 ```csharp
@@ -1290,6 +1308,12 @@ Status values are returned through the ABI; no exception crosses the native boun
   zero count is a successful no-op. The engine gained `scene::destroy_children` (both forms) and
   `scene::destroy_roots`, and C# gained `scene_tree.destroy_children` and `scene_tree.destroy_roots`
   with their `out script_status` twins. No payload record changed.
+- Optional module id 12 (`render_settings`) lands in the same managed ABI version. It groups the
+  runtime render knobs already exposed by `scene_api` with the visibility buffer, subtilis,
+  software-raster and ray-tracing feature lanes; C# exposes the same controls on the existing
+  `deren.render_settings` type (`render_settings.try_set_*`), while `deren.post_processing` remains
+  a compatibility delegate for the old subset. The module is optional and carries only function
+  pointers, so it adds no payload record and leaves `managed_abi_version` at 48.
 
 ## Audio module
 
@@ -1489,7 +1513,68 @@ directory of a scanned asset ID. The result borrows the asset library's storage 
 until the library is rescanned. A null output pointer, a null id, or an empty id is
 `invalid_argument`; an unknown id is `asset_not_found`. The module is optional and changes nothing
 in the core table or `managed_abi_version`. C# reads it through the internal `asset_catalog` table
-and `native_module.asset_catalog` (11).
+  and `native_module.asset_catalog` (11).
+
+## Render settings module
+
+Optional native module id 12 (`render_settings`) is the single runtime control table for the render
+knobs that used to be published only through `scene_api`, and for the optional feature lanes. The
+table is all-or-nothing: a caller compares its returned size with its own mirror before using any
+entry. It carries function pointers only, adds no `abi_layout` record, and leaves the core table and
+`managed_abi_version` unchanged.
+
+The first twelve entries mirror the existing runtime setters:
+
+| Entry | Arguments after the implicit function name |
+| --- | --- |
+| `set_exposure` | float exposure |
+| `set_tone_mapping` | int32 mode |
+| `set_environment` | float rotation, float strength, int32 background, float r, float g, float b, float blur |
+| `set_sun_intensity` | float scale |
+| `set_bloom` | float intensity, float threshold |
+| `set_fxaa` | uint8 enabled, float subpixel, float edge threshold |
+| `set_taa` | uint8 enabled, float blend static, float blend minimum |
+| `set_ssao` | uint8 enabled, float radius, float intensity, uint32 samples |
+| `set_gbuffer_debug` | uint8 enabled |
+| `set_shadow_enabled` | uint8 enabled |
+| `set_clustered_lights` | uint8 enabled |
+| `set_toon_shading` | float steps, float softness |
+
+The remaining entries are the optional renderer feature lanes:
+
+| Entry | Arguments after the implicit function name |
+| --- | --- |
+| `set_visibility_buffer` | uint8 enabled |
+| `set_visibility_texture_streaming` | uint8 enabled |
+| `set_subtilis` | uint8 enabled |
+| `set_subtilis_error_px` | float value |
+| `set_subtilis_hysteresis` | uint8 enabled |
+| `set_subtilis_gpu_cut` | uint8 enabled |
+| `set_subtilis_page_upload_bytes` | uint64 bytes |
+| `set_subtilis_resident_page_bytes` | uint64 bytes |
+| `set_software_raster` | uint8 enabled |
+| `set_software_raster_threshold_px` | float value |
+| `set_rt_shadows` | uint8 enabled |
+| `set_rt_reflections` | uint8 enabled |
+| `set_rt_reflection_samples` | uint32 samples |
+| `set_rt_skin_bake` | uint8 enabled |
+
+The feature setters validate their arguments in `deren::app::scripting` and return
+`invalid_argument` for an out-of-range value; bool lanes accept only 0/1, `subtilis_error_px` and
+`software_raster_threshold_px` require a finite positive value, the subtilis page budgets must fit
+the page-arena range, and `rt_reflection_samples` is 1..4. A missing host callback is
+`scene_not_found`, while a host that does not publish this optional module answers
+`module_unavailable` at the resolver. Dependencies are not enabled implicitly: subtilis needs an
+admitted visibility frame, GPU cut needs subtilis plus visibility, and software raster needs
+subtilis plus visibility. `rt_skin_bake` is read per frame; `set_rt_mask_bake` and the reflection
+whitelist are not part of this first table because they have to be set before the first structure
+build or scene import.
+
+C# reads the module through `deren.scripting.render_settings_api` and exposes the controls as static
+methods on the existing `deren.render_settings` type, so bloom and the feature lanes sit in one
+surface. When the module is absent, the older knobs fall back to the existing `scene_api` entries and
+the feature lanes return `module_unavailable`. `deren.post_processing` remains as a compatibility
+delegate to the same `render_settings` methods.
 
 ## Collision module
 

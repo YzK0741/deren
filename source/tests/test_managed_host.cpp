@@ -35,6 +35,7 @@ namespace {
     static_assert(offsetof(scene_api, destroy_roots) == 79 * sizeof(void*));
     static_assert(offsetof(ui_api, wants_mouse) == 8 * sizeof(void*));
     static_assert(offsetof(collision_api, find_floor) == 5 * sizeof(void*));
+    static_assert(offsetof(render_settings_api, set_subtilis) == 14 * sizeof(void*));
 
     struct scene_fixture {
         enum class module_mode { ok, unavailable, invalid };
@@ -88,6 +89,7 @@ namespace {
     int rml_module_mode = 0;
     int node_bounds_module_mode = 0;
     int asset_catalog_module_mode = 0;
+    int render_settings_module_mode = 0;
 
     bool* log_target = nullptr;
     std::uint32_t screenshot_requests = 0;
@@ -1432,6 +1434,10 @@ namespace {
         return script_status::success;
     }
 
+    template <typename... Args> script_status render_settings_ok(Args...) {
+        return script_status::success;
+    }
+
     script_status get_scene_module(std::uint32_t module, void const** table, std::uint32_t* byte_size) {
         if (table == nullptr || byte_size == nullptr) {
             return script_status::invalid_argument;
@@ -1469,6 +1475,41 @@ namespace {
             }
             *table = &catalog;
             *byte_size = sizeof(catalog);
+            return script_status::success;
+        }
+        if (module == static_cast<std::uint32_t>(native_module::render_settings)) {
+            if (render_settings_module_mode == 0) {
+                return script_status::module_unavailable;
+            }
+            static constexpr render_settings_api settings{
+                .set_exposure = &render_settings_ok<float>,
+                .set_tone_mapping = &render_settings_ok<std::int32_t>,
+                .set_environment = &render_settings_ok<float, float, std::int32_t, float, float, float, float>,
+                .set_sun_intensity = &render_settings_ok<float>,
+                .set_bloom = &render_settings_ok<float, float>,
+                .set_fxaa = &render_settings_ok<std::uint8_t, float, float>,
+                .set_taa = &render_settings_ok<std::uint8_t, float, float>,
+                .set_ssao = &render_settings_ok<std::uint8_t, float, float, std::uint32_t>,
+                .set_gbuffer_debug = &render_settings_ok<std::uint8_t>,
+                .set_shadow_enabled = &render_settings_ok<std::uint8_t>,
+                .set_clustered_lights = &render_settings_ok<std::uint8_t>,
+                .set_toon_shading = &render_settings_ok<float, float>,
+                .set_visibility_buffer = &render_settings_ok<std::uint8_t>,
+                .set_visibility_texture_streaming = &render_settings_ok<std::uint8_t>,
+                .set_subtilis = &render_settings_ok<std::uint8_t>,
+                .set_subtilis_error_px = &render_settings_ok<float>,
+                .set_subtilis_hysteresis = &render_settings_ok<std::uint8_t>,
+                .set_subtilis_gpu_cut = &render_settings_ok<std::uint8_t>,
+                .set_subtilis_page_upload_bytes = &render_settings_ok<std::uint64_t>,
+                .set_subtilis_resident_page_bytes = &render_settings_ok<std::uint64_t>,
+                .set_software_raster = &render_settings_ok<std::uint8_t>,
+                .set_software_raster_threshold_px = &render_settings_ok<float>,
+                .set_rt_shadows = &render_settings_ok<std::uint8_t>,
+                .set_rt_reflections = &render_settings_ok<std::uint8_t>,
+                .set_rt_reflection_samples = &render_settings_ok<std::uint32_t>,
+                .set_rt_skin_bake = &render_settings_ok<std::uint8_t>};
+            *table = &settings;
+            *byte_size = sizeof(settings);
             return script_status::success;
         }
         if (module == static_cast<std::uint32_t>(native_module::rml_ui)) {
@@ -2210,6 +2251,7 @@ namespace {
         module_context = &scene;
         bool const absent = std::strcmp(mode, "absent") == 0;
         bool const legacy = std::strcmp(mode, "legacy") == 0;
+        render_settings_module_mode = 1;
         node_bounds_module_mode = 3;
         if (absent) {
             node_bounds_module_mode = 0;

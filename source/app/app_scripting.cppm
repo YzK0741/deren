@@ -183,6 +183,27 @@ export namespace deren::app {
         bool (*set_toon_shading)(void* context, float steps, float softness) = nullptr;
         /** ABI 28: the directional shadow pass on or off. */
         bool (*set_shadow_enabled)(void* context, bool enabled) = nullptr;
+        /**
+         * @brief Optional renderer feature lanes and their startup-style knobs.
+         *
+         * These are the runtime setters the native [render] parser used to own. They are exposed
+         * through the optional render_settings module so managed code can move them between
+         * frames; the validators stay in deren::app::scripting.
+         */
+        bool (*set_visibility_buffer)(void* context, bool enabled) = nullptr;
+        bool (*set_visibility_texture_streaming)(void* context, bool enabled) = nullptr;
+        bool (*set_subtilis)(void* context, bool enabled) = nullptr;
+        bool (*set_subtilis_error_px)(void* context, float value) = nullptr;
+        bool (*set_subtilis_hysteresis)(void* context, bool enabled) = nullptr;
+        bool (*set_subtilis_gpu_cut)(void* context, bool enabled) = nullptr;
+        bool (*set_subtilis_page_upload_bytes)(void* context, std::uint64_t value) = nullptr;
+        bool (*set_subtilis_resident_page_bytes)(void* context, std::uint64_t value) = nullptr;
+        bool (*set_software_raster)(void* context, bool enabled) = nullptr;
+        bool (*set_software_raster_threshold_px)(void* context, float value) = nullptr;
+        bool (*set_rt_shadows)(void* context, bool enabled) = nullptr;
+        bool (*set_rt_reflections)(void* context, bool enabled) = nullptr;
+        bool (*set_rt_reflection_samples)(void* context, std::uint32_t samples) = nullptr;
+        bool (*set_rt_skin_bake)(void* context, bool enabled) = nullptr;
         // Reserved for C++ layout compatibility. ABI 29 reads the face frame directly from the asset cache.
         bool (*asset_face_frame)(void* context, scripting::asset_handle asset, scripting::face_frame_desc& value) = nullptr;
         /**
@@ -402,6 +423,7 @@ export namespace deren::app {
         static module_table get_node_bounds_module();
         static module_table get_collision_module();
         static module_table get_asset_catalog_module();
+        static module_table get_render_settings_module();
         static scripting::script_status pick_node(std::uint64_t tree, scripting::vector_3 const* origin,
                                                   scripting::vector_3 const* direction, scripting::node_handle* hit);
         static scripting::script_status query_node_space(std::uint64_t tree, scripting::node_handle node, float* world,
@@ -529,6 +551,21 @@ export namespace deren::app {
         static scripting::script_status set_toon_shading(float steps, float softness);
         /** ABI 28: the shadow pass on or off; see managed_scene_host::set_shadow_enabled. */
         static scripting::script_status set_shadow_enabled(std::uint8_t enabled);
+        /** Optional render_settings module: runtime feature lanes, validated before the host forwards them. */
+        static scripting::script_status set_visibility_buffer(std::uint8_t enabled);
+        static scripting::script_status set_visibility_texture_streaming(std::uint8_t enabled);
+        static scripting::script_status set_subtilis(std::uint8_t enabled);
+        static scripting::script_status set_subtilis_error_px(float value);
+        static scripting::script_status set_subtilis_hysteresis(std::uint8_t enabled);
+        static scripting::script_status set_subtilis_gpu_cut(std::uint8_t enabled);
+        static scripting::script_status set_subtilis_page_upload_bytes(std::uint64_t value);
+        static scripting::script_status set_subtilis_resident_page_bytes(std::uint64_t value);
+        static scripting::script_status set_software_raster(std::uint8_t enabled);
+        static scripting::script_status set_software_raster_threshold_px(float value);
+        static scripting::script_status set_rt_shadows(std::uint8_t enabled);
+        static scripting::script_status set_rt_reflections(std::uint8_t enabled);
+        static scripting::script_status set_rt_reflection_samples(std::uint32_t samples);
+        static scripting::script_status set_rt_skin_bake(std::uint8_t enabled);
         /** ABI 29: read the face frame directly from the asset cache. */
         static scripting::script_status asset_face_frame(scripting::asset_handle asset, scripting::face_frame_desc* value);
         /** ABI 29: one character's head frame; see managed_scene_host::set_head_basis. */
