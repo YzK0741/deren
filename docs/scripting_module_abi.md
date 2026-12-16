@@ -690,6 +690,7 @@ bool render_settings.software_raster.set(bool enabled);
 bool render_settings.ray_tracing.set_shadows(bool enabled);
 bool render_settings.ray_tracing.set_reflections(bool enabled);
 bool render_settings.ray_tracing.set_reflection_samples(uint samples);
+bool render_settings.fsr.set(bool easu);
 
 bool render_settings.subtilis.try_get_status(out feature_status status);
 bool render_settings.ray_tracing.try_get_status(out ray_tracing_status status);
@@ -697,7 +698,9 @@ bool render_settings.ray_tracing.try_get_status(out ray_tracing_status status);
 
 `post_processing` remains available as a compatibility wrapper. The full first-batch list is the
 existing post-processing knobs plus visibility buffer, subtilis, software raster and the
-run-time-safe ray-tracing controls; the `out script_status` overloads follow the usual paired shape.
+run-time-safe ray-tracing controls, plus the upscaler filter (true = FSR 1 EASU, false = linear; the
+render scale itself remains a startup creation parameter); the `out script_status` overloads follow
+the usual paired shape.
 `feature_status` carries `requested` and `available`; `ray_tracing_status` carries those two records
 for shadows and reflections.
 
@@ -1317,7 +1320,7 @@ Status values are returned through the ABI; no exception crosses the native boun
   runtime render knobs already exposed by `scene_api` with the visibility buffer, subtilis,
   software-raster and ray-tracing feature lanes; C# exposes them as domains beneath the existing
   `deren.render_settings` type (`render_settings.post.*`, `.visibility_buffer.*`, `.subtilis.*`,
-  `.software_raster.*`, `.ray_tracing.*`), while `deren.post_processing` remains a compatibility
+  `.software_raster.*`, `.ray_tracing.*`, `.fsr.*`), while `deren.post_processing` remains a compatibility
   delegate for the old subset. The module is optional and carries only function pointers, so it
   adds no payload record and leaves `managed_abi_version` at 48. The read-only requested/available
   queries also add `deren.engine.runtime` 1.4.0 getters; that module's additive MINOR bump is
@@ -1567,6 +1570,7 @@ The remaining entries are the optional renderer feature lanes:
 | `set_rt_reflection_samples` | uint32 samples |
 | `set_rt_skin_bake` | uint8 enabled |
 | `query_feature` | uint32 feature, uint8 requested output, uint8 available output |
+| `set_upscale_filter` | uint8 easu (1 = FSR 1 EASU, 0 = linear reference) |
 
 The feature setters validate their arguments in `deren::app::scripting` and return
 `invalid_argument` for an out-of-range value; bool lanes accept only 0/1, `subtilis_error_px` and
@@ -1585,6 +1589,10 @@ is the runtime knob; available is the session's device/pipeline/dependency answe
 the visibility session, software raster checks its passes and resources, and the RT lanes check the
 device's ray-query capability plus the corresponding pass). A null output or an unknown id is
 `invalid_argument`; outputs are written only on success.
+
+`set_upscale_filter` changes the runtime filter on the upscale pass; it only has a visible effect
+while `render_scale < 1`. The render scale itself stays a creation-time setting because the backend
+creates its render targets at that extent.
 
 C# reads the module through `deren.scripting.render_settings_api` and exposes the controls as nested
 domains on the existing `deren.render_settings` type, so bloom and the feature lanes sit in one

@@ -37,6 +37,7 @@ namespace {
     static_assert(offsetof(collision_api, find_floor) == 5 * sizeof(void*));
     static_assert(offsetof(render_settings_api, set_subtilis) == 14 * sizeof(void*));
     static_assert(offsetof(render_settings_api, query_feature) == 26 * sizeof(void*));
+    static_assert(offsetof(render_settings_api, set_upscale_filter) == 27 * sizeof(void*));
 
     struct scene_fixture {
         enum class module_mode { ok, unavailable, invalid };
@@ -1519,7 +1520,8 @@ namespace {
                 .set_rt_reflections = &render_settings_ok<std::uint8_t>,
                 .set_rt_reflection_samples = &render_settings_ok<std::uint32_t>,
                 .set_rt_skin_bake = &render_settings_ok<std::uint8_t>,
-                .query_feature = &render_settings_query_fake};
+                .query_feature = &render_settings_query_fake,
+                .set_upscale_filter = &render_settings_ok<std::uint8_t>};
             *table = &settings;
             *byte_size = sizeof(settings);
             return script_status::success;

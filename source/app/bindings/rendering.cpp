@@ -238,6 +238,15 @@ namespace deren::app::bindings {
             return true;
         }
 
+        auto set_managed_upscale_filter(void* opaque, bool easu) -> bool {
+            auto* context = static_cast<managed_bind_context*>(opaque);
+            if (context == nullptr || context->services.renderer == nullptr) {
+                return false;
+            }
+            context->services.renderer->set_upscale_filter(easu ? "easu" : "linear");
+            return true;
+        }
+
         auto set_managed_max_fps(void* opaque, double fps) -> bool {
             auto* context = static_cast<managed_bind_context*>(opaque);
             if (context == nullptr || context->services.runtime == nullptr) {
@@ -282,6 +291,7 @@ namespace deren::app::bindings {
         host.set_rt_reflection_samples = set_managed_rt_reflection_samples;
         host.set_rt_skin_bake = set_managed_rt_skin_bake;
         host.query_render_feature = query_managed_render_feature;
+        host.set_upscale_filter = set_managed_upscale_filter;
         host.set_max_fps = set_managed_max_fps;
         host.reset_temporal_history = reset_managed_temporal_history;
     }

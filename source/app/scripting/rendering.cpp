@@ -379,6 +379,18 @@ namespace deren::app {
                    : scripting::script_status::script_failure;
     }
 
+    scripting::script_status script_scene::set_upscale_filter(std::uint8_t const easu) {
+        if (easu > 1) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_upscale_filter == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_upscale_filter(owner->host.context, easu != 0) ? scripting::script_status::success
+                                                                              : scripting::script_status::script_failure;
+    }
+
     scripting::script_status script_scene::set_head_basis(std::uint32_t const index,
                                                           scripting::head_basis_desc const* const value) {
         if (value == nullptr || index >= deren::engine::max_game_toon_characters) {

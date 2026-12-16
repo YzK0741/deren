@@ -339,5 +339,20 @@ namespace deren {
                 return true;
             }
         }
+
+        /// <summary>
+        /// FSR 1's EASU upscaler versus the linear reference. The render scale itself is a startup
+        /// creation parameter; this switch only selects the filter once render_scale is below 1.
+        /// </summary>
+        public static class fsr {
+            /// <summary>true selects EASU, false selects the bilinear reference.</summary>
+            public static bool set(bool easu) => set(easu, out _);
+
+            public static bool set(bool easu, out script_status status) {
+                status = render_settings_api.assign_upscale_filter(easu);
+                report(status, "set_upscale_filter");
+                return status == script_status.success;
+            }
+        }
     }
 }

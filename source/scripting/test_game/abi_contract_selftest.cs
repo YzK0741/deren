@@ -68,7 +68,9 @@ namespace deren {
                    Marshal.OffsetOf(typeof(render_settings_api.render_settings_api_layout), "set_subtilis").ToInt32() ==
                    14 * IntPtr.Size &&
                    Marshal.OffsetOf(typeof(render_settings_api.render_settings_api_layout), "query_feature").ToInt32() ==
-                   26 * IntPtr.Size;
+                   26 * IntPtr.Size &&
+                   Marshal.OffsetOf(typeof(render_settings_api.render_settings_api_layout), "set_upscale_filter").ToInt32() ==
+                   27 * IntPtr.Size;
         }
 
         private static script_status run() {
@@ -142,6 +144,8 @@ namespace deren {
                 !render_settings.ray_tracing.set_reflections(true, out render_status) ||
                 render_status != script_status.success ||
                 !render_settings.ray_tracing.set_reflection_samples(2, out render_status) ||
+                render_status != script_status.success ||
+                !render_settings.fsr.set(true, out render_status) ||
                 render_status != script_status.success) {
                 return script_status.script_failure;
             }

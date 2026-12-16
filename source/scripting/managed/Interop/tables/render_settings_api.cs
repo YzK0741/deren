@@ -35,6 +35,7 @@ namespace deren.scripting {
         private static delegate* unmanaged<uint, script_status> set_rt_reflection_samples;
         private static delegate* unmanaged<byte, script_status> set_rt_skin_bake;
         private static delegate* unmanaged<uint, byte*, byte*, script_status> query_feature;
+        private static delegate* unmanaged<byte, script_status> set_upscale_filter;
 
         [StructLayout(LayoutKind.Sequential)]
         internal unsafe struct render_settings_api_layout {
@@ -65,6 +66,7 @@ namespace deren.scripting {
             public delegate* unmanaged<uint, script_status> set_rt_reflection_samples;
             public delegate* unmanaged<byte, script_status> set_rt_skin_bake;
             public delegate* unmanaged<uint, byte*, byte*, script_status> query_feature;
+            public delegate* unmanaged<byte, script_status> set_upscale_filter;
 
             public readonly bool is_valid() {
                 return set_exposure != null && set_tone_mapping != null && set_environment != null &&
@@ -77,7 +79,7 @@ namespace deren.scripting {
                        set_subtilis_resident_page_bytes != null && set_software_raster != null &&
                        set_software_raster_threshold_px != null && set_rt_shadows != null &&
                        set_rt_reflections != null && set_rt_reflection_samples != null && set_rt_skin_bake != null &&
-                       query_feature != null;
+                       query_feature != null && set_upscale_filter != null;
             }
         }
 
@@ -92,7 +94,7 @@ namespace deren.scripting {
                    set_subtilis_resident_page_bytes != null && set_software_raster != null &&
                    set_software_raster_threshold_px != null && set_rt_shadows != null &&
                    set_rt_reflections != null && set_rt_reflection_samples != null && set_rt_skin_bake != null &&
-                   query_feature != null;
+                   query_feature != null && set_upscale_filter != null;
         }
 
         internal static void reset() {
@@ -123,6 +125,7 @@ namespace deren.scripting {
             set_rt_reflection_samples = null;
             set_rt_skin_bake = null;
             query_feature = null;
+            set_upscale_filter = null;
         }
 
         internal static script_status initialize(native_api* api) {
@@ -170,6 +173,7 @@ namespace deren.scripting {
             set_rt_reflection_samples = resolved.set_rt_reflection_samples;
             set_rt_skin_bake = resolved.set_rt_skin_bake;
             query_feature = resolved.query_feature;
+            set_upscale_filter = resolved.set_upscale_filter;
             return script_status.success;
         }
 
@@ -272,6 +276,9 @@ namespace deren.scripting {
             }
             return status;
         }
+
+        internal static script_status assign_upscale_filter(bool easu) =>
+            is_ready() ? set_upscale_filter(easu ? (byte)1 : (byte)0) : script_status.module_unavailable;
 
         internal static void shutdown() {
             reset();

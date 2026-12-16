@@ -539,8 +539,10 @@ export namespace deren::scripting {
         // Read-only feature state: requested is the current knob, available is the session's
         // capability/dependency answer. Outputs are written only on success.
         script_status (*query_feature)(std::uint32_t feature, std::uint8_t* requested, std::uint8_t* available) = nullptr;
+        // Runtime upscaler filter: 0 = linear reference, 1 = FSR 1 EASU.
+        script_status (*set_upscale_filter)(std::uint8_t easu) = nullptr;
     };
-    static_assert(sizeof(render_settings_api) == 27 * sizeof(void*));
+    static_assert(sizeof(render_settings_api) == 28 * sizeof(void*));
     // ONE BOX OF THE COLLISION WORLD (ABI 45). The box is stored in WORLD space: centre, one unit axis
     // per local direction and the world half extents along them. The kernel works in world space on
     // purpose - a rotated or non-uniformly scaled document node would turn a capsule into an ellipsoid

@@ -19,7 +19,7 @@ namespace deren {
     /// behaves as it always did.
     ///
     /// The same type is also the public runtime control surface: nested domains (post,
-    /// visibility_buffer, subtilis, software_raster, ray_tracing) move the render knobs between
+    /// visibility_buffer, subtilis, software_raster, ray_tracing, fsr) move the render knobs between
     /// frames and expose the optional feature lanes and their status. When the optional native
     /// render_settings module is absent, the older knobs fall back to scene_api and the feature
     /// lanes return module_unavailable; post_processing remains as a compatibility wrapper.
