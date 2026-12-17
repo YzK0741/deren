@@ -166,6 +166,7 @@ namespace deren {
             fake_mode = 0;
             if (render_settings_api.initialize(&fake) != script_status.module_unavailable ||
                 render_settings_api.is_ready() ||
+                !render_settings_api.should_use_legacy_fallback ||
                 render_settings_api.assign_subtilis(true) != script_status.module_unavailable) {
                 return script_status.script_failure;
             }
@@ -173,7 +174,28 @@ namespace deren {
                 fallback_status != script_status.success) {
                 return script_status.script_failure;
             }
+            // A malformed table is not "module absent": no legacy fallback may run for it.
+            fake_mode = 3;
+            if (render_settings_api.initialize(&fake) != script_status.module_invalid ||
+                render_settings_api.is_ready() || render_settings_api.should_use_legacy_fallback ||
+                render_settings_api.assign_subtilis(true) != script_status.module_invalid ||
+                render_settings.post.set_bloom(0.5f, 0.2f, out var invalid_status) ||
+                invalid_status != script_status.module_invalid) {
+                return script_status.script_failure;
+            }
+            // Re-initialization and shutdown must clear both the table and the fallback permission.
             if (render_settings_api.initialize(&core) != script_status.success || !render_settings_api.is_ready()) {
+                return script_status.script_failure;
+            }
+            render_settings_api.shutdown();
+            if (render_settings_api.is_ready() || render_settings_api.should_use_legacy_fallback ||
+                render_settings_api.assign_subtilis(true) != script_status.module_unavailable ||
+                render_settings.post.set_bloom(0.5f, 0.2f, out var shutdown_status) ||
+                shutdown_status != script_status.module_unavailable) {
+                return script_status.script_failure;
+            }
+            if (render_settings_api.initialize(&core) != script_status.success || !render_settings_api.is_ready() ||
+                render_settings_api.should_use_legacy_fallback) {
                 return script_status.script_failure;
             }
 

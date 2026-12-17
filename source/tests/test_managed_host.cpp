@@ -105,6 +105,8 @@ namespace {
     std::uint32_t post_processing_rejections = 0;
     std::uint32_t lighting_requests = 0;
     std::uint32_t lighting_rejections = 0;
+    std::atomic<unsigned> render_settings_calls{0};
+    std::atomic<unsigned> render_settings_queries{0};
     // ABI 26: the punctual light set. `engine_light_capacity` mirrors the host's own cap so the
     // fixture rejects an over-long rig exactly where the host does.
     // ABI 27: per-object material factors.
@@ -1437,6 +1439,7 @@ namespace {
     }
 
     template <typename... Args> script_status render_settings_ok(Args...) {
+        ++render_settings_calls;
         return script_status::success;
     }
 
@@ -1445,6 +1448,7 @@ namespace {
         if (feature > 4u || requested == nullptr || available == nullptr) {
             return script_status::invalid_argument;
         }
+        ++render_settings_queries;
         *requested = 1;
         *available = 1;
         return script_status::success;
@@ -1493,35 +1497,35 @@ namespace {
             if (render_settings_module_mode == 0) {
                 return script_status::module_unavailable;
             }
-            static constexpr render_settings_api settings{
-                .set_exposure = &render_settings_ok<float>,
-                .set_tone_mapping = &render_settings_ok<std::int32_t>,
-                .set_environment = &render_settings_ok<float, float, std::int32_t, float, float, float, float>,
-                .set_sun_intensity = &render_settings_ok<float>,
-                .set_bloom = &render_settings_ok<float, float>,
-                .set_fxaa = &render_settings_ok<std::uint8_t, float, float>,
-                .set_taa = &render_settings_ok<std::uint8_t, float, float>,
-                .set_ssao = &render_settings_ok<std::uint8_t, float, float, std::uint32_t>,
-                .set_gbuffer_debug = &render_settings_ok<std::uint8_t>,
-                .set_shadow_enabled = &render_settings_ok<std::uint8_t>,
-                .set_clustered_lights = &render_settings_ok<std::uint8_t>,
-                .set_toon_shading = &render_settings_ok<float, float>,
-                .set_visibility_buffer = &render_settings_ok<std::uint8_t>,
-                .set_visibility_texture_streaming = &render_settings_ok<std::uint8_t>,
-                .set_subtilis = &render_settings_ok<std::uint8_t>,
-                .set_subtilis_error_px = &render_settings_ok<float>,
-                .set_subtilis_hysteresis = &render_settings_ok<std::uint8_t>,
-                .set_subtilis_gpu_cut = &render_settings_ok<std::uint8_t>,
-                .set_subtilis_page_upload_bytes = &render_settings_ok<std::uint64_t>,
-                .set_subtilis_resident_page_bytes = &render_settings_ok<std::uint64_t>,
-                .set_software_raster = &render_settings_ok<std::uint8_t>,
-                .set_software_raster_threshold_px = &render_settings_ok<float>,
-                .set_rt_shadows = &render_settings_ok<std::uint8_t>,
-                .set_rt_reflections = &render_settings_ok<std::uint8_t>,
-                .set_rt_reflection_samples = &render_settings_ok<std::uint32_t>,
-                .set_rt_skin_bake = &render_settings_ok<std::uint8_t>,
-                .query_feature = &render_settings_query_fake,
-                .set_upscale_filter = &render_settings_ok<std::uint8_t>};
+            static constexpr render_settings_api settings{.set_exposure = &set_exposure,
+                                                          .set_tone_mapping = &set_tone_mapping,
+                                                          .set_environment = &set_environment,
+                                                          .set_sun_intensity = &set_sun_intensity,
+                                                          .set_bloom = &set_bloom,
+                                                          .set_fxaa = &set_fxaa,
+                                                          .set_taa = &set_taa,
+                                                          .set_ssao = &set_ssao,
+                                                          .set_gbuffer_debug = &set_gbuffer_debug,
+                                                          .set_shadow_enabled = &set_shadow_enabled,
+                                                          .set_clustered_lights = &set_clustered_lights,
+                                                          .set_toon_shading = &set_toon_shading,
+                                                          .set_visibility_buffer = &render_settings_ok<std::uint8_t>,
+                                                          .set_visibility_texture_streaming = &render_settings_ok<std::uint8_t>,
+                                                          .set_subtilis = &render_settings_ok<std::uint8_t>,
+                                                          .set_subtilis_error_px = &render_settings_ok<float>,
+                                                          .set_subtilis_hysteresis = &render_settings_ok<std::uint8_t>,
+                                                          .set_subtilis_gpu_cut = &render_settings_ok<std::uint8_t>,
+                                                          .set_subtilis_page_upload_bytes = &render_settings_ok<std::uint64_t>,
+                                                          .set_subtilis_resident_page_bytes =
+                                                              &render_settings_ok<std::uint64_t>,
+                                                          .set_software_raster = &render_settings_ok<std::uint8_t>,
+                                                          .set_software_raster_threshold_px = &render_settings_ok<float>,
+                                                          .set_rt_shadows = &render_settings_ok<std::uint8_t>,
+                                                          .set_rt_reflections = &render_settings_ok<std::uint8_t>,
+                                                          .set_rt_reflection_samples = &render_settings_ok<std::uint32_t>,
+                                                          .set_rt_skin_bake = &render_settings_ok<std::uint8_t>,
+                                                          .query_feature = &render_settings_query_fake,
+                                                          .set_upscale_filter = &render_settings_ok<std::uint8_t>};
             *table = &settings;
             *byte_size = sizeof(settings);
             return script_status::success;
@@ -2058,6 +2062,7 @@ namespace {
         selftest_paths.argv = const_cast<char**>(selftest_argv);
         scene_fixture scene;
         module_context = &scene;
+        render_settings_module_mode = 1;
         native_api const api{.log = scene_log,
                              .get_module = get_scene_module,
                              .request_screenshot = request_screenshot,
@@ -2071,6 +2076,10 @@ namespace {
             std::fputs("frame events: managed host initialization failed\n", stderr);
             return false;
         }
+        render_settings_calls = 0;
+        render_settings_queries = 0;
+        post_processing_requests = 0;
+        lighting_requests = 0;
         if (scripts.before_frame == nullptr || scripts.after_frame == nullptr) {
             std::fputs("frame events: boundary callbacks missing\n", stderr);
             return false;
@@ -2101,6 +2110,13 @@ namespace {
         }
         if (update_scene(scripts, 7, 0.5F) != script_status::success) {
             std::fputs("frame events: the final self check failed\n", stderr);
+            return false;
+        }
+        if (render_settings_calls.load() != 0 || render_settings_queries.load() != 0 || post_processing_requests != 0 ||
+            lighting_requests != 0) {
+            std::fprintf(stderr, "frame events: a non-blocking render_settings call reached a native callback (%u/%u/%u/%u)\n",
+                         render_settings_calls.load(), render_settings_queries.load(), post_processing_requests,
+                         lighting_requests);
             return false;
         }
         return true;

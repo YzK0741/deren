@@ -47,8 +47,8 @@ namespace deren {
             public static bool set_exposure(float exposure) => set_exposure(exposure, out _);
 
             public static bool set_exposure(float exposure, out script_status status) {
-                status = render_settings_api.is_ready() ? render_settings_api.assign_exposure(exposure)
-                                                         : scene_api.assign_exposure(exposure);
+                status = render_settings_api.should_use_legacy_fallback ? scene_api.assign_exposure(exposure)
+                                                                         : render_settings_api.assign_exposure(exposure);
                 report(status, "set_exposure");
                 return status == script_status.success;
             }
@@ -57,8 +57,8 @@ namespace deren {
             public static bool set_tone_mapping(int mode) => set_tone_mapping(mode, out _);
 
             public static bool set_tone_mapping(int mode, out script_status status) {
-                status = render_settings_api.is_ready() ? render_settings_api.assign_tone_mapping(mode)
-                                                         : scene_api.assign_tone_mapping(mode);
+                status = render_settings_api.should_use_legacy_fallback ? scene_api.assign_tone_mapping(mode)
+                                                                         : render_settings_api.assign_tone_mapping(mode);
                 report(status, "set_tone_mapping");
                 return status == script_status.success;
             }
@@ -68,8 +68,8 @@ namespace deren {
                 set_bloom(intensity, threshold, out _);
 
             public static bool set_bloom(float intensity, float threshold, out script_status status) {
-                status = render_settings_api.is_ready() ? render_settings_api.assign_bloom(intensity, threshold)
-                                                         : scene_api.assign_bloom(intensity, threshold);
+                status = render_settings_api.should_use_legacy_fallback ? scene_api.assign_bloom(intensity, threshold)
+                                                                         : render_settings_api.assign_bloom(intensity, threshold);
                 report(status, "set_bloom");
                 return status == script_status.success;
             }
@@ -80,9 +80,9 @@ namespace deren {
 
             public static bool set_fxaa(bool enabled, float subpixel, float edge_threshold,
                                         out script_status status) {
-                status = render_settings_api.is_ready()
-                             ? render_settings_api.assign_fxaa(enabled, subpixel, edge_threshold)
-                             : scene_api.assign_fxaa(enabled, subpixel, edge_threshold);
+                status = render_settings_api.should_use_legacy_fallback
+                             ? scene_api.assign_fxaa(enabled, subpixel, edge_threshold)
+                             : render_settings_api.assign_fxaa(enabled, subpixel, edge_threshold);
                 report(status, "set_fxaa");
                 return status == script_status.success;
             }
@@ -93,9 +93,9 @@ namespace deren {
 
             public static bool set_taa(bool enabled, float blend_static, float blend_min,
                                        out script_status status) {
-                status = render_settings_api.is_ready()
-                             ? render_settings_api.assign_taa(enabled, blend_static, blend_min)
-                             : scene_api.assign_taa(enabled, blend_static, blend_min);
+                status = render_settings_api.should_use_legacy_fallback
+                             ? scene_api.assign_taa(enabled, blend_static, blend_min)
+                             : render_settings_api.assign_taa(enabled, blend_static, blend_min);
                 report(status, "set_taa");
                 return status == script_status.success;
             }
@@ -107,9 +107,9 @@ namespace deren {
 
             public static bool set_ssao(bool enabled, float radius, float intensity, uint samples,
                                         out script_status status) {
-                status = render_settings_api.is_ready()
-                             ? render_settings_api.assign_ssao(enabled, radius, intensity, samples)
-                             : scene_api.assign_ssao(enabled, radius, intensity, samples);
+                status = render_settings_api.should_use_legacy_fallback
+                             ? scene_api.assign_ssao(enabled, radius, intensity, samples)
+                             : render_settings_api.assign_ssao(enabled, radius, intensity, samples);
                 report(status, "set_ssao");
                 return status == script_status.success;
             }
@@ -118,8 +118,8 @@ namespace deren {
             public static bool set_gbuffer_debug(bool enabled) => set_gbuffer_debug(enabled, out _);
 
             public static bool set_gbuffer_debug(bool enabled, out script_status status) {
-                status = render_settings_api.is_ready() ? render_settings_api.assign_gbuffer_debug(enabled)
-                                                         : scene_api.assign_gbuffer_debug(enabled);
+                status = render_settings_api.should_use_legacy_fallback ? scene_api.assign_gbuffer_debug(enabled)
+                                                                         : render_settings_api.assign_gbuffer_debug(enabled);
                 report(status, "set_gbuffer_debug");
                 return status == script_status.success;
             }
@@ -132,8 +132,8 @@ namespace deren {
                 set_toon_shading(steps, softness, out _);
 
             public static bool set_toon_shading(float steps, float softness, out script_status status) {
-                status = render_settings_api.is_ready() ? render_settings_api.assign_toon_shading(steps, softness)
-                                                         : scene_api.assign_toon_shading(steps, softness);
+                status = render_settings_api.should_use_legacy_fallback ? scene_api.assign_toon_shading(steps, softness)
+                                                                         : render_settings_api.assign_toon_shading(steps, softness);
                 report(status, "set_toon_shading");
                 return status == script_status.success;
             }
@@ -354,8 +354,8 @@ namespace deren {
             public static bool set_sun_intensity(float scale) => set_sun_intensity(scale, out _);
 
             public static bool set_sun_intensity(float scale, out script_status status) {
-                status = render_settings_api.is_ready() ? render_settings_api.assign_sun_intensity(scale)
-                                                         : scene_api.assign_sun_intensity(scale);
+                status = render_settings_api.should_use_legacy_fallback ? scene_api.assign_sun_intensity(scale)
+                                                                         : render_settings_api.assign_sun_intensity(scale);
                 report(status, "set_sun_intensity");
                 return status == script_status.success;
             }
@@ -387,8 +387,8 @@ namespace deren {
             public static bool set_clustered_lights(bool enabled) => set_clustered_lights(enabled, out _);
 
             public static bool set_clustered_lights(bool enabled, out script_status status) {
-                status = render_settings_api.is_ready() ? render_settings_api.assign_clustered_lights(enabled)
-                                                         : scene_api.assign_clustered_lights(enabled);
+                status = render_settings_api.should_use_legacy_fallback ? scene_api.assign_clustered_lights(enabled)
+                                                                         : render_settings_api.assign_clustered_lights(enabled);
                 report(status, "set_clustered_lights");
                 return status == script_status.success;
             }
@@ -397,8 +397,8 @@ namespace deren {
             public static bool set_shadow_enabled(bool enabled) => set_shadow_enabled(enabled, out _);
 
             public static bool set_shadow_enabled(bool enabled, out script_status status) {
-                status = render_settings_api.is_ready() ? render_settings_api.assign_shadow_enabled(enabled)
-                                                         : scene_api.assign_shadow_enabled(enabled);
+                status = render_settings_api.should_use_legacy_fallback ? scene_api.assign_shadow_enabled(enabled)
+                                                                         : render_settings_api.assign_shadow_enabled(enabled);
                 report(status, "set_shadow_enabled");
                 return status == script_status.success;
             }
@@ -420,11 +420,11 @@ namespace deren {
             public static bool set_environment(float rotation_degrees, float strength, int background,
                                                float color_r, float color_g, float color_b, float blur,
                                                out script_status status) {
-                status = render_settings_api.is_ready()
-                             ? render_settings_api.assign_environment(rotation_degrees, strength, background,
-                                                                      color_r, color_g, color_b, blur)
-                             : scene_api.assign_environment(rotation_degrees, strength, background, color_r, color_g,
-                                                            color_b, blur);
+                status = render_settings_api.should_use_legacy_fallback
+                             ? scene_api.assign_environment(rotation_degrees, strength, background, color_r, color_g,
+                                                            color_b, blur)
+                             : render_settings_api.assign_environment(rotation_degrees, strength, background,
+                                                                      color_r, color_g, color_b, blur);
                 report(status, "set_environment");
                 return status == script_status.success;
             }

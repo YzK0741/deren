@@ -8,6 +8,9 @@ namespace deren.scripting {
     /// the existing scene_api entries remain the fallback for the older settings.
     /// </summary>
     internal static unsafe class render_settings_api {
+        private static script_status initialization_status = script_status.module_unavailable;
+        private static bool initialized;
+
         private static delegate* unmanaged<float, script_status> set_exposure;
         private static delegate* unmanaged<int, script_status> set_tone_mapping;
         private static delegate* unmanaged<float, float, int, float, float, float, float, script_status> set_environment;
@@ -84,17 +87,32 @@ namespace deren.scripting {
         }
 
         internal static bool is_ready() {
-            return set_exposure != null && set_tone_mapping != null && set_environment != null &&
-                   set_sun_intensity != null && set_bloom != null && set_fxaa != null && set_taa != null &&
-                   set_ssao != null && set_gbuffer_debug != null && set_shadow_enabled != null &&
-                   set_clustered_lights != null && set_toon_shading != null &&
-                   set_visibility_buffer != null && set_visibility_texture_streaming != null &&
-                   set_subtilis != null && set_subtilis_error_px != null && set_subtilis_hysteresis != null &&
-                   set_subtilis_gpu_cut != null && set_subtilis_page_upload_bytes != null &&
-                   set_subtilis_resident_page_bytes != null && set_software_raster != null &&
-                   set_software_raster_threshold_px != null && set_rt_shadows != null &&
-                   set_rt_reflections != null && set_rt_reflection_samples != null && set_rt_skin_bake != null &&
-                   query_feature != null && set_upscale_filter != null;
+            if (!host_call_guard.host_calls_allowed) {
+                host_call_guard.note_refusal();
+                return false;
+            }
+            return initialized && initialization_status == script_status.success;
+        }
+
+        /// <summary>
+        /// The legacy scene_api fallback is allowed only when the host truly does not publish the
+        /// optional module. module_invalid, thread refusal and a shutdown table must never fall back.
+        /// </summary>
+        internal static bool should_use_legacy_fallback =>
+            initialized && initialization_status == script_status.module_unavailable;
+
+        /// <summary>
+        /// The status an assign/query returns when is_ready() was false: the saved module status on
+        /// a valid thread, and module_unavailable when the host call is refused by the thread guard.
+        /// This does not note a second refusal.
+        /// </summary>
+        internal static script_status not_ready_status {
+            get {
+                if (!host_call_guard.host_calls_allowed) {
+                    return script_status.module_unavailable;
+                }
+                return initialized ? initialization_status : script_status.module_unavailable;
+            }
         }
 
         internal static void reset() {
@@ -126,6 +144,8 @@ namespace deren.scripting {
             set_rt_skin_bake = null;
             query_feature = null;
             set_upscale_filter = null;
+            initialized = false;
+            initialization_status = script_status.module_unavailable;
         }
 
         internal static script_status initialize(native_api* api) {
@@ -134,16 +154,22 @@ namespace deren.scripting {
                                                         (uint)sizeof(render_settings_api_layout),
                                                         out var table, out var byte_size);
             if (status != script_status.success) {
+                initialized = true;
+                initialization_status = status;
                 return status;
             }
             if (byte_size != sizeof(render_settings_api_layout)) {
                 host_logger.write(api,
                     $"Managed host: the render_settings module table is {byte_size} bytes, this build expects " +
                     $"{sizeof(render_settings_api_layout)}.");
+                initialized = true;
+                initialization_status = script_status.module_invalid;
                 return script_status.module_invalid;
             }
             var resolved = *(render_settings_api_layout*)table;
             if (!resolved.is_valid()) {
+                initialized = true;
+                initialization_status = script_status.module_invalid;
                 return script_status.module_invalid;
             }
             set_exposure = resolved.set_exposure;
@@ -174,98 +200,100 @@ namespace deren.scripting {
             set_rt_skin_bake = resolved.set_rt_skin_bake;
             query_feature = resolved.query_feature;
             set_upscale_filter = resolved.set_upscale_filter;
+            initialized = true;
+            initialization_status = script_status.success;
             return script_status.success;
         }
 
         internal static script_status assign_exposure(float exposure) =>
-            is_ready() ? set_exposure(exposure) : script_status.module_unavailable;
+            is_ready() ? set_exposure(exposure) : not_ready_status;
 
         internal static script_status assign_tone_mapping(int mode) =>
-            is_ready() ? set_tone_mapping(mode) : script_status.module_unavailable;
+            is_ready() ? set_tone_mapping(mode) : not_ready_status;
 
         internal static script_status assign_environment(float rotation_degrees, float strength, int background,
                                                          float color_r, float color_g, float color_b, float blur) =>
             is_ready() ? set_environment(rotation_degrees, strength, background, color_r, color_g, color_b, blur)
-                       : script_status.module_unavailable;
+                       : not_ready_status;
 
         internal static script_status assign_sun_intensity(float scale) =>
-            is_ready() ? set_sun_intensity(scale) : script_status.module_unavailable;
+            is_ready() ? set_sun_intensity(scale) : not_ready_status;
 
         internal static script_status assign_bloom(float intensity, float threshold) =>
-            is_ready() ? set_bloom(intensity, threshold) : script_status.module_unavailable;
+            is_ready() ? set_bloom(intensity, threshold) : not_ready_status;
 
         internal static script_status assign_fxaa(bool enabled, float subpixel, float edge_threshold) =>
             is_ready() ? set_fxaa(enabled ? (byte)1 : (byte)0, subpixel, edge_threshold)
-                       : script_status.module_unavailable;
+                       : not_ready_status;
 
         internal static script_status assign_taa(bool enabled, float blend_static, float blend_min) =>
             is_ready() ? set_taa(enabled ? (byte)1 : (byte)0, blend_static, blend_min)
-                       : script_status.module_unavailable;
+                       : not_ready_status;
 
         internal static script_status assign_ssao(bool enabled, float radius, float intensity, uint samples) =>
             is_ready() ? set_ssao(enabled ? (byte)1 : (byte)0, radius, intensity, samples)
-                       : script_status.module_unavailable;
+                       : not_ready_status;
 
         internal static script_status assign_gbuffer_debug(bool enabled) =>
-            is_ready() ? set_gbuffer_debug(enabled ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_gbuffer_debug(enabled ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static script_status assign_shadow_enabled(bool enabled) =>
-            is_ready() ? set_shadow_enabled(enabled ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_shadow_enabled(enabled ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static script_status assign_clustered_lights(bool enabled) =>
-            is_ready() ? set_clustered_lights(enabled ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_clustered_lights(enabled ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static script_status assign_toon_shading(float steps, float softness) =>
-            is_ready() ? set_toon_shading(steps, softness) : script_status.module_unavailable;
+            is_ready() ? set_toon_shading(steps, softness) : not_ready_status;
 
         internal static script_status assign_visibility_buffer(bool enabled) =>
-            is_ready() ? set_visibility_buffer(enabled ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_visibility_buffer(enabled ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static script_status assign_visibility_texture_streaming(bool enabled) =>
             is_ready() ? set_visibility_texture_streaming(enabled ? (byte)1 : (byte)0)
-                       : script_status.module_unavailable;
+                       : not_ready_status;
 
         internal static script_status assign_subtilis(bool enabled) =>
-            is_ready() ? set_subtilis(enabled ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_subtilis(enabled ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static script_status assign_subtilis_error_px(float value) =>
-            is_ready() ? set_subtilis_error_px(value) : script_status.module_unavailable;
+            is_ready() ? set_subtilis_error_px(value) : not_ready_status;
 
         internal static script_status assign_subtilis_hysteresis(bool enabled) =>
-            is_ready() ? set_subtilis_hysteresis(enabled ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_subtilis_hysteresis(enabled ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static script_status assign_subtilis_gpu_cut(bool enabled) =>
-            is_ready() ? set_subtilis_gpu_cut(enabled ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_subtilis_gpu_cut(enabled ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static script_status assign_subtilis_page_upload_bytes(ulong value) =>
-            is_ready() ? set_subtilis_page_upload_bytes(value) : script_status.module_unavailable;
+            is_ready() ? set_subtilis_page_upload_bytes(value) : not_ready_status;
 
         internal static script_status assign_subtilis_resident_page_bytes(ulong value) =>
-            is_ready() ? set_subtilis_resident_page_bytes(value) : script_status.module_unavailable;
+            is_ready() ? set_subtilis_resident_page_bytes(value) : not_ready_status;
 
         internal static script_status assign_software_raster(bool enabled) =>
-            is_ready() ? set_software_raster(enabled ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_software_raster(enabled ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static script_status assign_software_raster_threshold_px(float value) =>
-            is_ready() ? set_software_raster_threshold_px(value) : script_status.module_unavailable;
+            is_ready() ? set_software_raster_threshold_px(value) : not_ready_status;
 
         internal static script_status assign_rt_shadows(bool enabled) =>
-            is_ready() ? set_rt_shadows(enabled ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_rt_shadows(enabled ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static script_status assign_rt_reflections(bool enabled) =>
-            is_ready() ? set_rt_reflections(enabled ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_rt_reflections(enabled ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static script_status assign_rt_reflection_samples(uint samples) =>
-            is_ready() ? set_rt_reflection_samples(samples) : script_status.module_unavailable;
+            is_ready() ? set_rt_reflection_samples(samples) : not_ready_status;
 
         internal static script_status assign_rt_skin_bake(bool enabled) =>
-            is_ready() ? set_rt_skin_bake(enabled ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_rt_skin_bake(enabled ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static script_status query_render_feature(uint feature, out bool requested, out bool available) {
             requested = false;
             available = false;
             if (!is_ready()) {
-                return script_status.module_unavailable;
+                return not_ready_status;
             }
             byte requested_value = 0;
             byte available_value = 0;
@@ -278,7 +306,7 @@ namespace deren.scripting {
         }
 
         internal static script_status assign_upscale_filter(bool easu) =>
-            is_ready() ? set_upscale_filter(easu ? (byte)1 : (byte)0) : script_status.module_unavailable;
+            is_ready() ? set_upscale_filter(easu ? (byte)1 : (byte)0) : not_ready_status;
 
         internal static void shutdown() {
             reset();

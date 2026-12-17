@@ -1601,6 +1601,41 @@ or `ray_tracing_status` for the two RT lanes. When the module is absent, the old
 the existing `scene_api` entries and the feature lanes return `module_unavailable`.
 The old top-level post-processing class was removed; `render_settings.post` is the only entry.
 
+### Render settings C# migration
+
+`render_settings` is now the single public C# entry for render settings. The old top-level
+`post_processing`, `scene_lighting` and `global_environment` classes were removed; their methods
+became `set_*` (instead of `try_set_*`) under a domain, and every method keeps its
+`out script_status` overload.
+
+| Removed entry | Replacement |
+| --- | --- |
+| `post_processing.try_set_exposure` | `render_settings.post.set_exposure` |
+| `post_processing.try_set_tone_mapping` | `render_settings.post.set_tone_mapping` |
+| `post_processing.try_set_bloom` | `render_settings.post.set_bloom` |
+| `post_processing.try_set_fxaa` | `render_settings.post.set_fxaa` |
+| `post_processing.try_set_taa` | `render_settings.post.set_taa` |
+| `post_processing.try_set_ssao` | `render_settings.post.set_ssao` |
+| `post_processing.try_set_gbuffer_debug` | `render_settings.post.set_gbuffer_debug` |
+| `post_processing.try_set_toon_shading` | `render_settings.post.set_toon_shading` |
+| `post_processing.try_set_environment` | `render_settings.environment.set_environment` |
+| `post_processing.try_set_sun_intensity` | `render_settings.lighting.set_sun_intensity` |
+| `scene_lighting.try_set_sun_direction` | `render_settings.lighting.set_sun_direction` |
+| `scene_lighting.try_set_area_light` | `render_settings.lighting.set_area_light` |
+| `scene_lighting.try_clear_area_light` | `render_settings.lighting.clear_area_light` |
+| `scene_lighting.try_set_clustered_lights` | `render_settings.lighting.set_clustered_lights` |
+| `scene_lighting.try_set_shadow_enabled` | `render_settings.lighting.set_shadow_enabled` |
+| `scene_lighting.try_set_point_lights` | `render_settings.lighting.set_point_lights` |
+| `scene_lighting.max_point_lights` | `render_settings.lighting.max_point_lights` |
+| `global_environment.try_set_hdr` | `render_settings.environment.set_hdr` |
+| `global_environment.try_set_slot_hdr` | `render_settings.environment.set_slot_hdr` |
+| `global_environment.slot_count` | `render_settings.environment.slot_count` |
+| `frame_scheduler.try_set_max_fps` | `render_settings.frame.set_max_fps` |
+
+`frame_scheduler` remains available only for the frame-boundary timeout and `do_after_frame`
+callback registration, which are not render settings. `render_scale` is still a startup creation
+parameter; the runtime-switchable FSR filter is `render_settings.fsr.set`.
+
 ## Collision module
 
 Optional native module id 9 (`collision`) exposes the capsule collision kernel. It exists so the

@@ -645,6 +645,12 @@ namespace game {
                         if (!orbit_camera.try_get(out _)) {
                             System.Threading.Interlocked.Increment(ref frame_events_refusals);
                         }
+                        // A non-blocking batch must refuse both the new render_settings module and
+                        // the legacy scene_api-backed paths; the fake host asserts zero callbacks.
+                        render_settings.post.set_exposure(1.0f);
+                        render_settings.subtilis.set(true);
+                        render_settings.subtilis.try_get_status(out _);
+                        render_settings.lighting.set_sun_direction(new vector_3 { x = 0.0f, y = 1.0f, z = 0.0f });
                     }, is_blocking: false) == 0) {
                 return frame_events_fail("a repeat task was refused");
             }
