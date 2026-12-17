@@ -1,7 +1,13 @@
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using deren;
+
+if (args.Length >= 1 && args[0] == "--matrix-bench") {
+    matrix_bench.run(args.Length > 1 ? args[1] : null);
+    return;
+}
 
 static void check(bool passed, string label) {
     if (!passed) { throw new InvalidOperationException(label); }
@@ -18,6 +24,28 @@ static void close(vector_3 actual, vector_3 expected, string label) =>
 
 static void close2(vector_2 actual, vector_2 expected, string label) =>
     near(vector_2.distance(actual, expected), 0, label);
+
+static void close4(vector_4 actual, vector_4 expected, string label) {
+    near(actual.x, expected.x, label + ".x");
+    near(actual.y, expected.y, label + ".y");
+    near(actual.z, expected.z, label + ".z");
+    near(actual.w, expected.w, label + ".w");
+}
+
+static void close_vector(vector_3 actual, vector_3 expected, string label, float tolerance) {
+    near(actual.x, expected.x, label + ".x", tolerance);
+    near(actual.y, expected.y, label + ".y", tolerance);
+    near(actual.z, expected.z, label + ".z", tolerance);
+}
+
+static void close_matrix(matrix_4x4 actual, matrix_4x4 expected, string label, float tolerance = 2e-4f) {
+    for (var row = 0; row < 4; ++row) {
+        for (var column = 0; column < 4; ++column) {
+            var scale = MathF.Max(1f, MathF.Max(MathF.Abs(actual[row, column]), MathF.Abs(expected[row, column])));
+            near(actual[row, column], expected[row, column], $"{label}[{row},{column}]", tolerance * scale);
+        }
+    }
+}
 
 check(Marshal.SizeOf<vector_2>() == 8 && Marshal.SizeOf<vector_3>() == 12 &&
       Marshal.SizeOf<quaternion>() == 16 && Marshal.SizeOf<transform_value>() == 36, "ABI size");
@@ -217,4 +245,239 @@ foreach (float scale in new[] { 1e-30f, 3e38f }) {
     near(quaternion.angle(yaw, quaternion.rotate_towards(default, target, 120)), 0, "scaled turn arrival");
 }
 
-Console.WriteLine("Managed math passed, including 4096 compound rotations.");
+// matrix_4x4 layout and basic operations.
+check(Marshal.SizeOf<vector_4>() == 16 && Marshal.SizeOf<matrix_4x4>() == 64 &&
+      !RuntimeHelpers.IsReferenceOrContainsReferences<matrix_4x4>(), "matrix size/no references");
+var mxProbe = new matrix_4x4(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
+var mxProbeNative = new Matrix4x4(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
+check(Unsafe.As<matrix_4x4, Matrix4x4>(ref mxProbe).Equals(mxProbeNative), "matrix layout");
+check(Marshal.OffsetOf<matrix_4x4>("m30").ToInt32() == 48 &&
+      Marshal.OffsetOf<matrix_4x4>("m32").ToInt32() == 56, "matrix translation offsets");
+
+var mxIdentity = matrix_4x4.identity;
+var mxZero = matrix_4x4.zero;
+check(mxIdentity.is_identity && !mxZero.is_identity && mxIdentity.is_finite && mxZero.is_finite, "identity/zero");
+check(mxIdentity.m00 == 1 && mxIdentity.m11 == 1 && mxIdentity.m22 == 1 && mxIdentity.m33 == 1 &&
+      mxZero == default(matrix_4x4), "identity fields");
+var mxNegZero = mxZero;
+mxNegZero.m00 = -0f;
+check(mxNegZero == mxZero && mxNegZero.GetHashCode() == mxZero.GetHashCode(), "negative zero equality");
+near(mxProbe.determinant, 0, "singular probe determinant");
+var mxScale234 = matrix_4x4.scale(new vector_3(2, 3, 4));
+near(mxScale234.determinant, 24, "scale determinant");
+near(matrix_4x4.translate(new vector_3(5, -2, 7)).determinant, 1, "translation determinant");
+
+var mxTranspose = mxProbe.transposed;
+check(mxTranspose.m00 == mxProbe.m00 && mxTranspose.m01 == mxProbe.m10 &&
+      mxTranspose.m12 == mxProbe.m21 && mxTranspose.m33 == mxProbe.m33, "transpose");
+var mxIndexed = mxZero;
+mxIndexed[0, 1] = 2f;
+mxIndexed[3, 2] = 5f;
+check(mxIndexed.m01 == 2f && mxIndexed.m32 == 5f && mxIndexed[0, 1] == 2f && mxIndexed[3, 2] == 5f, "indexer");
+close4(mxProbe.get_row(1), new vector_4(5, 6, 7, 8), "get_row");
+close4(mxProbe.get_column(1), new vector_4(2, 6, 10, 14), "get_column");
+var mxOutOfRange = 0;
+try { _ = mxIndexed[4, 0]; } catch (ArgumentOutOfRangeException) { ++mxOutOfRange; }
+try { _ = mxIndexed[0, -1]; } catch (ArgumentOutOfRangeException) { ++mxOutOfRange; }
+try { mxIndexed[0, 4] = 1f; } catch (ArgumentOutOfRangeException) { ++mxOutOfRange; }
+try { _ = mxProbe.get_row(4); } catch (ArgumentOutOfRangeException) { ++mxOutOfRange; }
+try { _ = mxProbe.get_column(-1); } catch (ArgumentOutOfRangeException) { ++mxOutOfRange; }
+check(mxOutOfRange == 5, "matrix index bounds");
+
+var mxTranslate = matrix_4x4.translate(new vector_3(2, 3, 4));
+var mxScale = matrix_4x4.scale(new vector_3(2, 3, 4));
+var mxTranslateScale = mxTranslate * mxScale;
+var mxScaleTranslate = mxScale * mxTranslate;
+check(mxTranslateScale.m00 == 2 && mxTranslateScale.m11 == 3 && mxTranslateScale.m22 == 4 &&
+      mxTranslateScale.m30 == 4 && mxTranslateScale.m31 == 9 && mxTranslateScale.m32 == 16 &&
+      mxScaleTranslate.m30 == 2 && mxScaleTranslate.m31 == 3 && mxScaleTranslate.m32 == 4,
+      "matrix multiplication order");
+var mxScaled = mxProbe * 2f;
+close_matrix(2f * mxProbe, mxScaled, "scalar multiplication");
+check(mxScaled.m01 == 4f && mxScaled.m33 == 32f, "scalar fields");
+check(mxProbe == new matrix_4x4(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16) &&
+      mxProbe.GetHashCode() == new matrix_4x4(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16).GetHashCode() &&
+      mxProbe != mxScale, "matrix equality/hash");
+var mxNaN = mxIdentity;
+mxNaN.m00 = float.NaN;
+var mxNaNCopy = mxNaN;
+check(mxNaN == mxNaNCopy && mxNaN.GetHashCode() == mxNaNCopy.GetHashCode() && !mxNaN.is_finite, "matrix NaN equality");
+check(MathF.Abs(mxIdentity[0, 0] - mxIdentity.m00) == 0f, "identity indexer");
+check(matrix_4x4.approximately_equal(mxIdentity, mxIdentity) &&
+      matrix_4x4.approximately_equal(new matrix_4x4(1.0000001f, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), mxIdentity) &&
+      !matrix_4x4.approximately_equal(mxIdentity, mxScale, 1), "matrix approximate equality");
+var mxPrecisionRejected = false;
+try { _ = matrix_4x4.approximately_equal(mxIdentity, mxIdentity, -1); }
+catch (ArgumentOutOfRangeException) { mxPrecisionRejected = true; }
+check(mxPrecisionRejected, "matrix negative precision");
+
+// Spatial transforms and transform_value integration.
+var mxPoint = mxTranslate.transform_point(new vector_3(0, 0, 0));
+var mxVector = mxTranslate.transform_vector(new vector_3(0, 0, 0));
+close(mxPoint, new vector_3(2, 3, 4), "translate point");
+close(mxVector, vector_3.zero, "translate vector ignores translation");
+close4(mxTranslate.transform(new vector_4(1, 0, 0, 1)), new vector_4(3, 3, 4, 1), "homogeneous point");
+close4(mxTranslate.transform(new vector_4(1, 0, 0, 0)), new vector_4(1, 0, 0, 0), "homogeneous vector");
+var mxPerspectiveLike = mxIdentity;
+mxPerspectiveLike.m03 = 2f;
+mxPerspectiveLike.m30 = 1f;
+close(mxPerspectiveLike.transform_point(vector_3.zero), new vector_3(1, 0, 0),
+      "transform_point has no implicit divide");
+close4(mxPerspectiveLike.transform(new vector_4(1, 0, 0, 1)), new vector_4(2, 0, 0, 3),
+       "full homogeneous transform");
+var mxYaw = quaternion.angle_axis(90, vector_3.up);
+close(matrix_4x4.rotate(mxYaw).transform_vector(vector_3.forward), vector_3.left, "rotate vector");
+close(mxScale.transform_point(new vector_3(1, 2, 3)), new vector_3(2, 6, 12), "nonuniform scale point");
+close(mxScale.transform_vector(new vector_3(1, 2, 3)), new vector_3(2, 6, 12), "scale vector");
+close(mxScale.transform_vector(new vector_3(1, 2, 0)), new vector_3(2, 6, 0), "scale vector z");
+var mxNegScale = matrix_4x4.scale(new vector_3(-1, 2, -3));
+close(mxNegScale.transform_point(new vector_3(1, 2, 3)), new vector_3(-1, 4, -9), "negative scale");
+close(mxNegScale.transform_vector(new vector_3(1, 2, 3)), new vector_3(-1, 4, -9), "negative scale vector");
+
+var mxAngles = new vector_3(10, 20, 30);
+var mxPosition = new vector_3(1, 2, 3);
+var mxPoseScale = new vector_3(2, 3, 4);
+var mxRotation = quaternion.euler(mxAngles);
+var mxTrs = matrix_4x4.trs(mxPosition, mxRotation, mxPoseScale);
+close_matrix(mxTrs, matrix_4x4.scale(mxPoseScale) * matrix_4x4.rotate(mxRotation) *
+             matrix_4x4.translate(mxPosition),
+             "trs order", 5e-5f);
+var mxTransformPose = new transform_value { position = mxPosition, rotation_degrees = mxAngles, scale = mxPoseScale };
+close_matrix(mxTransformPose.matrix, mxTrs, "transform_value matrix", 5e-5f);
+var mxPointValue = new vector_3(3, -2, 5);
+close_vector(mxTransformPose.transform_point(mxPointValue), mxTrs.transform_point(mxPointValue),
+             "transform_value point matches matrix", 2e-5f);
+close4(mxTrs.transform(new vector_4(mxPointValue.x, mxPointValue.y, mxPointValue.z, 1)),
+       new vector_4(mxTransformPose.transform_point(mxPointValue).x,
+                    mxTransformPose.transform_point(mxPointValue).y,
+                    mxTransformPose.transform_point(mxPointValue).z, 1),
+       "matrix homogeneous point");
+var mxDelta = new vector_3(7, -4, 2);
+close_vector(mxTransformPose.transform_direction(mxDelta), matrix_4x4.rotate(mxRotation).transform_vector(mxDelta),
+             "direction rotation matches matrix rotation", 2e-5f);
+var mxParent = matrix_4x4.translate(new vector_3(10, 0, 0));
+var mxChild = matrix_4x4.translate(new vector_3(1, 2, 3));
+var mxWorld = mxChild * mxParent;
+close_vector(mxWorld.transform_point(vector_3.zero), mxParent.transform_point(mxChild.transform_point(vector_3.zero)),
+             "parent-child world order", 2e-5f);
+close_vector(mxWorld.transform_point(vector_3.zero), new vector_3(11, 2, 3), "world translation composition", 2e-5f);
+
+// Decomposition contract: identity, single components, scales, shear/perspective rejections.
+check(mxIdentity.try_decompose(out var mxDecompPosition, out var mxDecompRotation, out var mxDecompScale),
+      "identity decompose");
+close(mxDecompPosition, vector_3.zero, "identity position");
+near(quaternion.angle(mxDecompRotation, quaternion.identity), 0, "identity rotation");
+check(mxDecompScale == vector_3.one, "identity scale");
+check(matrix_4x4.translate(new vector_3(4, 5, 6)).try_decompose(out var mxTP, out var mxTR, out var mxTS),
+      "translation decompose");
+close(mxTP, new vector_3(4, 5, 6), "translation position");
+near(quaternion.angle(mxTR, quaternion.identity), 0, "translation rotation");
+check(mxTS == vector_3.one, "translation scale");
+var mxRotateMatrix = matrix_4x4.rotate(mxYaw);
+check(mxRotateMatrix.try_decompose(out _, out var mxRR, out _), "rotation decompose");
+near(quaternion.angle(mxRR, mxYaw), 0, "rotation round trip");
+foreach (var mxCaseScale in new[] {
+             new vector_3(2, 2, 2), new vector_3(2, 3, 4), new vector_3(-2, 3, 4),
+             new vector_3(-2, -3, 4), new vector_3(1e-8f, 2e-8f, 3e-8f)
+         }) {
+    var mxCase = matrix_4x4.trs(new vector_3(-3, 7, 11), mxRotation, mxCaseScale);
+    var mxCaseDecomposed = mxCase.try_decompose(out var mxCasePosition, out var mxCaseRotation,
+                                                out var mxCaseScaleResult);
+    check(mxCaseDecomposed,
+          $"scale decompose {mxCaseScale.x}/{mxCaseScale.y}/{mxCaseScale.z}");
+    close_matrix(matrix_4x4.trs(mxCasePosition, mxCaseRotation, mxCaseScaleResult), mxCase,
+                 "scale recompose", 5e-4f);
+}
+var mxShear = mxIdentity;
+mxShear.m01 = 0.5f;
+check(!mxShear.try_decompose(out var mxShearPosition, out var mxShearRotation, out var mxShearScale),
+      "shear rejected");
+check(mxShearPosition == vector_3.zero && mxShearRotation.x == 0 && mxShearRotation.y == 0 &&
+      mxShearRotation.z == 0 && mxShearRotation.w == 0 && mxShearScale == vector_3.zero,
+      "shear failure outputs default");
+check(mxShear.try_inverse(out var mxShearInverse), "shear invertible");
+close_matrix(mxShear * mxShearInverse, mxIdentity, "shear inverse product", 2e-4f);
+var mxShearHuge = matrix_4x4.translate(new vector_3(1e30f, -2e30f, 3e30f)) * mxShear;
+check(!mxShearHuge.try_decompose(out _, out _, out _), "shear not masked by huge translation");
+var mxPerspective = mxIdentity;
+mxPerspective.m03 = 0.25f;
+check(!mxPerspective.try_decompose(out _, out _, out _), "perspective rejected");
+var mxNonAffine = mxIdentity;
+mxNonAffine.m33 = 2f;
+check(!mxNonAffine.try_decompose(out _, out _, out _), "non-affine m33 rejected");
+var mxDegenerateZero = mxZero;
+check(!mxDegenerateZero.try_inverse(out var mxZeroInverse) && mxZeroInverse == mxZero &&
+      !mxDegenerateZero.try_decompose(out _, out _, out _), "zero matrix rejected");
+var mxDegenerateScale = matrix_4x4.scale(new vector_3(1, 0, 1));
+check(!mxDegenerateScale.try_inverse(out var mxDegenerateInverse) && mxDegenerateInverse == mxZero &&
+      !mxDegenerateScale.try_decompose(out _, out _, out _), "zero scale rejected");
+var mxNaNMatrix = mxIdentity;
+mxNaNMatrix.m01 = float.NaN;
+var mxInvalidInverse = new matrix_4x4(9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9);
+check(!mxNaNMatrix.is_finite && !mxNaNMatrix.try_inverse(out mxInvalidInverse) &&
+      mxInvalidInverse == mxZero && !mxNaNMatrix.try_decompose(out _, out _, out _), "NaN rejected");
+var mxInfinityMatrix = mxIdentity;
+mxInfinityMatrix.m30 = float.PositiveInfinity;
+check(!mxInfinityMatrix.is_finite && !mxInfinityMatrix.try_inverse(out mxInvalidInverse) &&
+      mxInvalidInverse == mxZero && !mxInfinityMatrix.try_decompose(out _, out _, out _), "Infinity rejected");
+var mxNegInfinityMatrix = mxIdentity;
+mxNegInfinityMatrix.m22 = float.NegativeInfinity;
+check(!mxNegInfinityMatrix.is_finite && !mxNegInfinityMatrix.try_inverse(out mxInvalidInverse) &&
+      mxInvalidInverse == mxZero && !mxNegInfinityMatrix.try_decompose(out _, out _, out _),
+      "negative Infinity rejected");
+
+var mxTiny = matrix_4x4.scale(new vector_3(1e-20f, -2e-20f, 3e-20f));
+check(mxTiny.try_inverse(out var mxTinyInverse) && mxTinyInverse.is_finite, "tiny scale inverse");
+close_matrix(mxTiny * mxTinyInverse, mxIdentity, "tiny inverse left product", 2e-3f);
+close_matrix(mxTinyInverse * mxTiny, mxIdentity, "tiny inverse right product", 2e-3f);
+var mxNearSingular = matrix_4x4.scale(new vector_3(1, 1, 1e-8f));
+check(mxNearSingular.try_inverse(out var mxNearInverse) && mxNearInverse.is_finite, "near-singular inverse");
+close_matrix(mxNearSingular * mxNearInverse, mxIdentity, "near-singular product", 2e-3f);
+var mxHuge = matrix_4x4.translate(new vector_3(1e30f, -2e30f, 3e30f));
+check(mxHuge.try_inverse(out var mxHugeInverse) && mxHugeInverse.is_finite, "huge translation inverse");
+close_matrix(mxHuge * mxHugeInverse, mxIdentity, "huge inverse product", 2e-3f);
+check(mxHuge.try_decompose(out var mxHugePosition, out var mxHugeRotation, out var mxHugeScale),
+      "huge translation decompose");
+near(mxHugePosition.x, 1e30f, "huge translation x");
+near(mxHugePosition.y, -2e30f, "huge translation y");
+near(mxHugePosition.z, 3e30f, "huge translation z");
+near(quaternion.angle(mxHugeRotation, quaternion.identity), 0, "huge translation rotation");
+check(mxHugeScale == vector_3.one, "huge translation scale");
+
+// Fixed-seed random TRS round trips and inverse checks.
+var mxRandom = new Random(20261217);
+for (var mxIndex = 0; mxIndex < 10000; ++mxIndex) {
+    var mxRandomPosition = new vector_3(
+        (float)(mxRandom.NextDouble() * 200.0 - 100.0),
+        (float)(mxRandom.NextDouble() * 200.0 - 100.0),
+        (float)(mxRandom.NextDouble() * 200.0 - 100.0));
+    var mxRandomAngles = new vector_3(
+        (float)(mxRandom.NextDouble() * 360.0 - 180.0),
+        (float)(mxRandom.NextDouble() * 360.0 - 180.0),
+        (float)(mxRandom.NextDouble() * 360.0 - 180.0));
+    var mxRandomScale = new vector_3(
+        (mxRandom.Next(2) == 0 ? -1f : 1f) * (0.1f + mxRandom.NextSingle() * 4.9f),
+        (mxRandom.Next(2) == 0 ? -1f : 1f) * (0.1f + mxRandom.NextSingle() * 4.9f),
+        (mxRandom.Next(2) == 0 ? -1f : 1f) * (0.1f + mxRandom.NextSingle() * 4.9f));
+    var mxRandomRotation = quaternion.euler(mxRandomAngles);
+    var mxRandomMatrix = matrix_4x4.trs(mxRandomPosition, mxRandomRotation, mxRandomScale);
+    check(mxRandomMatrix.try_decompose(out var mxRandomPositionResult, out var mxRandomRotationResult,
+                                       out var mxRandomScaleResult), "random decompose");
+    var mxRandomRebuilt = matrix_4x4.trs(mxRandomPositionResult, mxRandomRotationResult, mxRandomScaleResult);
+    close_matrix(mxRandomRebuilt, mxRandomMatrix, "random recompose", 5e-4f);
+    var mxRandomPose = new transform_value {
+        position = mxRandomPosition, rotation_degrees = mxRandomAngles, scale = mxRandomScale
+    };
+    close_matrix(mxRandomPose.matrix, mxRandomMatrix, "random transform_value matrix", 5e-4f);
+    var mxRandomPoint = new vector_3(
+        (float)(mxRandom.NextDouble() * 40.0 - 20.0),
+        (float)(mxRandom.NextDouble() * 40.0 - 20.0),
+        (float)(mxRandom.NextDouble() * 40.0 - 20.0));
+    close_vector(mxRandomPose.transform_point(mxRandomPoint), mxRandomMatrix.transform_point(mxRandomPoint),
+                 "random point transform", 2e-3f);
+    check(mxRandomMatrix.try_inverse(out var mxRandomInverse), "random inverse");
+    close_matrix(mxRandomMatrix * mxRandomInverse, mxIdentity, "random M*inverse", 2e-3f);
+    close_matrix(mxRandomInverse * mxRandomMatrix, mxIdentity, "random inverse*M", 2e-3f);
+}
+
+Console.WriteLine("Managed math passed, including 4096 compound rotations, matrix operations and 10000 matrix TRS round trips.");

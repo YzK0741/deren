@@ -31,6 +31,7 @@ namespace deren {
         }
 
         private static quaternion from(Quaternion q) => new(q.X, q.Y, q.Z, q.W);
+        internal Quaternion native_unit => unit;
         public quaternion normalized => from(unit);
         public static quaternion inverse(quaternion rotation) => from(Quaternion.Conjugate(rotation.unit));
         public static quaternion operator *(quaternion a, quaternion b) => from(Quaternion.Normalize(a.unit * b.unit));
