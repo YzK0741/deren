@@ -1636,7 +1636,9 @@ checked for orthogonality (1e-4 dot tolerance), and the matrix error is compared
 individual row's magnitude (never a `max(1, ...)` floor), so a tiny axis cannot hide shear.
 Euler degrees are reduced modulo 360 in double precision before both the native matrix and
 quaternion conversions; the managed `quaternion.euler` path uses the same reduction, and the
-stored Euler value itself is not rewritten. Otherwise the imported matrix must be finite and affine with
+stored Euler value itself is not rewritten. `scene_math.rotation` and
+`scene_math.local_matrix` reuse `quaternion.euler` and its row-vector composition order, so
+camera, light and trigger matrix paths share the same angle semantics. Otherwise the imported matrix must be finite and affine with
 orthogonal normalized rows; for a negative determinant the mirror sign is assigned
 deterministically to the largest absolute scale axis (X, then Y, then Z on ties). A local matrix
 with unresolvable shear is rejected for both rotation reads and writes. Ancestor shear does not

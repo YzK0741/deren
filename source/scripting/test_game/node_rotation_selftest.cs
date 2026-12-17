@@ -2,6 +2,7 @@ using deren.scripting;
 using deren.runtime;
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace deren {
@@ -56,6 +57,28 @@ namespace deren {
             same_bits(a.position.x, b.position.x) && same_bits(a.position.y, b.position.y) &&
             same_bits(a.position.z, b.position.z) && same_bits(a.scale.x, b.scale.x) &&
             same_bits(a.scale.y, b.scale.y) && same_bits(a.scale.z, b.scale.z);
+
+        private static bool close_matrix(matrix_4x4 native, Matrix4x4 managed, float tolerance = 1e-4f) {
+            var managed_matrix = new matrix_4x4(
+                managed.M11, managed.M12, managed.M13, managed.M14,
+                managed.M21, managed.M22, managed.M23, managed.M24,
+                managed.M31, managed.M32, managed.M33, managed.M34,
+                managed.M41, managed.M42, managed.M43, managed.M44);
+            for (var row = 0; row < 4; ++row) {
+                var magnitude = 0.0f;
+                for (var column = 0; column < 4; ++column) {
+                    magnitude = MathF.Max(magnitude, MathF.Max(MathF.Abs(native[row, column]),
+                                                                MathF.Abs(managed_matrix[row, column])));
+                }
+                magnitude = MathF.Max(magnitude, 1e-30f);
+                for (var column = 0; column < 4; ++column) {
+                    if (MathF.Abs(native[row, column] - managed_matrix[row, column]) > tolerance * magnitude) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
 
         private static bool same_pose(transform_value a, transform_value b) =>
             same_position_scale(a, b) &&
@@ -205,6 +228,10 @@ namespace deren {
                 !same_position_scale(invalid_pose_before, invalid_pose_after)) {
                 return fail("invalid quaternion input atomicity failed");
             }
+            if (!rotation_close(quaternion.angle_axis(1000000000f, vector_3.up),
+                                quaternion.angle_axis(-80f, vector_3.up), 0.001)) {
+                return fail("large angle_axis reduction failed");
+            }
 
             // Non-commutative composition and scale-independent logical world rotation.
             var parent_pose = transform_value.identity;
@@ -326,31 +353,89 @@ namespace deren {
                     new vector_3(0f, 0f, large_value),
                     new vector_3(large_value, -large_value, large_value * 0.5f)
                 };
+                var large_scales = new[] {
+                    new vector_3(1f, 1f, 1f), new vector_3(2f, 0.5f, 1.5f),
+                    new vector_3(-2f, -1f, 3f), new vector_3(0.00001f, 0.00002f, 0.00003f)
+                };
                 for (var variant_index = 0; variant_index < large_euler_variants.Length; ++variant_index) {
-                    var large_pose = transform_value.identity;
-                    large_pose.rotation_degrees = large_euler_variants[variant_index];
-                    var large_target = quaternion.euler(large_euler_variants[variant_index]);
-                    if (!tree.try_create_node(default,
-                                              "Large Euler " + large_value + " " + variant_index,
-                                              large_pose, out var large_node) ||
-                        !large_node.try_get_local_rotation(out var large_local) ||
-                        !rotation_close(large_local, large_target, 0.001) ||
-                        !large_node.try_get_world_rotation(out var large_world) ||
-                        !rotation_close(large_world, large_target, 0.005) ||
-                        !large_node.try_get_local_matrix(out var large_matrix) ||
-                        !large_matrix.try_decompose(out _, out var large_matrix_rotation, out _) ||
-                        !rotation_close(large_matrix_rotation, large_local, 0.005)) {
-                        return fail("large Euler matrix/quaternion consistency failed " + large_value);
-                    }
-                    if (!large_node.try_set_local_rotation(large_target) ||
-                        !large_node.try_get_local_rotation(out var large_local_after) ||
-                        !rotation_close(large_local_after, large_target, 0.001) ||
-                        !large_node.try_set_world_rotation(large_target) ||
-                        !large_node.try_get_world_rotation(out var large_world_after) ||
-                        !rotation_close(large_world_after, large_target, 0.005)) {
-                        return fail("large Euler setter/readback consistency failed " + large_value);
+                    for (var scale_index = 0; scale_index < large_scales.Length; ++scale_index) {
+                        var large_pose = transform_value.identity;
+                        large_pose.rotation_degrees = large_euler_variants[variant_index];
+                        large_pose.position = new vector_3(1.5f, -2.25f, 3.75f);
+                        large_pose.scale = large_scales[scale_index];
+                        var large_target = quaternion.euler(large_euler_variants[variant_index]);
+                        if (!tree.try_create_node(default,
+                                                  "Large Euler " + large_value + " " + variant_index + " " + scale_index,
+                                                  large_pose, out var large_node) ||
+                            !large_node.try_get_local_rotation(out var large_local) ||
+                            !rotation_close(large_local, large_target, 0.001) ||
+                            !large_node.try_get_world_rotation(out var large_world) ||
+                            !rotation_close(large_world, large_target, 0.005) ||
+                            !large_node.try_get_local_matrix(out var large_matrix) ||
+                            !close_matrix(large_matrix, scene_math.local_matrix(large_pose))) {
+                            return fail("large Euler matrix/quaternion consistency failed " + large_value);
+                        }
+                        if (scale_index == 0 &&
+                            (!large_matrix.try_decompose(out _, out var large_matrix_rotation, out _) ||
+                             !rotation_close(large_matrix_rotation, large_local, 0.005))) {
+                            return fail("large Euler decomposed matrix orientation failed " + large_value);
+                        }
+                        if (!large_node.try_set_local_rotation(large_target) ||
+                            !large_node.try_get_local_rotation(out var large_local_after) ||
+                            !rotation_close(large_local_after, large_target, 0.001) ||
+                            !large_node.try_set_world_rotation(large_target) ||
+                            !large_node.try_get_world_rotation(out var large_world_after) ||
+                            !rotation_close(large_world_after, large_target, 0.005)) {
+                            return fail("large Euler setter/readback consistency failed " + large_value);
+                        }
                     }
                 }
+            }
+
+            // R1 final cleanup: Managed Runtime matrix paths share scene_math.local_matrix and
+            // scene_math.rotation with cameras, lights and triggers.
+            var runtime_pose = transform_value.identity;
+            runtime_pose.position = new vector_3(3f, -4f, 5f);
+            runtime_pose.rotation_degrees = new vector_3(1000000000f, -3600f, 360f);
+            runtime_pose.scale = new vector_3(2f, 0.5f, -1.5f);
+            if (!tree.try_create_node(default, "Runtime Matrix Node", runtime_pose, out var runtime_node) ||
+                !runtime_node.try_get_local_matrix(out var runtime_node_matrix) ||
+                !close_matrix(runtime_node_matrix, scene_math.local_matrix(runtime_pose))) {
+                return fail("managed runtime local matrix differs from native");
+            }
+            var runtime_rotation_pose = transform_value.identity;
+            runtime_rotation_pose.rotation_degrees = runtime_pose.rotation_degrees;
+            if (!tree.try_create_node(default, "Runtime Rotation Node", runtime_rotation_pose, out var runtime_rotation_node) ||
+                !runtime_rotation_node.try_get_local_matrix(out var runtime_rotation_matrix) ||
+                !close_matrix(runtime_rotation_matrix, scene_math.rotation(runtime_pose.rotation_degrees))) {
+                return fail("managed runtime rotation differs from native");
+            }
+            var runtime_camera_document = new scene_document();
+            var runtime_camera_node = new document_node {
+                local = runtime_pose, camera = true, main_camera = true, camera_fov = 45f, visible = true
+            };
+            runtime_camera_document.add_root(runtime_camera_node);
+            if (!scene_cameras.try_pose(runtime_camera_document, runtime_camera_node, out var runtime_orbit) ||
+                !float.IsFinite(runtime_orbit.target.x) || !float.IsFinite(runtime_orbit.target.y) ||
+                !float.IsFinite(runtime_orbit.target.z) || !float.IsFinite(runtime_orbit.yaw_degrees) ||
+                !float.IsFinite(runtime_orbit.pitch_degrees)) {
+                return fail("managed runtime camera matrix path failed");
+            }
+            var runtime_light_document = new scene_document();
+            var runtime_light_node = new document_node {
+                local = runtime_pose, light = point_light_component.default_light, visible = true
+            };
+            runtime_light_document.add_root(runtime_light_node);
+            var runtime_lights = scene_lights.collect(runtime_light_document);
+            var runtime_matrix = scene_math.local_matrix(runtime_pose);
+            if (runtime_lights.Length != 1 ||
+                !vector_close(runtime_lights[0].position,
+                              new vector_3(runtime_matrix.M41, runtime_matrix.M42, runtime_matrix.M43))) {
+                return fail("managed runtime light matrix path failed");
+            }
+            if (!scene_triggers.contains(Matrix4x4.Identity, Vector3.Zero) ||
+                scene_triggers.contains(Matrix4x4.Identity, new Vector3(1f, 0f, 0f))) {
+                return fail("managed runtime trigger containment path failed");
             }
 
             // Own matrix shear: all rotation reads/writes refuse atomically.
