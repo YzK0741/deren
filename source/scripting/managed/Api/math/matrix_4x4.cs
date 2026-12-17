@@ -147,19 +147,51 @@ namespace deren {
             vector_4.from(Vector4.Transform(value.native, native));
 
         /// <summary>
-        /// Inverts an affine or general matrix in double precision when the fast System.Numerics
-        /// path cannot represent a legal tiny-scale inverse. Non-finite input/result and exact
-        /// singular matrices fail; failure writes default.
+        /// Returns true only for a finite matrix whose inverse is finite and both M*inverse and
+        /// inverse*M pass a 1e-3 absolute identity residual check. Exact singular/non-finite
+        /// inputs fail, and ill-conditioned matrices fail numerically when no usable inverse can
+        /// satisfy that bidirectional check. Failure writes default. A double-precision fallback
+        /// handles legal tiny-scale inverses that the fast System.Numerics path cannot represent.
         /// </summary>
         public readonly bool try_inverse(out matrix_4x4 inverse) {
             inverse = default;
             if (!is_finite) { return false; }
             if (Matrix4x4.Invert(native, out var fast) && finite(fast)) {
-                inverse = from(fast);
-                return true;
+                var candidate = from(fast);
+                if (inverse_residual_ok(candidate)) {
+                    inverse = candidate;
+                    return true;
+                }
             }
             return try_inverse_double(out inverse);
         }
+
+        private const float inverse_residual_tolerance = 1e-3f;
+
+        private readonly bool inverse_residual_ok(matrix_4x4 inverse) {
+            var left = this * inverse;
+            var right = inverse * this;
+            if (!left.is_finite || !right.is_finite) { return false; }
+            return identity_residual_ok(left) && identity_residual_ok(right);
+        }
+
+        private static bool identity_residual_ok(matrix_4x4 value) =>
+            MathF.Abs(value.m00 - 1f) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m01) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m02) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m03) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m10) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m11 - 1f) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m12) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m13) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m20) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m21) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m22 - 1f) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m23) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m30) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m31) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m32) <= inverse_residual_tolerance &&
+            MathF.Abs(value.m33 - 1f) <= inverse_residual_tolerance;
 
         private readonly bool try_inverse_double(out matrix_4x4 inverse) {
             inverse = default;
@@ -206,29 +238,58 @@ namespace deren {
                     result[row, column] = converted;
                 }
             }
+            if (!result.is_finite || !inverse_residual_ok(result)) { return false; }
             inverse = result;
-            return result.is_finite;
+            return true;
         }
 
         private const double decompose_relative_tolerance = 1e-4;
         private const double decompose_absolute_floor = 1e-30;
+        private const double decompose_orthogonality_tolerance = 1e-4;
 
         /// <summary>
         /// Decomposes an affine TRS matrix. The matrix must be finite with zero perspective column
-        /// and exact 1 at m33. A zero scale component (degenerate linear part) fails. Shear is
-        /// rejected by rebuilding scale * rotation * translation and checking the 3x3 linear part
-        /// separately from translation, using relative tolerances plus a tiny absolute floor.
+        /// and exact 1 at m33. Linear rows must be mutually orthogonal after normalization (the
+        /// normalized basis check rejects shear even beside a huge axis scale). The reconstructed
+        /// scale * rotation * translation matrix is then checked separately per linear axis/row and
+        /// for translation, using 1e-4 relative tolerance plus a tiny absolute floor. A zero scale
+        /// component is degenerate and fails; failure writes default.
         /// </summary>
         public readonly bool try_decompose(out vector_3 position, out quaternion rotation, out vector_3 scale) {
             position = default;
             rotation = default;
             scale = default;
             if (!is_finite || m03 != 0f || m13 != 0f || m23 != 0f || m33 != 1f) { return false; }
+            if (!linear_basis_is_orthogonal()) { return false; }
             if (try_decompose_fast(out position, out rotation, out scale)) { return true; }
             position = default;
             rotation = default;
             scale = default;
             return try_decompose_double(out position, out rotation, out scale);
+        }
+
+        /// <summary>
+        /// A TRS linear part has orthogonal rows (scale_i * rotation row_i). Normalized basis
+        /// orthogonality rejects shear even when a huge axis scale would make a global tolerance
+        /// hide the error on a small axis.
+        /// </summary>
+        private readonly bool linear_basis_is_orthogonal() {
+            var x0 = (double)m00; var x1 = (double)m01; var x2 = (double)m02;
+            var y0 = (double)m10; var y1 = (double)m11; var y2 = (double)m12;
+            var z0 = (double)m20; var z1 = (double)m21; var z2 = (double)m22;
+            var nx = Math.Sqrt(x0 * x0 + x1 * x1 + x2 * x2);
+            var ny = Math.Sqrt(y0 * y0 + y1 * y1 + y2 * y2);
+            var nz = Math.Sqrt(z0 * z0 + z1 * z1 + z2 * z2);
+            if (!(nx > 0.0) || !(ny > 0.0) || !(nz > 0.0) ||
+                !double.IsFinite(nx) || !double.IsFinite(ny) || !double.IsFinite(nz)) {
+                return false;
+            }
+            var dotxy = (x0 * y0 + x1 * y1 + x2 * y2) / (nx * ny);
+            var dotxz = (x0 * z0 + x1 * z1 + x2 * z2) / (nx * nz);
+            var dotyz = (y0 * z0 + y1 * z1 + y2 * z2) / (ny * nz);
+            return Math.Abs(dotxy) <= decompose_orthogonality_tolerance &&
+                   Math.Abs(dotxz) <= decompose_orthogonality_tolerance &&
+                   Math.Abs(dotyz) <= decompose_orthogonality_tolerance;
         }
 
         private readonly bool try_decompose_fast(out vector_3 position, out quaternion rotation, out vector_3 scale) {
@@ -255,26 +316,22 @@ namespace deren {
         }
 
         private readonly bool matches_decomposition(matrix_4x4 rebuilt) {
-            var linear_magnitude = 0.0;
-            linear_magnitude = Math.Max(linear_magnitude, Math.Abs((double)m00));
-            linear_magnitude = Math.Max(linear_magnitude, Math.Abs((double)m01));
-            linear_magnitude = Math.Max(linear_magnitude, Math.Abs((double)m02));
-            linear_magnitude = Math.Max(linear_magnitude, Math.Abs((double)m10));
-            linear_magnitude = Math.Max(linear_magnitude, Math.Abs((double)m11));
-            linear_magnitude = Math.Max(linear_magnitude, Math.Abs((double)m12));
-            linear_magnitude = Math.Max(linear_magnitude, Math.Abs((double)m20));
-            linear_magnitude = Math.Max(linear_magnitude, Math.Abs((double)m21));
-            linear_magnitude = Math.Max(linear_magnitude, Math.Abs((double)m22));
-            var linear_tolerance = decompose_relative_tolerance * linear_magnitude + decompose_absolute_floor;
-            if (Math.Abs((double)m00 - rebuilt.m00) > linear_tolerance ||
-                Math.Abs((double)m01 - rebuilt.m01) > linear_tolerance ||
-                Math.Abs((double)m02 - rebuilt.m02) > linear_tolerance ||
-                Math.Abs((double)m10 - rebuilt.m10) > linear_tolerance ||
-                Math.Abs((double)m11 - rebuilt.m11) > linear_tolerance ||
-                Math.Abs((double)m12 - rebuilt.m12) > linear_tolerance ||
-                Math.Abs((double)m20 - rebuilt.m20) > linear_tolerance ||
-                Math.Abs((double)m21 - rebuilt.m21) > linear_tolerance ||
-                Math.Abs((double)m22 - rebuilt.m22) > linear_tolerance) {
+            // Per-axis (row) tolerance: a huge X scale must not hide shear on the small Y/Z row.
+            var x_scale = Math.Sqrt((double)m00 * m00 + (double)m01 * m01 + (double)m02 * m02);
+            var y_scale = Math.Sqrt((double)m10 * m10 + (double)m11 * m11 + (double)m12 * m12);
+            var z_scale = Math.Sqrt((double)m20 * m20 + (double)m21 * m21 + (double)m22 * m22);
+            var x_tolerance = decompose_relative_tolerance * x_scale + decompose_absolute_floor;
+            var y_tolerance = decompose_relative_tolerance * y_scale + decompose_absolute_floor;
+            var z_tolerance = decompose_relative_tolerance * z_scale + decompose_absolute_floor;
+            if (Math.Abs((double)m00 - rebuilt.m00) > x_tolerance ||
+                Math.Abs((double)m01 - rebuilt.m01) > x_tolerance ||
+                Math.Abs((double)m02 - rebuilt.m02) > x_tolerance ||
+                Math.Abs((double)m10 - rebuilt.m10) > y_tolerance ||
+                Math.Abs((double)m11 - rebuilt.m11) > y_tolerance ||
+                Math.Abs((double)m12 - rebuilt.m12) > y_tolerance ||
+                Math.Abs((double)m20 - rebuilt.m20) > z_tolerance ||
+                Math.Abs((double)m21 - rebuilt.m21) > z_tolerance ||
+                Math.Abs((double)m22 - rebuilt.m22) > z_tolerance) {
                 return false;
             }
             var translation_magnitude = Math.Max(Math.Abs((double)m30),

@@ -47,6 +47,24 @@ static void close_matrix(matrix_4x4 actual, matrix_4x4 expected, string label, f
     }
 }
 
+static void close_matrix_scaled(matrix_4x4 actual, matrix_4x4 expected, string label, float tolerance = 2e-3f) {
+    for (var row = 0; row < 3; ++row) {
+        var scale = (double)expected[row, 0] * expected[row, 0] +
+                    (double)expected[row, 1] * expected[row, 1] +
+                    (double)expected[row, 2] * expected[row, 2];
+        var row_tolerance = tolerance * Math.Max(1e-30, Math.Sqrt(scale));
+        for (var column = 0; column < 3; ++column) {
+            near(actual[row, column], expected[row, column], $"{label}[{row},{column}]", (float)row_tolerance);
+        }
+    }
+    var translation_magnitude = Math.Max(Math.Abs(expected.m30),
+        Math.Max(Math.Abs(expected.m31), Math.Abs(expected.m32)));
+    var translation_tolerance = (float)(tolerance * Math.Max(1e-30, translation_magnitude));
+    near(actual.m30, expected.m30, label + ".m30", translation_tolerance);
+    near(actual.m31, expected.m31, label + ".m31", translation_tolerance);
+    near(actual.m32, expected.m32, label + ".m32", translation_tolerance);
+}
+
 check(Marshal.SizeOf<vector_2>() == 8 && Marshal.SizeOf<vector_3>() == 12 &&
       Marshal.SizeOf<quaternion>() == 16 && Marshal.SizeOf<transform_value>() == 36, "ABI size");
 check(Marshal.OffsetOf<transform_value>("rotation_degrees").ToInt32() == 12 &&
@@ -443,6 +461,141 @@ near(mxHugePosition.y, -2e30f, "huge translation y");
 near(mxHugePosition.z, 3e30f, "huge translation z");
 near(quaternion.angle(mxHugeRotation, quaternion.identity), 0, "huge translation rotation");
 check(mxHugeScale == vector_3.one, "huge translation scale");
+
+// R1 review regression: singular matrix with linearly dependent rows, plus random dependent rows/columns.
+var mxR1Singular = new matrix_4x4(
+    86, 12, 54, 0,
+    92, 96, 85, 0,
+    178, 108, 139, 0,
+    0, 0, 0, 1);
+var mxR1Inverse = mxIdentity;
+check(!mxR1Singular.try_inverse(out mxR1Inverse) && mxR1Inverse == mxZero,
+      "R1 known singular matrix must fail with default output");
+var mxNumericallyUnusable = matrix_4x4.scale(new vector_3(1f, 1f, float.Epsilon));
+var mxUnusableInverse = mxIdentity;
+check(!mxNumericallyUnusable.try_inverse(out mxUnusableInverse) && mxUnusableInverse == mxZero,
+      "numerically unusable inverse must fail with default output");
+var mxDuplicateRow = mxIdentity;
+mxDuplicateRow.m10 = mxDuplicateRow.m00; mxDuplicateRow.m11 = mxDuplicateRow.m01;
+mxDuplicateRow.m12 = mxDuplicateRow.m02; mxDuplicateRow.m13 = mxDuplicateRow.m03;
+check(!mxDuplicateRow.try_inverse(out var mxRejectedInverse) && mxRejectedInverse == mxZero,
+      "duplicate row inverse");
+var mxProportionalRow = mxIdentity;
+mxProportionalRow.m20 = 2f * mxProportionalRow.m00; mxProportionalRow.m21 = 2f * mxProportionalRow.m01;
+mxProportionalRow.m22 = 2f * mxProportionalRow.m02; mxProportionalRow.m23 = 2f * mxProportionalRow.m03;
+check(!mxProportionalRow.try_inverse(out mxRejectedInverse) && mxRejectedInverse == mxZero,
+      "proportional row inverse");
+var mxDuplicateColumn = mxIdentity;
+mxDuplicateColumn.m01 = mxDuplicateColumn.m00; mxDuplicateColumn.m11 = mxDuplicateColumn.m10;
+mxDuplicateColumn.m21 = mxDuplicateColumn.m20; mxDuplicateColumn.m31 = mxDuplicateColumn.m30;
+check(!mxDuplicateColumn.try_inverse(out mxRejectedInverse) && mxRejectedInverse == mxZero,
+      "duplicate column inverse");
+var mxProportionalColumn = mxIdentity;
+mxProportionalColumn.m03 = 2f * mxProportionalColumn.m00; mxProportionalColumn.m13 = 2f * mxProportionalColumn.m10;
+mxProportionalColumn.m23 = 2f * mxProportionalColumn.m20; mxProportionalColumn.m33 = 2f * mxProportionalColumn.m30;
+check(!mxProportionalColumn.try_inverse(out mxRejectedInverse) && mxRejectedInverse == mxZero,
+      "proportional column inverse");
+var mxDependentRandom = new Random(731);
+for (var mxDependentIndex = 0; mxDependentIndex < 240; ++mxDependentIndex) {
+    var mxDependent = new matrix_4x4(
+        mxDependentRandom.Next(-9, 10), mxDependentRandom.Next(-9, 10),
+        mxDependentRandom.Next(-9, 10), mxDependentRandom.Next(-9, 10),
+        mxDependentRandom.Next(-9, 10), mxDependentRandom.Next(-9, 10),
+        mxDependentRandom.Next(-9, 10), mxDependentRandom.Next(-9, 10),
+        mxDependentRandom.Next(-9, 10), mxDependentRandom.Next(-9, 10),
+        mxDependentRandom.Next(-9, 10), mxDependentRandom.Next(-9, 10),
+        mxDependentRandom.Next(-9, 10), mxDependentRandom.Next(-9, 10),
+        mxDependentRandom.Next(-9, 10), mxDependentRandom.Next(-9, 10));
+    var mode = mxDependentIndex % 6;
+    var destination = 1 + mxDependentIndex % 3;
+    var source = (destination + 1) % 4;
+    if (mode < 3) {
+        var factor = mode == 0 ? 1f : mode == 1 ? 2f : -0.5f;
+        for (var column = 0; column < 4; ++column) {
+            mxDependent[destination, column] = factor * mxDependent[source, column];
+        }
+        if (mode == 2) {
+            var second = (destination + 2) % 4;
+            for (var column = 0; column < 4; ++column) {
+                mxDependent[destination, column] += mxDependent[second, column];
+            }
+        }
+    } else {
+        var factor = mode == 3 ? 1f : mode == 4 ? 2f : -0.5f;
+        for (var row = 0; row < 4; ++row) {
+            mxDependent[row, destination] = factor * mxDependent[row, source];
+        }
+        if (mode == 5) {
+            var second = (destination + 2) % 4;
+            for (var row = 0; row < 4; ++row) {
+                mxDependent[row, destination] += mxDependent[row, second];
+            }
+        }
+    }
+    mxRejectedInverse = mxIdentity;
+    check(!mxDependent.try_inverse(out mxRejectedInverse) && mxRejectedInverse == mxZero,
+          $"random dependent inverse {mxDependentIndex}");
+}
+
+// R2 review regression: huge axis scale must not hide shear on a small axis.
+var mxR2Shear = mxIdentity;
+mxR2Shear.m00 = 1_000_000f;
+mxR2Shear.m12 = 1f;
+var mxR2Position = new vector_3(9, 9, 9);
+var mxR2Rotation = new quaternion(0.1f, 0.2f, 0.3f, 0.4f);
+var mxR2Scale = new vector_3(9, 9, 9);
+check(!mxR2Shear.try_decompose(out mxR2Position, out mxR2Rotation, out mxR2Scale) &&
+      mxR2Position == vector_3.zero && mxR2Rotation.x == 0 && mxR2Rotation.y == 0 &&
+      mxR2Rotation.z == 0 && mxR2Rotation.w == 0 && mxR2Scale == vector_3.zero,
+      "R2 huge-scale small-axis shear must fail with default output");
+for (var mxAxis = 0; mxAxis < 3; ++mxAxis) {
+    var mxHugeAxis = mxIdentity;
+    mxHugeAxis[mxAxis, mxAxis] = 1_000_000f;
+    check(mxHugeAxis.try_decompose(out var mxAxisPosition, out var mxAxisRotation, out var mxAxisScale),
+          $"huge axis scale {mxAxis} decompose");
+    close_matrix_scaled(matrix_4x4.trs(mxAxisPosition, mxAxisRotation, mxAxisScale), mxHugeAxis,
+                        "huge axis recompose", 5e-4f);
+    var mxHugeAxisShear = mxHugeAxis;
+    if (mxAxis == 0) { mxHugeAxisShear.m12 = 1f; }
+    else if (mxAxis == 1) { mxHugeAxisShear.m20 = 1f; }
+    else { mxHugeAxisShear.m01 = 1f; }
+    check(!mxHugeAxisShear.try_decompose(out _, out _, out _), $"huge axis {mxAxis} shear rejected");
+}
+var mxR2HugeTranslation = mxR2Shear;
+mxR2HugeTranslation.m30 = 1e30f;
+mxR2HugeTranslation.m31 = -2e30f;
+mxR2HugeTranslation.m32 = 3e30f;
+check(!mxR2HugeTranslation.try_decompose(out _, out _, out _),
+      "R2 shear under huge translation rejected");
+var mxMagnitudeRandom = new Random(91457);
+for (var mxMagnitudeIndex = 0; mxMagnitudeIndex < 5000; ++mxMagnitudeIndex) {
+    var mxMagnitudePosition = new vector_3(
+        (float)(mxMagnitudeRandom.NextDouble() * 2e6 - 1e6),
+        (float)(mxMagnitudeRandom.NextDouble() * 2e6 - 1e6),
+        (float)(mxMagnitudeRandom.NextDouble() * 2e6 - 1e6));
+    var mxMagnitudeAngles = new vector_3(
+        (float)(mxMagnitudeRandom.NextDouble() * 360 - 180),
+        (float)(mxMagnitudeRandom.NextDouble() * 360 - 180),
+        (float)(mxMagnitudeRandom.NextDouble() * 360 - 180));
+    vector_3 random_scale() {
+        float exponent = mxMagnitudeRandom.Next(-4, 5) + mxMagnitudeRandom.NextSingle();
+        float magnitude = MathF.Pow(10f, exponent);
+        return new vector_3(
+            (mxMagnitudeRandom.Next(2) == 0 ? -1f : 1f) * magnitude,
+            (mxMagnitudeRandom.Next(2) == 0 ? -1f : 1f) * magnitude * (0.25f + mxMagnitudeRandom.NextSingle() * 3f),
+            (mxMagnitudeRandom.Next(2) == 0 ? -1f : 1f) * magnitude * (0.25f + mxMagnitudeRandom.NextSingle() * 3f));
+    }
+    var mxMagnitudeScale = random_scale();
+    var mxMagnitudeRotation = quaternion.euler(mxMagnitudeAngles);
+    var mxMagnitudeMatrix = matrix_4x4.trs(mxMagnitudePosition, mxMagnitudeRotation, mxMagnitudeScale);
+    check(mxMagnitudeMatrix.try_decompose(out var mxMagnitudePositionResult,
+                                          out var mxMagnitudeRotationResult,
+                                          out var mxMagnitudeScaleResult),
+          "different magnitude decompose");
+    close_matrix_scaled(matrix_4x4.trs(mxMagnitudePositionResult, mxMagnitudeRotationResult,
+                                       mxMagnitudeScaleResult), mxMagnitudeMatrix,
+                        "different magnitude recompose", 5e-3f);
+}
 
 // Fixed-seed random TRS round trips and inverse checks.
 var mxRandom = new Random(20261217);
