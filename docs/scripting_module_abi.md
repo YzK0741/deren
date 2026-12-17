@@ -1611,11 +1611,14 @@ local matrix and replace only its translation column, leaving the 3x3 linear par
 placement rotation/scale fields unchanged. `set_world_position` solves the parent affine
 linear system in double precision; it does not run a full float 4x4 inverse. A singular or
 unrepresentable parent solution fails with `invalid_argument` before either the matrix or the
-placement is changed. Before commit, the candidate local float position is used to reconstruct
-the world position for each coordinate independently: the error must be at most
-`max(1e-4, 32 * ULP(target))`. No fixed determinant epsilon is used, so legal tiny scales
-remain accepted, while a target that the stored float local position cannot represent (for
-example a 1e8 parent with target x=1) fails with `invalid_argument`. Renderer notification uses the existing `scene_transforms_changed`
+placement is changed. Before commit, the candidate local matrix is composed with every ancestor
+local matrix in the same candidate-first, parent-local-then-current-world order and float
+precision as `scene::find_world`; its resulting world translation is compared per coordinate
+independently. The error must be at most `max(1e-4, 32 * ULP(target))`, where ULP is measured
+toward zero so the largest finite float does not create an infinite tolerance. No fixed
+determinant epsilon is used, so legal tiny scales remain accepted, while a target that the
+stored float local position cannot reach (for example a 1e8 parent with target x=1) fails with
+`invalid_argument`. Non-finite targets or world positions never pass validation. Renderer notification uses the existing `scene_transforms_changed`
 callback only after a committed change in an active tree.
 
 Compatibility matrix:

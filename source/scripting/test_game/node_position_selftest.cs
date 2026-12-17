@@ -81,10 +81,18 @@ namespace deren {
         private const float world_ulp_factor = 32f;
 
         private static bool close_component(float actual, float expected) {
+            if (!float.IsFinite(expected)) {
+                return false;
+            }
             var magnitude = MathF.Abs(expected);
-            var ulp = MathF.BitIncrement(magnitude) - magnitude;
-            var tolerance = MathF.Max(world_absolute_floor, world_ulp_factor * ulp);
-            return MathF.Abs(actual - expected) <= tolerance;
+            var previous = MathF.BitDecrement(magnitude);
+            var ulp = (double)magnitude - previous;
+            if (!double.IsFinite(ulp) || ulp <= 0.0) {
+                ulp = float.Epsilon;
+            }
+            var tolerance = (float)Math.Max(world_absolute_floor, world_ulp_factor * ulp);
+            return float.IsFinite(tolerance) && float.IsFinite(actual) &&
+                   MathF.Abs(actual - expected) <= tolerance;
         }
 
         private static bool close(vector_3 actual, vector_3 expected) {
@@ -267,6 +275,117 @@ namespace deren {
                 !same_linear(far_local_before, far_local_after) ||
                 !same_rotation_scale(far_pose_before, far_pose_after)) {
                 return fail("1e8 parent / target 1 must fail atomically");
+            }
+
+            // R1 final consistency: the getter composes candidate local first and only then
+            // multiplies the ancestors, so a separately computed parent world is not enough.
+            var cancel_grand_pose = transform_value.identity;
+            cancel_grand_pose.position = new vector_3(100_000_000f, 0f, 0f);
+            var cancel_parent_pose = transform_value.identity;
+            cancel_parent_pose.position = new vector_3(-100_000_000f, 0f, 0f);
+            if (!tree.try_create_node(default, "Cancel Grandparent", cancel_grand_pose, out var cancel_grand) ||
+                !tree.try_create_node(cancel_grand, "Cancel Parent", cancel_parent_pose, out var cancel_parent) ||
+                !tree.try_create_node(cancel_parent, "Cancel Child", transform_value.identity, out var cancel_child) ||
+                !cancel_child.try_get_world_position(out var cancel_world_before) ||
+                !close(cancel_world_before, vector_3.zero) ||
+                !capture(cancel_child, out var cancel_local_before, out _, out var cancel_pose_before) ||
+                cancel_child.try_set_world_position(new vector_3(1f, 0f, 0f), out var cancel_status) ||
+                cancel_status != script_status.invalid_argument ||
+                !capture(cancel_child, out var cancel_local_after, out _, out var cancel_pose_after) ||
+                !same_linear(cancel_local_before, cancel_local_after) ||
+                !same_rotation_scale(cancel_pose_before, cancel_pose_after) ||
+                !cancel_child.try_get_world_position(out var cancel_world_after) ||
+                !close(cancel_world_after, vector_3.zero)) {
+                return fail("multi-level 1e8 cancellation consistency failed");
+            }
+
+            // Large cancellation with rotations and non-uniform scales: either the actual getter
+            // world matrix meets the precision contract, or the write must fail atomically.
+            for (var combo_index = 0; combo_index < 4; ++combo_index) {
+                var combo_grand_pose = transform_value.identity;
+                combo_grand_pose.position = new vector_3(100_000_000f, -100_000_000f, 50_000_000f);
+                combo_grand_pose.rotation_degrees = new vector_3(10f + combo_index, 20f, -30f);
+                combo_grand_pose.scale = new vector_3(2f, 0.5f, 1.5f);
+                var combo_parent_pose = transform_value.identity;
+                combo_parent_pose.position = new vector_3(-100_000_000f, 100_000_000f, -50_000_000f);
+                combo_parent_pose.rotation_degrees = new vector_3(-15f, 5f + combo_index, 25f);
+                combo_parent_pose.scale = new vector_3(0.5f, 1.5f, 2f);
+                if (!tree.try_create_node(default, "Combo Grandparent " + combo_index, combo_grand_pose,
+                                          out var combo_grand) ||
+                    !tree.try_create_node(combo_grand, "Combo Parent " + combo_index, combo_parent_pose,
+                                          out var combo_parent) ||
+                    !tree.try_create_node(combo_parent, "Combo Child " + combo_index, transform_value.identity,
+                                          out var combo_child)) {
+                    return fail("cancellation combo setup failed");
+                }
+                var combo_targets = new[] {
+                    new vector_3(1f, 0f, 0f), new vector_3(0f, 0f, 0f), new vector_3(10f, -20f, 30f)
+                };
+                foreach (var combo_target in combo_targets) {
+                    if (!capture(combo_child, out var combo_local_before, out _, out var combo_pose_before)) {
+                        return fail("cancellation combo capture failed");
+                    }
+                    if (combo_child.try_set_world_position(combo_target, out var combo_status)) {
+                        if (!capture(combo_child, out var combo_local_after, out _, out var combo_pose_after) ||
+                            !same_linear(combo_local_before, combo_local_after) ||
+                            !same_rotation_scale(combo_pose_before, combo_pose_after) ||
+                            !combo_child.try_get_world_position(out var combo_world_after) ||
+                            !close(combo_world_after, combo_target)) {
+                            return fail("cancellation combo accepted target did not read back");
+                        }
+                    } else if (combo_status != script_status.invalid_argument ||
+                               !capture(combo_child, out var combo_rejected_local, out _, out var combo_rejected_pose) ||
+                               !same_linear(combo_local_before, combo_rejected_local) ||
+                               !same_rotation_scale(combo_pose_before, combo_rejected_pose)) {
+                        return fail("cancellation combo rejection was not atomic");
+                    }
+                }
+            }
+
+            // R2 ULP extremes. At the largest finite magnitude, the ULP step must be measured
+            // toward zero; nextafter(MaxValue, infinity) is infinity and must never become tolerance.
+            if (close(new vector_3(float.PositiveInfinity, 0f, 0f), new vector_3(float.MaxValue, 0f, 0f)) ||
+                close(new vector_3(float.NaN, 0f, 0f), new vector_3(float.Epsilon, 0f, 0f)) ||
+                !close(new vector_3(float.MaxValue, 0f, 0f), new vector_3(float.MaxValue, 0f, 0f)) ||
+                !close(new vector_3(float.Epsilon, 0f, 0f), new vector_3(float.Epsilon, 0f, 0f))) {
+                return fail("C# ULP helper finite-extreme contract failed");
+            }
+            var extreme_pose = transform_value.identity;
+            if (!tree.try_create_node(default, "Extreme Root", extreme_pose, out var extreme_root) ||
+                !extreme_root.try_set_world_position(new vector_3(float.MaxValue, 0f, 0f)) ||
+                !extreme_root.try_get_world_position(out var extreme_max) ||
+                !close(extreme_max, new vector_3(float.MaxValue, 0f, 0f)) ||
+                !extreme_root.try_set_world_position(new vector_3(-float.MaxValue, 0f, 0f)) ||
+                !extreme_root.try_get_world_position(out var extreme_min) ||
+                !close(extreme_min, new vector_3(-float.MaxValue, 0f, 0f)) ||
+                !extreme_root.try_set_world_position(new vector_3(float.Epsilon, 0f, 0f)) ||
+                !extreme_root.try_get_world_position(out var extreme_tiny) ||
+                !close(extreme_tiny, new vector_3(float.Epsilon, 0f, 0f)) ||
+                !extreme_root.try_set_world_position(new vector_3(-float.Epsilon, 0f, 0f)) ||
+                !extreme_root.try_get_world_position(out var extreme_negative_tiny) ||
+                !close(extreme_negative_tiny, new vector_3(-float.Epsilon, 0f, 0f))) {
+                return fail("representable extreme world positions failed");
+            }
+            var extreme_parent_pose = transform_value.identity;
+            extreme_parent_pose.scale = new vector_3(25f, 1f, 1f);
+            if (!tree.try_create_node(default, "Extreme Scale Parent", extreme_parent_pose, out var extreme_parent) ||
+                !tree.try_create_node(extreme_parent, "Extreme Scale Child", transform_value.identity,
+                                      out var extreme_child) ||
+                !capture(extreme_child, out var extreme_child_before, out _, out var extreme_child_pose_before)) {
+                return fail("extreme scale setup failed");
+            }
+            var extreme_scale_target = new vector_3(float.MaxValue, 0f, 0f);
+            var extreme_scale_status = script_status.success;
+            if (extreme_child.try_set_world_position(extreme_scale_target, out extreme_scale_status)) {
+                if (!extreme_child.try_get_world_position(out var extreme_scale_read) ||
+                    !close(extreme_scale_read, extreme_scale_target)) {
+                    return fail("extreme scale accepted value did not read back");
+                }
+            } else if (extreme_scale_status != script_status.invalid_argument ||
+                       !capture(extreme_child, out var extreme_child_after, out _, out var extreme_child_pose_after) ||
+                       !same_linear(extreme_child_before, extreme_child_after) ||
+                       !same_rotation_scale(extreme_child_pose_before, extreme_child_pose_after)) {
+                return fail("extreme scale rejection was not atomic");
             }
 
             // R2: per-coordinate precision across 1e3..1e8. Each target uses a representable
