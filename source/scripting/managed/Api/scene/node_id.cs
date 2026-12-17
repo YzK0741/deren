@@ -34,6 +34,18 @@ namespace deren {
             return status == script_status.success;
         }
 
+        private bool try_resolve_tree(out ulong tree, out scene_tree? managed_tree, out script_status status) {
+            tree = 0;
+            managed_tree = null;
+            var current = context;
+            if (handle.value == 0 || current is null) {
+                status = script_status.invalid_node;
+                return false;
+            }
+            status = current.try_resolve_tree(out tree, out managed_tree);
+            return status == script_status.success;
+        }
+
         /// <summary>
         /// True when the handle is still the live node. A stale or foreign handle returns false
         /// instead of throwing.
@@ -43,12 +55,12 @@ namespace deren {
         }
 
         public unsafe bool is_alive(out script_status status) {
-            if (!try_access(out var current, out status)) {
+            if (!try_resolve_tree(out var tree, out var managed_tree, out status)) {
                 return false;
             }
             transform_value ignored;
-            status = current!.tree is { } tree
-                ? scene_api.query_tree_transform(tree.native_handle, handle, &ignored)
+            status = managed_tree is not null
+                ? scene_api.query_tree_transform(tree, handle, &ignored)
                 : scene_api.query_transform(handle, &ignored);
             return status == script_status.success;
         }
@@ -63,12 +75,12 @@ namespace deren {
 
         public unsafe bool try_get_transform(out transform_value value, out script_status status) {
             value = default;
-            if (!try_access(out var current, out status)) {
+            if (!try_resolve_tree(out var tree, out var managed_tree, out status)) {
                 return false;
             }
             transform_value result;
-            status = current!.tree is { } tree
-                ? scene_api.query_tree_transform(tree.native_handle, handle, &result)
+            status = managed_tree is not null
+                ? scene_api.query_tree_transform(tree, handle, &result)
                 : scene_api.query_transform(handle, &result);
             if (status != script_status.success) {
                 return false;
@@ -87,12 +99,12 @@ namespace deren {
         }
 
         public unsafe bool try_set_transform(in transform_value value, out script_status status) {
-            if (!try_access(out var current, out status)) {
+            if (!try_resolve_tree(out var tree, out var managed_tree, out status)) {
                 return false;
             }
             var copy = value;
-            status = current!.tree is { } tree
-                ? scene_api.assign_tree_transform(tree.native_handle, handle, &copy)
+            status = managed_tree is not null
+                ? scene_api.assign_tree_transform(tree, handle, &copy)
                 : scene_api.assign_transform(handle, &copy);
             return status == script_status.success;
         }

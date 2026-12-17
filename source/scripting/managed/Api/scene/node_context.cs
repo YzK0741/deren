@@ -9,6 +9,7 @@ namespace deren {
         scene_tree? tree { get; }
         script_base? script { get; }
         script_status check_access();
+        script_status try_resolve_tree(out ulong tree_handle, out scene_tree? tree);
     }
 
     // One context per managed scene tree. The tree object itself is public, so it cannot expose an
@@ -34,6 +35,18 @@ namespace deren {
                 host_call_guard.note_refusal();
                 return script_status.module_unavailable;
             }
+            return script_status.success;
+        }
+
+        public script_status try_resolve_tree(out ulong tree_handle, out scene_tree? tree) {
+            tree_handle = 0;
+            tree = null;
+            var status = check_access();
+            if (status != script_status.success) {
+                return status;
+            }
+            tree_handle = owner.native_handle;
+            tree = owner;
             return script_status.success;
         }
     }
@@ -69,6 +82,24 @@ namespace deren {
             if (Environment.CurrentManagedThreadId != thread) {
                 return script_status.script_failure;
             }
+            return script_status.success;
+        }
+
+        public script_status try_resolve_tree(out ulong tree_handle, out scene_tree? tree) {
+            tree_handle = 0;
+            tree = null;
+            if (!active) {
+                return script_status.invalid_node;
+            }
+            if (!host_call_guard.host_calls_allowed) {
+                host_call_guard.note_refusal();
+                return script_status.module_unavailable;
+            }
+            if (Environment.CurrentManagedThreadId != thread) {
+                return script_status.script_failure;
+            }
+            tree_handle = handle_value;
+            tree = owner.nodes?.tree;
             return script_status.success;
         }
 
