@@ -27,6 +27,8 @@ import deren.engine.render_resource.shared;
 import deren.engine.pass.buffer_storage;
 import deren.engine.pass.toon_screen_rim;
 import deren.engine.pass.game_toon_depth_rim; // the game chain's depth rim (see set_toon_screen_rim)
+import deren.engine.pass.software_visibility;
+import deren.engine.pass.software_merge;
 
 import deren.utility;
 import deren.engine.frame_constants; // one frame's shared constants (see update_frame_constants)
@@ -1616,6 +1618,19 @@ namespace deren::engine {
         // the resolve is the only consumer, so either missing means the path cannot produce a G-buffer at all.
         return this->visibility_raster != nullptr && this->visibility_raster->has_pipeline() &&
                this->visibility_resolve != nullptr && this->visibility_resolve->has_pipeline();
+    }
+
+    bool runtime::software_raster_available() const noexcept {
+        return this->software_raster_resources_ready && this->software_visibility != nullptr &&
+               this->software_visibility->ready() && this->software_merge != nullptr && this->software_merge->ready();
+    }
+
+    bool runtime::rt_shadows_available() const noexcept {
+        return this->ray_query_available && this->pass_ready("rt_shadow");
+    }
+
+    bool runtime::rt_reflections_available() const noexcept {
+        return this->ray_query_available && this->pass_ready("rt_reflection");
     }
 
     bool runtime::rt_structures_wanted() const noexcept {

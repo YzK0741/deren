@@ -41,11 +41,11 @@ export namespace deren::engine::subtilis {
         capacity,
     };
     class dag_asset {
-        utility::vessel::vector<dag_cluster> clusters_;
-        utility::vessel::vector<dag_group> groups_;
-        utility::vessel::vector<std::uint32_t> references_, leaves_, roots_;
-        utility::vessel::vector<meshlet> lod0_;
-        std::uint32_t lod0_indices_ = 0, selected_bound_ = 0;
+        utility::vessel::vector<dag_cluster> cluster_list;
+        utility::vessel::vector<dag_group> group_list;
+        utility::vessel::vector<std::uint32_t> reference_list, leaf_list, root_list;
+        utility::vessel::vector<meshlet> lod0_meshes;
+        std::uint32_t lod0_index_total = 0, selected_binding = 0;
         dag_asset() = default;
 
     public:
@@ -54,31 +54,31 @@ export namespace deren::engine::subtilis {
         dag_asset(dag_asset&&) = default;
         dag_asset& operator=(dag_asset&&) = default;
         std::span<dag_cluster const> clusters() const noexcept {
-            return clusters_;
+            return cluster_list;
         }
         std::span<dag_group const> groups() const noexcept {
-            return groups_;
+            return group_list;
         }
         std::span<std::uint32_t const> references() const noexcept {
-            return references_;
+            return reference_list;
         }
         std::span<std::uint32_t const> leaves() const noexcept {
-            return leaves_;
+            return leaf_list;
         }
         std::span<std::uint32_t const> roots() const noexcept {
-            return roots_;
+            return root_list;
         }
         std::span<meshlet const> lod0_clusters() const noexcept {
-            return lod0_;
+            return lod0_meshes;
         }
         std::uint32_t lod0_index_count() const noexcept {
-            return lod0_indices_;
+            return lod0_index_total;
         }
         std::uint32_t cluster_count() const noexcept {
-            return static_cast<std::uint32_t>(clusters_.size());
+            return static_cast<std::uint32_t>(cluster_list.size());
         }
         std::uint32_t maximum_selected_bound() const noexcept {
-            return selected_bound_;
+            return selected_binding;
         }
         static std::expected<dag_asset, dag_error>
         make(std::span<dag_cluster const> clusters, std::span<dag_group const> groups,
@@ -226,13 +226,13 @@ export namespace deren::engine::subtilis {
                 return std::unexpected(dag_error::invalid_lod0_coverage);
             }
             dag_asset result;
-            result.clusters_.assign(clusters.begin(), clusters.end());
-            result.groups_.assign(groups.begin(), groups.end());
-            result.references_.assign(references.begin(), references.end());
-            result.leaves_.assign(leaves.begin(), leaves.end());
-            result.roots_.assign(roots.begin(), roots.end());
-            result.lod0_ = std::move(lod0);
-            result.lod0_indices_ = lod0_index_count;
+            result.cluster_list.assign(clusters.begin(), clusters.end());
+            result.group_list.assign(groups.begin(), groups.end());
+            result.reference_list.assign(references.begin(), references.end());
+            result.leaf_list.assign(leaves.begin(), leaves.end());
+            result.root_list.assign(roots.begin(), roots.end());
+            result.lod0_meshes = std::move(lod0);
+            result.lod0_index_total = lod0_index_count;
             // A complete cut keeps, per group, either its coarse clusters or the refined cut of every
             // fine dependency, and the closure makes coarsening downward closed. Import only requires a
             // group's coarse triangles to be fewer than its fine range's, so a legal hierarchy can
@@ -259,7 +259,7 @@ export namespace deren::engine::subtilis {
                 selected =
                     std::min<std::uint64_t>(clusters.size(), selected + (dependency == dag_none ? 1 : bound[dependency]));
             }
-            result.selected_bound_ = static_cast<std::uint32_t>(selected);
+            result.selected_binding = static_cast<std::uint32_t>(selected);
             return result;
         }
     };

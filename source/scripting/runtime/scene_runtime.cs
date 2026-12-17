@@ -16,7 +16,7 @@ namespace deren.runtime {
         private scene_triggers triggers;
         private string? pending_scene;
         private bool has_authored_lights;
-        private readonly string?[] applied_environments = new string?[global_environment.slot_count - 1];
+        private readonly string?[] applied_environments = new string?[render_settings.environment.slot_count - 1];
         private bool accept_scene_requests;
 
         private scene_runtime(string project_root, scene_tree tree, scene_document document,
@@ -185,12 +185,12 @@ namespace deren.runtime {
                 string previous = applied_environments[index] ?? string.Empty;
                 if (string.Equals(path, previous, StringComparison.Ordinal)) { continue; }
                 int lane = index + 1;
-                if (global_environment.try_set_slot_hdr(lane, scene_environment.resolve_path(path, project_root), out var status)) {
+                if (render_settings.environment.set_slot_hdr(lane, scene_environment.resolve_path(path, project_root), out var status)) {
                     applied_environments[index] = path;
                     continue;
                 }
                 host_logger.write($"Scene runtime: cannot set environment lane {lane} '{path}' ({status})");
-                if (previous.Length != 0 && global_environment.try_set_slot_hdr(lane, string.Empty)) {
+                if (previous.Length != 0 && render_settings.environment.set_slot_hdr(lane, string.Empty)) {
                     applied_environments[index] = string.Empty;
                 }
             }

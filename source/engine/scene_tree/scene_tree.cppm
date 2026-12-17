@@ -195,10 +195,10 @@ namespace deren::engine::scene_tree {
         // Stable gameplay handle for this node. It is assigned when the node is attached to a
         // scene and is the key of the process-wide component registry. The node keeps its
         // structural data (transform, children, leaf) inline; components hold only extension state.
-        deren::utility::ecs::entity node_id_ = deren::utility::ecs::null_entity;
+        deren::utility::ecs::entity node_identity = deren::utility::ecs::null_entity;
         // Back-pointer used to register a child that is added after this node is already attached.
         // Null for a detached subtree; scene::add_root()/add_child() adopt the whole subtree.
-        scene* owner_scene_ = nullptr;
+        scene* scene_owner = nullptr;
 
     public:
         // runtime draw filter: a hidden node's primitive leaf and its whole subtree are skipped by
@@ -214,13 +214,13 @@ namespace deren::engine::scene_tree {
         std::unique_ptr<primitive> primitive_leaf = {}; // null for transform-only nodes
 
         [[nodiscard]] deren::utility::ecs::entity node_id() const noexcept {
-            return node_id_;
+            return node_identity;
         }
         [[nodiscard]] scene* owner_scene() const noexcept {
-            return owner_scene_;
+            return scene_owner;
         }
         [[nodiscard]] bool is_attached() const noexcept {
-            return owner_scene_ != nullptr;
+            return scene_owner != nullptr;
         }
 
         scene_node() = default;

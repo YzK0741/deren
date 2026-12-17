@@ -95,7 +95,7 @@ namespace game_demo {
             }
             var lighting = project_config.lighting;
             var background = second_scene ? (r: 0.07f, g: 0.17f, b: 0.26f) : (r: 0.24f, g: 0.13f, b: 0.07f);
-            post_processing.try_set_environment(lighting.environment_rotation, lighting.environment_strength, 1,
+            render_settings.environment.set_environment(lighting.environment_rotation, lighting.environment_strength, 1,
                                                background.r, background.g, background.b, lighting.environment_blur);
             host_logger.write($"Helmet demo: entered {(second_scene ? "Hangar" : "Workshop")}");
         }

@@ -198,11 +198,11 @@ namespace deren::engine::scene_tree {
         for (scene_node& child : node.children) {
             destroy_node_components(child);
         }
-        if (node.node_id_.valid()) {
-            (void)components().destroy(node.node_id_);
+        if (node.node_identity.valid()) {
+            (void)components().destroy(node.node_identity);
         }
-        node.node_id_ = deren::utility::ecs::null_entity;
-        node.owner_scene_ = nullptr;
+        node.node_identity = deren::utility::ecs::null_entity;
+        node.scene_owner = nullptr;
     }
 
     // Erasing shifts only the following siblings. Their descendants retain the same parent IDs.
@@ -294,8 +294,8 @@ namespace deren::engine::scene_tree {
         copy.visible = this->visible;
         copy.flags = this->flags;
         // A clone is a detached subtree: it gets fresh identities when a scene adopts it.
-        copy.node_id_ = deren::utility::ecs::null_entity;
-        copy.owner_scene_ = nullptr;
+        copy.node_identity = deren::utility::ecs::null_entity;
+        copy.scene_owner = nullptr;
         copy.children.reserve(this->children.size());
         for (scene_node const& child : this->children) {
             copy.children.push_back(child.clone());
@@ -309,11 +309,11 @@ namespace deren::engine::scene_tree {
         auto const* const before = this->children.slot_data();
         this->children.emplace_back();
         scene_node& child = this->children.back();
-        if (this->owner_scene_ != nullptr) {
+        if (this->scene_owner != nullptr) {
             if (this->children.slot_data() != before) {
-                refresh_node_pointers(*this->owner_scene_, this->children, 0);
+                refresh_node_pointers(*this->scene_owner, this->children, 0);
             }
-            this->owner_scene_->register_subtree(child, this->node_id_, this->children.size() - 1);
+            this->scene_owner->register_subtree(child, this->node_identity, this->children.size() - 1);
         }
         return child;
     }
@@ -322,17 +322,17 @@ namespace deren::engine::scene_tree {
         auto const* const before = this->children.slot_data();
         this->children.push_back(std::move(child));
         scene_node& added = this->children.back();
-        if (this->owner_scene_ != nullptr) {
+        if (this->scene_owner != nullptr) {
             if (this->children.slot_data() != before) {
-                refresh_node_pointers(*this->owner_scene_, this->children, 0);
+                refresh_node_pointers(*this->scene_owner, this->children, 0);
             }
-            this->owner_scene_->register_subtree(added, this->node_id_, this->children.size() - 1);
+            this->scene_owner->register_subtree(added, this->node_identity, this->children.size() - 1);
         }
         return added;
     }
 
     scene_node* scene_node::add_child(scene_node&& child) noexcept {
-        if (child.owner_scene_ != nullptr || child.node_id_.valid() || this->contains_node(&child) ||
+        if (child.scene_owner != nullptr || child.node_identity.valid() || this->contains_node(&child) ||
             child.contains_node(this)) {
             return nullptr;
         }
@@ -409,19 +409,19 @@ namespace deren::engine::scene_tree {
     }
 
     void scene::register_subtree(scene_node& node, entity parent, std::size_t const index) {
-        if (node.owner_scene_ == this) {
+        if (node.scene_owner == this) {
             // A reparent changes only the moved node's location. Children refer to it by stable ID.
-            components().get<node_location>(node.node_id_) = {this, parent, &node, index};
+            components().get<node_location>(node.node_identity) = {this, parent, &node, index};
             return;
         }
-        if (node.node_id_.valid()) {
-            (void)components().destroy(node.node_id_);
+        if (node.node_identity.valid()) {
+            (void)components().destroy(node.node_identity);
         }
-        node.owner_scene_ = this;
-        node.node_id_ = components().create();
-        components().try_emplace<node_location>(node.node_id_, node_location{this, parent, &node, index});
+        node.scene_owner = this;
+        node.node_identity = components().create();
+        components().try_emplace<node_location>(node.node_identity, node_location{this, parent, &node, index});
         for (std::size_t i = 0; i < node.children.size(); ++i) {
-            register_subtree(node.children[i], node.node_id_, i);
+            register_subtree(node.children[i], node.node_identity, i);
         }
     }
 
@@ -448,7 +448,7 @@ namespace deren::engine::scene_tree {
     }
 
     scene_node* scene::add_root(scene_node&& root) noexcept {
-        if (root.owner_scene_ != nullptr || root.node_id_.valid()) {
+        if (root.scene_owner != nullptr || root.node_identity.valid()) {
             return nullptr;
         }
         return &this->attach_root(std::move(root));

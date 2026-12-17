@@ -27,10 +27,10 @@ namespace deren::app {
     private:
 #ifdef _WIN32
         static unsigned long __stdcall run(void* context) noexcept;
-        void* thread_ = nullptr;
-        void* ready_ = nullptr;
-        void* stop_ = nullptr;
-        unsigned long thread_id_ = 0;
+        void* splash_thread = nullptr;
+        void* ready_event = nullptr;
+        void* stop_event = nullptr;
+        unsigned long splash_thread_id = 0;
 #endif
     };
 } // namespace deren::app
@@ -77,14 +77,14 @@ namespace deren::app {
         if (!enabled) {
             return;
         }
-        ready_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        stop_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        if (ready_ && stop_) {
-            thread_ = CreateThread(nullptr, 0, run, this, 0, &thread_id_);
+        ready_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        stop_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (ready_event && stop_event) {
+            splash_thread = CreateThread(nullptr, 0, run, this, 0, &splash_thread_id);
         }
-        if (thread_) {
+        if (splash_thread) {
             // Only wait for native window creation, never model/device loading.
-            WaitForSingleObject(ready_, INFINITE);
+            WaitForSingleObject(ready_event, INFINITE);
         } else {
             close();
         }
@@ -120,9 +120,9 @@ namespace deren::app {
             UpdateWindow(window);
         }
         // CreateWindow created the message queue before the caller may post to it.
-        SetEvent(self.ready_);
+        SetEvent(self.ready_event);
         if (window) {
-            HANDLE const stop = self.stop_;
+            HANDLE const stop = self.stop_event;
             for (;;) {
                 DWORD const wake = MsgWaitForMultipleObjects(1, &stop, FALSE, INFINITE, QS_ALLINPUT);
                 if (wake != WAIT_OBJECT_0 + 1) {
@@ -151,25 +151,25 @@ namespace deren::app {
     }
 
     void startup_splash::attach_window(GLFWwindow* const window) const noexcept {
-        if (thread_ && window) {
-            PostThreadMessageW(thread_id_, attach_window_message, reinterpret_cast<WPARAM>(glfwGetWin32Window(window)), 0);
+        if (splash_thread && window) {
+            PostThreadMessageW(splash_thread_id, attach_window_message, reinterpret_cast<WPARAM>(glfwGetWin32Window(window)), 0);
         }
     }
 
     void startup_splash::close() noexcept {
-        if (thread_) {
-            SetEvent(stop_);
-            WaitForSingleObject(thread_, INFINITE);
-            CloseHandle(thread_);
-            thread_ = nullptr;
+        if (splash_thread) {
+            SetEvent(stop_event);
+            WaitForSingleObject(splash_thread, INFINITE);
+            CloseHandle(splash_thread);
+            splash_thread = nullptr;
         }
-        if (ready_) {
-            CloseHandle(ready_);
-            ready_ = nullptr;
+        if (ready_event) {
+            CloseHandle(ready_event);
+            ready_event = nullptr;
         }
-        if (stop_) {
-            CloseHandle(stop_);
-            stop_ = nullptr;
+        if (stop_event) {
+            CloseHandle(stop_event);
+            stop_event = nullptr;
         }
     }
 

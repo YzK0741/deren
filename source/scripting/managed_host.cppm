@@ -493,6 +493,56 @@ export namespace deren::scripting {
         script_status (*destroy_roots)(std::uint64_t tree, std::uint32_t first, std::uint32_t count) = nullptr;
     };
     static_assert(sizeof(scene_api) == 80 * sizeof(void*));
+
+    // OPTIONAL RENDER SETTINGS MODULE (module id 12). The runtime render knobs used to live at the
+    // tail of scene_api; this table is the single C# control surface for those knobs and the
+    // optional renderer feature lanes. A host without the module leaves every entry unavailable;
+    // the existing scene_api entries remain for older managed clients and are the fallback for the
+    // old settings. Only function pointers live here, so adding the module does not change the
+    // global managed ABI version or the abi_layout manifest.
+    enum class render_feature : std::uint32_t {
+        visibility_buffer = 0,
+        subtilis = 1,
+        software_raster = 2,
+        ray_tracing_shadows = 3,
+        ray_tracing_reflections = 4,
+    };
+
+    struct render_settings_api {
+        script_status (*set_exposure)(float exposure) = nullptr;
+        script_status (*set_tone_mapping)(std::int32_t mode) = nullptr;
+        script_status (*set_environment)(float rotation_degrees, float strength, std::int32_t background, float color_r,
+                                         float color_g, float color_b, float blur) = nullptr;
+        script_status (*set_sun_intensity)(float scale) = nullptr;
+        script_status (*set_bloom)(float intensity, float threshold) = nullptr;
+        script_status (*set_fxaa)(std::uint8_t enabled, float subpixel, float edge_threshold) = nullptr;
+        script_status (*set_taa)(std::uint8_t enabled, float blend_static, float blend_min) = nullptr;
+        script_status (*set_ssao)(std::uint8_t enabled, float radius, float intensity, std::uint32_t samples) = nullptr;
+        script_status (*set_gbuffer_debug)(std::uint8_t enabled) = nullptr;
+        script_status (*set_shadow_enabled)(std::uint8_t enabled) = nullptr;
+        script_status (*set_clustered_lights)(std::uint8_t enabled) = nullptr;
+        script_status (*set_toon_shading)(float steps, float softness) = nullptr;
+        script_status (*set_visibility_buffer)(std::uint8_t enabled) = nullptr;
+        script_status (*set_visibility_texture_streaming)(std::uint8_t enabled) = nullptr;
+        script_status (*set_subtilis)(std::uint8_t enabled) = nullptr;
+        script_status (*set_subtilis_error_px)(float value) = nullptr;
+        script_status (*set_subtilis_hysteresis)(std::uint8_t enabled) = nullptr;
+        script_status (*set_subtilis_gpu_cut)(std::uint8_t enabled) = nullptr;
+        script_status (*set_subtilis_page_upload_bytes)(std::uint64_t value) = nullptr;
+        script_status (*set_subtilis_resident_page_bytes)(std::uint64_t value) = nullptr;
+        script_status (*set_software_raster)(std::uint8_t enabled) = nullptr;
+        script_status (*set_software_raster_threshold_px)(float value) = nullptr;
+        script_status (*set_rt_shadows)(std::uint8_t enabled) = nullptr;
+        script_status (*set_rt_reflections)(std::uint8_t enabled) = nullptr;
+        script_status (*set_rt_reflection_samples)(std::uint32_t samples) = nullptr;
+        script_status (*set_rt_skin_bake)(std::uint8_t enabled) = nullptr;
+        // Read-only feature state: requested is the current knob, available is the session's
+        // capability/dependency answer. Outputs are written only on success.
+        script_status (*query_feature)(std::uint32_t feature, std::uint8_t* requested, std::uint8_t* available) = nullptr;
+        // Runtime upscaler filter: 0 = linear reference, 1 = FSR 1 EASU.
+        script_status (*set_upscale_filter)(std::uint8_t easu) = nullptr;
+    };
+    static_assert(sizeof(render_settings_api) == 28 * sizeof(void*));
     // ONE BOX OF THE COLLISION WORLD (ABI 45). The box is stored in WORLD space: centre, one unit axis
     // per local direction and the world half extents along them. The kernel works in world space on
     // purpose - a rotated or non-uniformly scaled document node would turn a capsule into an ellipsoid
@@ -700,6 +750,8 @@ export namespace deren::scripting {
         // host owns the box set and the managed side rebuilds it whenever its collision inputs change.
         collision = 9,
         asset_catalog = 11,
+        // Optional render settings table: existing runtime render knobs and the feature lanes.
+        render_settings = 12,
     };
 
     // Keep layouts and calling conventions in sync with managed_bootstrap.cs.

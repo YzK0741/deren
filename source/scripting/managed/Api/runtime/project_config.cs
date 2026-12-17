@@ -85,9 +85,9 @@ namespace deren {
             }
             var profile = lighting;
             if (profile.environment_hdr.Length != 0) {
-                global_environment.try_set_hdr(profile.environment_hdr);
+                render_settings.environment.set_hdr(profile.environment_hdr);
             }
-            post_processing.try_set_environment(profile.environment_rotation, profile.environment_strength,
+            render_settings.environment.set_environment(profile.environment_rotation, profile.environment_strength,
                                                 profile.environment_background, profile.environment_color.x,
                                                 profile.environment_color.y, profile.environment_color.z,
                                                 profile.environment_blur);
@@ -99,23 +99,23 @@ namespace deren {
             var intensity = takes_over
                 ? MathF.Min(3.0f, profile.sun_intensity * derived.radiance)
                 : profile.sun_intensity;
-            deren.scene_lighting.try_set_sun_direction(direction);
-            post_processing.try_set_sun_intensity(intensity);
+            render_settings.lighting.set_sun_direction(direction);
+            render_settings.lighting.set_sun_intensity(intensity);
             if (derived.enabled) {
-                deren.scene_lighting.try_set_area_light(derived.world_centre, derived.half, profile.area_light_irradiance,
+                render_settings.lighting.set_area_light(derived.world_centre, derived.half, profile.area_light_irradiance,
                                                   derived.axis, derived.penumbra);
                 host_logger.write(string.Create(CultureInfo.InvariantCulture,
                     $"config: area light centre ({derived.world_centre.x:F3}, {derived.world_centre.y:F3}, {derived.world_centre.z:F3}) half {derived.half:F3} m, " +
                     $"radiance {derived.radiance:F5}{(takes_over ? " (takes over the sun)" : " (penumbra only)")}, penumbra {derived.penumbra:F3} m"));
             } else {
-                deren.scene_lighting.try_clear_area_light();
+                render_settings.lighting.clear_area_light();
             }
             // The `[render]` runtime knobs: the same lanes the native host used to set once at
             // startup, now owned by the managed framework so a project can move them any frame.
             var look = render;
             look.apply_post_processing();
-            post_processing.try_set_gbuffer_debug(look.gbuffer_debug);
-            deren.scene_lighting.try_set_clustered_lights(look.clustered_lights);
+            render_settings.post.set_gbuffer_debug(look.gbuffer_debug);
+            render_settings.lighting.set_clustered_lights(look.clustered_lights);
         }
 
         private static toml_table? read(string path) {

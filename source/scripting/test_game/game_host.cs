@@ -482,21 +482,21 @@ namespace game {
         /// is restored to the configuration defaults afterwards so the captured image is unchanged.
         /// </summary>
         private void exercise_post_processing(native_api* api) {
-            if (!post_processing.try_set_exposure(1.5f) || !post_processing.try_set_tone_mapping(1) ||
-                !post_processing.try_set_environment(45.0f, 2.0f, 1, 1.0f, 1.0f, 1.0f, 0.25f) ||
-                !post_processing.try_set_sun_intensity(1.5f) || !post_processing.try_set_bloom(0.5f, 0.4f) ||
-                !post_processing.try_set_fxaa(true) || !post_processing.try_set_taa(true) ||
-                !post_processing.try_set_ssao(true, 0.7f, 0.8f, 12) || !post_processing.try_set_gbuffer_debug(true)) {
+            if (!render_settings.post.set_exposure(1.5f) || !render_settings.post.set_tone_mapping(1) ||
+                !render_settings.environment.set_environment(45.0f, 2.0f, 1, 1.0f, 1.0f, 1.0f, 0.25f) ||
+                !render_settings.lighting.set_sun_intensity(1.5f) || !render_settings.post.set_bloom(0.5f, 0.4f) ||
+                !render_settings.post.set_fxaa(true) || !render_settings.post.set_taa(true) ||
+                !render_settings.post.set_ssao(true, 0.7f, 0.8f, 12) || !render_settings.post.set_gbuffer_debug(true)) {
                 throw new InvalidOperationException("a post-processing setter was rejected");
             }
-            if (post_processing.try_set_exposure(50.0f) || post_processing.try_set_taa(true, 0.9f, 0.95f)) {
+            if (render_settings.post.set_exposure(50.0f) || render_settings.post.set_taa(true, 0.9f, 0.95f)) {
                 throw new InvalidOperationException("out-of-range post-processing state was accepted");
             }
-            if (!post_processing.try_set_exposure(1.0f) || !post_processing.try_set_tone_mapping(0) ||
-                !post_processing.try_set_environment(0.0f, 1.0f, 0, 0.18f, 0.18f, 0.18f, 0.5f) ||
-                !post_processing.try_set_sun_intensity(1.0f) || !post_processing.try_set_bloom(0.0f, 0.6f) ||
-                !post_processing.try_set_fxaa(false) || !post_processing.try_set_taa(false) ||
-                !post_processing.try_set_ssao(true, 0.5f, 1.0f, 8) || !post_processing.try_set_gbuffer_debug(false)) {
+            if (!render_settings.post.set_exposure(1.0f) || !render_settings.post.set_tone_mapping(0) ||
+                !render_settings.environment.set_environment(0.0f, 1.0f, 0, 0.18f, 0.18f, 0.18f, 0.5f) ||
+                !render_settings.lighting.set_sun_intensity(1.0f) || !render_settings.post.set_bloom(0.0f, 0.6f) ||
+                !render_settings.post.set_fxaa(false) || !render_settings.post.set_taa(false) ||
+                !render_settings.post.set_ssao(true, 0.5f, 1.0f, 8) || !render_settings.post.set_gbuffer_debug(false)) {
                 throw new InvalidOperationException("cannot restore the startup post-processing state");
             }
             api->write_log("Game: post-processing round trip"u8);
@@ -510,16 +510,16 @@ namespace game {
         private void exercise_lighting(native_api* api) {
             var centre = new vector_3 { x = 0.0f, y = 1.0f, z = 0.0f };
             var axis = new vector_3 { x = 0.0f, y = 1.0f, z = 0.0f };
-            if (!scene_lighting.try_set_sun_direction(new vector_3 { x = 1.0f, y = 0.8f, z = 0.2f }) ||
-                !scene_lighting.try_set_area_light(centre, 0.5f, false, axis, 0.3f) ||
-                !scene_lighting.try_set_clustered_lights(false)) {
+            if (!render_settings.lighting.set_sun_direction(new vector_3 { x = 1.0f, y = 0.8f, z = 0.2f }) ||
+                !render_settings.lighting.set_area_light(centre, 0.5f, false, axis, 0.3f) ||
+                !render_settings.lighting.set_clustered_lights(false)) {
                 throw new InvalidOperationException("a lighting setter was rejected");
             }
-            if (scene_lighting.try_set_sun_direction(new vector_3())) {
+            if (render_settings.lighting.set_sun_direction(new vector_3())) {
                 throw new InvalidOperationException("an invalid sun direction was accepted");
             }
-            if (!scene_lighting.try_set_sun_direction(new vector_3 { x = 0.3f, y = 1.0f, z = 0.5f }) ||
-                !scene_lighting.try_clear_area_light() || !scene_lighting.try_set_clustered_lights(true)) {
+            if (!render_settings.lighting.set_sun_direction(new vector_3 { x = 0.3f, y = 1.0f, z = 0.5f }) ||
+                !render_settings.lighting.clear_area_light() || !render_settings.lighting.set_clustered_lights(true)) {
                 throw new InvalidOperationException("cannot restore the startup lighting state");
             }
             api->write_log("Game: lighting round trip"u8);
@@ -532,7 +532,7 @@ namespace game {
         /// point - the host test asserts both requests, and the render log names slot 1.
         /// </summary>
         private void exercise_environment_slots(node_id bound) {
-            if (!global_environment.try_set_slot_hdr(1, "environments/neutral.ibl")) {
+            if (!render_settings.environment.set_slot_hdr(1, "environments/neutral.ibl")) {
                 throw new InvalidOperationException(
                     "cannot load 'environments/neutral.ibl' into environment slot 1");
             }
@@ -645,6 +645,12 @@ namespace game {
                         if (!orbit_camera.try_get(out _)) {
                             System.Threading.Interlocked.Increment(ref frame_events_refusals);
                         }
+                        // A non-blocking batch must refuse both the new render_settings module and
+                        // the legacy scene_api-backed paths; the fake host asserts zero callbacks.
+                        render_settings.post.set_exposure(1.0f);
+                        render_settings.subtilis.set(true);
+                        render_settings.subtilis.try_get_status(out _);
+                        render_settings.lighting.set_sun_direction(new vector_3 { x = 0.0f, y = 1.0f, z = 0.0f });
                     }, is_blocking: false) == 0) {
                 return frame_events_fail("a repeat task was refused");
             }

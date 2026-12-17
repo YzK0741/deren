@@ -5,8 +5,8 @@ using System.Runtime.InteropServices;
 
 namespace deren {
     // `--abi-contract-selftest <absent|legacy|full>`: checks the unified module resolver directly and
-    // then the optional node_bounds and asset_catalog modules. The fake host selects the module mode;
-    // this side only states what each mode must expose.
+    // then the optional node_bounds, asset_catalog and render_settings modules. The fake host
+    // selects the module mode; this side only states what each mode must expose.
     internal static unsafe class abi_contract_selftest {
         internal static string? mode;
         private static bool checked_once;
@@ -64,7 +64,13 @@ namespace deren {
                    Marshal.OffsetOf(typeof(native_api), "get_module").ToInt32() == IntPtr.Size &&
                    Marshal.OffsetOf(typeof(scene_api_layout), "set_transform").ToInt32() == IntPtr.Size &&
                    Marshal.OffsetOf(typeof(scene_api_layout), "destroy_roots").ToInt32() == 79 * IntPtr.Size &&
-                   Marshal.OffsetOf(typeof(ui_api_layout), "wants_mouse").ToInt32() == 8 * IntPtr.Size;
+                   Marshal.OffsetOf(typeof(ui_api_layout), "wants_mouse").ToInt32() == 8 * IntPtr.Size &&
+                   Marshal.OffsetOf(typeof(render_settings_api.render_settings_api_layout), "set_subtilis").ToInt32() ==
+                   14 * IntPtr.Size &&
+                   Marshal.OffsetOf(typeof(render_settings_api.render_settings_api_layout), "query_feature").ToInt32() ==
+                   26 * IntPtr.Size &&
+                   Marshal.OffsetOf(typeof(render_settings_api.render_settings_api_layout), "set_upscale_filter").ToInt32() ==
+                   27 * IntPtr.Size;
         }
 
         private static script_status run() {
@@ -122,6 +128,74 @@ namespace deren {
                 return script_status.script_failure;
             }
             if (collision_api.initialize(&core) != script_status.success || !collision_api.is_ready()) {
+                return script_status.script_failure;
+            }
+            if (!render_settings_api.is_ready()) {
+                return script_status.script_failure;
+            }
+            if (!render_settings.post.set_bloom(0.5f, 0.2f, out var render_status) ||
+                render_status != script_status.success ||
+                !render_settings.subtilis.set(true, out render_status) ||
+                render_status != script_status.success ||
+                !render_settings.visibility_buffer.set(true, out render_status) ||
+                render_status != script_status.success ||
+                !render_settings.software_raster.set(true, out render_status) ||
+                render_status != script_status.success ||
+                !render_settings.ray_tracing.set_reflections(true, out render_status) ||
+                render_status != script_status.success ||
+                !render_settings.ray_tracing.set_reflection_samples(2, out render_status) ||
+                render_status != script_status.success ||
+                !render_settings.fsr.set(true, out render_status) ||
+                render_status != script_status.success) {
+                return script_status.script_failure;
+            }
+            if (!render_settings.visibility_buffer.try_get_status(out var visibility_status, out render_status) ||
+                render_status != script_status.success || !visibility_status.requested || !visibility_status.available ||
+                !render_settings.subtilis.try_get_status(out var subtilis_status, out render_status) ||
+                render_status != script_status.success || !subtilis_status.requested || !subtilis_status.available ||
+                !render_settings.software_raster.try_get_status(out var software_status, out render_status) ||
+                render_status != script_status.success || !software_status.requested || !software_status.available ||
+                !render_settings.ray_tracing.try_get_status(out var tracing_status, out render_status) ||
+                render_status != script_status.success || !tracing_status.shadows.requested ||
+                !tracing_status.shadows.available || !tracing_status.reflections.requested ||
+                !tracing_status.reflections.available) {
+                return script_status.script_failure;
+            }
+            // The optional render_settings table must fail cleanly when the fake native_api has no
+            // module, while the old settings fall back to the legacy scene_api entries.
+            fake_mode = 0;
+            if (render_settings_api.initialize(&fake) != script_status.module_unavailable ||
+                render_settings_api.is_ready() ||
+                !render_settings_api.should_use_legacy_fallback ||
+                render_settings_api.assign_subtilis(true) != script_status.module_unavailable) {
+                return script_status.script_failure;
+            }
+            if (!render_settings.post.set_bloom(0.5f, 0.2f, out var fallback_status) ||
+                fallback_status != script_status.success) {
+                return script_status.script_failure;
+            }
+            // A malformed table is not "module absent": no legacy fallback may run for it.
+            fake_mode = 3;
+            if (render_settings_api.initialize(&fake) != script_status.module_invalid ||
+                render_settings_api.is_ready() || render_settings_api.should_use_legacy_fallback ||
+                render_settings_api.assign_subtilis(true) != script_status.module_invalid ||
+                render_settings.post.set_bloom(0.5f, 0.2f, out var invalid_status) ||
+                invalid_status != script_status.module_invalid) {
+                return script_status.script_failure;
+            }
+            // Re-initialization and shutdown must clear both the table and the fallback permission.
+            if (render_settings_api.initialize(&core) != script_status.success || !render_settings_api.is_ready()) {
+                return script_status.script_failure;
+            }
+            render_settings_api.shutdown();
+            if (render_settings_api.is_ready() || render_settings_api.should_use_legacy_fallback ||
+                render_settings_api.assign_subtilis(true) != script_status.module_unavailable ||
+                render_settings.post.set_bloom(0.5f, 0.2f, out var shutdown_status) ||
+                shutdown_status != script_status.module_unavailable) {
+                return script_status.script_failure;
+            }
+            if (render_settings_api.initialize(&core) != script_status.success || !render_settings_api.is_ready() ||
+                render_settings_api.should_use_legacy_fallback) {
                 return script_status.script_failure;
             }
 

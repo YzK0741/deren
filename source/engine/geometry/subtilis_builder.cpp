@@ -341,18 +341,19 @@ namespace deren::engine::subtilis {
                               source.positions.empty() ? 0 : input.geometry.vertex_stride,
                               static_cast<std::uint32_t>(source.positions.size()),
                               static_cast<std::uint32_t>(source.indices.size()));
-        if (!result.hierarchy_.clusters().empty()) {
-            auto dag = wrap_forest(result.hierarchy_, result.lod0_count_, static_cast<std::uint32_t>(result.indices_.size()));
+        if (!result.hierarchy_data.clusters().empty()) {
+            auto dag =
+                wrap_forest(result.hierarchy_data, result.lod0_total, static_cast<std::uint32_t>(result.vertex_indices.size()));
             if (!dag) {
                 return std::unexpected(build_error::invalid_geometry);
             }
             auto extra = dag->clusters().size_bytes() + dag->groups().size_bytes() + dag->references().size_bytes() +
                          dag->leaves().size_bytes() + dag->roots().size_bytes() + dag->lod0_clusters().size_bytes();
-            if (extra > options.max_output_bytes - result.statistics_.payload_bytes) {
+            if (extra > options.max_output_bytes - result.output_statistics.payload_bytes) {
                 return std::unexpected(build_error::capacity);
             }
-            result.statistics_.payload_bytes += extra;
-            result.dag_ = std::move(*dag);
+            result.output_statistics.payload_bytes += extra;
+            result.built_dag = std::move(*dag);
         }
         return result;
     }

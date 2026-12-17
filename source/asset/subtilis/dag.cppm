@@ -7,11 +7,11 @@ export namespace deren::asset::subtilis {
     result<validated_asset> make_asset(source_geometry, payload, limits const&);
     result<void> validate_structure(payload const&, limits const&);
     class validated_asset {
-        source_geometry geometry_;
-        payload data_;
+        source_geometry geometry_source;
+        payload payload_data;
         validated_asset(source_geometry geometry, payload data)
-            : geometry_(std::move(geometry))
-            , data_(std::move(data)) {
+            : geometry_source(std::move(geometry))
+            , payload_data(std::move(data)) {
         }
         friend result<validated_asset> make_asset(source_geometry, payload, limits const&);
 
@@ -21,10 +21,10 @@ export namespace deren::asset::subtilis {
         validated_asset(validated_asset const&) = delete ("validated_asset is non-copyable: pass it by reference or construct a new instance");
         validated_asset& operator=(validated_asset const&) = delete ("validated_asset is non-copyable: modify the existing instance instead");
         source_geometry const& geometry() const noexcept {
-            return geometry_;
+            return geometry_source;
         }
         payload const& data() const noexcept {
-            return data_;
+            return payload_data;
         }
     };
     enum class cut_mode { model_error,

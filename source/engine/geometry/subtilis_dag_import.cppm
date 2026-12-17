@@ -40,34 +40,34 @@ export namespace deren::engine::subtilis {
     class imported_asset;
     std::expected<imported_asset, import_failure> import_payload(import_input const&);
     class imported_asset {
-        dag_asset hierarchy_;
-        utility::vessel::vector<std::uint8_t> vertices_;
-        utility::vessel::vector<std::uint32_t> indices_;
+        dag_asset hierarchy_data;
+        utility::vessel::vector<std::uint8_t> vertex_list;
+        utility::vessel::vector<std::uint32_t> vertex_indices;
         // The version-1.1 page table is kept with the immutable hierarchy so a residency manager can
         // address the same element ranges the payload validated. Empty for a version-1.0 payload.
-        utility::vessel::vector<deren::asset::subtilis::page_entry> pages_;
-        utility::vessel::vector<std::uint32_t> page_dependencies_;
-        std::uint32_t vertex_count_ = 0;
+        utility::vessel::vector<deren::asset::subtilis::page_entry> page_list;
+        utility::vessel::vector<std::uint32_t> dependency_indices;
+        std::uint32_t vertex_total = 0;
         /// the source record's byte stride: 80 after the TANGENT was appended to the engine's interleaved
         /// vertex (`gltf_loader.cpp`), carried rather than assumed so the payload's bytes and the mesh fetch's
         /// stride cannot disagree (the vertices below are the SOURCE bytes, not a re-pack).
-        std::uint32_t vertex_stride_ = 0;
-        import_key key_;
-        import_digest build_hash_;
+        std::uint32_t vertex_stride_bytes = 0;
+        import_key key_value;
+        import_digest build_digest;
         imported_asset(dag_asset hierarchy, utility::vessel::vector<std::uint8_t> vertices,
                        utility::vessel::vector<std::uint32_t> indices,
                        utility::vessel::vector<deren::asset::subtilis::page_entry> pages,
                        utility::vessel::vector<std::uint32_t> page_dependencies, std::uint32_t count, std::uint32_t stride,
                        import_key key, import_digest build_hash)
-            : hierarchy_(std::move(hierarchy))
-            , vertices_(std::move(vertices))
-            , indices_(std::move(indices))
-            , pages_(std::move(pages))
-            , page_dependencies_(std::move(page_dependencies))
-            , vertex_count_(count)
-            , vertex_stride_(stride)
-            , key_(key)
-            , build_hash_(build_hash) {
+            : hierarchy_data(std::move(hierarchy))
+            , vertex_list(std::move(vertices))
+            , vertex_indices(std::move(indices))
+            , page_list(std::move(pages))
+            , dependency_indices(std::move(page_dependencies))
+            , vertex_total(count)
+            , vertex_stride_bytes(stride)
+            , key_value(key)
+            , build_digest(build_hash) {
         }
         friend std::expected<imported_asset, import_failure> import_payload(import_input const&);
 
@@ -79,37 +79,37 @@ export namespace deren::engine::subtilis {
         imported_asset(imported_asset&&) = default;
         imported_asset& operator=(imported_asset&&) = default;
         dag_asset const& hierarchy() const noexcept {
-            return hierarchy_;
+            return hierarchy_data;
         }
         std::span<std::uint8_t const> vertices() const noexcept {
-            return vertices_;
+            return vertex_list;
         }
         std::span<std::uint32_t const> indices() const noexcept {
-            return indices_;
+            return vertex_indices;
         }
         std::span<deren::asset::subtilis::page_entry const> pages() const noexcept {
-            return {pages_.data(), pages_.size()};
+            return {page_list.data(), page_list.size()};
         }
         std::span<std::uint32_t const> page_dependencies() const noexcept {
-            return {page_dependencies_.data(), page_dependencies_.size()};
+            return {dependency_indices.data(), dependency_indices.size()};
         }
         std::span<meshlet const> lod0_clusters() const noexcept {
-            return hierarchy_.lod0_clusters();
+            return hierarchy_data.lod0_clusters();
         }
         std::uint32_t vertex_stride() const noexcept {
-            return vertex_stride_;
+            return vertex_stride_bytes;
         }
         std::uint32_t vertex_count() const noexcept {
-            return vertex_count_;
+            return vertex_total;
         }
         std::uint32_t lod0_index_count() const noexcept {
-            return hierarchy_.lod0_index_count();
+            return hierarchy_data.lod0_index_count();
         }
         import_key const& cache_key() const noexcept {
-            return key_;
+            return key_value;
         }
         import_digest const& build_hash() const noexcept {
-            return build_hash_;
+            return build_digest;
         }
     };
     inline std::expected<imported_asset, import_failure> import_payload(import_input const& input) {

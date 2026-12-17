@@ -489,32 +489,32 @@ namespace deren::asset_library {
 
     asset_library asset_library::scan(fs::path root) {
         asset_library library;
-        library.root_ = std::move(root);
+        library.root_path = std::move(root);
         std::error_code error;
-        if (library.root_.empty() || !fs::is_directory(library.root_, error)) {
-            library.error_ = "asset library root '" + library.root_.string() + "' is not a directory";
+        if (library.root_path.empty() || !fs::is_directory(library.root_path, error)) {
+            library.last_error = "asset library root '" + library.root_path.string() + "' is not a directory";
             return library;
         }
-        if (fs::path absolute = fs::absolute(library.root_, error); !error) {
-            library.root_ = absolute.lexically_normal();
+        if (fs::path absolute = fs::absolute(library.root_path, error); !error) {
+            library.root_path = absolute.lexically_normal();
         }
 
         std::int32_t scan_depth = 1;
         std::vector<std::string> ignore;
-        fs::path const config_path = library.root_ / "library.toml";
+        fs::path const config_path = library.root_path / "library.toml";
         if (fs::is_regular_file(config_path, error)) {
             toml::parse_result const parsed = toml::parse_file(config_path.string());
             if (!parsed) {
-                warn(library.warnings_, config_path, parsed.error().description());
+                warn(library.warning_list, config_path, parsed.error().description());
             } else {
                 toml::table const& table = parsed.table();
                 if (std::optional<std::int64_t> const version = integer_value(table, "version")) {
                     if (*version != 1) {
-                        warn(library.warnings_, config_path, "unsupported version " + std::to_string(*version) + "; expected 1");
+                        warn(library.warning_list, config_path, "unsupported version " + std::to_string(*version) + "; expected 1");
                     }
                 }
                 if (std::optional<std::string_view> const requested_default = string_value(table, "default")) {
-                    library.default_id_ = *requested_default;
+                    library.default_identifier = *requested_default;
                 }
                 if (std::optional<std::int64_t> const depth = integer_value(table, "scan_depth")) {
                     scan_depth = static_cast<std::int32_t>(std::clamp<std::int64_t>(*depth, 0, 4));
@@ -522,12 +522,12 @@ namespace deren::asset_library {
                 if (toml::node const* ignore_node = table.get("ignore")) {
                     toml::array const* patterns = ignore_node->as_array();
                     if (patterns == nullptr) {
-                        warn(library.warnings_, config_path, "ignore must be an array of strings");
+                        warn(library.warning_list, config_path, "ignore must be an array of strings");
                     } else {
                         for (toml::node const& pattern : *patterns) {
                             std::optional<std::string_view> const text = pattern.value<std::string_view>();
                             if (!text) {
-                                warn(library.warnings_, config_path, "ignore contains a non-string value; ignored");
+                                warn(library.warning_list, config_path, "ignore contains a non-string value; ignored");
                             } else {
                                 ignore.emplace_back(*text);
                             }
@@ -547,12 +547,12 @@ namespace deren::asset_library {
             fs::directory_iterator iterator(directory, fs::directory_options::skip_permission_denied, iteration_error);
             fs::directory_iterator const end;
             if (iteration_error) {
-                warn(library.warnings_, directory, "cannot scan directory: " + iteration_error.message());
+                warn(library.warning_list, directory, "cannot scan directory: " + iteration_error.message());
                 return;
             }
             for (; iterator != end; iterator.increment(iteration_error)) {
                 if (iteration_error) {
-                    warn(library.warnings_, directory, "cannot scan directory: " + iteration_error.message());
+                    warn(library.warning_list, directory, "cannot scan directory: " + iteration_error.message());
                     return;
                 }
                 std::string const name = iterator->path().filename().string();
@@ -564,25 +564,25 @@ namespace deren::asset_library {
                     children.push_back(iterator->path());
                 }
                 if (type_error) {
-                    warn(library.warnings_, iterator->path(), "cannot inspect: " + type_error.message());
+                    warn(library.warning_list, iterator->path(), "cannot inspect: " + type_error.message());
                 }
             }
             std::ranges::sort(children);
 
             for (fs::path const& child : children) {
-                fs::path const relative_path = child.lexically_relative(library.root_);
+                fs::path const relative_path = child.lexically_relative(library.root_path);
                 if (is_ignored(relative_path.generic_string(), ignore)) {
                     continue;
                 }
                 fs::path const manifest = child / "asset.toml";
                 std::error_code manifest_error;
                 if (fs::is_regular_file(manifest, manifest_error)) {
-                    if (std::optional<asset_entry> entry = parse_manifest(manifest, child, library.warnings_,
-                                                                         library.root_)) {
+                    if (std::optional<asset_entry> entry = parse_manifest(manifest, child, library.warning_list,
+                                                                         library.root_path)) {
                         if (!ids.insert(entry->id).second) {
-                            warn(library.warnings_, manifest, "duplicate asset id '" + entry->id + "'; ignored");
+                            warn(library.warning_list, manifest, "duplicate asset id '" + entry->id + "'; ignored");
                         } else {
-                            library.entries_.push_back(std::move(*entry));
+                            library.entry_list.push_back(std::move(*entry));
                         }
                     }
                     continue; // an asset folder is a leaf: nested manifests are not silently merged
@@ -590,33 +590,33 @@ namespace deren::asset_library {
                 self(self, child, depth_left - 1);
             }
         };
-        scan_directory(scan_directory, library.root_, scan_depth);
+        scan_directory(scan_directory, library.root_path, scan_depth);
 
-        std::ranges::sort(library.entries_,
+        std::ranges::sort(library.entry_list,
                   [](asset_entry const& left, asset_entry const& right) { return left.id < right.id; });
-        if (library.entries_.empty()) {
-            library.error_ = "no assets found under '" + library.root_.string() + "'";
+        if (library.entry_list.empty()) {
+            library.last_error = "no assets found under '" + library.root_path.string() + "'";
             return library;
         }
 
-        std::string const requested_default = library.default_id_;
-        library.default_id_ = library.entries_.front().id;
+        std::string const requested_default = library.default_identifier;
+        library.default_identifier = library.entry_list.front().id;
         if (!requested_default.empty()) {
             if (library.find(requested_default) != nullptr) {
-                library.default_id_ = requested_default;
+                library.default_identifier = requested_default;
             } else {
-                warn(library.warnings_, config_path, "default asset '" + requested_default + "' not found; using '" + library.default_id_ + "'");
+                warn(library.warning_list, config_path, "default asset '" + requested_default + "' not found; using '" + library.default_identifier + "'");
             }
         }
         return library;
     }
 
     asset_entry const* asset_library::default_asset() const noexcept {
-        return find(default_id_);
+        return find(default_identifier);
     }
 
     asset_entry const* asset_library::find(std::string_view const id) const noexcept {
-        for (asset_entry const& entry : entries_) {
+        for (asset_entry const& entry : entry_list) {
             if (entry.id == id) {
                 return &entry;
             }

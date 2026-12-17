@@ -7,7 +7,10 @@
 // ============================================================================
 // ============================================================================
 // module: deren.engine.runtime
-// module version: 1.3.0  (independent of the app version in CMakeLists project(VERSION))
+// module version: 1.4.0  (independent of the app version in CMakeLists project(VERSION))
+//
+// 1.4.0: read-only render-feature status queries (requested and available) used by the managed
+//        render_settings domain API.
 //
 // The renderer core: per-frame-slot frame facade (pace/record/submit phases,
 // scene resources, parallel secondary-CB recording). It re-exports its peer
@@ -4147,9 +4150,29 @@ namespace deren::engine {
         [[nodiscard]] bool subtilis_enabled() const noexcept {
             return this->subtilis_on;
         }
+        /// The [render] visibility_buffer request itself; the effective lane is chosen per frame.
+        [[nodiscard]] bool visibility_buffer_requested() const noexcept {
+            return this->visibility_buffer_on;
+        }
+        /// The [render] software_raster request itself; software_raster_available() is the session.
+        [[nodiscard]] bool software_raster_requested() const noexcept {
+            return this->software_raster_on;
+        }
+        [[nodiscard]] bool rt_shadows_requested() const noexcept {
+            return this->rt_shadows;
+        }
+        [[nodiscard]] bool rt_reflections_requested() const noexcept {
+            return this->rt_reflections;
+        }
 
         /** @brief whether the visibility path's two passes exist AND both built their pipelines this session */
         [[nodiscard]] bool visibility_available() const noexcept;
+        /** @brief whether the software-raster passes and their resources are ready this session */
+        [[nodiscard]] bool software_raster_available() const noexcept;
+        /** @brief whether the ray-query device and the ray-traced shadow pass can run this session */
+        [[nodiscard]] bool rt_shadows_available() const noexcept;
+        /** @brief whether the ray-query device and the reflection pass can run this session */
+        [[nodiscard]] bool rt_reflections_available() const noexcept;
 
         /**
          * @ingroup runtime

@@ -39,7 +39,7 @@ namespace deren::app {
     }
 
     bool window_ime::install(void* native_window) noexcept {
-        if (native_window == nullptr || this->window_ != nullptr) {
+        if (native_window == nullptr || this->window_handle != nullptr) {
             return false;
         }
         HWND const window = static_cast<HWND>(native_window);
@@ -54,19 +54,19 @@ namespace deren::app {
             return false;
         }
         SetPropW(window, L"deren.ime.previous_proc", reinterpret_cast<HANDLE>(previous));
-        this->window_ = native_window;
-        this->previous_proc_ = reinterpret_cast<void*>(previous);
+        this->window_handle = native_window;
+        this->previous_window_proc = reinterpret_cast<void*>(previous);
         owner = this;
         return true;
     }
 
     void window_ime::uninstall() noexcept {
-        if (this->window_ == nullptr) {
+        if (this->window_handle == nullptr) {
             return;
         }
-        HWND const window = static_cast<HWND>(this->window_);
+        HWND const window = static_cast<HWND>(this->window_handle);
         WNDPROC const current = reinterpret_cast<WNDPROC>(
-            SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(this->previous_proc_)));
+            SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(this->previous_window_proc)));
         // Only remove the marker when the procedure really went back: a failed restore leaves the
         // chain intact and the property is what proves it, so dropping it would strand the window.
         if (reinterpret_cast<std::intptr_t>(current) == reinterpret_cast<std::intptr_t>(&window_ime::proc)) {
@@ -75,29 +75,29 @@ namespace deren::app {
         if (owner == this) {
             owner = nullptr;
         }
-        this->window_ = nullptr;
-        this->previous_proc_ = nullptr;
+        this->window_handle = nullptr;
+        this->previous_window_proc = nullptr;
     }
 
     bool window_ime::installed() const noexcept {
-        return this->window_ != nullptr;
+        return this->window_handle != nullptr;
     }
 
     void window_ime::set_sink(sink callback, void* opaque) noexcept {
-        this->sink_ = callback;
-        this->sink_opaque_ = opaque;
+        this->event_sink = callback;
+        this->event_sink_context = opaque;
     }
 
     void window_ime::set_caret_rect(float x, float y, float width, float height) noexcept {
-        this->caret_x_ = x;
-        this->caret_y_ = y;
-        this->caret_width_ = width > 0.0F ? width : 1.0F;
-        this->caret_height_ = height > 0.0F ? height : 16.0F;
+        this->caret_left = x;
+        this->caret_top = y;
+        this->caret_width_value = width > 0.0F ? width : 1.0F;
+        this->caret_height_value = height > 0.0F ? height : 16.0F;
     }
 
     void window_ime::emit(ime_event const& event) const noexcept {
-        if (this->sink_ != nullptr) {
-            this->sink_(this->sink_opaque_, event);
+        if (this->event_sink != nullptr) {
+            this->event_sink(this->event_sink_context, event);
         }
     }
 
@@ -127,7 +127,7 @@ namespace deren::app {
             return;
         }
         // The caller reports the caret in CLIENT pixels; the candidate window wants SCREEN pixels.
-        POINT point{static_cast<LONG>(this->caret_x_), static_cast<LONG>(this->caret_y_)};
+        POINT point{static_cast<LONG>(this->caret_left), static_cast<LONG>(this->caret_top)};
         if (ClientToScreen(window, &point) == 0) {
             return;
         }
@@ -136,8 +136,8 @@ namespace deren::app {
         form.dwStyle = CFS_CANDIDATEPOS;
         form.ptCurrentPos = point;
         // The excluded rectangle is the caret's own box, so the list never covers what is being typed.
-        form.rcArea = RECT{point.x, point.y, point.x + static_cast<LONG>(this->caret_width_),
-                           point.y + static_cast<LONG>(this->caret_height_)};
+        form.rcArea = RECT{point.x, point.y, point.x + static_cast<LONG>(this->caret_width_value),
+                           point.y + static_cast<LONG>(this->caret_height_value)};
         ImmSetCandidateWindow(context, &form);
     }
 

@@ -77,15 +77,15 @@ export namespace deren::engine::pass {
     class reflection_denoise_pass final : public frame_pass {
     public:
         explicit reflection_denoise_pass(reflection_denoise_stage stage) noexcept
-            : stage_(stage) {
-            this->io_.name = reflection_denoise_pass_name(stage);
+            : denoise_stage(stage) {
+            this->io_state.name = reflection_denoise_pass_name(stage);
         }
         ~reflection_denoise_pass() override = default;
 
         [[nodiscard]] render_resource::pass_io const& io() const noexcept override {
             // NO BINDINGS, NO TARGETS, NO DECLARED PUSH BLOCK: every image travels through the frame's heap, and
             // the graph adapter declares the read/write edges that order and transition them.
-            return this->io_;
+            return this->io_state;
         }
 
         [[nodiscard]] deren::engine::pass::behaviour const& behaviour() const noexcept override {
@@ -145,8 +145,8 @@ export namespace deren::engine::pass {
         [[nodiscard]] rhi::error record_content(resolved_io const& io) noexcept override;
 
     private:
-        reflection_denoise_stage stage_;
-        render_resource::pass_io io_{};
+        reflection_denoise_stage denoise_stage;
+        render_resource::pass_io io_state{};
         std::optional<pipelines::pipeline_handle> build_pipeline = std::nullopt;
         void* built_against = nullptr;
         bool history_valid = false;

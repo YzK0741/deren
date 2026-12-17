@@ -9,5 +9,7 @@ namespace deren.scripting {
         /// <summary>ABI 45: the capsule collision world (see <c>collision_api</c>).</summary>
         collision = 9,
         asset_catalog = 11,
+        /// <summary>Optional render settings and feature-lane controls (see <c>render_settings_api</c>).</summary>
+        render_settings = 12,
     }
 }

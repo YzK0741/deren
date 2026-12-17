@@ -42,7 +42,7 @@ namespace deren.runtime {
         }
 
         internal static bool publish(point_light[] lights) {
-            if (scene_lighting.try_set_point_lights(lights, out var status)) { return true; }
+            if (render_settings.lighting.set_point_lights(lights, out var status)) { return true; }
             host_logger.write($"Scene: could not apply point lights ({status})");
             return false;
         }

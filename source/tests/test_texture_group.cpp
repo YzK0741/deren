@@ -38,9 +38,9 @@ struct queue_gate {
     VkQueue queue = VK_NULL_HANDLE;
     VkSemaphore semaphore = VK_NULL_HANDLE;
     bool armed = false;
-    queue_gate(rhi::api_core& context, VkDevice const device_, VkQueue const queue)
+    queue_gate(rhi::api_core& context, VkDevice const device_handle, VkQueue const queue)
         : core(context)
-        , device(device_)
+        , device(device_handle)
         , queue(queue) {
         VkSemaphoreTypeCreateInfo type{};
         type.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO;

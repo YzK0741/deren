@@ -35,6 +35,9 @@ namespace {
     static_assert(offsetof(scene_api, destroy_roots) == 79 * sizeof(void*));
     static_assert(offsetof(ui_api, wants_mouse) == 8 * sizeof(void*));
     static_assert(offsetof(collision_api, find_floor) == 5 * sizeof(void*));
+    static_assert(offsetof(render_settings_api, set_subtilis) == 14 * sizeof(void*));
+    static_assert(offsetof(render_settings_api, query_feature) == 26 * sizeof(void*));
+    static_assert(offsetof(render_settings_api, set_upscale_filter) == 27 * sizeof(void*));
 
     struct scene_fixture {
         enum class module_mode { ok, unavailable, invalid };
@@ -88,6 +91,7 @@ namespace {
     int rml_module_mode = 0;
     int node_bounds_module_mode = 0;
     int asset_catalog_module_mode = 0;
+    int render_settings_module_mode = 0;
 
     bool* log_target = nullptr;
     std::uint32_t screenshot_requests = 0;
@@ -101,6 +105,8 @@ namespace {
     std::uint32_t post_processing_rejections = 0;
     std::uint32_t lighting_requests = 0;
     std::uint32_t lighting_rejections = 0;
+    std::atomic<unsigned> render_settings_calls{0};
+    std::atomic<unsigned> render_settings_queries{0};
     // ABI 26: the punctual light set. `engine_light_capacity` mirrors the host's own cap so the
     // fixture rejects an over-long rig exactly where the host does.
     // ABI 27: per-object material factors.
@@ -1432,6 +1438,22 @@ namespace {
         return script_status::success;
     }
 
+    template <typename... Args> script_status render_settings_ok(Args...) {
+        ++render_settings_calls;
+        return script_status::success;
+    }
+
+    script_status render_settings_query_fake(std::uint32_t const feature, std::uint8_t* const requested,
+                                             std::uint8_t* const available) {
+        if (feature > 4u || requested == nullptr || available == nullptr) {
+            return script_status::invalid_argument;
+        }
+        ++render_settings_queries;
+        *requested = 1;
+        *available = 1;
+        return script_status::success;
+    }
+
     script_status get_scene_module(std::uint32_t module, void const** table, std::uint32_t* byte_size) {
         if (table == nullptr || byte_size == nullptr) {
             return script_status::invalid_argument;
@@ -1469,6 +1491,43 @@ namespace {
             }
             *table = &catalog;
             *byte_size = sizeof(catalog);
+            return script_status::success;
+        }
+        if (module == static_cast<std::uint32_t>(native_module::render_settings)) {
+            if (render_settings_module_mode == 0) {
+                return script_status::module_unavailable;
+            }
+            static constexpr render_settings_api settings{.set_exposure = &set_exposure,
+                                                          .set_tone_mapping = &set_tone_mapping,
+                                                          .set_environment = &set_environment,
+                                                          .set_sun_intensity = &set_sun_intensity,
+                                                          .set_bloom = &set_bloom,
+                                                          .set_fxaa = &set_fxaa,
+                                                          .set_taa = &set_taa,
+                                                          .set_ssao = &set_ssao,
+                                                          .set_gbuffer_debug = &set_gbuffer_debug,
+                                                          .set_shadow_enabled = &set_shadow_enabled,
+                                                          .set_clustered_lights = &set_clustered_lights,
+                                                          .set_toon_shading = &set_toon_shading,
+                                                          .set_visibility_buffer = &render_settings_ok<std::uint8_t>,
+                                                          .set_visibility_texture_streaming = &render_settings_ok<std::uint8_t>,
+                                                          .set_subtilis = &render_settings_ok<std::uint8_t>,
+                                                          .set_subtilis_error_px = &render_settings_ok<float>,
+                                                          .set_subtilis_hysteresis = &render_settings_ok<std::uint8_t>,
+                                                          .set_subtilis_gpu_cut = &render_settings_ok<std::uint8_t>,
+                                                          .set_subtilis_page_upload_bytes = &render_settings_ok<std::uint64_t>,
+                                                          .set_subtilis_resident_page_bytes =
+                                                              &render_settings_ok<std::uint64_t>,
+                                                          .set_software_raster = &render_settings_ok<std::uint8_t>,
+                                                          .set_software_raster_threshold_px = &render_settings_ok<float>,
+                                                          .set_rt_shadows = &render_settings_ok<std::uint8_t>,
+                                                          .set_rt_reflections = &render_settings_ok<std::uint8_t>,
+                                                          .set_rt_reflection_samples = &render_settings_ok<std::uint32_t>,
+                                                          .set_rt_skin_bake = &render_settings_ok<std::uint8_t>,
+                                                          .query_feature = &render_settings_query_fake,
+                                                          .set_upscale_filter = &render_settings_ok<std::uint8_t>};
+            *table = &settings;
+            *byte_size = sizeof(settings);
             return script_status::success;
         }
         if (module == static_cast<std::uint32_t>(native_module::rml_ui)) {
@@ -2003,6 +2062,7 @@ namespace {
         selftest_paths.argv = const_cast<char**>(selftest_argv);
         scene_fixture scene;
         module_context = &scene;
+        render_settings_module_mode = 1;
         native_api const api{.log = scene_log,
                              .get_module = get_scene_module,
                              .request_screenshot = request_screenshot,
@@ -2016,6 +2076,10 @@ namespace {
             std::fputs("frame events: managed host initialization failed\n", stderr);
             return false;
         }
+        render_settings_calls = 0;
+        render_settings_queries = 0;
+        post_processing_requests = 0;
+        lighting_requests = 0;
         if (scripts.before_frame == nullptr || scripts.after_frame == nullptr) {
             std::fputs("frame events: boundary callbacks missing\n", stderr);
             return false;
@@ -2046,6 +2110,13 @@ namespace {
         }
         if (update_scene(scripts, 7, 0.5F) != script_status::success) {
             std::fputs("frame events: the final self check failed\n", stderr);
+            return false;
+        }
+        if (render_settings_calls.load() != 0 || render_settings_queries.load() != 0 || post_processing_requests != 0 ||
+            lighting_requests != 0) {
+            std::fprintf(stderr, "frame events: a non-blocking render_settings call reached a native callback (%u/%u/%u/%u)\n",
+                         render_settings_calls.load(), render_settings_queries.load(), post_processing_requests,
+                         lighting_requests);
             return false;
         }
         return true;
@@ -2210,6 +2281,7 @@ namespace {
         module_context = &scene;
         bool const absent = std::strcmp(mode, "absent") == 0;
         bool const legacy = std::strcmp(mode, "legacy") == 0;
+        render_settings_module_mode = 1;
         node_bounds_module_mode = 3;
         if (absent) {
             node_bounds_module_mode = 0;

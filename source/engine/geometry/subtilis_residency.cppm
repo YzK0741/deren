@@ -44,16 +44,16 @@ export namespace deren::engine::subtilis {
                                                                    std::span<std::uint32_t const> dependencies,
                                                                    residency_limits limits = {});
     class page_manager {
-        utility::vessel::vector<page_entry> pages_;
-        utility::vessel::vector<std::uint32_t> dependencies_;
-        utility::vessel::vector<std::uint8_t> resident_;
-        utility::vessel::vector<std::uint64_t> last_use_;
-        residency_limits limits_;
-        std::uint64_t resident_bytes_ = 0;
-        std::uint64_t clock_ = 0;
-        std::uint64_t installs_ = 0;
-        std::uint64_t evictions_ = 0;
-        std::uint32_t resident_pages_ = 0;
+        utility::vessel::vector<page_entry> page_list;
+        utility::vessel::vector<std::uint32_t> dependency_list;
+        utility::vessel::vector<std::uint8_t> resident_flags;
+        utility::vessel::vector<std::uint64_t> last_use_tick;
+        residency_limits page_limits;
+        std::uint64_t resident_byte_count = 0;
+        std::uint64_t access_clock = 0;
+        std::uint64_t install_count = 0;
+        std::uint64_t eviction_count = 0;
+        std::uint32_t resident_page_count = 0;
 
         page_manager(std::span<page_entry const> pages, std::span<std::uint32_t const> dependencies, residency_limits limits);
         [[nodiscard]] std::expected<void, residency_error> initialize();

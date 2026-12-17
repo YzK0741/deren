@@ -8,20 +8,20 @@ export namespace deren::engine::render_graph {
     class builder;
     template <typename Tag> class basic_ref {
         friend class builder;
-        std::uint64_t incarnation_ = 0;
-        std::uint32_t index_ = invalid_index;
+        std::uint64_t incarnation_id = 0;
+        std::uint32_t resource_index = invalid_index;
         basic_ref(std::uint64_t incarnation, std::uint32_t index) noexcept
-            : incarnation_(incarnation)
-            , index_(index) {
+            : incarnation_id(incarnation)
+            , resource_index(index) {
         }
 
     public:
         basic_ref() noexcept = default;
         std::uint32_t index() const noexcept {
-            return index_;
+            return resource_index;
         }
         std::uint64_t incarnation() const noexcept {
-            return incarnation_;
+            return incarnation_id;
         }
         bool operator==(basic_ref const&) const noexcept = default;
     };
@@ -136,29 +136,29 @@ export namespace deren::engine::render_graph {
         friend class builder;
 
     private:
-        std::uint64_t incarnation_;
-        std::uint32_t resource_;
-        resource_kind kind_;
-        content_access mode_;
-        resource_range range_;
-        access_scope scope_;
+        std::uint64_t incarnation_id;
+        std::uint32_t resource_slot;
+        resource_kind access_kind;
+        content_access access_mode;
+        resource_range access_range;
+        access_scope scope_mode;
 
     public:
         resource_access(texture_ref ref, content_access mode, texture_range range = {}, access_scope scope = {}) noexcept
-            : incarnation_(ref.incarnation())
-            , resource_(ref.index())
-            , kind_(resource_kind::texture)
-            , mode_(mode)
-            , range_(range)
-            , scope_(scope) {
+            : incarnation_id(ref.incarnation())
+            , resource_slot(ref.index())
+            , access_kind(resource_kind::texture)
+            , access_mode(mode)
+            , access_range(range)
+            , scope_mode(scope) {
         }
         resource_access(buffer_ref ref, content_access mode, buffer_range range = {}, access_scope scope = {}) noexcept
-            : incarnation_(ref.incarnation())
-            , resource_(ref.index())
-            , kind_(resource_kind::buffer)
-            , mode_(mode)
-            , range_(range)
-            , scope_(scope) {
+            : incarnation_id(ref.incarnation())
+            , resource_slot(ref.index())
+            , access_kind(resource_kind::buffer)
+            , access_mode(mode)
+            , access_range(range)
+            , scope_mode(scope) {
         }
     };
     struct pass_options {
@@ -218,25 +218,25 @@ export namespace deren::engine::render_graph {
     /// Carries a const parameter value; copying a plan shares the same snapshot.
     class parameter_snapshot {
         friend class builder;
-        std::shared_ptr<void const> value_;
-        void const* type_ = nullptr;
+        std::shared_ptr<void const> stored_value;
+        void const* type_tag = nullptr;
         template <typename T> inline static std::uint8_t type_key = 0;
         template <typename T> static parameter_snapshot make(T value) {
             parameter_snapshot result;
-            result.value_ = std::allocate_shared<T const>(deren::utility::memory::allocator<T const>{}, std::move(value));
-            result.type_ = &type_key<T>;
+            result.stored_value = std::allocate_shared<T const>(deren::utility::memory::allocator<T const>{}, std::move(value));
+            result.type_tag = &type_key<T>;
             return result;
         }
 
     public:
         parameter_snapshot() noexcept = default;
         [[nodiscard]] explicit operator bool() const noexcept {
-            return static_cast<bool>(value_);
+            return static_cast<bool>(stored_value);
         }
         template <typename T>
             requires(std::is_object_v<T> && !std::is_array_v<T>)
         [[nodiscard]] T const* get() const noexcept {
-            return type_ == &type_key<std::remove_cv_t<T>> ? static_cast<T const*>(value_.get()) : nullptr;
+            return type_tag == &type_key<std::remove_cv_t<T>> ? static_cast<T const*>(stored_value.get()) : nullptr;
         }
     };
     struct pass_record {

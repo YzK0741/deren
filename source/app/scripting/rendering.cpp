@@ -4,6 +4,7 @@ import deren.vstd;
 import :validation;
 import deren.engine.render_layout;
 import deren.engine.primitive;
+import deren.engine.subtilis.upload;
 
 namespace deren::app {
     scripting::script_status script_scene::set_environment_hdr(scripting::utf8_view const path,
@@ -179,6 +180,215 @@ namespace deren::app {
         }
         return owner->host.set_shadow_enabled(owner->host.context, enabled != 0) ? scripting::script_status::success
                                                                                  : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_visibility_buffer(std::uint8_t const enabled) {
+        if (enabled > 1) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_visibility_buffer == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_visibility_buffer(owner->host.context, enabled != 0)
+                   ? scripting::script_status::success
+                   : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_visibility_texture_streaming(std::uint8_t const enabled) {
+        if (enabled > 1) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_visibility_texture_streaming == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_visibility_texture_streaming(owner->host.context, enabled != 0)
+                   ? scripting::script_status::success
+                   : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_subtilis(std::uint8_t const enabled) {
+        if (enabled > 1) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_subtilis == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_subtilis(owner->host.context, enabled != 0) ? scripting::script_status::success
+                                                                           : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_subtilis_error_px(float const value) {
+        if (!std::isfinite(value) || value <= 0.0F) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_subtilis_error_px == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_subtilis_error_px(owner->host.context, value) ? scripting::script_status::success
+                                                                             : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_subtilis_hysteresis(std::uint8_t const enabled) {
+        if (enabled > 1) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_subtilis_hysteresis == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_subtilis_hysteresis(owner->host.context, enabled != 0)
+                   ? scripting::script_status::success
+                   : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_subtilis_gpu_cut(std::uint8_t const enabled) {
+        if (enabled > 1) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_subtilis_gpu_cut == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_subtilis_gpu_cut(owner->host.context, enabled != 0)
+                   ? scripting::script_status::success
+                   : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_subtilis_page_upload_bytes(std::uint64_t const value) {
+        auto constexpr minimum = static_cast<std::uint64_t>(deren::engine::subtilis::page_arena_pool::slot_bytes);
+        if (value < minimum || value > deren::engine::subtilis::page_arena_pool::max_bytes) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_subtilis_page_upload_bytes == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_subtilis_page_upload_bytes(owner->host.context, value)
+                   ? scripting::script_status::success
+                   : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_subtilis_resident_page_bytes(std::uint64_t const value) {
+        auto constexpr minimum = static_cast<std::uint64_t>(deren::engine::subtilis::page_arena_pool::slot_bytes);
+        if (value < minimum || value > deren::engine::subtilis::page_arena_pool::max_bytes) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_subtilis_resident_page_bytes == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_subtilis_resident_page_bytes(owner->host.context, value)
+                   ? scripting::script_status::success
+                   : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_software_raster(std::uint8_t const enabled) {
+        if (enabled > 1) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_software_raster == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_software_raster(owner->host.context, enabled != 0)
+                   ? scripting::script_status::success
+                   : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_software_raster_threshold_px(float const value) {
+        if (!std::isfinite(value) || value <= 0.0F) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_software_raster_threshold_px == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_software_raster_threshold_px(owner->host.context, value)
+                   ? scripting::script_status::success
+                   : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_rt_shadows(std::uint8_t const enabled) {
+        if (enabled > 1) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_rt_shadows == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_rt_shadows(owner->host.context, enabled != 0) ? scripting::script_status::success
+                                                                              : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_rt_reflections(std::uint8_t const enabled) {
+        if (enabled > 1) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_rt_reflections == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_rt_reflections(owner->host.context, enabled != 0) ? scripting::script_status::success
+                                                                                  : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_rt_reflection_samples(std::uint32_t const samples) {
+        if (samples < 1u || samples > 4u) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_rt_reflection_samples == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_rt_reflection_samples(owner->host.context, samples)
+                   ? scripting::script_status::success
+                   : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_rt_skin_bake(std::uint8_t const enabled) {
+        if (enabled > 1) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_rt_skin_bake == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_rt_skin_bake(owner->host.context, enabled != 0) ? scripting::script_status::success
+                                                                                : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::query_render_feature(std::uint32_t const feature,
+                                                               std::uint8_t* const requested,
+                                                               std::uint8_t* const available) {
+        if (requested == nullptr || available == nullptr ||
+            feature > static_cast<std::uint32_t>(scripting::render_feature::ray_tracing_reflections)) {
+            return scripting::script_status::invalid_argument;
+        }
+        *requested = 0;
+        *available = 0;
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.query_render_feature == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.query_render_feature(owner->host.context, feature, requested, available)
+                   ? scripting::script_status::success
+                   : scripting::script_status::script_failure;
+    }
+
+    scripting::script_status script_scene::set_upscale_filter(std::uint8_t const easu) {
+        if (easu > 1) {
+            return scripting::script_status::invalid_argument;
+        }
+        script_scene* const owner = current_owner();
+        if (owner == nullptr || owner->host.set_upscale_filter == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        return owner->host.set_upscale_filter(owner->host.context, easu != 0) ? scripting::script_status::success
+                                                                              : scripting::script_status::script_failure;
     }
 
     scripting::script_status script_scene::set_head_basis(std::uint32_t const index,

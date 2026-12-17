@@ -127,7 +127,7 @@ export namespace deren::app {
     struct glfw_window {
         glfw_window(int width, int height, char const* title, bool visible, bool offscreen = false, [[maybe_unused]] bool dark_frame = false,
                     [[maybe_unused]] bool borderless = false)
-            : window_(nullptr) {
+            : window_handle(nullptr) {
             if (offscreen) {
                 return;
             }
@@ -150,8 +150,8 @@ export namespace deren::app {
             // portable equivalent. Honouring the hint here would leave an undecorated window that
             // cannot be moved or resized at all, which is worse than the system frame it keeps.
 #endif
-            window_ = glfwCreateWindow(width, height, title, nullptr, nullptr);
-            if (window_ == nullptr) {
+            window_handle = glfwCreateWindow(width, height, title, nullptr, nullptr);
+            if (window_handle == nullptr) {
                 deren::utility::panic("glfwCreateWindow failed");
             }
 #ifdef _WIN32
@@ -164,7 +164,7 @@ export namespace deren::app {
                     deren::utility::panic("the borderless window frame could not be installed");
                 }
             } else if (dark_frame) {
-                auto *const hwnd = glfwGetWin32Window(window_);
+                auto *const hwnd = glfwGetWin32Window(window_handle);
                 constexpr BOOL dark = TRUE;
                 constexpr COLORREF caption = RGB(21, 21, 21);
                 constexpr COLORREF border = RGB(47, 47, 47);
@@ -176,9 +176,9 @@ export namespace deren::app {
             }
 #endif
             if (visible) {
-                glfwShowWindow(window_);
+                glfwShowWindow(window_handle);
             } else {
-                glfwHideWindow(window_);
+                glfwHideWindow(window_handle);
             }
         }
 
@@ -186,20 +186,20 @@ export namespace deren::app {
         glfw_window& operator=(glfw_window const&) = delete ("glfw_window is non-copyable: modify the existing instance instead");
 
         ~glfw_window() {
-            if (window_ != nullptr) {
+            if (window_handle != nullptr) {
 #ifdef _WIN32
                 // NOT GATED ON A "BORDERLESS" FLAG: the subclass is identified by the window's own
                 // property, so this is a no-op for a window that never installed one and can never
                 // "restore" a procedure onto an unrelated window that reused a stale handle.
                 remove_borderless_frame();
 #endif
-                glfwDestroyWindow(window_);
+                glfwDestroyWindow(window_handle);
                 release_platform();
             }
         }
 
         GLFWwindow* native_handle() const noexcept {
-            return window_;
+            return window_handle;
         }
 
         /// The platform window behind the GLFW one: HWND on Windows, null elsewhere. The IME seam
@@ -207,7 +207,7 @@ export namespace deren::app {
         /// the application sees one opaque value instead of a platform type.
         void* native_window_handle() const noexcept {
 #ifdef _WIN32
-            return window_ == nullptr ? nullptr : glfwGetWin32Window(window_);
+            return window_handle == nullptr ? nullptr : glfwGetWin32Window(window_handle);
 #else
             return nullptr;
 #endif
@@ -215,31 +215,31 @@ export namespace deren::app {
 
         /// Hides the window in the taskbar the way the system minimize button does.
         void minimize_window() const noexcept {
-            if (window_ != nullptr) {
-                glfwIconifyWindow(window_);
+            if (window_handle != nullptr) {
+                glfwIconifyWindow(window_handle);
             }
         }
 
         /// Maximizes a restored window and restores a maximized one.
         void toggle_maximize_window() const noexcept {
-            if (window_ == nullptr) {
+            if (window_handle == nullptr) {
                 return;
             }
-            if (glfwGetWindowAttrib(window_, GLFW_MAXIMIZED) == GLFW_TRUE) {
-                glfwRestoreWindow(window_);
+            if (glfwGetWindowAttrib(window_handle, GLFW_MAXIMIZED) == GLFW_TRUE) {
+                glfwRestoreWindow(window_handle);
             } else {
-                glfwMaximizeWindow(window_);
+                glfwMaximizeWindow(window_handle);
             }
         }
 
         bool is_maximized_window() const noexcept {
-            return window_ != nullptr && glfwGetWindowAttrib(window_, GLFW_MAXIMIZED) == GLFW_TRUE;
+            return window_handle != nullptr && glfwGetWindowAttrib(window_handle, GLFW_MAXIMIZED) == GLFW_TRUE;
         }
 
         /// Asks the main loop to stop, exactly like the window's own close request.
         void request_close() const noexcept {
-            if (window_ != nullptr) {
-                glfwSetWindowShouldClose(window_, GLFW_TRUE);
+            if (window_handle != nullptr) {
+                glfwSetWindowShouldClose(window_handle, GLFW_TRUE);
             }
         }
 
@@ -247,10 +247,10 @@ export namespace deren::app {
         /// until the button comes up.
         bool begin_window_drag() const noexcept {
 #ifdef _WIN32
-            if (window_ == nullptr) {
+            if (window_handle == nullptr) {
                 return false;
             }
-            auto *const hwnd = glfwGetWin32Window(window_);
+            auto *const hwnd = glfwGetWin32Window(window_handle);
             if (hwnd == nullptr) {
                 return false;
             }
@@ -268,19 +268,19 @@ export namespace deren::app {
         }
 
         void window_size(int& width, int& height) const noexcept {
-            if (window_ == nullptr) {
+            if (window_handle == nullptr) {
                 width = height = 0;
                 return;
             }
-            glfwGetWindowSize(window_, &width, &height);
+            glfwGetWindowSize(window_handle, &width, &height);
         }
 
         void framebuffer_size(int& width, int& height) const noexcept {
-            if (window_ == nullptr) {
+            if (window_handle == nullptr) {
                 width = height = 0;
                 return;
             }
-            glfwGetFramebufferSize(window_, &width, &height);
+            glfwGetFramebufferSize(window_handle, &width, &height);
         }
 
         // THE DISPLAY SCALE, ASKED PER CALL: the UI frontends lay out in density-independent pixels, so
@@ -288,23 +288,23 @@ export namespace deren::app {
         // at 200%). It is asked per frame because dragging the window to another monitor changes it.
         // A headless window reports nothing and answers 1.
         float content_scale() const noexcept {
-            if (window_ == nullptr) {
+            if (window_handle == nullptr) {
                 return 1.0F;
             }
             float scale_x = 1.0F;
             float scale_y = 1.0F;
-            glfwGetWindowContentScale(window_, &scale_x, &scale_y);
+            glfwGetWindowContentScale(window_handle, &scale_x, &scale_y);
             return scale_x > 0.0F ? scale_x : 1.0F;
         }
 
         void poll_events() const noexcept {
-            if (window_ != nullptr) {
+            if (window_handle != nullptr) {
                 glfwPollEvents();
             }
         }
 
     private:
-        GLFWwindow* window_;
+        GLFWwindow* window_handle;
 
         // GLFW'S PLATFORM STATE IS PROCESS WIDE. A second glfwInit() registers another copy of the
         // Win32 window class and re-runs the platform's global setup, and any glfwTerminate() tears
@@ -480,7 +480,7 @@ export namespace deren::app {
         // decorated one. FALSE leaves the window as GLFW created it: an undecorated popup with no
         // resize band and no taskbar entry. The caller must not pretend otherwise.
         bool install_borderless_frame() const noexcept {
-            auto *const hwnd = glfwGetWin32Window(window_);
+            auto *const hwnd = glfwGetWin32Window(window_handle);
             // A second install on the same HWND would capture frame_proc as its own "previous" and
             // recurse; the property is the marker that the frame is already there.
             if (hwnd == nullptr || previous_proc(hwnd) != nullptr) {
@@ -508,7 +508,7 @@ export namespace deren::app {
             // or posted from another thread is delivered on this thread's next pump, after these
             // writes. If either write fails the frame is undone completely rather than left half
             // installed, because the caller must not be told the window is resizable when it is not.
-            bool const stored = SetPropW(hwnd, window_property, static_cast<HANDLE>(window_)) != 0 &&
+            bool const stored = SetPropW(hwnd, window_property, static_cast<HANDLE>(window_handle)) != 0 &&
                                 SetPropW(hwnd, previous_proc_property, reinterpret_cast<HANDLE>(previous)) != 0;
             if (!stored) {
                 SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(previous));
@@ -524,7 +524,7 @@ export namespace deren::app {
         }
 
         void remove_borderless_frame() const noexcept {
-            auto *const hwnd = glfwGetWin32Window(window_);
+            auto *const hwnd = glfwGetWin32Window(window_handle);
             if (hwnd == nullptr) {
                 return;
             }
@@ -559,7 +559,7 @@ export namespace deren::app {
         /// The event takes the same path as a keyboard-typed character, so the UI and the managed
         /// game both see one kind of character event.
         void type_character(unsigned codepoint) const noexcept {
-            if (window_ == nullptr || active != this) {
+            if (window_handle == nullptr || active != this) {
                 return;
             }
             // Character events are presses without a corresponding release.
@@ -567,9 +567,9 @@ export namespace deren::app {
             (void)active->publish(event);
         }
 
-        glfw_action_input(glfw_window const* host, deren::input::action_state& state)            : window_(host == nullptr ? nullptr : host->native_handle())
+        glfw_action_input(glfw_window const* host, deren::input::action_state& state)            : window_handle(host == nullptr ? nullptr : host->native_handle())
             , state(state) {
-            if (window_ == nullptr) {
+            if (window_handle == nullptr) {
                 return;
             }
             // THE SEAM POINTER IS SHARED BY EVERY WINDOW, so it is registered rather than assigned:
@@ -580,8 +580,8 @@ export namespace deren::app {
             next_live = live_head;
             live_head = this;
             active = this;
-            glfwSetKeyCallback(window_, [](GLFWwindow* event_window, int code, int, int action, int mods) {  // NOLINT
-                if (active->window_ != event_window) {
+            glfwSetKeyCallback(window_handle, [](GLFWwindow* event_window, int code, int, int action, int mods) {  // NOLINT
+                if (active->window_handle != event_window) {
                     return;
                 }
                 active->modifiers = mods;
@@ -593,8 +593,8 @@ export namespace deren::app {
                     }
                 }
             });
-            glfwSetWindowFocusCallback(window_, [](GLFWwindow* event_window, int focused) { // NOLINT
-                if (active->window_ != event_window) {
+            glfwSetWindowFocusCallback(window_handle, [](GLFWwindow* event_window, int focused) { // NOLINT
+                if (active->window_handle != event_window) {
                     return;
                 }
                 if (focused == GLFW_FALSE) {
@@ -605,8 +605,8 @@ export namespace deren::app {
                     (void)active->publish(event);
                 }
             });
-            previous_cursor = glfwSetCursorPosCallback(window_, [](GLFWwindow* event_window, double x, double y) {
-                if (active->window_ != event_window) {
+            previous_cursor = glfwSetCursorPosCallback(window_handle, [](GLFWwindow* event_window, double x, double y) {
+                if (active->window_handle != event_window) {
                     return;
                 }
                 auto const fx = static_cast<float>(x);
@@ -628,8 +628,8 @@ export namespace deren::app {
                     active->previous_cursor(event_window, x, y);
                 }
             });
-            previous_button = glfwSetMouseButtonCallback(window_, [](GLFWwindow* event_window, int button, int action, int mods) {
-                if (active->window_ != event_window || (action != GLFW_PRESS && action != GLFW_RELEASE)) {
+            previous_button = glfwSetMouseButtonCallback(window_handle, [](GLFWwindow* event_window, int button, int action, int mods) {
+                if (active->window_handle != event_window || (action != GLFW_PRESS && action != GLFW_RELEASE)) {
                     return;
                 }
                 // A PRESS CARRIES ITS POSITION: the document hit-tests with it, so a press that reported
@@ -657,8 +657,8 @@ export namespace deren::app {
                     active->previous_button(event_window, button, action, mods);
                 }
             });
-            previous_scroll = glfwSetScrollCallback(window_, [](GLFWwindow* event_window, double xoffset, double yoffset) {
-                if (active->window_ != event_window) {
+            previous_scroll = glfwSetScrollCallback(window_handle, [](GLFWwindow* event_window, double xoffset, double yoffset) {
+                if (active->window_handle != event_window) {
                     return;
                 }
                 window_event event{.type = window_event_type::scroll,
@@ -670,8 +670,8 @@ export namespace deren::app {
                     active->previous_scroll(event_window, xoffset, yoffset);
                 }
             });
-            glfwSetCharCallback(window_, [](GLFWwindow* event_window, unsigned codepoint) { // NOLINT
-                if (active->window_ != event_window) {
+            glfwSetCharCallback(window_handle, [](GLFWwindow* event_window, unsigned codepoint) { // NOLINT
+                if (active->window_handle != event_window) {
                     return;
                 }
                 // A TYPED CHARACTER IS ALWAYS A PRESS, for the same reason as type_character above.
@@ -681,16 +681,16 @@ export namespace deren::app {
         }
 
         ~glfw_action_input() {
-            if (window_ != nullptr) {
-                glfwSetKeyCallback(window_, nullptr);
-                glfwSetWindowFocusCallback(window_, nullptr);
+            if (window_handle != nullptr) {
+                glfwSetKeyCallback(window_handle, nullptr);
+                glfwSetWindowFocusCallback(window_handle, nullptr);
                 // THE THREE CHAINED CALLBACKS GO BACK TO THEIR PREVIOUS OWNER, not to null: the
                 // runtime installed the orbit camera's handlers before this seam and they must
                 // survive this object (teardown order has the runtime outlive us).
-                glfwSetCursorPosCallback(window_, previous_cursor);
-                glfwSetMouseButtonCallback(window_, previous_button);
-                glfwSetScrollCallback(window_, previous_scroll);
-                glfwSetCharCallback(window_, nullptr);
+                glfwSetCursorPosCallback(window_handle, previous_cursor);
+                glfwSetMouseButtonCallback(window_handle, previous_button);
+                glfwSetScrollCallback(window_handle, previous_scroll);
+                glfwSetCharCallback(window_handle, nullptr);
                 // Unlink first: `active` falls back to the newest seam still alive, never to a
                 // pointer into the windows that was just torn down and never to null while another
                 // seam is installed.
@@ -727,7 +727,7 @@ export namespace deren::app {
             return consumed;
         }
 
-        GLFWwindow* window_;
+        GLFWwindow* window_handle;
         deren::input::action_state& state;
         // THE CALLBACKS THIS SEAM REPLACED: the runtime's orbit camera installs its cursor/button/
         // scroll handlers in its constructor, and the ACTION SEAM IS INSTALLED AFTER IT so it can

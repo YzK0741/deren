@@ -26,7 +26,7 @@ internal sealed class scene_document
     /// stored here. A null entry keeps whatever the project configured for that lane; an empty string
     /// asks for the procedural sky. The paths are stored as authored, relative to the project root.
     /// </remarks>
-    internal readonly string?[] environment_slots = new string?[global_environment.slot_count - 1];
+    internal readonly string?[] environment_slots = new string?[render_settings.environment.slot_count - 1];
 
     /// <summary>
     /// The root nodes in file order.

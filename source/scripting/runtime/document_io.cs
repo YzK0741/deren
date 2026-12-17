@@ -50,8 +50,8 @@ internal static class document_io
 
     private static bool validate_scene(scene_document document, out string? error)
     {
-        if (scene_lights.count(document.roots) > scene_lighting.max_point_lights) {
-            error = $"A scene supports at most {scene_lighting.max_point_lights} point lights.";
+        if (scene_lights.count(document.roots) > render_settings.lighting.max_point_lights) {
+            error = $"A scene supports at most {render_settings.lighting.max_point_lights} point lights.";
             return false;
         }
         if (scene_cameras.count_main(document.roots) > 1) {
@@ -263,9 +263,9 @@ internal static class document_io
                         environment_format_version.ToString(CultureInfo.InvariantCulture);
                     return;
                 }
-                if (node.environment < 0 || node.environment >= global_environment.slot_count) {
+                if (node.environment < 0 || node.environment >= render_settings.environment.slot_count) {
                     failure = path + ": environment lane " + node.environment.ToString(CultureInfo.InvariantCulture) +
-                        " is outside 0.." + (global_environment.slot_count - 1).ToString(CultureInfo.InvariantCulture);
+                        " is outside 0.." + (render_settings.environment.slot_count - 1).ToString(CultureInfo.InvariantCulture);
                     return;
                 }
                 if (string.IsNullOrEmpty(document.environment_slots[node.environment - 1])) {
@@ -299,9 +299,9 @@ internal static class document_io
             error ??= format_error(path, number, "unknown key " + quote(key));
             return false;
         }
-        if (lane < 1 || lane >= global_environment.slot_count) {
+        if (lane < 1 || lane >= render_settings.environment.slot_count) {
             error = format_error(path, number,
-                $"environment lane {lane} is outside 1..{global_environment.slot_count - 1}");
+                $"environment lane {lane} is outside 1..{render_settings.environment.slot_count - 1}");
             return false;
         }
         if (!parse_quoted(value, path, number, out var map, out error)) {
@@ -540,9 +540,9 @@ internal static class document_io
             if (!parse_int(value, path, number, out var environment, out error)) {
                 return false;
             }
-            if (environment < 0 || environment >= global_environment.slot_count) {
+            if (environment < 0 || environment >= render_settings.environment.slot_count) {
                 error = format_error(path, number,
-                    $"environment lane {environment} is outside 0..{global_environment.slot_count - 1}");
+                    $"environment lane {environment} is outside 0..{render_settings.environment.slot_count - 1}");
                 return false;
             }
             builder.environment = environment;

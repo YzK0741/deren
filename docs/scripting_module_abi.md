@@ -175,8 +175,8 @@ engine's `layout::heap_environment_capacity` (sixteen) is the bound; a larger sl
 `invalid_argument`. A node's lane is selected through `set_material_override` per subtree, which is
 what the editor turns into a per-object environment dropdown; one request is in flight at a time: a
 newer call replaces a queued one, whatever slot it names.
-C# projects call `deren.global_environment.try_set_hdr(string? path)` for slot 0 and
-`deren.global_environment.try_set_slot_hdr(int slot, string? path)` for any slot.
+C# projects call `deren.render_settings.environment.set_hdr(string? path)` for slot 0 and
+`deren.render_settings.environment.set_slot_hdr(int slot, string? path)` for any slot.
 
 Each asset's `asset.toml` may declare the renderer pipelines it supports and the one a bind starts
 on (`default_pipeline`, `pipelines`). `bind_asset` applies the declared default to the imported
@@ -205,7 +205,7 @@ G-buffer debug view can change between frames. Each setter validates its argumen
 renderer's documented range and rejects an out-of-range value with `invalid_argument` instead of
 clamping it; a host that publishes no owner for the global state, or no setter, reports
 `scene_not_found`, and a host that cannot apply the accepted value reports `script_failure`. C#
-projects call the `deren.post_processing.try_set_*` entries.
+projects call the `render_settings` domains (`render_settings.post.*`, `render_settings.environment.*`, `render_settings.lighting.*`, `render_settings.frame.*`).
 
 The `[lighting]` sun direction, the square area emitter, and the clustered-light switch are runtime
 state too. `set_sun_direction` takes the direction FROM the surface TOWARD the sun (finite and
@@ -213,12 +213,12 @@ non-zero); `set_area_light` takes the emitter centre, its half side length (`hal
 in which case the axis and penumbra are ignored), the irradiance energy mode, the emitter's normal
 axis (non-zero for a live emitter), and a `penumbra >= 0`; `set_clustered_lights` flips the
 clustered path. A relight drops the accumulated TAA history, and the status model matches the
-post-processing knobs. C# projects call the `deren.scene_lighting.try_set_*` entries.
+post-processing knobs. C# projects call the `render_settings.lighting` domain.
 
 The punctual light set is runtime state as well, and it is the one lighting entry that carries data
 rather than a knob: `set_point_lights` replaces the WHOLE set from an array of `point_light_desc`
 records (a count of zero clears it), and the managed side pushes a rig -- a project file, in the
-demo's case -- with `deren.scene_lighting.try_set_point_lights`. A record is validated field by field, so a
+demo's case -- with `render_settings.lighting.set_point_lights`. A record is validated field by field, so a
 non-finite value, a non-positive range, or a spot with a zero direction rejects the call and leaves
 the previous set applied; a count above the engine's `max_punctual_lights` (128) is rejected rather
 than truncated, because a silently dropped light is a picture that no longer matches its data.
@@ -590,7 +590,7 @@ bool asset_manager.try_get_default_pipeline(asset_handle asset, out string? pipe
 The environment is global:
 
 ```csharp
-bool global_environment.try_set_hdr(string? path);
+bool render_settings.environment.set_hdr(string? path);
 ```
 
 `path` is a baked `.ibl` or an equirectangular `.hdr`; an empty string restores the procedural
@@ -663,31 +663,57 @@ buffer had no room for) fails with `script_status.scene_not_found`.
 The post-processing knobs are global too:
 
 ```csharp
-bool post_processing.try_set_exposure(float exposure);
-bool post_processing.try_set_tone_mapping(int mode);
-bool post_processing.try_set_environment(float rotation_degrees, float strength, int background,
+bool render_settings.post.set_exposure(float exposure);
+bool render_settings.post.set_tone_mapping(int mode);
+bool render_settings.environment.set_environment(float rotation_degrees, float strength, int background,
                                          float color_r, float color_g, float color_b, float blur);
-bool post_processing.try_set_sun_intensity(float scale);
-bool post_processing.try_set_bloom(float intensity, float threshold);
-bool post_processing.try_set_fxaa(bool enabled, float subpixel = 0.75f, float edge_threshold = 0.166f);
-bool post_processing.try_set_taa(bool enabled, float blend_static = 0.9f, float blend_min = 0.5f);
-bool post_processing.try_set_ssao(bool enabled, float radius = 0.5f, float intensity = 1.0f, uint samples = 8);
-bool post_processing.try_set_gbuffer_debug(bool enabled);
+bool render_settings.lighting.set_sun_intensity(float scale);
+bool render_settings.post.set_bloom(float intensity, float threshold);
+bool render_settings.post.set_fxaa(bool enabled, float subpixel = 0.75f, float edge_threshold = 0.166f);
+bool render_settings.post.set_taa(bool enabled, float blend_static = 0.9f, float blend_min = 0.5f);
+bool render_settings.post.set_ssao(bool enabled, float radius = 0.5f, float intensity = 1.0f, uint samples = 8);
+bool render_settings.post.set_gbuffer_debug(bool enabled);
 ```
 
 Each call returns whether the host accepted the value; a rejected call leaves the previous state
 and logs `Game: ... rejected (status)` through the bridge.
 
+The same runtime controls are now also organized as domains on the existing `deren.render_settings`
+type, together with the optional renderer feature lanes:
+
+```csharp
+bool render_settings.post.set_bloom(float intensity, float threshold);
+bool render_settings.visibility_buffer.set(bool enabled);
+bool render_settings.subtilis.set(bool enabled);
+bool render_settings.subtilis.set_error_px(float value);
+bool render_settings.software_raster.set(bool enabled);
+bool render_settings.ray_tracing.set_shadows(bool enabled);
+bool render_settings.ray_tracing.set_reflections(bool enabled);
+bool render_settings.ray_tracing.set_reflection_samples(uint samples);
+bool render_settings.fsr.set(bool easu);
+
+bool render_settings.subtilis.try_get_status(out feature_status status);
+bool render_settings.ray_tracing.try_get_status(out ray_tracing_status status);
+```
+
+The old top-level C# entry points were removed; `render_settings` is the only public surface. The full list is the
+existing post-processing knobs plus visibility buffer, subtilis, software raster and the
+run-time-safe ray-tracing controls, plus the upscaler filter (true = FSR 1 EASU, false = linear; the
+render scale itself remains a startup creation parameter); the `out script_status` overloads follow
+the usual paired shape.
+`feature_status` carries `requested` and `available`; `ray_tracing_status` carries those two records
+for shadows and reflections.
+
 The lighting knobs use the same pattern:
 
 ```csharp
-bool scene_lighting.try_set_sun_direction(vector_3 to_sun);
-bool scene_lighting.try_set_area_light(vector_3 centre, float half, bool irradiance, vector_3 axis,
+bool render_settings.lighting.set_sun_direction(vector_3 to_sun);
+bool render_settings.lighting.set_area_light(vector_3 centre, float half, bool irradiance, vector_3 axis,
                                  float penumbra = 0.0f);
-bool scene_lighting.try_clear_area_light();
-bool scene_lighting.try_set_clustered_lights(bool enabled);
-public const int scene_lighting.max_point_lights = 128;
-bool scene_lighting.try_set_point_lights(point_light[]? lights);
+bool render_settings.lighting.clear_area_light();
+bool render_settings.lighting.set_clustered_lights(bool enabled);
+public const int render_settings.lighting.max_point_lights = 128;
+bool render_settings.lighting.set_point_lights(point_light[]? lights);
 ```
 
 `point_light` is the managed authoring record -- position, direction, colour, intensity, range, the
@@ -775,9 +801,9 @@ callback and reacts to `failure`/`complete`.
 Frame pacing and the two render switches:
 
 ```csharp
-bool frame_scheduler.try_set_max_fps(double fps);          // 0 = uncapped
-bool post_processing.try_set_toon_shading(float steps, float softness = 0.15f);
-bool scene_lighting.try_set_shadow_enabled(bool enabled);
+bool render_settings.frame.set_max_fps(double fps);          // 0 = uncapped
+bool render_settings.post.set_toon_shading(float steps, float softness = 0.15f);
+bool render_settings.lighting.set_shadow_enabled(bool enabled);
 ```
 
 Per-object materials hang off the tree that owns the node:
@@ -1290,6 +1316,15 @@ Status values are returned through the ABI; no exception crosses the native boun
   zero count is a successful no-op. The engine gained `scene::destroy_children` (both forms) and
   `scene::destroy_roots`, and C# gained `scene_tree.destroy_children` and `scene_tree.destroy_roots`
   with their `out script_status` twins. No payload record changed.
+- Optional module id 12 (`render_settings`) lands in the same managed ABI version. It groups the
+  runtime render knobs already exposed by `scene_api` with the visibility buffer, subtilis,
+  software-raster and ray-tracing feature lanes; C# exposes them as domains beneath the existing
+  `deren.render_settings` type (`render_settings.post.*`, `.visibility_buffer.*`, `.subtilis.*`,
+  `.software_raster.*`, `.ray_tracing.*`, `.fsr.*`, `.lighting.*`, `.environment.*`, `.frame.*`),
+  and the old top-level entry points were removed. The module is optional and carries only function pointers, so it
+  adds no payload record and leaves `managed_abi_version` at 48. The read-only requested/available
+  queries also add `deren.engine.runtime` 1.4.0 getters; that module's additive MINOR bump is
+  separate from the managed ABI version.
 
 ## Audio module
 
@@ -1489,7 +1524,117 @@ directory of a scanned asset ID. The result borrows the asset library's storage 
 until the library is rescanned. A null output pointer, a null id, or an empty id is
 `invalid_argument`; an unknown id is `asset_not_found`. The module is optional and changes nothing
 in the core table or `managed_abi_version`. C# reads it through the internal `asset_catalog` table
-and `native_module.asset_catalog` (11).
+  and `native_module.asset_catalog` (11).
+
+## Render settings module
+
+Optional native module id 12 (`render_settings`) is the single runtime control table for the render
+knobs that used to be published only through `scene_api`, and for the optional feature lanes. The
+table is all-or-nothing: a caller compares its returned size with its own mirror before using any
+entry. It carries function pointers only, adds no `abi_layout` record, and leaves the core table and
+`managed_abi_version` unchanged.
+
+The first twelve entries mirror the existing runtime setters:
+
+| Entry | Arguments after the implicit function name |
+| --- | --- |
+| `set_exposure` | float exposure |
+| `set_tone_mapping` | int32 mode |
+| `set_environment` | float rotation, float strength, int32 background, float r, float g, float b, float blur |
+| `set_sun_intensity` | float scale |
+| `set_bloom` | float intensity, float threshold |
+| `set_fxaa` | uint8 enabled, float subpixel, float edge threshold |
+| `set_taa` | uint8 enabled, float blend static, float blend minimum |
+| `set_ssao` | uint8 enabled, float radius, float intensity, uint32 samples |
+| `set_gbuffer_debug` | uint8 enabled |
+| `set_shadow_enabled` | uint8 enabled |
+| `set_clustered_lights` | uint8 enabled |
+| `set_toon_shading` | float steps, float softness |
+
+The remaining entries are the optional renderer feature lanes:
+
+| Entry | Arguments after the implicit function name |
+| --- | --- |
+| `set_visibility_buffer` | uint8 enabled |
+| `set_visibility_texture_streaming` | uint8 enabled |
+| `set_subtilis` | uint8 enabled |
+| `set_subtilis_error_px` | float value |
+| `set_subtilis_hysteresis` | uint8 enabled |
+| `set_subtilis_gpu_cut` | uint8 enabled |
+| `set_subtilis_page_upload_bytes` | uint64 bytes |
+| `set_subtilis_resident_page_bytes` | uint64 bytes |
+| `set_software_raster` | uint8 enabled |
+| `set_software_raster_threshold_px` | float value |
+| `set_rt_shadows` | uint8 enabled |
+| `set_rt_reflections` | uint8 enabled |
+| `set_rt_reflection_samples` | uint32 samples |
+| `set_rt_skin_bake` | uint8 enabled |
+| `query_feature` | uint32 feature, uint8 requested output, uint8 available output |
+| `set_upscale_filter` | uint8 easu (1 = FSR 1 EASU, 0 = linear reference) |
+
+The feature setters validate their arguments in `deren::app::scripting` and return
+`invalid_argument` for an out-of-range value; bool lanes accept only 0/1, `subtilis_error_px` and
+`software_raster_threshold_px` require a finite positive value, the subtilis page budgets must fit
+the page-arena range, and `rt_reflection_samples` is 1..4. A missing host callback is
+`scene_not_found`, while a host that does not publish this optional module answers
+`module_unavailable` at the resolver. Dependencies are not enabled implicitly: subtilis needs an
+admitted visibility frame, GPU cut needs subtilis plus visibility, and software raster needs
+subtilis plus visibility. `rt_skin_bake` is read per frame; `set_rt_mask_bake` and the reflection
+whitelist are not part of this first table because they have to be set before the first structure
+build or scene import.
+
+`query_feature` answers the requested/available pair for five feature ids: `0` visibility buffer,
+`1` subtilis, `2` software raster, `3` ray-traced shadows and `4` ray-traced reflections. Requested
+is the runtime knob; available is the session's device/pipeline/dependency answer (subtilis follows
+the visibility session, software raster checks its passes and resources, and the RT lanes check the
+device's ray-query capability plus the corresponding pass). A null output or an unknown id is
+`invalid_argument`; outputs are written only on success.
+
+`set_upscale_filter` changes the runtime filter on the upscale pass; it only has a visible effect
+while `render_scale < 1`. The render scale itself stays a creation-time setting because the backend
+creates its render targets at that extent.
+
+C# reads the module through `deren.scripting.render_settings_api` and exposes the controls as nested
+domains on the existing `deren.render_settings` type, so bloom and the feature lanes sit in one
+surface. Each feature domain owns its status query, returning `feature_status` (requested/available)
+or `ray_tracing_status` for the two RT lanes. When the module is absent, the older knobs fall back to
+the existing `scene_api` entries and the feature lanes return `module_unavailable`.
+The old top-level post-processing class was removed; `render_settings.post` is the only entry.
+
+### Render settings C# migration
+
+`render_settings` is now the single public C# entry for render settings. The old top-level
+`post_processing`, `scene_lighting` and `global_environment` classes were removed; their methods
+became `set_*` (instead of `try_set_*`) under a domain, and every method keeps its
+`out script_status` overload.
+
+| Removed entry | Replacement |
+| --- | --- |
+| `post_processing.try_set_exposure` | `render_settings.post.set_exposure` |
+| `post_processing.try_set_tone_mapping` | `render_settings.post.set_tone_mapping` |
+| `post_processing.try_set_bloom` | `render_settings.post.set_bloom` |
+| `post_processing.try_set_fxaa` | `render_settings.post.set_fxaa` |
+| `post_processing.try_set_taa` | `render_settings.post.set_taa` |
+| `post_processing.try_set_ssao` | `render_settings.post.set_ssao` |
+| `post_processing.try_set_gbuffer_debug` | `render_settings.post.set_gbuffer_debug` |
+| `post_processing.try_set_toon_shading` | `render_settings.post.set_toon_shading` |
+| `post_processing.try_set_environment` | `render_settings.environment.set_environment` |
+| `post_processing.try_set_sun_intensity` | `render_settings.lighting.set_sun_intensity` |
+| `scene_lighting.try_set_sun_direction` | `render_settings.lighting.set_sun_direction` |
+| `scene_lighting.try_set_area_light` | `render_settings.lighting.set_area_light` |
+| `scene_lighting.try_clear_area_light` | `render_settings.lighting.clear_area_light` |
+| `scene_lighting.try_set_clustered_lights` | `render_settings.lighting.set_clustered_lights` |
+| `scene_lighting.try_set_shadow_enabled` | `render_settings.lighting.set_shadow_enabled` |
+| `scene_lighting.try_set_point_lights` | `render_settings.lighting.set_point_lights` |
+| `scene_lighting.max_point_lights` | `render_settings.lighting.max_point_lights` |
+| `global_environment.try_set_hdr` | `render_settings.environment.set_hdr` |
+| `global_environment.try_set_slot_hdr` | `render_settings.environment.set_slot_hdr` |
+| `global_environment.slot_count` | `render_settings.environment.slot_count` |
+| `frame_scheduler.try_set_max_fps` | `render_settings.frame.set_max_fps` |
+
+`frame_scheduler` remains available only for the frame-boundary timeout and `do_after_frame`
+callback registration, which are not render settings. `render_scale` is still a startup creation
+parameter; the runtime-switchable FSR filter is `render_settings.fsr.set`.
 
 ## Collision module
 

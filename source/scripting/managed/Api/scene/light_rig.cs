@@ -85,7 +85,7 @@ namespace deren {
                     return false;
                 }
             }
-            if (!scene_lighting.try_set_point_lights(lights, out status)) {
+            if (!render_settings.lighting.set_point_lights(lights, out status)) {
                 log_game($"light rig: the host rejected the {lights.Length} light(s) of '{path}'");
                 return false;
             }

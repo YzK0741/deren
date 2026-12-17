@@ -78,7 +78,7 @@ export namespace deren::engine::render_graph::bloom {
         return graph.compile({true});
     }
     class prepared_chain {
-        execution::prepared_graph graph_;
+        execution::prepared_graph graph_state;
 
     public:
         using image_handle = resource_handle<execution::rhi::image>;
@@ -103,7 +103,7 @@ export namespace deren::engine::render_graph::bloom {
                 return std::unexpected(prepared.error());
             }
             prepared_chain result;
-            result.graph_ = std::move(*prepared);
+            result.graph_state = std::move(*prepared);
             return result;
         }
         /// The caller binds the existing post pipeline/viewport/heap and records only drawing content.
@@ -111,12 +111,12 @@ export namespace deren::engine::render_graph::bloom {
             requires std::is_nothrow_invocable_r_v<execution::rhi::error, F const&, std::uint32_t,
                                                    execution::record_context const&>
         execution::rhi::error record(execution::rhi::command_buffer& commands, F const& content) const noexcept {
-            return graph_.record(commands, [&](execution::record_context const& context) noexcept {
+            return graph_state.record(commands, [&](execution::record_context const& context) noexcept {
                 return context.pass_index() < level_count ? content(context.pass_index(), context) : execution::rhi::error::ok;
             });
         }
         [[nodiscard]] std::shared_ptr<void const> shared_state() const noexcept {
-            return graph_.shared_state();
+            return graph_state.shared_state();
         }
     };
 } // namespace deren::engine::render_graph::bloom

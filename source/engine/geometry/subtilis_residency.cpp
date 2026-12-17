@@ -11,23 +11,23 @@ namespace deren::engine::subtilis {
 
     page_manager::page_manager(std::span<page_entry const> pages, std::span<std::uint32_t const> dependencies,
                                residency_limits limits)
-        : pages_(pages.begin(), pages.end())
-        , dependencies_(dependencies.begin(), dependencies.end())
-        , limits_(limits) {
-        resident_.resize(pages_.size(), std::uint8_t{0});
-        last_use_.resize(pages_.size(), std::uint64_t{0});
+        : page_list(pages.begin(), pages.end())
+        , dependency_list(dependencies.begin(), dependencies.end())
+        , page_limits(limits) {
+        resident_flags.resize(page_list.size(), std::uint8_t{0});
+        last_use_tick.resize(page_list.size(), std::uint64_t{0});
     }
 
     std::expected<void, residency_error> page_manager::initialize() {
-        for (std::uint32_t i = 0; i < pages_.size(); ++i) {
-            auto const& page = pages_[i];
-            if (!page.count || !page.bytes || (page.flags & ~resident_flag) || page.dependency_first > dependencies_.size() ||
-                page.dependency_count > dependencies_.size() - page.dependency_first) {
+        for (std::uint32_t i = 0; i < page_list.size(); ++i) {
+            auto const& page = page_list[i];
+            if (!page.count || !page.bytes || (page.flags & ~resident_flag) || page.dependency_first > dependency_list.size() ||
+                page.dependency_count > dependency_list.size() - page.dependency_first) {
                 return std::unexpected(residency_error::invalid_page_table);
             }
             for (std::uint32_t d = page.dependency_first; d < page.dependency_first + page.dependency_count; ++d) {
-                auto const dependency = dependencies_[d];
-                if (dependency >= pages_.size() || dependency == i) {
+                auto const dependency = dependency_list[d];
+                if (dependency >= page_list.size() || dependency == i) {
                     return std::unexpected(residency_error::invalid_page_table);
                 }
                 if (pinned(i) && !pinned(dependency)) {
@@ -35,33 +35,33 @@ namespace deren::engine::subtilis {
                 }
             }
         }
-        utility::vessel::vector<std::uint8_t> state(pages_.size(), std::uint8_t{0});
+        utility::vessel::vector<std::uint8_t> state(page_list.size(), std::uint8_t{0});
         utility::vessel::vector<std::uint32_t> order;
-        order.reserve(pages_.size());
-        for (std::uint32_t i = 0; i < pages_.size(); ++i) {
+        order.reserve(page_list.size());
+        for (std::uint32_t i = 0; i < page_list.size(); ++i) {
             if (auto collected = collect(i, state, order); !collected) {
                 return collected;
             }
         }
         std::uint64_t pinned_bytes = 0;
-        for (std::uint32_t i = 0; i < pages_.size(); ++i) {
+        for (std::uint32_t i = 0; i < page_list.size(); ++i) {
             if (pinned(i)) {
-                pinned_bytes += pages_[i].bytes;
+                pinned_bytes += page_list[i].bytes;
             }
         }
         std::uint32_t pinned_pages = 0;
-        for (std::uint32_t i = 0; i < pages_.size(); ++i) {
+        for (std::uint32_t i = 0; i < page_list.size(); ++i) {
             pinned_pages += pinned(i) ? 1u : 0u;
         }
-        if (pinned_bytes > limits_.max_resident_bytes ||
-            (limits_.max_resident_pages != 0u && pinned_pages > limits_.max_resident_pages)) {
+        if (pinned_bytes > page_limits.max_resident_bytes ||
+            (page_limits.max_resident_pages != 0u && pinned_pages > page_limits.max_resident_pages)) {
             return std::unexpected(residency_error::capacity);
         }
-        for (std::uint32_t i = 0; i < pages_.size(); ++i) {
+        for (std::uint32_t i = 0; i < page_list.size(); ++i) {
             if (pinned(i)) {
-                resident_[i] = 1;
-                ++resident_pages_;
-                resident_bytes_ += pages_[i].bytes;
+                resident_flags[i] = 1;
+                ++resident_page_count;
+                resident_byte_count += page_list[i].bytes;
                 touch(i);
             }
         }
@@ -77,9 +77,9 @@ namespace deren::engine::subtilis {
             return {};
         }
         state[page] = 1;
-        auto const& record = pages_[page];
+        auto const& record = page_list[page];
         for (std::uint32_t d = record.dependency_first; d < record.dependency_first + record.dependency_count; ++d) {
-            if (auto collected = collect(dependencies_[d], state, order); !collected) {
+            if (auto collected = collect(dependency_list[d], state, order); !collected) {
                 return collected;
             }
         }
@@ -89,16 +89,16 @@ namespace deren::engine::subtilis {
     }
 
     bool page_manager::pinned(std::uint32_t page) const noexcept {
-        return (pages_[page].flags & resident_flag) != 0;
+        return (page_list[page].flags & resident_flag) != 0;
     }
 
     bool page_manager::depends_on(std::uint32_t dependent, std::uint32_t dependency) const noexcept {
-        if (dependent >= pages_.size()) {
+        if (dependent >= page_list.size()) {
             return false;
         }
-        auto const& record = pages_[dependent];
+        auto const& record = page_list[dependent];
         for (std::uint32_t d = record.dependency_first; d < record.dependency_first + record.dependency_count; ++d) {
-            if (dependencies_[d] == dependency) {
+            if (dependency_list[d] == dependency) {
                 return true;
             }
         }
@@ -106,27 +106,27 @@ namespace deren::engine::subtilis {
     }
 
     void page_manager::touch(std::uint32_t page) noexcept {
-        last_use_[page] = ++clock_;
+        last_use_tick[page] = ++access_clock;
     }
 
     std::span<page_entry const> page_manager::pages() const noexcept {
-        return {pages_.data(), pages_.size()};
+        return {page_list.data(), page_list.size()};
     }
 
     std::span<std::uint32_t const> page_manager::dependencies() const noexcept {
-        return {dependencies_.data(), dependencies_.size()};
+        return {dependency_list.data(), dependency_list.size()};
     }
 
     residency_limits const& page_manager::limits() const noexcept {
-        return limits_;
+        return page_limits;
     }
 
     residency_stats page_manager::stats() const noexcept {
-        return {resident_bytes_, resident_pages_, installs_, evictions_};
+        return {resident_byte_count, resident_page_count, install_count, eviction_count};
     }
 
     bool page_manager::resident(std::uint32_t page) const noexcept {
-        return page < pages_.size() && resident_[page] != 0;
+        return page < page_list.size() && resident_flags[page] != 0;
     }
 
     std::expected<residency_plan, residency_error> page_manager::plan_request(std::uint32_t page) const {
@@ -137,11 +137,11 @@ namespace deren::engine::subtilis {
         if (targets.empty()) {
             return std::unexpected(residency_error::invalid_page);
         }
-        utility::vessel::vector<std::uint8_t> state(pages_.size(), std::uint8_t{0});
+        utility::vessel::vector<std::uint8_t> state(page_list.size(), std::uint8_t{0});
         utility::vessel::vector<std::uint32_t> order;
-        order.reserve(pages_.size());
+        order.reserve(page_list.size());
         for (auto page : targets) {
-            if (page >= pages_.size()) {
+            if (page >= page_list.size()) {
                 return std::unexpected(residency_error::invalid_page);
             }
             if (auto collected = collect(page, state, order); !collected) {
@@ -150,28 +150,28 @@ namespace deren::engine::subtilis {
         }
         residency_plan plan;
         plan.target = targets.front();
-        utility::vessel::vector<std::uint8_t> required(pages_.size(), std::uint8_t{0});
+        utility::vessel::vector<std::uint8_t> required(page_list.size(), std::uint8_t{0});
         for (auto id : order) {
             required[id] = 1;
-            if (!resident_[id]) {
+            if (!resident_flags[id]) {
                 plan.installs.push_back(id);
-                plan.installed_bytes += pages_[id].bytes;
+                plan.installed_bytes += page_list[id].bytes;
             }
         }
-        std::uint64_t projected = resident_bytes_ + plan.installed_bytes;
-        std::uint64_t projected_pages = resident_pages_ + plan.installs.size();
-        utility::vessel::vector<std::uint8_t> evicted(pages_.size(), std::uint8_t{0});
-        while (projected > limits_.max_resident_bytes ||
-               (limits_.max_resident_pages != 0u && projected_pages > limits_.max_resident_pages)) {
+        std::uint64_t projected = resident_byte_count + plan.installed_bytes;
+        std::uint64_t projected_pages = resident_page_count + plan.installs.size();
+        utility::vessel::vector<std::uint8_t> evicted(page_list.size(), std::uint8_t{0});
+        while (projected > page_limits.max_resident_bytes ||
+               (page_limits.max_resident_pages != 0u && projected_pages > page_limits.max_resident_pages)) {
             auto victim = no_page;
             auto victim_use = std::numeric_limits<std::uint64_t>::max();
-            for (std::uint32_t candidate = 0; candidate < pages_.size(); ++candidate) {
-                if (!resident_[candidate] || required[candidate] || pinned(candidate) || evicted[candidate]) {
+            for (std::uint32_t candidate = 0; candidate < page_list.size(); ++candidate) {
+                if (!resident_flags[candidate] || required[candidate] || pinned(candidate) || evicted[candidate]) {
                     continue;
                 }
                 bool blocked = false;
-                for (std::uint32_t dependent = 0; dependent < pages_.size(); ++dependent) {
-                    if (dependent == candidate || !resident_[dependent] || evicted[dependent]) {
+                for (std::uint32_t dependent = 0; dependent < page_list.size(); ++dependent) {
+                    if (dependent == candidate || !resident_flags[dependent] || evicted[dependent]) {
                         continue;
                     }
                     if (depends_on(dependent, candidate)) {
@@ -182,9 +182,9 @@ namespace deren::engine::subtilis {
                 if (blocked) {
                     continue;
                 }
-                if (last_use_[candidate] < victim_use) {
+                if (last_use_tick[candidate] < victim_use) {
                     victim = candidate;
-                    victim_use = last_use_[candidate];
+                    victim_use = last_use_tick[candidate];
                 }
             }
             if (victim == no_page) {
@@ -192,29 +192,29 @@ namespace deren::engine::subtilis {
             }
             evicted[victim] = 1;
             plan.evictions.push_back(victim);
-            plan.evicted_bytes += pages_[victim].bytes;
-            projected -= pages_[victim].bytes;
+            plan.evicted_bytes += page_list[victim].bytes;
+            projected -= page_list[victim].bytes;
             --projected_pages;
         }
         return plan;
     }
 
     std::expected<void, residency_error> page_manager::apply(residency_plan&& plan) {
-        if (plan.target >= pages_.size()) {
+        if (plan.target >= page_list.size()) {
             return std::unexpected(residency_error::invalid_page);
         }
-        utility::vessel::vector<std::uint8_t> installing(pages_.size(), std::uint8_t{0});
-        utility::vessel::vector<std::uint8_t> evicting(pages_.size(), std::uint8_t{0});
+        utility::vessel::vector<std::uint8_t> installing(page_list.size(), std::uint8_t{0});
+        utility::vessel::vector<std::uint8_t> evicting(page_list.size(), std::uint8_t{0});
         for (auto id : plan.installs) {
-            if (id >= pages_.size() || resident_[id] || installing[id] || evicting[id]) {
+            if (id >= page_list.size() || resident_flags[id] || installing[id] || evicting[id]) {
                 return std::unexpected(residency_error::invalid_page);
             }
             installing[id] = 1;
         }
         for (auto id : plan.evictions) {
-            if (id >= pages_.size() || !resident_[id] || pinned(id) || installing[id] || evicting[id]) {
-                return std::unexpected(id < pages_.size() && pinned(id) ? residency_error::pinned
-                                                                        : residency_error::invalid_page);
+            if (id >= page_list.size() || !resident_flags[id] || pinned(id) || installing[id] || evicting[id]) {
+                return std::unexpected(id < page_list.size() && pinned(id) ? residency_error::pinned
+                                                                           : residency_error::invalid_page);
             }
             evicting[id] = 1;
         }
@@ -223,18 +223,18 @@ namespace deren::engine::subtilis {
         }
         // The installs must be dependency-closed against the resident set that will remain.
         for (auto id : plan.installs) {
-            auto const& record = pages_[id];
+            auto const& record = page_list[id];
             for (std::uint32_t d = record.dependency_first; d < record.dependency_first + record.dependency_count; ++d) {
-                auto const dependency = dependencies_[d];
-                if (evicting[dependency] || (!resident_[dependency] && !installing[dependency])) {
+                auto const dependency = dependency_list[d];
+                if (evicting[dependency] || (!resident_flags[dependency] && !installing[dependency])) {
                     return std::unexpected(residency_error::invalid_page);
                 }
             }
         }
         // Every eviction must be safe for all pages that remain resident.
         for (auto id : plan.evictions) {
-            for (std::uint32_t dependent = 0; dependent < pages_.size(); ++dependent) {
-                if (dependent != id && resident_[dependent] && !evicting[dependent] && depends_on(dependent, id)) {
+            for (std::uint32_t dependent = 0; dependent < page_list.size(); ++dependent) {
+                if (dependent != id && resident_flags[dependent] && !evicting[dependent] && depends_on(dependent, id)) {
                     return std::unexpected(residency_error::dependency);
                 }
             }
@@ -242,28 +242,28 @@ namespace deren::engine::subtilis {
         std::uint64_t installed_bytes = 0;
         std::uint64_t evicted_bytes = 0;
         for (auto id : plan.installs) {
-            installed_bytes += pages_[id].bytes;
+            installed_bytes += page_list[id].bytes;
         }
         for (auto id : plan.evictions) {
-            evicted_bytes += pages_[id].bytes;
+            evicted_bytes += page_list[id].bytes;
         }
-        std::uint64_t projected = resident_bytes_ + installed_bytes - evicted_bytes;
-        std::uint64_t projected_pages = resident_pages_ + plan.installs.size() - plan.evictions.size();
-        if (projected > limits_.max_resident_bytes ||
-            (limits_.max_resident_pages != 0u && projected_pages > limits_.max_resident_pages)) {
+        std::uint64_t projected = resident_byte_count + installed_bytes - evicted_bytes;
+        std::uint64_t projected_pages = resident_page_count + plan.installs.size() - plan.evictions.size();
+        if (projected > page_limits.max_resident_bytes ||
+            (page_limits.max_resident_pages != 0u && projected_pages > page_limits.max_resident_pages)) {
             return std::unexpected(residency_error::capacity);
         }
         for (auto id : plan.evictions) {
-            resident_[id] = 0;
-            --resident_pages_;
-            resident_bytes_ -= pages_[id].bytes;
-            ++evictions_;
+            resident_flags[id] = 0;
+            --resident_page_count;
+            resident_byte_count -= page_list[id].bytes;
+            ++eviction_count;
         }
         for (auto id : plan.installs) {
-            resident_[id] = 1;
-            ++resident_pages_;
-            resident_bytes_ += pages_[id].bytes;
-            ++installs_;
+            resident_flags[id] = 1;
+            ++resident_page_count;
+            resident_byte_count += page_list[id].bytes;
+            ++install_count;
             touch(id);
         }
         touch(plan.target);
@@ -283,20 +283,20 @@ namespace deren::engine::subtilis {
     }
 
     std::expected<std::uint32_t, residency_error> page_manager::request_all() {
-        if (resident_pages_ == pages_.size()) {
+        if (resident_page_count == page_list.size()) {
             return 0;
         }
-        utility::vessel::vector<std::uint8_t> state(pages_.size(), std::uint8_t{0});
+        utility::vessel::vector<std::uint8_t> state(page_list.size(), std::uint8_t{0});
         utility::vessel::vector<std::uint32_t> order;
-        order.reserve(pages_.size());
+        order.reserve(page_list.size());
         // A resident set is dependency-closed, so resident pages and their dependencies can be skipped.
-        for (std::uint32_t page = 0; page < pages_.size(); ++page) {
-            if (resident_[page]) {
+        for (std::uint32_t page = 0; page < page_list.size(); ++page) {
+            if (resident_flags[page]) {
                 state[page] = 2;
             }
         }
-        for (std::uint32_t page = 0; page < pages_.size(); ++page) {
-            if (!resident_[page]) {
+        for (std::uint32_t page = 0; page < page_list.size(); ++page) {
+            if (!resident_flags[page]) {
                 if (auto collected = collect(page, state, order); !collected) {
                     return std::unexpected(collected.error());
                 }
@@ -304,39 +304,39 @@ namespace deren::engine::subtilis {
         }
         std::uint64_t needed = 0;
         for (auto id : order) {
-            needed += pages_[id].bytes;
+            needed += page_list[id].bytes;
         }
-        auto const projected_pages = static_cast<std::uint64_t>(resident_pages_) + order.size();
-        if (resident_bytes_ + needed > limits_.max_resident_bytes ||
-            (limits_.max_resident_pages != 0u && projected_pages > limits_.max_resident_pages)) {
+        auto const projected_pages = static_cast<std::uint64_t>(resident_page_count) + order.size();
+        if (resident_byte_count + needed > page_limits.max_resident_bytes ||
+            (page_limits.max_resident_pages != 0u && projected_pages > page_limits.max_resident_pages)) {
             return std::unexpected(residency_error::capacity);
         }
         for (auto id : order) {
-            resident_[id] = 1;
-            ++resident_pages_;
-            resident_bytes_ += pages_[id].bytes;
-            ++installs_;
+            resident_flags[id] = 1;
+            ++resident_page_count;
+            resident_byte_count += page_list[id].bytes;
+            ++install_count;
             touch(id);
         }
         return static_cast<std::uint32_t>(order.size());
     }
 
     std::expected<void, residency_error> page_manager::evict(std::uint32_t page) {
-        if (page >= pages_.size() || !resident_[page]) {
+        if (page >= page_list.size() || !resident_flags[page]) {
             return std::unexpected(residency_error::invalid_page);
         }
         if (pinned(page)) {
             return std::unexpected(residency_error::pinned);
         }
-        for (std::uint32_t dependent = 0; dependent < pages_.size(); ++dependent) {
-            if (dependent != page && resident_[dependent] && depends_on(dependent, page)) {
+        for (std::uint32_t dependent = 0; dependent < page_list.size(); ++dependent) {
+            if (dependent != page && resident_flags[dependent] && depends_on(dependent, page)) {
                 return std::unexpected(residency_error::dependency);
             }
         }
-        resident_[page] = 0;
-        --resident_pages_;
-        resident_bytes_ -= pages_[page].bytes;
-        ++evictions_;
+        resident_flags[page] = 0;
+        --resident_page_count;
+        resident_byte_count -= page_list[page].bytes;
+        ++eviction_count;
         return {};
     }
 

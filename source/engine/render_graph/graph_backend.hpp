@@ -10,23 +10,19 @@
 struct vessel_vecS {};
 struct vessel_listS {};
 namespace boost {
-    template <class T>
-    struct container_gen<vessel_vecS, T> {
+    template <class T> struct container_gen<vessel_vecS, T> {
         using type = vessel::vector<T>;
     };
-    template <class T>
-    struct container_gen<vessel_listS, T> {
+    template <class T> struct container_gen<vessel_listS, T> {
         using type = vessel::list<T>;
     };
-    template <>
-    struct parallel_edge_traits<vessel_vecS> {
+    template <> struct parallel_edge_traits<vessel_vecS> {
         using type = allow_parallel_edge_tag;
     };
     namespace detail {
-        template <>
-        struct is_random_access<vessel_vecS> {
+        template <> struct is_random_access<vessel_vecS> {
             enum { value = true };
-            using type = mpl::true_;
+            using type = std::true_type;
         };
     } // namespace detail
 } // namespace boost
@@ -38,8 +34,8 @@ struct graph_properties {
         mem::deallocate(p);
     }
 };
-using graph = boost::adjacency_list<vessel_vecS, vessel_vecS, boost::bidirectionalS,
-                                    boost::no_property, boost::no_property, graph_properties, vessel_listS>;
+using graph = boost::adjacency_list<vessel_vecS, vessel_vecS, boost::bidirectionalS, boost::no_property, boost::no_property,
+                                    graph_properties, vessel_listS>;
 using vertex = boost::graph_traits<graph>::vertex_descriptor;
 struct queue {
     vessel::vector<vertex> data;

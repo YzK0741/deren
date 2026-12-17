@@ -74,19 +74,19 @@ export namespace deren::utility::ecs {
         class component_pool_base {
         public:
             explicit component_pool_base(std::string_view name) noexcept
-                : name_(name) {
+                : component_name(name) {
             }
             virtual ~component_pool_base() = default;
 
             [[nodiscard]] std::string_view type_name() const noexcept {
-                return name_;
+                return component_name;
             }
 
             virtual bool erase(std::uint32_t index) noexcept = 0;
             virtual void clear() noexcept = 0;
 
         private:
-            std::string_view name_;
+            std::string_view component_name;
         };
 
         [[noreturn]] inline void report_type_collision(std::string_view registered, std::string_view requested) {

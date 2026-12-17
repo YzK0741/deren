@@ -68,18 +68,18 @@ export namespace deren::engine::render_graph::execution {
         };
     } // namespace detail
     class builder final {
-        rhi::shared_object<rhi::api_core> core_;
-        render_graph::builder graph_;
-        bool sealed_ = false;
-        std::optional<build_error> error_;
-        deren::utility::vessel::vector<resource_binding> bindings_;
-        deren::utility::vessel::vector<std::shared_ptr<detail::recorder const>> recorders_;
-        deren::utility::vessel::vector<std::shared_ptr<void const>> attached_;
+        rhi::shared_object<rhi::api_core> core_handle;
+        render_graph::builder graph_state;
+        bool sealed = false;
+        std::optional<build_error> last_error;
+        deren::utility::vessel::vector<resource_binding> bindings;
+        deren::utility::vessel::vector<std::shared_ptr<detail::recorder const>> recorders;
+        deren::utility::vessel::vector<std::shared_ptr<void const>> attached;
         build_error latch(build_error error) {
-            if (!error_) {
-                error_ = std::move(error);
+            if (!last_error) {
+                last_error = std::move(error);
             }
-            return *error_;
+            return *last_error;
         }
         build_error graph_error_of(graph_error error) {
             build_error result{};
@@ -101,10 +101,10 @@ export namespace deren::engine::render_graph::execution {
             return latch(std::move(result));
         }
         std::optional<build_error> blocked() const {
-            if (error_) {
-                return error_;
+            if (last_error) {
+                return last_error;
             }
-            if (sealed_) {
+            if (sealed) {
                 return build_error{.code = build_error_code::sealed_builder};
             }
             return {};
@@ -116,10 +116,10 @@ export namespace deren::engine::render_graph::execution {
                 return result_type(std::unexpected(*error));
             }
             auto identity = identify(access);
-            if (!core_ || !identity.object || access.device() != core_.get()) {
+            if (!core_handle || !identity.object || access.device() != core_handle.get()) {
                 return result_type(std::unexpected(execution_error_of({rhi::error::invalid_argument}, name)));
             }
-            auto sync = rhi::query_extension<rhi::scoped_synchronization>(*core_);
+            auto sync = rhi::query_extension<rhi::scoped_synchronization>(*core_handle);
             auto ref = [&]() -> std::expected<ref_type, graph_error> {
                 if constexpr (std::is_same_v<T, rhi::image>) {
                     rhi::scoped_image_info info{};
@@ -127,7 +127,7 @@ export namespace deren::engine::render_graph::execution {
                         return std::unexpected(
                             graph_error{.code = error_code::invalid_identity, .pass_name = {}, .resource_name = {}});
                     }
-                    return graph_.import_texture(
+                    return graph_state.import_texture(
                         identity, initial.contents, name,
                         {info.mip_levels, info.array_layers, static_cast<texture_aspect>(info.aspects)}, initial.state);
                 } else {
@@ -136,21 +136,21 @@ export namespace deren::engine::render_graph::execution {
                         return std::unexpected(
                             graph_error{.code = error_code::invalid_identity, .pass_name = {}, .resource_name = {}});
                     }
-                    return graph_.import_buffer(identity, initial.contents, name, {info.byte_size}, initial.state);
+                    return graph_state.import_buffer(identity, initial.contents, name, {info.byte_size}, initial.state);
                 }
             }();
             if (!ref) {
                 return result_type(std::unexpected(graph_error_of(ref.error())));
             }
             bool found = false;
-            for (auto const& binding : bindings_) {
+            for (auto const& binding : bindings) {
                 if (std::visit([](auto const& value) { return identify(value); }, binding) == identity) {
                     found = true;
                     break;
                 }
             }
             if (!found) {
-                bindings_.push_back(std::move(access));
+                bindings.push_back(std::move(access));
             }
             return result_type(*ref);
         }
@@ -158,21 +158,21 @@ export namespace deren::engine::render_graph::execution {
             if (auto error = blocked()) {
                 return std::unexpected(*error);
             }
-            if (!graph_.contains(ref)) {
+            if (!graph_state.contains(ref)) {
                 return std::unexpected(latch({.code = build_error_code::wrong_graph_ref, .pass = ref.index()}));
             }
-            if (ref.index() < recorders_.size() && recorders_[ref.index()]) {
+            if (ref.index() < recorders.size() && recorders[ref.index()]) {
                 return std::unexpected(latch({.code = build_error_code::duplicate_recorder, .pass = ref.index()}));
             }
-            if (recorders_.size() <= ref.index()) {
-                recorders_.resize(ref.index() + 1);
+            if (recorders.size() <= ref.index()) {
+                recorders.resize(ref.index() + 1);
             }
             return {};
         }
 
     public:
         explicit builder(rhi::shared_object<rhi::api_core> core)
-            : core_(std::move(core)) {
+            : core_handle(std::move(core)) {
         }
         builder(builder const&) = delete ("builder is non-copyable: pass it by reference or construct a new instance");
         builder& operator=(builder const&) = delete ("builder is non-copyable: modify the existing instance instead");
@@ -195,7 +195,7 @@ export namespace deren::engine::render_graph::execution {
                     return result_type(std::unexpected(latch({.code = build_error_code::invalid_argument})));
                 }
             }
-            auto result = std::invoke(function, graph_);
+            auto result = std::invoke(function, graph_state);
             if (!result) {
                 return result_type(std::unexpected(graph_error_of(result.error())));
             }
@@ -209,7 +209,7 @@ export namespace deren::engine::render_graph::execution {
             if (auto error = blocked()) {
                 return std::unexpected(*error);
             }
-            auto result = graph_.export_resource(ref, range);
+            auto result = graph_state.export_resource(ref, range);
             if (!result) {
                 return std::unexpected(graph_error_of(result.error()));
             }
@@ -219,7 +219,7 @@ export namespace deren::engine::render_graph::execution {
             if (auto error = blocked()) {
                 return std::unexpected(*error);
             }
-            auto result = graph_.export_resource(ref, range);
+            auto result = graph_state.export_resource(ref, range);
             if (!result) {
                 return std::unexpected(graph_error_of(result.error()));
             }
@@ -229,7 +229,7 @@ export namespace deren::engine::render_graph::execution {
             if (auto error = blocked()) {
                 return std::unexpected(*error);
             }
-            auto result = graph_.order_after(after, before);
+            auto result = graph_state.order_after(after, before);
             if (!result) {
                 return std::unexpected(graph_error_of(result.error()));
             }
@@ -248,7 +248,7 @@ export namespace deren::engine::render_graph::execution {
                 }
             }
             using storage = detail::typed_recorder<P, std::remove_cvref_t<F>>;
-            recorders_[ref.index()] =
+            recorders[ref.index()] =
                 std::allocate_shared<storage>(deren::utility::memory::allocator<storage>{}, std::forward<F>(fn));
             return {};
         }
@@ -257,7 +257,7 @@ export namespace deren::engine::render_graph::execution {
             if (!valid) {
                 return valid;
             }
-            recorders_[ref.index()] =
+            recorders[ref.index()] =
                 std::allocate_shared<detail::barrier_recorder>(deren::utility::memory::allocator<detail::barrier_recorder>{});
             return {};
         }
@@ -270,7 +270,7 @@ export namespace deren::engine::render_graph::execution {
             if (!parent) {
                 return std::unexpected(latch({.code = build_error_code::invalid_argument}));
             }
-            attached_.push_back(std::move(parent));
+            attached.push_back(std::move(parent));
             return {};
         }
         /// a SHARED RHI HANDLE stays valid too (the post chain keeps the LUT view valid this way)
@@ -281,21 +281,21 @@ export namespace deren::engine::render_graph::execution {
             if (!parent) {
                 return std::unexpected(latch({.code = build_error_code::invalid_argument}));
             }
-            attached_.push_back(std::make_shared<deren::promise::rhi::shared_object<T>>(std::move(parent)));
+            attached.push_back(std::make_shared<deren::promise::rhi::shared_object<T>>(std::move(parent)));
             return {};
         }
         std::expected<prepared_graph, build_error> prepare() {
             if (auto error = blocked()) {
                 return std::unexpected(*error);
             }
-            sealed_ = true;
-            auto plan = graph_.compile({true});
+            sealed = true;
+            auto plan = graph_state.compile({true});
             if (!plan) {
                 return std::unexpected(graph_error_of(plan.error()));
             }
-            recorders_.resize(plan->passes.size());
+            recorders.resize(plan->passes.size());
             for (auto pass : plan->execution_order) {
-                auto const& action = recorders_[pass];
+                auto const& action = recorders[pass];
                 auto code = !action ? build_error_code::missing_recorder : build_error_code::parameter_type_mismatch;
                 if (!action || !action->matches(plan->passes[pass].parameters)) {
                     return std::unexpected(latch({.code = code, .pass = pass, .pass_name = plan->passes[pass].name}));
@@ -303,15 +303,15 @@ export namespace deren::engine::render_graph::execution {
             }
             for (std::uint32_t i = 0; i < plan->passes.size(); ++i) {
                 if (!plan->passes[i].live) {
-                    recorders_[i].reset();
+                    recorders[i].reset();
                 }
             }
-            auto prepared = detail::composition_access::prepare(core_, std::move(*plan), bindings_, std::move(recorders_),
-                                                                std::move(attached_));
+            auto prepared = detail::composition_access::prepare(core_handle, std::move(*plan), bindings, std::move(recorders),
+                                                                std::move(attached));
             if (!prepared) {
                 return std::unexpected(execution_error_of(prepared.error()));
             }
-            bindings_.clear();
+            bindings.clear();
             return std::move(*prepared);
         }
     };
