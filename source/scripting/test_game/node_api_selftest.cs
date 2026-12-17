@@ -100,10 +100,23 @@ namespace deren {
                 return fail("visibility/flags/bounds failed");
             }
 
+            var nodes = new scene_nodes(tree, new[] { root });
+            var scene_a = tree.native_handle ^ 0x100000000UL;
+            var scene_b = tree.native_handle ^ 0x200000000UL;
+            var scene_c = tree.native_handle ^ 0x300000000UL;
+            if (tree.native_handle == tree_b.native_handle || scene_a == tree.native_handle ||
+                scene_b == tree.native_handle || scene_c == tree.native_handle ||
+                scene_a == scene_b || scene_a == scene_c || scene_b == scene_c) {
+                return fail("tree handles and script scene ids collided");
+            }
+
             var script_one = new context_script();
-            script_one.bind(tree.native_handle, root.handle);
+            script_one.bind(scene_a, root.handle);
+            script_one.nodes = nodes;
             var self_one = script_one.node;
             if (!self_one.is_alive() || self_one.tree_handle != tree.native_handle ||
+                script_one.scene_id != scene_a || script_one.scene_id == tree.native_handle ||
+                self_one.script_scene_id != scene_a ||
                 !self_one.try_get_transform(out _) || !self_one.try_get_name(out name) || name != "Root Renamed" ||
                 !self_one.try_get_child_count(out count) || count != 2 ||
                 !self_one.try_get_child(0, out var script_child) || !script_child.is_alive() ||
@@ -112,13 +125,33 @@ namespace deren {
             }
 
             var script_two = new context_script();
-            script_two.bind(tree.native_handle, branch.handle);
+            script_two.bind(scene_b, branch.handle);
+            script_two.nodes = nodes;
             var branch_self = script_two.node;
-            if (!branch_self.is_alive() || !branch_self.try_reparent(child, true, out var same_scene_status) ||
-                same_scene_status != script_status.success || !branch.is_alive()) {
-                return fail("same-scene reparent across script contexts failed");
+            if (!branch_self.is_alive() || branch_self.tree_handle != tree.native_handle ||
+                branch_self.script_scene_id != scene_b || !branch_self.try_get_name(out name) ||
+                name != "Branch") {
+                return fail("second script context on the same scene failed");
             }
-            if (branch.try_reparent(foreign, true, out var cross_status) ||
+            if (!nodes.create("Dynamic A", pose, out var dynamic_a, out var dynamic_status) ||
+                dynamic_status != script_status.success || !dynamic_a.is_alive()) {
+                return fail("dynamic root creation failed");
+            }
+            var script_three = new context_script();
+            script_three.bind(scene_c, dynamic_a.handle);
+            script_three.nodes = nodes;
+            var dynamic_self = script_three.node;
+            if (!dynamic_self.is_alive() || dynamic_self.tree_handle != tree.native_handle ||
+                dynamic_self.script_scene_id != scene_c ||
+                !dynamic_self.try_reparent(root, true, out var same_scene_status) ||
+                same_scene_status != script_status.success || !dynamic_self.is_alive() ||
+                !dynamic_self.try_reparent(default, true, out var root_status) ||
+                root_status != script_status.success || !dynamic_self.is_alive() ||
+                !dynamic_self.try_destroy() || dynamic_self.is_alive()) {
+                return fail("same-scene dynamic reparent across script contexts failed");
+            }
+            script_three.unbind();
+            if (branch_self.try_reparent(foreign, true, out var cross_status) ||
                 cross_status != script_status.invalid_node ||
                 !branch.is_alive()) {
                 return fail("cross-scene reparent was not rejected safely");
@@ -134,34 +167,76 @@ namespace deren {
                 !saved_one.is_valid) {
                 return fail("detached script node stayed usable");
             }
-            script_one.bind(tree.native_handle, child.handle);
+            script_one.bind(scene_a, child.handle);
+            script_one.nodes = nodes;
             var self_two = script_one.node;
-            if (saved_one.is_alive() || !self_two.is_alive() || !self_two.try_get_transform(out _)) {
+            if (saved_one.is_alive() || !self_two.is_alive() || !self_two.try_get_transform(out _) ||
+                self_two.tree_handle != tree.native_handle) {
                 return fail("reattach revived the old context");
             }
             script_one.unbind();
 
             // Script-managed dynamic nodes use the scene_nodes management path for structural
             // operations; document-owned nodes are not created here.
-            var nodes = new scene_nodes(tree, Array.Empty<node_id>());
-            script_one.bind(tree.native_handle, root.handle);
+            script_one.bind(scene_a, root.handle);
             script_one.nodes = nodes;
             var root_script = script_one.node;
             if (!root_script.try_create_child("Dynamic Child", pose, out var dynamic_child) ||
-                !dynamic_child.is_alive() || !dynamic_child.try_destroy() || dynamic_child.is_alive()) {
+                !dynamic_child.try_create_child("Dynamic Grand", pose, out var dynamic_grand) ||
+                !dynamic_child.is_alive() || !dynamic_grand.is_alive() ||
+                !dynamic_child.try_destroy() || dynamic_child.is_alive() || dynamic_grand.is_alive()) {
                 return fail("dynamic child lifecycle failed");
             }
             if (!nodes.create("Dynamic Root", pose, out var dynamic_root, out var create_status) ||
-                create_status != script_status.success || !dynamic_root.is_alive() ||
-                !dynamic_root.try_reparent(root, true, out var reparent_status) ||
-                reparent_status != script_status.success || !dynamic_root.is_alive() ||
-                !dynamic_root.try_reparent(default, true, out var root_status) ||
-                root_status != script_status.success ||
-                !dynamic_root.is_alive() || !dynamic_root.try_destroy() || dynamic_root.is_alive()) {
+                create_status != script_status.success || !dynamic_root.is_alive()) {
+                return fail("dynamic root creation failed");
+            }
+            var dynamic_root_script = new node_id(dynamic_root.handle, script_one.node_context);
+            if (!dynamic_root_script.try_reparent(root, true, out var reparent_status) ||
+                reparent_status != script_status.success || !dynamic_root_script.is_alive() ||
+                !dynamic_root_script.try_reparent(default, true, out var dynamic_root_status) ||
+                dynamic_root_status != script_status.success ||
+                !dynamic_root_script.is_alive() || !dynamic_root_script.try_destroy() ||
+                dynamic_root_script.is_alive()) {
                 return fail("dynamic node management failed");
             }
+            if (!nodes.create("Dynamic Parent", pose, out var dynamic_parent, out var parent_status) ||
+                parent_status != script_status.success ||
+                !nodes.create("Dynamic Parent Child", pose, out var dynamic_parent_child,
+                              out var parent_child_status) ||
+                parent_child_status != script_status.success) {
+                return fail("dynamic subtree setup failed");
+            }
+            var dynamic_parent_script = new node_id(dynamic_parent.handle, script_one.node_context);
+            var dynamic_parent_child_script = new node_id(dynamic_parent_child.handle, script_one.node_context);
+            if (!dynamic_parent_child_script.try_reparent(dynamic_parent_script, true, out var link_status) ||
+                link_status != script_status.success || !dynamic_parent_script.try_destroy() ||
+                dynamic_parent_script.is_alive() || dynamic_parent_child_script.is_alive() ||
+                nodes.count != 1) {
+                return fail("dynamic subtree reparent/destroy failed");
+            }
+            if (!nodes.create("Despawn Root", pose, out var despawn_root, out var despawn_create_status) ||
+                despawn_create_status != script_status.success || nodes.count != 2 ||
+                !nodes.despawn(despawn_root, out var despawn_status) ||
+                despawn_status != script_status.success || despawn_root.is_alive() || nodes.count != 1) {
+                return fail("dynamic despawn failed");
+            }
             script_one.unbind();
+            script_two.unbind();
             nodes.Dispose();
+
+            // Document Dispose releases every remaining dynamic root and leaves the authored roots.
+            var dispose_nodes = new scene_nodes(tree, new[] { root });
+            if (!dispose_nodes.create("Dispose One", pose, out var dispose_one, out var dispose_status) ||
+                dispose_status != script_status.success ||
+                !dispose_nodes.create("Dispose Two", pose, out var dispose_two, out dispose_status) ||
+                dispose_status != script_status.success || dispose_nodes.count != 3) {
+                return fail("document dispose setup failed");
+            }
+            dispose_nodes.Dispose();
+            if (dispose_nodes.count != 1 || dispose_one.is_alive() || dispose_two.is_alive()) {
+                return fail("document dispose did not release its dynamic roots");
+            }
 
             if (!root.try_create_child("Doomed", pose, out var doomed) || !doomed.try_destroy() ||
                 doomed.is_alive() || !root.is_alive()) {

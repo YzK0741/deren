@@ -107,7 +107,9 @@ namespace deren {
                 return script_status.script_failure;
             }
             script = new bench_script();
-            script.attach(active.native_handle, parent.handle);
+            // The Script Scene ID is separate from the tree handle; the legacy script transform
+            // benchmark intentionally exercises that no-managed-tree path.
+            script.attach(active.native_handle ^ 0x100000000UL, parent.handle);
             var self = script.node;
             if (!self.try_get_transform(out _) || !active.try_get_transform(parent, out _)) {
                 File.WriteAllText(output_path, "node api bench: baseline setup failed\n");

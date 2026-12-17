@@ -18,6 +18,9 @@ namespace deren {
         /// </summary>
         internal ulong tree_handle => context is null ? 0UL : context.tree_handle;
 
+        /// <summary>The native Script Scene ID, distinct from the managed tree handle.</summary>
+        internal ulong script_scene_id => context is null ? 0UL : context.script_scene_id;
+
         /// <summary>
         /// True when this handle names a scene node. A syntactically valid handle can still be
         /// stale; use <see cref="is_alive()"/> for a liveness check.
@@ -44,6 +47,27 @@ namespace deren {
             }
             status = current.try_resolve_tree(out tree, out managed_tree);
             return status == script_status.success;
+        }
+
+        // Animation commands take a default node as "the scene's first player". A non-default node
+        // must resolve a real tree handle; detached, destroyed-tree and legacy script contexts must
+        // not silently address the default scene.
+        internal bool try_resolve_animation(out ulong tree, out script_status status) {
+            tree = 0;
+            if (handle.value == 0) {
+                status = script_status.success;
+                return true;
+            }
+            if (!try_resolve_tree(out tree, out var managed_tree, out status)) {
+                tree = 0;
+                return false;
+            }
+            if (tree == 0 || managed_tree is null) {
+                tree = 0;
+                status = script_status.invalid_argument;
+                return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -318,7 +342,7 @@ namespace deren {
                 return false;
             }
             child = new node_id(created, current);
-            current.script?.nodes?.note_dynamic_child(child);
+            current.script?.nodes?.note_dynamic_child(this, child);
             return true;
         }
 
