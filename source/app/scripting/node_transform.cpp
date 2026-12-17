@@ -47,6 +47,38 @@ namespace deren::app {
                    std::abs(matrix[2][3]) <= 1.0e-5F && std::abs(matrix[3][3] - 1.0F) <= 1.0e-5F;
         }
 
+        // Per-coordinate final-position contract: compare the world position reconstructed from
+        // the actually stored float local position. The tolerance is an absolute floor plus a
+        // small multiple of the target component's float ULP, never one tolerance shared by axes.
+        bool reconstructed_world_position_matches(glm::mat4 const& parent_world, glm::vec3 const& local_position,
+                                                  glm::vec3 const& target) {
+            double const reconstructed_x =
+                static_cast<double>(parent_world[0][0]) * local_position.x +
+                static_cast<double>(parent_world[1][0]) * local_position.y +
+                static_cast<double>(parent_world[2][0]) * local_position.z +
+                static_cast<double>(parent_world[3][0]);
+            double const reconstructed_y =
+                static_cast<double>(parent_world[0][1]) * local_position.x +
+                static_cast<double>(parent_world[1][1]) * local_position.y +
+                static_cast<double>(parent_world[2][1]) * local_position.z +
+                static_cast<double>(parent_world[3][1]);
+            double const reconstructed_z =
+                static_cast<double>(parent_world[0][2]) * local_position.x +
+                static_cast<double>(parent_world[1][2]) * local_position.y +
+                static_cast<double>(parent_world[2][2]) * local_position.z +
+                static_cast<double>(parent_world[3][2]);
+            auto const matches = [](double reconstructed, float expected) {
+                float const magnitude = std::abs(expected);
+                float const next = std::nextafter(magnitude, std::numeric_limits<float>::infinity());
+                double const ulp = static_cast<double>(next) - static_cast<double>(magnitude);
+                double const tolerance = std::max(1.0e-4, 32.0 * ulp);
+                return std::isfinite(reconstructed) &&
+                       std::abs(reconstructed - static_cast<double>(expected)) <= tolerance;
+            };
+            return matches(reconstructed_x, target.x) && matches(reconstructed_y, target.y) &&
+                   matches(reconstructed_z, target.z);
+        }
+
         // Solve A * local = world_position - parent_translation in double precision.
         // This avoids subtracting a large translation through a full float 4x4 inverse.
         bool local_position_from_parent_world(glm::mat4 const& parent_world, glm::vec3 const& world_position,
@@ -229,13 +261,13 @@ namespace deren::app {
             return scripting::script_status::invalid_node;
         }
         glm::vec3 local_position{position->x, position->y, position->z};
+        glm::mat4 parent_world{1.0F};
         if (world_space) {
             utility::ecs::entity parent_entity{};
             if (!scene->find_parent(id, parent_entity)) {
                 return scripting::script_status::invalid_node;
             }
             if (parent_entity.valid()) {
-                glm::mat4 parent_world{1.0F};
                 if (!scene->find_world(parent_entity, parent_world)) {
                     return scripting::script_status::invalid_node;
                 }
@@ -245,6 +277,10 @@ namespace deren::app {
                 if (!local_position_from_parent_world(parent_world, local_position, local_position)) {
                     return scripting::script_status::invalid_argument;
                 }
+            }
+            if (!reconstructed_world_position_matches(parent_world, local_position,
+                                                       glm::vec3{position->x, position->y, position->z})) {
+                return scripting::script_status::invalid_argument;
             }
         }
         if (!finite_position(local_position)) {

@@ -75,12 +75,22 @@ namespace deren {
             same_bits(a.scale.x, b.scale.x) && same_bits(a.scale.y, b.scale.y) &&
             same_bits(a.scale.z, b.scale.z);
 
-        private static bool close(vector_3 actual, vector_3 expected, float tolerance = 5e-4f) {
-            var scale = MathF.Max(1f, MathF.Max(MathF.Abs(expected.x),
-                MathF.Max(MathF.Abs(expected.y), MathF.Abs(expected.z))));
-            return MathF.Abs(actual.x - expected.x) <= tolerance * scale &&
-                   MathF.Abs(actual.y - expected.y) <= tolerance * scale &&
-                   MathF.Abs(actual.z - expected.z) <= tolerance * scale;
+        private const float world_absolute_floor = 1e-4f;
+        // Per-coordinate readback budget: max(1e-4, 32 ULP(expected)); readback passes through
+        // the float world matrix, so tests use the same observation budget as the final contract.
+        private const float world_ulp_factor = 32f;
+
+        private static bool close_component(float actual, float expected) {
+            var magnitude = MathF.Abs(expected);
+            var ulp = MathF.BitIncrement(magnitude) - magnitude;
+            var tolerance = MathF.Max(world_absolute_floor, world_ulp_factor * ulp);
+            return MathF.Abs(actual - expected) <= tolerance;
+        }
+
+        private static bool close(vector_3 actual, vector_3 expected) {
+            return close_component(actual.x, expected.x) &&
+                   close_component(actual.y, expected.y) &&
+                   close_component(actual.z, expected.z);
         }
 
         private static bool close(matrix_4x4 actual, matrix_4x4 expected, float tolerance = 5e-4f) {
@@ -212,15 +222,19 @@ namespace deren {
             };
             foreach (var target in targets) {
                 var node = grand_a;
+                var read_world = default(vector_3);
+                var read_world_status = script_status.success;
+                var set_world_status = script_status.success;
                 if (!capture(node, out var local_before, out var world_before, out var pose_before) ||
-                    !node.try_set_world_position(target) ||
+                    !node.try_set_world_position(target, out set_world_status) ||
                     !capture(node, out var local_after, out var world_after, out var pose_after) ||
                     !same_linear(local_before, local_after) || !same_rotation_scale(pose_before, pose_after) ||
                     !same_linear(world_before, world_after) ||
-                    !node.try_get_world_position(out var read_world) || !close(read_world, target, 2e-3f) ||
+                    !node.try_get_world_position(out read_world, out read_world_status) ||
+                    !close(read_world, target) ||
                     !node.try_get_local_position(out var read_local) ||
-                    !close(read_local, local_after.m30, local_after.m31, local_after.m32, 1e-6f)) {
-                    return fail("hierarchy world position solve failed");
+                    !close(read_local, local_after.m30, local_after.m31, local_after.m32)) {
+                    return fail($"hierarchy world position solve failed target=({target.x},{target.y},{target.z}) read=({read_world.x},{read_world.y},{read_world.z}) read_status={read_world_status} set_status={set_world_status}");
                 }
             }
 
@@ -236,8 +250,79 @@ namespace deren {
             var large_target = new vector_3(1_000_002.5f, -999_999.25f, 500_001.5f);
             if (!large_child.try_set_world_position(large_target) ||
                 !large_child.try_get_world_position(out var large_read) ||
-                !close(large_read, large_target, 2e-4f)) {
+                !close(large_read, large_target)) {
                 return fail("large world coordinate solve failed");
+            }
+
+            // R1 regression: at a 1e8 parent, target x=1 is not representable by the stored float
+            // local position; the final reconstructed-world-position contract must reject it.
+            var far_parent_pose = transform_value.identity;
+            far_parent_pose.position = new vector_3(100_000_000f, 0f, 0f);
+            if (!tree.try_create_node(default, "Far Parent", far_parent_pose, out var far_parent) ||
+                !tree.try_create_node(far_parent, "Far Child", transform_value.identity, out var far_child) ||
+                !capture(far_child, out var far_local_before, out _, out var far_pose_before) ||
+                far_child.try_set_world_position(new vector_3(1f, 0f, 0f), out var far_status) ||
+                far_status != script_status.invalid_argument ||
+                !capture(far_child, out var far_local_after, out _, out var far_pose_after) ||
+                !same_linear(far_local_before, far_local_after) ||
+                !same_rotation_scale(far_pose_before, far_pose_after)) {
+                return fail("1e8 parent / target 1 must fail atomically");
+            }
+
+            // R2: per-coordinate precision across 1e3..1e8. Each target uses a representable
+            // offset on the tested axis; other axes remain exact zero.
+            var scale_magnitudes = new[] { 1e3f, 1e4f, 1e5f, 1e6f, 1e7f, 1e8f };
+            foreach (var magnitude in scale_magnitudes) {
+                var magnitude_pose = transform_value.identity;
+                magnitude_pose.position = new vector_3(magnitude, 0f, 0f);
+                if (!tree.try_create_node(default, "Magnitude Parent " + magnitude, magnitude_pose,
+                                          out var magnitude_parent) ||
+                    !tree.try_create_node(magnitude_parent, "Magnitude Child " + magnitude,
+                                          transform_value.identity, out var magnitude_child)) {
+                    return fail("magnitude setup failed");
+                }
+                var delta = magnitude >= 1e8f ? 8f : 1f;
+                var magnitude_target = new vector_3(magnitude + delta, 0f, 0f);
+                if (!magnitude_child.try_set_world_position(magnitude_target) ||
+                    !magnitude_child.try_get_world_position(out var magnitude_read) ||
+                    !close(magnitude_read, magnitude_target)) {
+                    return fail("normal large coordinate write failed at " + magnitude);
+                }
+            }
+
+            // Different axis magnitudes: a small target on the y axis must not inherit a tolerance
+            // from the huge x axis; the representable y target must pass after the atomic rejection.
+            var axis_parent_pose = transform_value.identity;
+            axis_parent_pose.position = new vector_3(100_000_000f, 100_000_000f, 0f);
+            if (!tree.try_create_node(default, "Axis Parent", axis_parent_pose, out var axis_parent) ||
+                !tree.try_create_node(axis_parent, "Axis Child", transform_value.identity, out var axis_child) ||
+                !capture(axis_child, out var axis_local_before, out _, out var axis_pose_before) ||
+                axis_child.try_set_world_position(new vector_3(100_000_008f, 1f, 0f), out var axis_status) ||
+                axis_status != script_status.invalid_argument ||
+                !capture(axis_child, out var axis_local_after, out _, out var axis_pose_after) ||
+                !same_linear(axis_local_before, axis_local_after) ||
+                !same_rotation_scale(axis_pose_before, axis_pose_after) ||
+                !axis_child.try_set_world_position(new vector_3(100_000_008f, 100_000_008f, 0.5f)) ||
+                !axis_child.try_get_world_position(out var axis_read) ||
+                !close(axis_read, new vector_3(100_000_008f, 100_000_008f, 0.5f))) {
+                return fail("axis-magnitude precision contract failed");
+            }
+
+            // Pathological mixed-axis parent: the solution needs a value outside float range.
+            var pathological_pose = transform_value.identity;
+            pathological_pose.scale = new vector_3(float.Epsilon, 1e35f, 1f);
+            if (!tree.try_create_node(default, "Pathological Parent", pathological_pose, out var pathological_parent) ||
+                !tree.try_create_node(pathological_parent, "Pathological Child", transform_value.identity,
+                                      out var pathological_child) ||
+                !capture(pathological_child, out var pathological_local_before, out _,
+                         out var pathological_pose_before) ||
+                pathological_child.try_set_world_position(new vector_3(1f, 1f, 1f), out var pathological_status) ||
+                pathological_status != script_status.invalid_argument ||
+                !capture(pathological_child, out var pathological_local_after, out _,
+                         out var pathological_pose_after) ||
+                !same_linear(pathological_local_before, pathological_local_after) ||
+                !same_rotation_scale(pathological_pose_before, pathological_pose_after)) {
+                return fail("pathological parent contract failed");
             }
 
             // Legal tiny parent scale remains usable; unrepresentable local position fails atomically.
@@ -247,8 +332,17 @@ namespace deren {
                 !tree.try_create_node(tiny_parent, "Tiny Child", transform_value.identity, out var tiny_child) ||
                 !tiny_child.try_set_world_position(new vector_3(1f, 2f, 3f)) ||
                 !tiny_child.try_get_world_position(out var tiny_read) ||
-                !close(tiny_read, new vector_3(1f, 2f, 3f), 2e-3f)) {
+                !close(tiny_read, new vector_3(1f, 2f, 3f))) {
                 return fail("tiny legal parent scale position solve failed");
+            }
+            var tiny30_pose = transform_value.identity;
+            tiny30_pose.scale = new vector_3(1e-30f, 1e-30f, 1e-30f);
+            if (!tree.try_create_node(default, "Tiny30 Parent", tiny30_pose, out var tiny30_parent) ||
+                !tree.try_create_node(tiny30_parent, "Tiny30 Child", transform_value.identity, out var tiny30_child) ||
+                !tiny30_child.try_set_world_position(new vector_3(1f, 2f, 3f)) ||
+                !tiny30_child.try_get_world_position(out var tiny30_read) ||
+                !close(tiny30_read, new vector_3(1f, 2f, 3f))) {
+                return fail("tiny30 legal parent scale position solve failed");
             }
             var unusable_pose = transform_value.identity;
             unusable_pose.scale = new vector_3(float.Epsilon, 1f, 1f);
@@ -281,7 +375,7 @@ namespace deren {
                 !same_linear(shear_local_before, shear_local_after) ||
                 !shear_moved.try_set_world_position(new vector_3(8f, -3f, 5f)) ||
                 !shear_moved.try_get_world_position(out var shear_world) ||
-                !close(shear_world, new vector_3(8f, -3f, 5f), 2e-3f) ||
+                !close(shear_world, new vector_3(8f, -3f, 5f)) ||
                 !shear_moved.try_get_local_matrix(out var shear_local_final, out _) ||
                 !same_linear(shear_local_after, shear_local_final)) {
                 return fail("local shear position write preservation failed");
@@ -384,8 +478,8 @@ namespace deren {
                     !capture(node, out var local_after, out var world_after, out var pose_after) ||
                     !same_linear(local_before, local_after) || !same_rotation_scale(pose_before, pose_after) ||
                     !same_linear(world_before, world_after) ||
-                    !close(pose_after.position, local_after.m30, local_after.m31, local_after.m32, 1e-6f) ||
-                    !node.try_get_world_position(out var read_world) || !close(read_world, target, 2e-3f)) {
+                    !close(pose_after.position, local_after.m30, local_after.m31, local_after.m32) ||
+                    !node.try_get_world_position(out var read_world) || !close(read_world, target)) {
                     return fail($"random world write failed {write_index}");
                 }
             }
@@ -402,8 +496,8 @@ namespace deren {
                 if (!node.try_set_local_position(target) ||
                     !capture(node, out var local_after, out var world_after, out var pose_after) ||
                     !same_linear(local_before, local_after) || !same_rotation_scale(pose_before, pose_after) ||
-                    !close(pose_after.position, target, 1e-6f) ||
-                    !node.try_get_local_position(out var read_local) || !close(read_local, target, 1e-6f)) {
+                    !close(pose_after.position, target) ||
+                    !node.try_get_local_position(out var read_local) || !close(read_local, target)) {
                     return fail($"random local write failed {write_index}");
                 }
                 if (write_index % 2 == 0) {
@@ -455,7 +549,7 @@ namespace deren {
             return script_status.success;
         }
 
-        private static bool close(vector_3 actual, float x, float y, float z, float tolerance = 5e-4f) =>
-            close(actual, new vector_3(x, y, z), tolerance);
+        private static bool close(vector_3 actual, float x, float y, float z) =>
+            close(actual, new vector_3(x, y, z));
     }
 }
