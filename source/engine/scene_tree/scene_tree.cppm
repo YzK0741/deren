@@ -542,6 +542,9 @@ namespace deren::engine::scene_tree {
         [[nodiscard]] bool find_world(deren::utility::ecs::entity id, glm::mat4& output,
                                       glm::mat4* parent_world = nullptr) const noexcept;
 
+        /** @brief Resolve the immediate parent entity. A root succeeds with an invalid parent entity. */
+        [[nodiscard]] bool find_parent(deren::utility::ecs::entity id, deren::utility::ecs::entity& parent) const noexcept;
+
         /**
          * @brief remove the node with @p id and its whole subtree, destroying every node entity
          *        (and therefore every component) in that subtree

@@ -517,6 +517,16 @@ namespace deren::engine::scene_tree {
         return true;
     }
 
+    bool scene::find_parent(entity const id, entity& parent) const noexcept {
+        parent = {};
+        auto const* item = location(*this, id);
+        if (item == nullptr || item->node == nullptr || item->node->node_id() != id) {
+            return false;
+        }
+        parent = item->parent;
+        return true;
+    }
+
     scene::~scene() {
         this->clear();
     }

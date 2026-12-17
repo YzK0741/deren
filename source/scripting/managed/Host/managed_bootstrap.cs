@@ -146,6 +146,9 @@ namespace deren.scripting {
                 // fallback for the old knobs; the feature lanes require this module.
                 var render_settings_status = render_settings_api.initialize(api);
                 log_optional_module_failure(api, "render settings", render_settings_status);
+                // Optional spatial query module; older hosts may publish only node_bounds.space.
+                var node_transform_status = node_transform_api.initialize(api);
+                log_optional_module_failure(api, "node transform", node_transform_status);
                 // Framework baseline first: the project's initialize can still move anything after.
                 if (!check_project) { project_config.apply(); }
                 var status = game.initialize(api, scripts);
@@ -189,6 +192,7 @@ namespace deren.scripting {
                 audio_api.shutdown();
                 collision_api.shutdown();
                 render_settings_api.shutdown();
+                node_transform_api.shutdown();
             }
         }
 

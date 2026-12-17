@@ -426,6 +426,7 @@ export namespace deren::app {
         static module_table get_audio_module();
         static module_table get_rml_ui_module(std::uint32_t module);
         static module_table get_node_bounds_module();
+        static module_table get_node_transform_module();
         static module_table get_collision_module();
         static module_table get_asset_catalog_module();
         static module_table get_render_settings_module();
@@ -433,6 +434,12 @@ export namespace deren::app {
                                                   scripting::vector_3 const* direction, scripting::node_handle* hit);
         static scripting::script_status query_node_space(std::uint64_t tree, scripting::node_handle node, float* world,
                                                          float* parent_world);
+        static scripting::script_status get_node_parent(std::uint64_t tree, scripting::node_handle node,
+                                                        scripting::node_handle* parent);
+        static scripting::script_status get_node_local_matrix(std::uint64_t tree, scripting::node_handle node, float* matrix);
+        static scripting::script_status get_node_world_matrix(std::uint64_t tree, scripting::node_handle node, float* matrix);
+        static scripting::script_status get_node_world_position(std::uint64_t tree, scripting::node_handle node,
+                                                                float* position);
         static scripting::script_status query_node_bounds(std::uint64_t tree, scripting::node_handle node,
                                                           scripting::vector_3* center, float* radius);
         static scripting::script_status abi_layout(scripting::abi_layout_entry* out, std::uint32_t capacity);

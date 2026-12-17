@@ -752,6 +752,8 @@ export namespace deren::scripting {
         asset_catalog = 11,
         // Optional render settings table: existing runtime render knobs and the feature lanes.
         render_settings = 12,
+        // Optional node spatial-query table (parent, local/world matrices, world position).
+        node_transform = 13,
     };
 
     // Keep layouts and calling conventions in sync with managed_bootstrap.cs.
