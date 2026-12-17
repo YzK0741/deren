@@ -87,7 +87,7 @@ namespace deren.runtime {
             foreach (var (node, behaviour) in attached) {
                 if (node != trigger) { continue; }
                 try {
-                    var other = new node_id(target.runtime.handle, behaviour);
+                    var other = new node_id(target.runtime.handle, behaviour.node_context);
                     if (entered) { behaviour.on_trigger_enter(other); }
                     else { behaviour.on_trigger_exit(other); }
                 } catch (Exception error) {

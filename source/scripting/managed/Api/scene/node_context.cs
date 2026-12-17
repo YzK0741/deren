@@ -1,0 +1,81 @@
+using System;
+using deren.scripting;
+
+namespace deren {
+    // Internal routing token held by node_id. It owns only scene identity and lifetime; node
+    // operations stay on node_id/scene_tree and are shared by every context implementation.
+    internal interface node_context {
+        ulong tree_handle { get; }
+        scene_tree? tree { get; }
+        script_base? script { get; }
+        script_status check_access();
+    }
+
+    // One context per managed scene tree. The tree object itself is public, so it cannot expose an
+    // internal interface; this one small reference per tree keeps node_id at two words.
+    internal sealed class tree_node_context : node_context {
+        private readonly scene_tree owner;
+
+        internal tree_node_context(scene_tree owner) {
+            this.owner = owner;
+        }
+
+        public ulong tree_handle => owner.native_handle;
+
+        public scene_tree? tree => owner.is_valid ? owner : null;
+
+        public script_base? script => null;
+
+        public script_status check_access() {
+            if (!owner.is_valid) {
+                return script_status.invalid_argument;
+            }
+            if (!host_call_guard.host_calls_allowed) {
+                host_call_guard.note_refusal();
+                return script_status.module_unavailable;
+            }
+            return script_status.success;
+        }
+    }
+
+    // One context per script attach. A saved node_id keeps the old context; reattaching the same
+    // script object creates a fresh context and the old one stays permanently inactive.
+    internal sealed class script_node_context : node_context {
+        private readonly script_base owner;
+        private readonly ulong handle_value;
+        private readonly int thread;
+        private bool active = true;
+
+        internal script_node_context(script_base owner, ulong tree_handle, int thread) {
+            this.owner = owner;
+            handle_value = tree_handle;
+            this.thread = thread;
+        }
+
+        public ulong tree_handle => active ? handle_value : 0UL;
+
+        public scene_tree? tree => active ? owner.nodes?.tree : null;
+
+        public script_base? script => active ? owner : null;
+
+        public script_status check_access() {
+            if (!active) {
+                return script_status.invalid_node;
+            }
+            if (!host_call_guard.host_calls_allowed) {
+                host_call_guard.note_refusal();
+                return script_status.module_unavailable;
+            }
+            if (Environment.CurrentManagedThreadId != thread) {
+                return script_status.script_failure;
+            }
+            return script_status.success;
+        }
+
+        internal void deactivate() {
+            active = false;
+        }
+
+        internal bool is_active => active;
+    }
+}

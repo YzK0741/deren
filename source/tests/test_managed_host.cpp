@@ -107,6 +107,8 @@ namespace {
     std::uint32_t lighting_rejections = 0;
     std::atomic<unsigned> render_settings_calls{0};
     std::atomic<unsigned> render_settings_queries{0};
+    std::atomic<unsigned> node_pose_reads{0};
+    std::atomic<unsigned> node_pose_writes{0};
     // ABI 26: the punctual light set. `engine_light_capacity` mirrors the host's own cap so the
     // fixture rejects an over-long rig exactly where the host does.
     // ABI 27: per-object material factors.
@@ -375,6 +377,10 @@ namespace {
             }
             state.tree_stack[--state.tree_depth] = {};
             ++state.trees_destroyed;
+            for (auto& node : state.nodes) {
+                node.value = 0;
+            }
+            state.roots = 0;
             return script_status::success;
         }
         return script_status::scene_not_found;
@@ -542,6 +548,7 @@ namespace {
     }
 
     script_status get_node_pose(std::uint64_t tree, node_handle node, transform_value* pose) {
+        ++node_pose_reads;
         auto& state = *module_context;
         if (tree == 0 || pose == nullptr) {
             return script_status::invalid_argument;
@@ -558,6 +565,7 @@ namespace {
     }
 
     script_status set_node_pose(std::uint64_t tree, node_handle node, transform_value const* pose) {
+        ++node_pose_writes;
         auto& state = *module_context;
         if (tree == 0 || pose == nullptr) {
             return script_status::invalid_argument;
@@ -2078,6 +2086,8 @@ namespace {
         }
         render_settings_calls = 0;
         render_settings_queries = 0;
+        node_pose_reads = 0;
+        node_pose_writes = 0;
         post_processing_requests = 0;
         lighting_requests = 0;
         if (scripts.before_frame == nullptr || scripts.after_frame == nullptr) {
@@ -2113,10 +2123,10 @@ namespace {
             return false;
         }
         if (render_settings_calls.load() != 0 || render_settings_queries.load() != 0 || post_processing_requests != 0 ||
-            lighting_requests != 0) {
-            std::fprintf(stderr, "frame events: a non-blocking render_settings call reached a native callback (%u/%u/%u/%u)\n",
+            lighting_requests != 0 || node_pose_reads.load() != 0 || node_pose_writes.load() != 0) {
+            std::fprintf(stderr, "frame events: a non-blocking call reached a native callback (%u/%u/%u/%u/%u/%u)\n",
                          render_settings_calls.load(), render_settings_queries.load(), post_processing_requests,
-                         lighting_requests);
+                         lighting_requests, node_pose_reads.load(), node_pose_writes.load());
             return false;
         }
         return true;
@@ -2171,6 +2181,39 @@ namespace {
         }
         if (scripts.stop() != script_status::success) {
             std::fputs("toon rig: managed stop failed\n", stderr);
+            return false;
+        }
+        return true;
+    }
+
+    // 6B-1: the node context lifecycle. The managed self check owns the scenario; the fake host
+    // provides the tree operations and confirms that the self check completed.
+    bool run_node_context(host_paths const& paths) {
+        char const* selftest_argv[]{"test_managed_host", "--node-context-selftest"};
+        auto selftest_paths = paths;
+        selftest_paths.argc = 2;
+        selftest_paths.argv = const_cast<char**>(selftest_argv);
+        scene_fixture scene;
+        module_context = &scene;
+        native_api const api{.log = scene_log,
+                             .get_module = get_scene_module,
+                             .request_screenshot = request_screenshot,
+                             .set_input_event_callback = set_input_callback,
+                             .abi_layout = publish_abi_layout,
+                             .notify_rendering = record_notify,
+                             .set_frame_boundary_timeout = record_timeout,
+                             .panic = record_panic};
+        managed_api scripts;
+        if (initialize_managed_host(selftest_paths, api, scripts).status != host_status::success) {
+            std::fputs("node context: managed host initialization failed\n", stderr);
+            return false;
+        }
+        if (update_scene(scripts, 7, 0.5F) != script_status::success) {
+            std::fputs("node context: the managed self check failed\n", stderr);
+            return false;
+        }
+        if (scripts.stop() != script_status::success) {
+            std::fputs("node context: managed stop failed\n", stderr);
             return false;
         }
         return true;
@@ -2596,6 +2639,13 @@ int main(int argc, char** argv) {
     if (scenario == "node_name") {
         if (!run_node_name(paths)) {
             std::fputs("Managed node rename failed\n", stderr);
+            return 1;
+        }
+        return 0;
+    }
+    if (scenario == "node_context") {
+        if (!run_node_context(paths)) {
+            std::fputs("Managed node context failed\n", stderr);
             return 1;
         }
         return 0;

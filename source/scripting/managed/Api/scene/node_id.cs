@@ -4,11 +4,11 @@ using deren.scripting;
 namespace deren {
     public readonly struct node_id : IEquatable<node_id> {
         internal readonly node_handle handle;
-        private readonly script_base? owner;
+        private readonly node_context? context;
 
-        internal node_id(node_handle handle, script_base? owner = null) {
+        internal node_id(node_handle handle, node_context? context = null) {
             this.handle = handle;
-            this.owner = owner;
+            this.context = context;
         }
 
         /// <summary>
@@ -16,13 +16,23 @@ namespace deren {
         /// not know it (a plain scene_api handle). The animation entries use it to address a
         /// placement's player, and treat 0 as "the scene that owns the players".
         /// </summary>
-        internal ulong tree_handle => owner is null ? 0UL : owner.scene_id;
+        internal ulong tree_handle => context is null ? 0UL : context.tree_handle;
 
         /// <summary>
         /// True when this handle names a scene node. A syntactically valid handle can still be
         /// stale; use <see cref="is_alive()"/> for a liveness check.
         /// </summary>
         public bool is_valid => handle.value != 0;
+
+        private bool try_access(out node_context? current, out script_status status) {
+            current = context;
+            if (handle.value == 0 || current is null) {
+                status = script_status.invalid_node;
+                return false;
+            }
+            status = current.check_access();
+            return status == script_status.success;
+        }
 
         /// <summary>
         /// True when the handle is still the live node. A stale or foreign handle returns false
@@ -33,16 +43,13 @@ namespace deren {
         }
 
         public unsafe bool is_alive(out script_status status) {
-            if (owner is null || owner.self_handle.value == 0 || !is_valid) {
-                status = script_status.invalid_node;
+            if (!try_access(out var current, out status)) {
                 return false;
             }
-            owner.ensure_bound();
-            if (owner.nodes is { } current) {
-                return current.tree.try_get_child_count(this, out _, out status);
-            }
             transform_value ignored;
-            status = scene_api.query_transform(handle, &ignored);
+            status = current!.tree is { } tree
+                ? scene_api.query_tree_transform(tree.native_handle, handle, &ignored)
+                : scene_api.query_transform(handle, &ignored);
             return status == script_status.success;
         }
 
@@ -56,16 +63,13 @@ namespace deren {
 
         public unsafe bool try_get_transform(out transform_value value, out script_status status) {
             value = default;
-            if (owner is null || owner.self_handle.value == 0 || !is_valid) {
-                status = script_status.invalid_node;
+            if (!try_access(out var current, out status)) {
                 return false;
             }
-            owner.ensure_bound();
-            if (owner.nodes is { } current) {
-                return current.tree.try_get_transform(this, out value, out status);
-            }
             transform_value result;
-            status = scene_api.query_transform(handle, &result);
+            status = current!.tree is { } tree
+                ? scene_api.query_tree_transform(tree.native_handle, handle, &result)
+                : scene_api.query_transform(handle, &result);
             if (status != script_status.success) {
                 return false;
             }
@@ -83,16 +87,328 @@ namespace deren {
         }
 
         public unsafe bool try_set_transform(in transform_value value, out script_status status) {
-            if (owner is null || owner.self_handle.value == 0 || !is_valid) {
-                status = script_status.invalid_node;
+            if (!try_access(out var current, out status)) {
                 return false;
             }
-            owner.ensure_bound();
-            if (owner.nodes is { } current) {
-                return current.tree.try_set_transform(this, value, out status);
-            }
             var copy = value;
-            status = scene_api.assign_transform(handle, &copy);
+            status = current!.tree is { } tree
+                ? scene_api.assign_tree_transform(tree.native_handle, handle, &copy)
+                : scene_api.assign_transform(handle, &copy);
+            return status == script_status.success;
+        }
+
+        /// <summary>Reads the name a node was created with, or null when the node is unavailable.</summary>
+        public bool try_get_name(out string? name) {
+            return try_get_name(out name, out _);
+        }
+
+        public unsafe bool try_get_name(out string? name, out script_status status) {
+            name = null;
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            utf8_view view;
+            status = scene_api.query_node_name(tree, handle, &view);
+            if (status != script_status.success) {
+                return false;
+            }
+            name = view.length == 0
+                ? string.Empty
+                : System.Text.Encoding.UTF8.GetString(view.data, checked((int)view.length));
+            return true;
+        }
+
+        /// <summary>Renames this node. The new name is validated by the native tree.</summary>
+        public bool try_set_name(string name) {
+            return try_set_name(name, out _);
+        }
+
+        public bool try_set_name(string name, out script_status status) {
+            if (string.IsNullOrEmpty(name)) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            using var text = native_string.create(name);
+            status = scene_api.assign_node_name(tree, handle, text.view);
+            return status == script_status.success;
+        }
+
+        /// <summary>Shows or hides this node and its whole subtree.</summary>
+        public bool try_set_visible(bool visible) {
+            return try_set_visible(visible, out _);
+        }
+
+        public bool try_set_visible(bool visible, out script_status status) {
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            status = scene_api.assign_tree_visible(tree, handle, visible);
+            return status == script_status.success;
+        }
+
+        /// <summary>Reads the opaque 32-bit word the game attached to this node.</summary>
+        public bool try_get_flags(out uint flags) {
+            return try_get_flags(out flags, out _);
+        }
+
+        public unsafe bool try_get_flags(out uint flags, out script_status status) {
+            flags = 0;
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            uint result;
+            status = scene_api.query_node_flags(tree, handle, &result);
+            if (status != script_status.success) {
+                return false;
+            }
+            flags = result;
+            return true;
+        }
+
+        /// <summary>Writes the bits selected by <paramref name="mask"/>; the other bits stay unchanged.</summary>
+        public bool try_set_flags(uint flags, uint mask = uint.MaxValue) {
+            return try_set_flags(flags, mask, out _);
+        }
+
+        public bool try_set_flags(uint flags, uint mask, out script_status status) {
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            status = scene_api.assign_node_flags(tree, handle, flags, mask);
+            return status == script_status.success;
+        }
+
+        /// <summary>Gets the world bounds of the visible asset subtree, or its pivot when empty.</summary>
+        public bool try_get_bounds(out vector_3 center, out float radius) {
+            return try_get_bounds(out center, out radius, out _);
+        }
+
+        public bool try_get_bounds(out vector_3 center, out float radius, out script_status status) {
+            center = default;
+            radius = 0;
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            status = scene_tree.query_bounds(tree, handle, out center, out radius);
+            return status == script_status.success;
+        }
+
+        /// <summary>Counts this node's children.</summary>
+        public bool try_get_child_count(out uint count) {
+            return try_get_child_count(out count, out _);
+        }
+
+        public unsafe bool try_get_child_count(out uint count, out script_status status) {
+            count = 0;
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            uint result;
+            status = scene_api.query_child_count(tree, handle, &result);
+            if (status != script_status.success) {
+                return false;
+            }
+            count = result;
+            return true;
+        }
+
+        /// <summary>Reads the child at <paramref name="index"/>; the child inherits this node's context.</summary>
+        public bool try_get_child(uint index, out node_id child) {
+            return try_get_child(index, out child, out _);
+        }
+
+        public unsafe bool try_get_child(uint index, out node_id child, out script_status status) {
+            child = default;
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            node_handle result;
+            status = scene_api.query_child(tree, handle, index, &result);
+            if (status != script_status.success) {
+                return false;
+            }
+            if (result.value == 0) {
+                status = script_status.script_failure;
+                return false;
+            }
+            child = new node_id(result, current);
+            return true;
+        }
+
+        /// <summary>Creates a child under this node; the child inherits this node's context.</summary>
+        public bool try_create_child(string? name, in transform_value local, out node_id child) {
+            return try_create_child(name, local, out child, out _);
+        }
+
+        public unsafe bool try_create_child(string? name, in transform_value local, out node_id child,
+                                            out script_status status) {
+            child = default;
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            using var text = native_string.create(name);
+            var copy = local;
+            node_handle created;
+            status = scene_api.create_tree_node(tree, handle, text.view, &copy, &created);
+            if (status != script_status.success) {
+                return false;
+            }
+            if (created.value == 0) {
+                status = script_status.script_failure;
+                return false;
+            }
+            child = new node_id(created, current);
+            current.script?.nodes?.note_dynamic_child(child);
+            return true;
+        }
+
+        /// <summary>Destroys this node and its whole subtree.</summary>
+        public bool try_destroy() {
+            return try_destroy(out _);
+        }
+
+        public bool try_destroy(out script_status status) {
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            if (current!.script?.nodes is { } nodes) {
+                return nodes.try_destroy(this, out status);
+            }
+            var tree = current.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            status = scene_api.destroy_tree_node(tree, handle);
+            return status == script_status.success;
+        }
+
+        /// <summary>
+        /// Moves this node under <paramref name="parent"/>; a default parent makes it a root. The
+        /// parent must belong to the same scene tree. Document-owned script nodes reject structural
+        /// moves; dynamic script nodes use the scene_nodes management path.
+        /// </summary>
+        public bool try_reparent(node_id parent, bool keep_transform = true) {
+            return try_reparent(parent, keep_transform, out _);
+        }
+
+        public bool try_reparent(node_id parent, bool keep_transform, out script_status status) {
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            if (parent.handle.value != 0) {
+                var parent_context = parent.context;
+                if (parent_context is null || parent_context.tree_handle != tree) {
+                    status = script_status.invalid_node;
+                    return false;
+                }
+                var parent_status = parent_context.check_access();
+                if (parent_status != script_status.success) {
+                    status = parent_status;
+                    return false;
+                }
+            }
+            if (current.script?.nodes is { } nodes) {
+                return nodes.try_reparent(this, parent, keep_transform, out status);
+            }
+            status = scene_api.assign_parent(tree, handle, parent.handle, keep_transform ? (byte)1 : (byte)0);
+            return status == script_status.success;
+        }
+
+        /// <summary>Switches every imported primitive under this bind root to a declared pipeline.</summary>
+        public bool try_set_pipeline(string pipeline) {
+            return try_set_pipeline(pipeline, out _);
+        }
+
+        public bool try_set_pipeline(string pipeline, out script_status status) {
+            if (string.IsNullOrEmpty(pipeline)) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            using var text = native_string.create(pipeline);
+            status = scene_api.assign_pipeline(tree, handle, text.view);
+            return status == script_status.success;
+        }
+
+        /// <summary>Applies per-object material factors to this node and its whole subtree.</summary>
+        public bool try_set_material_override(in material_override value, bool enabled = true) {
+            return try_set_material_override(value, enabled, out _);
+        }
+
+        public unsafe bool try_set_material_override(in material_override value, bool enabled,
+                                                      out script_status status) {
+            if (!try_access(out var current, out status)) {
+                return false;
+            }
+            var tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            material_override_desc record;
+            value.write_to(&record, enabled);
+            status = scene_api.assign_material_override(tree, handle, &record);
             return status == script_status.success;
         }
 

@@ -37,7 +37,7 @@ namespace deren.runtime {
                     break;
                 case parameter_kind.node:
                     if (Guid.TryParse(input, out var uid) && document.find(uid) is { } target) {
-                        value = new node_id(target.runtime.handle, owner);
+                        value = new node_id(target.runtime.handle, owner?.node_context);
                     }
                     break;
                 case parameter_kind.asset:
