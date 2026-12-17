@@ -132,6 +132,10 @@ namespace game {
                 node_space_selftest.requested = true;
                 continue;
             }
+            if (argument == "--node-position-selftest") {
+                node_position_selftest.requested = true;
+                continue;
+            }
             if (argument == "--node-space-thread-selftest") {
                 node_space_thread_selftest.requested = true;
                 continue;
@@ -298,6 +302,9 @@ namespace game {
             }
             if (node_space_selftest.requested) {
                 return node_space_selftest.initialize(scripts);
+            }
+            if (node_position_selftest.requested) {
+                return node_position_selftest.initialize(scripts);
             }
             if (node_space_thread_selftest.requested) {
                 return node_space_thread_selftest.initialize(scripts);

@@ -1,0 +1,461 @@
+using deren.scripting;
+using deren.runtime;
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace deren {
+    // Real-host self check for Phase 6B-2C.1 (position reads/writes only).
+    internal static unsafe class node_position_selftest {
+        internal static bool requested;
+        private static bool checked_once;
+        private static scene_tree? main_tree;
+        private static scene_tree? other_tree;
+        private static node_id foreign;
+
+        private sealed class context_script : script_base {
+            internal node_id node => self;
+
+            internal void bind(ulong tree, node_handle handle) {
+                attach(tree, handle);
+            }
+
+            internal void unbind() {
+                detach();
+            }
+        }
+
+        internal static script_status initialize(managed_api* scripts) {
+            if (!scene_tree.try_create(out var created) || created == null || !created.try_activate()) {
+                return script_status.script_failure;
+            }
+            main_tree = created;
+            if (!scene_tree.try_create(out var created_b) || created_b == null ||
+                !created_b.try_create_node(default, "Position Other", transform_value.identity, out foreign)) {
+                return script_status.script_failure;
+            }
+            other_tree = created_b;
+            scripts->update = &update;
+            scripts->stop = &stop;
+            return script_status.success;
+        }
+
+        [UnmanagedCallersOnly]
+        private static script_status update(frame_info* frame) {
+            if (checked_once) {
+                return script_status.success;
+            }
+            checked_once = true;
+            return run();
+        }
+
+        [UnmanagedCallersOnly]
+        private static script_status stop() {
+            return script_status.success;
+        }
+
+        private static script_status fail(string message) {
+            host_logger.write("Game: node position selftest: " + message);
+            return script_status.script_failure;
+        }
+
+        private static bool same_bits(float a, float b) =>
+            BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
+
+        private static bool same_linear(matrix_4x4 a, matrix_4x4 b) =>
+            same_bits(a.m00, b.m00) && same_bits(a.m01, b.m01) && same_bits(a.m02, b.m02) &&
+            same_bits(a.m10, b.m10) && same_bits(a.m11, b.m11) && same_bits(a.m12, b.m12) &&
+            same_bits(a.m20, b.m20) && same_bits(a.m21, b.m21) && same_bits(a.m22, b.m22);
+
+        private static bool same_rotation_scale(transform_value a, transform_value b) =>
+            same_bits(a.rotation_degrees.x, b.rotation_degrees.x) &&
+            same_bits(a.rotation_degrees.y, b.rotation_degrees.y) &&
+            same_bits(a.rotation_degrees.z, b.rotation_degrees.z) &&
+            same_bits(a.scale.x, b.scale.x) && same_bits(a.scale.y, b.scale.y) &&
+            same_bits(a.scale.z, b.scale.z);
+
+        private static bool close(vector_3 actual, vector_3 expected, float tolerance = 5e-4f) {
+            var scale = MathF.Max(1f, MathF.Max(MathF.Abs(expected.x),
+                MathF.Max(MathF.Abs(expected.y), MathF.Abs(expected.z))));
+            return MathF.Abs(actual.x - expected.x) <= tolerance * scale &&
+                   MathF.Abs(actual.y - expected.y) <= tolerance * scale &&
+                   MathF.Abs(actual.z - expected.z) <= tolerance * scale;
+        }
+
+        private static bool close(matrix_4x4 actual, matrix_4x4 expected, float tolerance = 5e-4f) {
+            for (var row = 0; row < 4; ++row) {
+                for (var column = 0; column < 4; ++column) {
+                    var a = actual[row, column];
+                    var b = expected[row, column];
+                    var scale = MathF.Max(1f, MathF.Max(MathF.Abs(a), MathF.Abs(b)));
+                    if (MathF.Abs(a - b) > tolerance * scale) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        private static transform_value random_pose(Random random) {
+            var pose = transform_value.identity;
+            pose.position = new vector_3(
+                (float)(random.NextDouble() * 4.0 - 2.0),
+                (float)(random.NextDouble() * 4.0 - 2.0),
+                (float)(random.NextDouble() * 4.0 - 2.0));
+            pose.rotation_degrees = new vector_3(
+                (float)(random.NextDouble() * 360.0 - 180.0),
+                (float)(random.NextDouble() * 360.0 - 180.0),
+                (float)(random.NextDouble() * 360.0 - 180.0));
+            pose.scale = new vector_3(
+                (random.Next(2) == 0 ? -1f : 1f) * (0.25f + (float)random.NextDouble() * 1.75f),
+                (random.Next(2) == 0 ? -1f : 1f) * (0.25f + (float)random.NextDouble() * 1.75f),
+                (random.Next(2) == 0 ? -1f : 1f) * (0.25f + (float)random.NextDouble() * 1.75f));
+            return pose;
+        }
+
+        private static bool capture(node_id node, out matrix_4x4 local, out matrix_4x4 world,
+                                    out transform_value pose) {
+            local = default;
+            world = default;
+            pose = default;
+            return node.try_get_local_matrix(out local, out _) &&
+                   node.try_get_world_matrix(out world, out _) &&
+                   node.try_get_transform(out pose, out _);
+        }
+
+        private static script_status run() {
+            var tree = main_tree;
+            if (tree == null) {
+                return fail("tree setup failed");
+            }
+            var pose = transform_value.identity;
+            pose.position = new vector_3(1f, 2f, 3f);
+            if (!tree.try_create_node(default, "Position Root", pose, out var root) ||
+                !tree.try_create_node(root, "Position Child", transform_value.identity, out var child)) {
+                return fail("node creation failed");
+            }
+            if (!root.try_get_local_position(out var root_local) || !close(root_local, new vector_3(1f, 2f, 3f)) ||
+                !root.try_set_local_position(new vector_3(4f, -5f, 6f)) ||
+                !root.try_get_local_position(out root_local) || !close(root_local, new vector_3(4f, -5f, 6f))) {
+                return fail("local position root read/write failed");
+            }
+            if (!root.try_set_world_position(new vector_3(-1f, 2.5f, 4f)) ||
+                !root.try_get_world_position(out var root_world) ||
+                !close(root_world, new vector_3(-1f, 2.5f, 4f)) ||
+                !root.try_get_local_position(out root_local) ||
+                !close(root_local, new vector_3(-1f, 2.5f, 4f))) {
+                return fail("world position root write failed");
+            }
+            if (!child.try_set_world_position(new vector_3(10f, 0f, 5f)) ||
+                !child.try_get_world_position(out var child_world) ||
+                !close(child_world, new vector_3(10f, 0f, 5f)) ||
+                !child.try_get_parent(out var child_parent, out _) ||
+                !child_parent.try_get_world_matrix(out var parent_world) ||
+                !child.try_get_local_matrix(out var child_local_matrix) ||
+                !child.try_get_world_matrix(out var child_matrix) ||
+                !close(child_matrix, child_local_matrix * parent_world) ||
+                !child.try_get_local_position(out var child_local) ||
+                !close(child_local, new vector_3(11f, -2.5f, 1f))) {
+                return fail("world position child solve failed");
+            }
+
+            var default_node = default(node_id);
+            var invalid_target = new vector_3(float.NaN, 0f, 0f);
+            if (default_node.try_set_local_position(new vector_3(1f, 2f, 3f), out var default_local_status) ||
+                default_local_status != script_status.invalid_node ||
+                default_node.try_set_world_position(new vector_3(1f, 2f, 3f), out var default_world_status) ||
+                default_world_status != script_status.invalid_node ||
+                root.try_set_local_position(invalid_target, out var bad_local_status) ||
+                bad_local_status != script_status.invalid_argument ||
+                root.try_set_world_position(invalid_target, out var bad_world_status) ||
+                bad_world_status != script_status.invalid_argument ||
+                default_node.try_get_local_position(out _, out var default_get_status) ||
+                default_get_status != script_status.invalid_node) {
+                return fail("default/invalid position argument contract failed");
+            }
+
+            // Bitwise preservation and failure atomicity while changing only translation.
+            if (!capture(root, out var before_local, out var before_world, out var before_pose) ||
+                !root.try_set_local_position(new vector_3(7f, 8f, 9f)) ||
+                !capture(root, out var after_local, out var after_world, out var after_pose) ||
+                !same_linear(before_local, after_local) || !same_rotation_scale(before_pose, after_pose) ||
+                !same_linear(before_world, after_world)) {
+                return fail("local position changed linear/rotation/scale");
+            }
+            if (root.try_set_world_position(new vector_3(float.PositiveInfinity, 0f, 0f), out var inf_status) ||
+                inf_status != script_status.invalid_argument) {
+                return fail("infinite target accepted");
+            }
+            if (!root.try_get_local_matrix(out var unchanged_local) ||
+                !same_linear(after_local, unchanged_local) ||
+                !root.try_get_transform(out var unchanged_pose) ||
+                !same_rotation_scale(after_pose, unchanged_pose)) {
+                return fail("failed write mutated node");
+            }
+
+            // Parent rotation, nonuniform scale, negative scale, and multi-level composition.
+            var parent_pose = transform_value.identity;
+            parent_pose.rotation_degrees = new vector_3(20f, -35f, 47f);
+            parent_pose.scale = new vector_3(2f, 0.5f, -1.5f);
+            parent_pose.position = new vector_3(3f, -2f, 1f);
+            if (!tree.try_create_node(default, "Position Parent A", parent_pose, out var parent_a) ||
+                !tree.try_create_node(parent_a, "Position Child A", new transform_value {
+                    scale = new vector_3(0.8f, 1.2f, 0.7f), rotation_degrees = new vector_3(-10f, 25f, 15f),
+                    position = new vector_3(1f, 2f, 3f) }, out var child_a) ||
+                !tree.try_create_node(child_a, "Position Grandchild A", transform_value.identity, out var grand_a)) {
+                return fail("hierarchy setup failed");
+            }
+            var targets = new[] {
+                new vector_3(5f, -4f, 2f), new vector_3(-2f, 7f, 1f), new vector_3(0f, 0f, 0f),
+                new vector_3(100f, 0f, -50f)
+            };
+            foreach (var target in targets) {
+                var node = grand_a;
+                if (!capture(node, out var local_before, out var world_before, out var pose_before) ||
+                    !node.try_set_world_position(target) ||
+                    !capture(node, out var local_after, out var world_after, out var pose_after) ||
+                    !same_linear(local_before, local_after) || !same_rotation_scale(pose_before, pose_after) ||
+                    !same_linear(world_before, world_after) ||
+                    !node.try_get_world_position(out var read_world) || !close(read_world, target, 2e-3f) ||
+                    !node.try_get_local_position(out var read_local) ||
+                    !close(read_local, local_after.m30, local_after.m31, local_after.m32, 1e-6f)) {
+                    return fail("hierarchy world position solve failed");
+                }
+            }
+
+            // Large world coordinate: the affine double solve must not use a full 4x4 float inverse.
+            var large_parent_pose = transform_value.identity;
+            large_parent_pose.position = new vector_3(1_000_000f, -1_000_000f, 500_000f);
+            large_parent_pose.rotation_degrees = new vector_3(15f, -20f, 10f);
+            large_parent_pose.scale = new vector_3(1.5f, 0.75f, 2f);
+            if (!tree.try_create_node(default, "Large Parent", large_parent_pose, out var large_parent) ||
+                !tree.try_create_node(large_parent, "Large Child", transform_value.identity, out var large_child)) {
+                return fail("large coordinate setup failed");
+            }
+            var large_target = new vector_3(1_000_002.5f, -999_999.25f, 500_001.5f);
+            if (!large_child.try_set_world_position(large_target) ||
+                !large_child.try_get_world_position(out var large_read) ||
+                !close(large_read, large_target, 2e-4f)) {
+                return fail("large world coordinate solve failed");
+            }
+
+            // Legal tiny parent scale remains usable; unrepresentable local position fails atomically.
+            var tiny_pose = transform_value.identity;
+            tiny_pose.scale = new vector_3(1e-20f, 1e-20f, 1e-20f);
+            if (!tree.try_create_node(default, "Tiny Parent", tiny_pose, out var tiny_parent) ||
+                !tree.try_create_node(tiny_parent, "Tiny Child", transform_value.identity, out var tiny_child) ||
+                !tiny_child.try_set_world_position(new vector_3(1f, 2f, 3f)) ||
+                !tiny_child.try_get_world_position(out var tiny_read) ||
+                !close(tiny_read, new vector_3(1f, 2f, 3f), 2e-3f)) {
+                return fail("tiny legal parent scale position solve failed");
+            }
+            var unusable_pose = transform_value.identity;
+            unusable_pose.scale = new vector_3(float.Epsilon, 1f, 1f);
+            if (!tree.try_create_node(default, "Unusable Parent", unusable_pose, out var unusable_parent) ||
+                !tree.try_create_node(unusable_parent, "Unusable Child", transform_value.identity, out var unusable_child) ||
+                !capture(unusable_child, out var unusable_local_before, out _, out var unusable_pose_before) ||
+                unusable_child.try_set_world_position(new vector_3(1f, 2f, 3f), out var unusable_status) ||
+                unusable_status != script_status.invalid_argument ||
+                !capture(unusable_child, out var unusable_local_after, out _, out var unusable_pose_after) ||
+                !same_linear(unusable_local_before, unusable_local_after) ||
+                !same_rotation_scale(unusable_pose_before, unusable_pose_after)) {
+                return fail("unusable parent inverse contract failed");
+            }
+
+            // Reparent keep-world can leave shear in a local matrix; position writes must preserve it.
+            var shear_parent_pose = transform_value.identity;
+            shear_parent_pose.scale = new vector_3(2f, 1f, 1f);
+            var shear_child_pose = transform_value.identity;
+            shear_child_pose.rotation_degrees = new vector_3(0f, 0f, 45f);
+            shear_child_pose.position = new vector_3(1f, 2f, 3f);
+            if (!tree.try_create_node(default, "Shear Source", transform_value.identity, out var shear_source) ||
+                !tree.try_create_node(shear_source, "Shear Moved Child", shear_child_pose, out var shear_moved) ||
+                !tree.try_create_node(default, "Shear Target Parent", shear_parent_pose, out var shear_target) ||
+                !shear_moved.try_reparent(shear_target, true, out var shear_reparent_status) ||
+                shear_reparent_status != script_status.success ||
+                !shear_moved.try_get_local_matrix(out var shear_local_before, out _) ||
+                shear_local_before.try_decompose(out _, out _, out _) ||
+                !shear_moved.try_set_local_position(new vector_3(4f, -2f, 1f)) ||
+                !shear_moved.try_get_local_matrix(out var shear_local_after, out _) ||
+                !same_linear(shear_local_before, shear_local_after) ||
+                !shear_moved.try_set_world_position(new vector_3(8f, -3f, 5f)) ||
+                !shear_moved.try_get_world_position(out var shear_world) ||
+                !close(shear_world, new vector_3(8f, -3f, 5f), 2e-3f) ||
+                !shear_moved.try_get_local_matrix(out var shear_local_final, out _) ||
+                !same_linear(shear_local_after, shear_local_final)) {
+                return fail("local shear position write preservation failed");
+            }
+
+            // Imported internal nodes are read-only for position writes; reads still work.
+            if (!asset_manager.try_load("damaged-helmet", out var asset) || !asset.is_valid) {
+                return fail("asset load failed");
+            }
+            try {
+                if (!tree.try_bind_asset(default, asset, transform_value.identity, out var asset_root) ||
+                    !asset_root.try_get_child_count(out var asset_child_count) || asset_child_count == 0 ||
+                    !asset_root.try_get_child(0, out var asset_child) ||
+                    !asset_child.try_get_local_matrix(out var asset_child_before, out _) ||
+                    !asset_child.try_get_local_position(out _) ||
+                    asset_child.try_set_local_position(new vector_3(1f, 2f, 3f), out var asset_local_status) ||
+                    asset_local_status != script_status.invalid_node ||
+                    asset_child.try_set_world_position(new vector_3(1f, 2f, 3f), out var asset_world_status) ||
+                    asset_world_status != script_status.invalid_node ||
+                    !asset_child.try_get_local_matrix(out var asset_child_after, out _) ||
+                    !close(asset_child_before, asset_child_after)) {
+                    return fail("read-only imported child position contract failed");
+                }
+            } finally {
+                asset_manager.release(asset);
+            }
+
+            // Script context detach/reattach and destroyed-tree invalidation.
+            var nodes = new scene_nodes(tree, new[] { root });
+            try {
+                var script = new context_script();
+                var scene_id = tree.native_handle ^ 0x620000000UL;
+                script.bind(scene_id, root.handle);
+                script.nodes = nodes;
+                var script_root = script.node;
+                if (script_root.script_scene_id != scene_id ||
+                    script_root.script_scene_id == tree.native_handle ||
+                    !script_root.try_get_local_position(out _) ||
+                    !script_root.try_set_local_position(new vector_3(3f, 4f, 5f)) ||
+                    !script_root.is_alive()) {
+                    return fail("script position write failed");
+                }
+                script.unbind();
+                if (script_root.try_set_local_position(new vector_3(6f, 7f, 8f), out var detached_local_status) ||
+                    detached_local_status != script_status.invalid_node ||
+                    script_root.try_set_world_position(new vector_3(6f, 7f, 8f), out var detached_world_status) ||
+                    detached_world_status != script_status.invalid_node) {
+                    return fail("detached script position write accepted");
+                }
+                script.bind(scene_id + 1, root.handle);
+                script.nodes = nodes;
+                var reattached = script.node;
+                if (script_root.is_alive() || !reattached.is_alive() ||
+                    !reattached.try_set_local_position(new vector_3(2f, 2f, 2f))) {
+                    return fail("reattached script position write failed");
+                }
+                script.unbind();
+            } finally {
+                nodes.Dispose();
+            }
+            if (!other_tree!.destroy() ||
+                foreign.try_set_local_position(new vector_3(1f, 1f, 1f), out var destroyed_local_status) ||
+                destroyed_local_status != script_status.invalid_argument ||
+                foreign.try_set_world_position(new vector_3(1f, 1f, 1f), out var destroyed_world_status) ||
+                destroyed_world_status != script_status.invalid_argument) {
+                return fail("destroyed tree position write contract failed");
+            }
+
+            // Fixed-seed random hierarchy: 10,000 world writes, 10,000 local writes and 5,000
+            // parent-chain world recompositions, preserving linear parts bit-for-bit.
+            var random = new Random(20261217);
+            var random_nodes = new List<node_id>();
+            for (var chain_index = 0; chain_index < 9; ++chain_index) {
+                var parent = chain_index == 0 ? default : random_nodes[chain_index - 1];
+                if (!tree.try_create_node(parent, "Position Random Chain " + chain_index,
+                                          random_pose(random), out var chain_node)) {
+                    return fail("random chain setup failed");
+                }
+                random_nodes.Add(chain_node);
+            }
+            for (var random_index = 0; random_index < 24; ++random_index) {
+                var parent = random.Next(5) == 0 ? default : random_nodes[random.Next(random_nodes.Count)];
+                if (!tree.try_create_node(parent, "Position Random " + random_index,
+                                          random_pose(random), out var random_node)) {
+                    return fail("random tree setup failed");
+                }
+                random_nodes.Add(random_node);
+            }
+            for (var write_index = 0; write_index < 10000; ++write_index) {
+                var node = random_nodes[random.Next(random_nodes.Count)];
+                if (!capture(node, out var local_before, out var world_before, out var pose_before) ||
+                    !node.try_get_world_position(out var current_world)) {
+                    return fail($"random world capture failed {write_index}");
+                }
+                var target = current_world + new vector_3(
+                    (float)(random.NextDouble() * 2.0 - 1.0),
+                    (float)(random.NextDouble() * 2.0 - 1.0),
+                    (float)(random.NextDouble() * 2.0 - 1.0));
+                if (!node.try_set_world_position(target) ||
+                    !capture(node, out var local_after, out var world_after, out var pose_after) ||
+                    !same_linear(local_before, local_after) || !same_rotation_scale(pose_before, pose_after) ||
+                    !same_linear(world_before, world_after) ||
+                    !close(pose_after.position, local_after.m30, local_after.m31, local_after.m32, 1e-6f) ||
+                    !node.try_get_world_position(out var read_world) || !close(read_world, target, 2e-3f)) {
+                    return fail($"random world write failed {write_index}");
+                }
+            }
+            for (var write_index = 0; write_index < 10000; ++write_index) {
+                var node = random_nodes[random.Next(random_nodes.Count)];
+                if (!capture(node, out var local_before, out var world_before, out var pose_before) ||
+                    !node.try_get_local_position(out var current_local)) {
+                    return fail($"random local capture failed {write_index}");
+                }
+                var target = current_local + new vector_3(
+                    (float)(random.NextDouble() * 2.0 - 1.0),
+                    (float)(random.NextDouble() * 2.0 - 1.0),
+                    (float)(random.NextDouble() * 2.0 - 1.0));
+                if (!node.try_set_local_position(target) ||
+                    !capture(node, out var local_after, out var world_after, out var pose_after) ||
+                    !same_linear(local_before, local_after) || !same_rotation_scale(pose_before, pose_after) ||
+                    !close(pose_after.position, target, 1e-6f) ||
+                    !node.try_get_local_position(out var read_local) || !close(read_local, target, 1e-6f)) {
+                    return fail($"random local write failed {write_index}");
+                }
+                if (write_index % 2 == 0) {
+                    if (!node.try_get_parent(out var parent, out _)) {
+                        return fail($"random parent query failed {write_index}");
+                    }
+                    var expected_world = local_after;
+                    if (parent.is_valid) {
+                        if (!parent.try_get_world_matrix(out var random_parent_world)) {
+                            return fail($"random parent world failed {write_index}");
+                        }
+                        expected_world = local_after * random_parent_world;
+                    }
+                    if (!close(world_after, expected_world)) {
+                        return fail($"random parent-chain recomposition failed {write_index}");
+                    }
+                }
+            }
+            for (var fail_index = 0; fail_index < 1000; ++fail_index) {
+                var node = random_nodes[random.Next(random_nodes.Count)];
+                if (!capture(node, out var local_before, out _, out var pose_before)) {
+                    return fail($"atomicity capture failed {fail_index}");
+                }
+                vector_3 invalid;
+                switch (fail_index % 3) {
+                    case 0: invalid = new vector_3(float.NaN, 0f, 0f); break;
+                    case 1: invalid = new vector_3(0f, float.PositiveInfinity, 0f); break;
+                    default: invalid = new vector_3(0f, 0f, float.NegativeInfinity); break;
+                }
+                var set_world = fail_index % 2 == 0;
+                var accepted = set_world
+                    ? node.try_set_world_position(invalid, out var atomic_world_status) ||
+                      atomic_world_status != script_status.invalid_argument
+                    : node.try_set_local_position(invalid, out var atomic_local_status) ||
+                      atomic_local_status != script_status.invalid_argument;
+                if (accepted ||
+                    !capture(node, out var local_after, out _, out var pose_after) ||
+                    !same_linear(local_before, local_after) || !same_rotation_scale(pose_before, pose_after)) {
+                    return fail($"invalid input atomicity failed {fail_index}");
+                }
+            }
+            if (tree.destroy()) {
+                return fail("active tree destroy unexpectedly succeeded");
+            }
+            if (!root.is_alive() || !root.try_set_local_position(new vector_3(1f, 1f, 1f))) {
+                return fail("active tree destroy failure invalidated position write");
+            }
+            host_logger.write("Game: node position selftest passed");
+            return script_status.success;
+        }
+
+        private static bool close(vector_3 actual, float x, float y, float z, float tolerance = 5e-4f) =>
+            close(actual, new vector_3(x, y, z), tolerance);
+    }
+}

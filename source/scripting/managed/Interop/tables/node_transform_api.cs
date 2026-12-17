@@ -17,6 +17,9 @@ namespace deren.scripting {
         private static delegate* unmanaged<ulong, node_handle, float*, script_status> local_matrix_fn;
         private static delegate* unmanaged<ulong, node_handle, float*, script_status> world_matrix_fn;
         private static delegate* unmanaged<ulong, node_handle, float*, script_status> world_position_fn;
+        private static delegate* unmanaged<ulong, node_handle, vector_3*, script_status> set_world_position_fn;
+        private static delegate* unmanaged<ulong, node_handle, vector_3*, script_status> get_local_position_fn;
+        private static delegate* unmanaged<ulong, node_handle, vector_3*, script_status> set_local_position_fn;
 
         internal static bool is_ready() {
             if (!host_call_guard.host_calls_allowed) {
@@ -41,6 +44,9 @@ namespace deren.scripting {
             local_matrix_fn = null;
             world_matrix_fn = null;
             world_position_fn = null;
+            set_world_position_fn = null;
+            get_local_position_fn = null;
+            set_local_position_fn = null;
             present_entries = 0;
             initialized = false;
             initialization_status = script_status.module_unavailable;
@@ -61,7 +67,7 @@ namespace deren.scripting {
                 initialization_status = script_status.module_invalid;
                 return script_status.module_invalid;
             }
-            var count = (int)Math.Min(4u, byte_size / (uint)sizeof(nint));
+            var count = (int)Math.Min(7u, byte_size / (uint)sizeof(nint));
             if (count <= 0) {
                 initialized = true;
                 initialization_status = script_status.module_invalid;
@@ -87,6 +93,15 @@ namespace deren.scripting {
             }
             if (count > 3) {
                 world_position_fn = (delegate* unmanaged<ulong, node_handle, float*, script_status>)entries[3];
+            }
+            if (count > 4) {
+                set_world_position_fn = (delegate* unmanaged<ulong, node_handle, vector_3*, script_status>)entries[4];
+            }
+            if (count > 5) {
+                get_local_position_fn = (delegate* unmanaged<ulong, node_handle, vector_3*, script_status>)entries[5];
+            }
+            if (count > 6) {
+                set_local_position_fn = (delegate* unmanaged<ulong, node_handle, vector_3*, script_status>)entries[6];
             }
             present_entries = count;
             initialized = true;
@@ -126,6 +141,21 @@ namespace deren.scripting {
         internal static script_status read_world_position(ulong tree, node_handle node, float* position) {
             var status = capability_status(3);
             return status == script_status.success ? world_position_fn(tree, node, position) : status;
+        }
+
+        internal static script_status write_world_position(ulong tree, node_handle node, vector_3* position) {
+            var status = capability_status(4);
+            return status == script_status.success ? set_world_position_fn(tree, node, position) : status;
+        }
+
+        internal static script_status read_local_position(ulong tree, node_handle node, vector_3* position) {
+            var status = capability_status(5);
+            return status == script_status.success ? get_local_position_fn(tree, node, position) : status;
+        }
+
+        internal static script_status write_local_position(ulong tree, node_handle node, vector_3* position) {
+            var status = capability_status(6);
+            return status == script_status.success ? set_local_position_fn(tree, node, position) : status;
         }
 
         internal static void shutdown() {

@@ -1337,7 +1337,9 @@ Status values are returned through the ABI; no exception crosses the native boun
 - Optional module id 13 (`node_transform`) lands in the same managed ABI version: parent,
   local matrix, world matrix and world position read queries. It is prefix-compatible, carries
   function pointers only, adds no payload record and leaves `managed_abi_version` at 48.
-  See "Node transform module" above for the table order, layout, fallback and error contract.
+  Phase 6B-2C.1 appends `set_world_position`, `get_local_position` and `set_local_position`
+  as entries 4..6 (seven entries, 56 bytes on x64). See "Node transform module" above for the
+  table order, layout, fallback and error contract.
 
 ## Audio module
 
@@ -1544,16 +1546,21 @@ record, leaves the scene table and `managed_abi_version` unchanged at 48, and is
 | 1 | `get_local_matrix` | tree, node handle, output buffer of 16 floats | The node's exact local matrix |
 | 2 | `get_world_matrix` | tree, node handle, output buffer of 16 floats | The node's exact world matrix |
 | 3 | `get_world_position` | tree, node handle, output buffer of 3 floats | World translation x, y, z |
+| 4 | `set_world_position` | tree, node handle, input `vector_3` position | Solve and commit world position |
+| 5 | `get_local_position` | tree, node handle, output `vector_3` position | Local translation column |
+| 6 | `set_local_position` | tree, node handle, input `vector_3` position | Replace local translation only |
 
-The x64 table is four pointers (32 bytes). The current implementation publishes exactly these
-four entries; it does not reserve future setter slots. The entry order is append-only:
+The x64 table is seven pointers (56 bytes). The current implementation publishes exactly these
+seven entries (the four 6B-2B query entries followed by the three 6B-2C.1 position entries); it
+does not reserve future setter slots. The rotation entries will append after these in 6B-2C.2.
+The entry order is append-only:
 
 - `byte_size` must be a multiple of pointer width, the table pointer must be pointer-aligned,
   and `byte_size` must cover at least one pointer before the table is accepted as a prefix.
 - Every present entry in the published prefix must be non-null. A null entry makes the whole
   table `module_invalid`, not "absent".
 - Entries beyond the caller's known prefix are ignored, including a null unknown trailing
-  entry. A valid prefix with fewer than four entries keeps the capabilities it contains and
+  entry. A valid prefix with fewer than seven entries keeps the capabilities it contains and
   reports `module_unavailable` for a missing capability.
 - A missing optional module (the host's `get_module` answers `module_unavailable`) and a
   valid shorter prefix are the only states that may fall back. `module_invalid`, native
@@ -1593,10 +1600,19 @@ Root and error contract:
 
 C# exposes the native table through internal `deren.scripting.node_transform_api` and the
 public `node_id` methods: `try_get_parent`, `try_get_local_matrix`, `try_get_world_matrix`,
-`try_get_world_position` and `try_get_world_to_local_matrix`, each with an
+`try_get_world_position`, `try_get_world_to_local_matrix`, `try_get_local_position`,
+`try_set_local_position` and `try_set_world_position`, each with an
 `out script_status` overload. `try_get_world_to_local_matrix` has no native entry in this
 phase: it obtains the world matrix and calls `matrix_4x4.try_inverse`. A singular, non-finite
 or numerically unusable inverse returns `false`, `invalid_argument`, and a default matrix.
+`set_local_position` and `set_world_position` require a writable placement (imported
+mesh/skeleton children remain read-only and return `invalid_node`). They copy the existing
+local matrix and replace only its translation column, leaving the 3x3 linear part and all
+placement rotation/scale fields unchanged. `set_world_position` solves the parent affine
+linear system in double precision; it does not run a full float 4x4 inverse. A singular or
+unrepresentable parent solution fails with `invalid_argument` before either the matrix or the
+placement is changed. Renderer notification uses the existing `scene_transforms_changed`
+callback only after a committed change in an active tree.
 
 Compatibility matrix:
 

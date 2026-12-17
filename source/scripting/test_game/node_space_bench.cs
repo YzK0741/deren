@@ -274,7 +274,102 @@ namespace deren {
             row("detached_context", () => {
                 sink += (int)(detached.try_get_world_matrix(out _, out var status) ? script_status.success : status);
             });
-            lines.Add("notes: parent_native calls node_transform_api.read_parent directly; parent_csharp calls node_id.try_get_parent. world_bounds_space calls scene_tree.query_node_space (the legacy node_bounds.space path); world_node_transform calls node_id.try_get_world_matrix. world_matrix_fallback_old_space is the old-space proxy on this new host; real fallback requires an old host.");
+
+            row("get_local_position_native", () => {
+                var position = default(vector_3);
+                sink += (int)node_transform_api.read_local_position(target.native_handle, depth_32.handle, &position);
+                sink += position.x + position.y + position.z;
+            });
+            row("get_local_position_csharp", () => {
+                if (depth_32.try_get_local_position(out var position, out var status)) {
+                    sink += position.x + position.y + position.z;
+                }
+                sink += (int)status;
+            });
+            row("get_local_position_managed", () => {
+                if (depth_32.try_get_local_matrix(out var matrix, out var status)) {
+                    sink += matrix.m30 + matrix.m31 + matrix.m32;
+                }
+                sink += (int)status;
+            });
+            var local_unchanged = default(vector_3);
+            depth_32.try_get_local_position(out local_unchanged);
+            row("set_local_position_csharp_unchanged", () => {
+                sink += depth_32.try_set_local_position(local_unchanged, out var status) ? 1 : 0;
+                sink += (int)status;
+            });
+            var local_toggle = 0;
+            var local_target_a = new vector_3(1f, 2f, 3f);
+            var local_target_b = new vector_3(2f, 3f, 4f);
+            row("set_local_position_native_changed", () => {
+                var value = (local_toggle++ & 1) == 0 ? local_target_a : local_target_b;
+                sink += (int)node_transform_api.write_local_position(target.native_handle, depth_32.handle, &value);
+            });
+            row("set_local_position_csharp_changed", () => {
+                var value = (local_toggle++ & 1) == 0 ? local_target_a : local_target_b;
+                sink += depth_32.try_set_local_position(value, out var status) ? 1 : 0;
+                sink += (int)status;
+            });
+            row("set_local_position_managed_old_path", () => {
+                if (depth_32.try_get_transform(out var pose, out var get_status)) {
+                    pose.position = (local_toggle++ & 1) == 0 ? local_target_a : local_target_b;
+                    if (depth_32.try_set_transform(pose, out var set_status)) {
+                        sink += pose.position.x;
+                    }
+                    sink += (int)set_status;
+                } else {
+                    sink += (int)get_status;
+                }
+            });
+
+            var depths = new[] { depth_1, depth_8, depth_32, depth_128 };
+            var depth_names = new[] { "1", "8", "32", "128" };
+            for (var index = 0; index < depths.Length; ++index) {
+                var node = depths[index];
+                var name = depth_names[index];
+                row("get_world_position_native_depth_" + name, () => {
+                    var position = default(vector_3);
+                    sink += (int)node_transform_api.read_world_position(target.native_handle, node.handle,
+                                                                        (float*)&position);
+                    sink += position.x + position.y + position.z;
+                });
+                row("get_world_position_csharp_depth_" + name, () => {
+                    if (node.try_get_world_position(out var position, out var status)) {
+                        sink += position.x + position.y + position.z;
+                    }
+                    sink += (int)status;
+                });
+                row("get_world_position_managed_depth_" + name, () => {
+                    if (node.try_get_world_matrix(out var matrix, out var status)) {
+                        sink += matrix.m30 + matrix.m31 + matrix.m32;
+                    }
+                    sink += (int)status;
+                });
+                var toggle = index * 2;
+                var target_a = new vector_3(1f + index, 2f + index, 3f + index);
+                var target_b = new vector_3(2f + index, 3f + index, 4f + index);
+                row("set_world_position_native_depth_" + name, () => {
+                    var value = (toggle++ & 1) == 0 ? target_a : target_b;
+                    sink += (int)node_transform_api.write_world_position(target.native_handle, node.handle, &value);
+                });
+                row("set_world_position_csharp_depth_" + name, () => {
+                    var value = (toggle++ & 1) == 0 ? target_a : target_b;
+                    sink += node.try_set_world_position(value, out var status) ? 1 : 0;
+                    sink += (int)status;
+                });
+            }
+            var world_unchanged = default(vector_3);
+            depth_32.try_get_world_position(out world_unchanged);
+            row("set_world_position_csharp_unchanged", () => {
+                sink += depth_32.try_set_world_position(world_unchanged, out var status) ? 1 : 0;
+                sink += (int)status;
+            });
+            row("set_world_position_native_unchanged", () => {
+                var value = world_unchanged;
+                sink += (int)node_transform_api.write_world_position(target.native_handle, depth_32.handle, &value);
+            });
+
+            lines.Add("notes: parent_native calls node_transform_api.read_parent directly; parent_csharp calls node_id.try_get_parent. world_bounds_space calls scene_tree.query_node_space (the legacy node_bounds.space path); world_node_transform calls node_id.try_get_world_matrix. world_matrix_fallback_old_space is the old-space proxy on this new host; real fallback requires an old host. Position native rows call node_transform_api directly; csharp rows call node_id; managed rows compose public reads or the old try_get_transform/try_set_transform path. changed setters alternate targets and trigger scene_transforms_changed; unchanged setters should not notify.");
             lines.Add("sink=" + sink.ToString("F0", CultureInfo.InvariantCulture));
             var text = string.Join(Environment.NewLine, lines) + Environment.NewLine;
             if (output_path != null) {

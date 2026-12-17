@@ -1,6 +1,7 @@
 module;
 #include <cmath>
 #include <glm/glm.hpp>
+#include <limits>
 
 module deren.app.scripting;
 
@@ -35,6 +36,60 @@ namespace deren::app {
             for (std::size_t index = 0; index < count; ++index) {
                 output[index] = 0.0F;
             }
+        }
+
+        bool finite_position(glm::vec3 const& value) {
+            return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+        }
+
+        bool affine_parent_matrix(glm::mat4 const& matrix) {
+            return std::abs(matrix[0][3]) <= 1.0e-5F && std::abs(matrix[1][3]) <= 1.0e-5F &&
+                   std::abs(matrix[2][3]) <= 1.0e-5F && std::abs(matrix[3][3] - 1.0F) <= 1.0e-5F;
+        }
+
+        // Solve A * local = world_position - parent_translation in double precision.
+        // This avoids subtracting a large translation through a full float 4x4 inverse.
+        bool local_position_from_parent_world(glm::mat4 const& parent_world, glm::vec3 const& world_position,
+                                              glm::vec3& local_position) {
+            if (!affine_parent_matrix(parent_world)) {
+                return false;
+            }
+            double const a00 = parent_world[0][0];
+            double const a01 = parent_world[1][0];
+            double const a02 = parent_world[2][0];
+            double const a10 = parent_world[0][1];
+            double const a11 = parent_world[1][1];
+            double const a12 = parent_world[2][1];
+            double const a20 = parent_world[0][2];
+            double const a21 = parent_world[1][2];
+            double const a22 = parent_world[2][2];
+            double const b0 = static_cast<double>(world_position.x) - static_cast<double>(parent_world[3][0]);
+            double const b1 = static_cast<double>(world_position.y) - static_cast<double>(parent_world[3][1]);
+            double const b2 = static_cast<double>(world_position.z) - static_cast<double>(parent_world[3][2]);
+            double const determinant = a00 * (a11 * a22 - a12 * a21) -
+                                       a01 * (a10 * a22 - a12 * a20) +
+                                       a02 * (a10 * a21 - a11 * a20);
+            if (!std::isfinite(determinant) || determinant == 0.0) {
+                return false;
+            }
+            double const x0 = (b0 * (a11 * a22 - a12 * a21) + b1 * (a02 * a21 - a01 * a22) +
+                               b2 * (a01 * a12 - a02 * a11)) / determinant;
+            double const x1 = (b0 * (a12 * a20 - a10 * a22) + b1 * (a00 * a22 - a02 * a20) +
+                               b2 * (a02 * a10 - a00 * a12)) / determinant;
+            double const x2 = (b0 * (a10 * a21 - a11 * a20) + b1 * (a01 * a20 - a00 * a21) +
+                               b2 * (a00 * a11 - a01 * a10)) / determinant;
+            if (!std::isfinite(x0) || !std::isfinite(x1) || !std::isfinite(x2) ||
+                std::abs(x0) > std::numeric_limits<float>::max() ||
+                std::abs(x1) > std::numeric_limits<float>::max() ||
+                std::abs(x2) > std::numeric_limits<float>::max()) {
+                return false;
+            }
+            glm::vec3 const value{static_cast<float>(x0), static_cast<float>(x1), static_cast<float>(x2)};
+            if (!finite_position(value)) {
+                return false;
+            }
+            local_position = value;
+            return true;
         }
     } // namespace
 
@@ -126,16 +181,120 @@ namespace deren::app {
         return scripting::script_status::success;
     }
 
+    scripting::script_status script_scene::get_node_local_position(std::uint64_t const tree,
+                                                                   scripting::node_handle const node,
+                                                                   scripting::vector_3* const position) {
+        if (position == nullptr) {
+            return scripting::script_status::invalid_argument;
+        }
+        *position = {};
+        auto const* scene = find_managed_tree(tree);
+        if (scene == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        auto const* const found = scene->find_node(to_entity(node));
+        if (found == nullptr) {
+            return scripting::script_status::invalid_node;
+        }
+        glm::vec3 const value{found->local[3][0], found->local[3][1], found->local[3][2]};
+        if (!finite_position(value)) {
+            return scripting::script_status::script_failure;
+        }
+        *position = {.x = value.x, .y = value.y, .z = value.z};
+        return scripting::script_status::success;
+    }
+
+    scripting::script_status script_scene::assign_node_position(std::uint64_t const tree,
+                                                               scripting::node_handle const node,
+                                                               scripting::vector_3 const* const position,
+                                                               bool const world_space) {
+        if (position == nullptr) {
+            return scripting::script_status::invalid_argument;
+        }
+        if (!std::isfinite(position->x) || !std::isfinite(position->y) || !std::isfinite(position->z)) {
+            return scripting::script_status::invalid_argument;
+        }
+        auto* entry = find_managed_tree_entry(tree);
+        if (entry == nullptr || entry->value == nullptr) {
+            return scripting::script_status::scene_not_found;
+        }
+        auto* scene = entry->value;
+        auto const id = to_entity(node);
+        auto* scene_node = scene->find_node(id);
+        if (scene_node == nullptr) {
+            return scripting::script_status::invalid_node;
+        }
+        auto* const placement_value = engine::scene_tree::components().try_get<placement>(id);
+        if (placement_value == nullptr) {
+            return scripting::script_status::invalid_node;
+        }
+        glm::vec3 local_position{position->x, position->y, position->z};
+        if (world_space) {
+            utility::ecs::entity parent_entity{};
+            if (!scene->find_parent(id, parent_entity)) {
+                return scripting::script_status::invalid_node;
+            }
+            if (parent_entity.valid()) {
+                glm::mat4 parent_world{1.0F};
+                if (!scene->find_world(parent_entity, parent_world)) {
+                    return scripting::script_status::invalid_node;
+                }
+                if (!finite_matrix(parent_world)) {
+                    return scripting::script_status::script_failure;
+                }
+                if (!local_position_from_parent_world(parent_world, local_position, local_position)) {
+                    return scripting::script_status::invalid_argument;
+                }
+            }
+        }
+        if (!finite_position(local_position)) {
+            return scripting::script_status::invalid_argument;
+        }
+        glm::mat4 candidate = scene_node->local;
+        candidate[3][0] = local_position.x;
+        candidate[3][1] = local_position.y;
+        candidate[3][2] = local_position.z;
+        if (!finite_matrix(candidate)) {
+            return scripting::script_status::script_failure;
+        }
+        bool const changed = candidate != scene_node->local;
+        placement_value->transform.position = {.x = local_position.x, .y = local_position.y, .z = local_position.z};
+        if (changed) {
+            scene_node->local = candidate;
+            if (entry->active && entry->owner != nullptr &&
+                entry->owner->host.scene_transforms_changed != nullptr) {
+                entry->owner->host.scene_transforms_changed(entry->owner->host.context);
+            }
+        }
+        return scripting::script_status::success;
+    }
+
+    scripting::script_status script_scene::set_node_world_position(std::uint64_t const tree,
+                                                                   scripting::node_handle const node,
+                                                                   scripting::vector_3 const* const position) {
+        return assign_node_position(tree, node, position, true);
+    }
+
+    scripting::script_status script_scene::set_node_local_position(std::uint64_t const tree,
+                                                                   scripting::node_handle const node,
+                                                                   scripting::vector_3 const* const position) {
+        return assign_node_position(tree, node, position, false);
+    }
+
     script_scene::module_table script_scene::get_node_transform_module() {
         struct node_transform_api {
             decltype(&script_scene::get_node_parent) get_parent;
             decltype(&script_scene::get_node_local_matrix) get_local_matrix;
             decltype(&script_scene::get_node_world_matrix) get_world_matrix;
             decltype(&script_scene::get_node_world_position) get_world_position;
+            decltype(&script_scene::set_node_world_position) set_world_position;
+            decltype(&script_scene::get_node_local_position) get_local_position;
+            decltype(&script_scene::set_node_local_position) set_local_position;
         };
-        static_assert(sizeof(node_transform_api) == 4 * sizeof(void*));
+        static_assert(sizeof(node_transform_api) == 7 * sizeof(void*));
         static constexpr node_transform_api api{get_node_parent, get_node_local_matrix, get_node_world_matrix,
-                                                get_node_world_position};
+                                                get_node_world_position, set_node_world_position,
+                                                get_node_local_position, set_node_local_position};
         return {.address = &api, .size = static_cast<std::uint32_t>(sizeof(api))};
     }
 } // namespace deren::app

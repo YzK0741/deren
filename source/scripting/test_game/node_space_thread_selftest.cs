@@ -113,7 +113,13 @@ namespace deren {
                         node.try_get_world_position(out _, out var position_status) ||
                         position_status != expected ||
                         node.try_get_world_to_local_matrix(out _, out var inverse_status) ||
-                        inverse_status != expected) {
+                        inverse_status != expected ||
+                        node.try_get_local_position(out _, out var local_position_status) ||
+                        local_position_status != expected ||
+                        node.try_set_local_position(default, out var set_local_position_status) ||
+                        set_local_position_status != expected ||
+                        node.try_set_world_position(default, out var set_world_position_status) ||
+                        set_world_position_status != expected) {
                         Interlocked.Exchange(ref failed, 1);
                     }
                 } catch {
