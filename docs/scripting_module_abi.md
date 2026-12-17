@@ -1334,6 +1334,10 @@ Status values are returned through the ABI; no exception crosses the native boun
   adds no payload record and leaves `managed_abi_version` at 48. The read-only requested/available
   queries also add `deren.engine.runtime` 1.4.0 getters; that module's additive MINOR bump is
   separate from the managed ABI version.
+- Optional module id 13 (`node_transform`) lands in the same managed ABI version: parent,
+  local matrix, world matrix and world position read queries. It is prefix-compatible, carries
+  function pointers only, adds no payload record and leaves `managed_abi_version` at 48.
+  See "Node transform module" above for the table order, layout, fallback and error contract.
 
 ## Audio module
 
@@ -1525,6 +1529,92 @@ publishes no table or the call fails, so a game that runs on an older host still
 `true` with a default node, mirroring the native contract, so the caller tests the returned node's
 `is_valid` rather than the bool. `native_module.node_bounds` is `5` in C# as well; the module id
 alone does not change `managed_abi_version`.
+
+## Node transform module
+
+Optional native module id 13 (`node_transform`) exposes the hierarchy and world-space read
+queries used by `node_id`. The table carries function pointers only, adds no `abi_layout`
+record, leaves the scene table and `managed_abi_version` unchanged at 48, and is
+**prefix-compatible** so later phases can append entries without a new global ABI version.
+`native_module.node_transform` is `13` in C# as well.
+
+| Order | Entry | Arguments after the implicit function name | Result |
+| ---: | --- | --- | --- |
+| 0 | `get_parent` | tree, node handle, output node handle | Immediate parent, or zero for a root |
+| 1 | `get_local_matrix` | tree, node handle, output buffer of 16 floats | The node's exact local matrix |
+| 2 | `get_world_matrix` | tree, node handle, output buffer of 16 floats | The node's exact world matrix |
+| 3 | `get_world_position` | tree, node handle, output buffer of 3 floats | World translation x, y, z |
+
+The x64 table is four pointers (32 bytes). The current implementation publishes exactly these
+four entries; it does not reserve future setter slots. The entry order is append-only:
+
+- `byte_size` must be a multiple of pointer width, the table pointer must be pointer-aligned,
+  and `byte_size` must cover at least one pointer before the table is accepted as a prefix.
+- Every present entry in the published prefix must be non-null. A null entry makes the whole
+  table `module_invalid`, not "absent".
+- Entries beyond the caller's known prefix are ignored, including a null unknown trailing
+  entry. A valid prefix with fewer than four entries keeps the capabilities it contains and
+  reports `module_unavailable` for a missing capability.
+- A missing optional module (the host's `get_module` answers `module_unavailable`) and a
+  valid shorter prefix are the only states that may fall back. `module_invalid`, native
+  execution failures, invalid nodes, refused threads and shutdown never fall back.
+- The managed wrapper resolves and validates the table once at initialization. Each call
+  checks only its present capability plus the thread/host permission guard.
+
+The module publishes the current local matrix, not a TRS decomposition: imported assets,
+reparented subtrees and non-uniform scale combinations may contain shear, and
+`try_get_local_matrix` must preserve it. `get_world_matrix` reuses `scene::find_world` and
+returns only the world matrix (the older `node_bounds.space` entry also returns the parent
+world matrix). `get_world_position` takes the translation from that world matrix; it does not
+run a separate hierarchy traversal.
+
+Matrix layout: each GLM column is stored as one System.Numerics/`matrix_4x4` row, matching the
+existing `query_node_space` convention. The 16 floats are written in GLM column-major memory
+order; the C# `matrix_4x4` fields are row-vector `m00..m33` in that same flat order.
+Translation is at memory slots 12, 13 and 14 (`m30`, `m31`, `m32`, System.Numerics
+`M41`, `M42`, `M43`). World composition is `world = local * parent_world` in the row-vector
+C# convention; no extra transpose is added. The world position buffer is the world matrix's
+translation column (`world[3]`).
+
+Root and error contract:
+
+- A valid root node's `get_parent` returns `success` and a zero node handle. A normal child
+  returns its parent. A default, stale, destroyed or foreign node returns `invalid_node`;
+  an unknown tree returns `scene_not_found`; a null output pointer is `invalid_argument`.
+  A failed `get_parent` writes a zero handle.
+- Matrix and position entries return `invalid_argument` for a null output, `scene_not_found`
+  for an unknown tree, `invalid_node` for a stale, default, destroyed or foreign handle, and
+  `script_failure` when the result contains a non-finite value. New module outputs are
+  zero-filled on failure, never partially written. All checks happen before a value is
+  returned through the ABI; no exception crosses it.
+- Parent results from C# inherit the caller's node context (including a script context's
+  `script_scene_id`), so `parent.try_get_name`, `parent.try_get_world_position` and the other
+  query methods continue to use the same access boundaries.
+
+C# exposes the native table through internal `deren.scripting.node_transform_api` and the
+public `node_id` methods: `try_get_parent`, `try_get_local_matrix`, `try_get_world_matrix`,
+`try_get_world_position` and `try_get_world_to_local_matrix`, each with an
+`out script_status` overload. `try_get_world_to_local_matrix` has no native entry in this
+phase: it obtains the world matrix and calls `matrix_4x4.try_inverse`. A singular, non-finite
+or numerically unusable inverse returns `false`, `invalid_argument`, and a default matrix.
+
+Compatibility matrix:
+
+| Capability | node_transform has the entry | only node_bounds.space exists | neither exists |
+| --- | --- | --- | --- |
+| Parent | native | `module_unavailable` | `module_unavailable` |
+| Local matrix | native | `module_unavailable` | `module_unavailable` |
+| World matrix | native | `node_bounds.space` fallback | `module_unavailable` |
+| World position | native | `node_bounds.space` fallback | `module_unavailable` |
+| World to local | managed inverse | `node_bounds.space` + inverse | `module_unavailable` |
+
+`world` and `world_position` fall back to `node_bounds.space` only when the module is absent
+or a valid prefix lacks that specific entry. The legacy query's original failure (for
+example `script_failure`) is returned unchanged. A missing parent or local-matrix capability
+is never substituted with a decomposed `transform_value`. Invalid module tables never use
+fallback. On a nonblocking or wrong managed thread, `node_id` refuses before the native
+module or the old fallback is called; the dedicated thread-refusal tests assert zero native
+callbacks for all five methods.
 
 ### Asset catalog module
 
