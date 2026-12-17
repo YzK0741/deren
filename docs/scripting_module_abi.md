@@ -660,6 +660,15 @@ single-character game that holds no handle writes `animation_player.try_select(0
 that owns no player (a node that is not a placement, an asset with no motion, an asset the skin
 buffer had no room for) fails with `script_status.scene_not_found`.
 
+**Legacy script-node limitation.** A non-default Animation Player node call needs a node context
+with a real managed `scene_tree` handle. Old-style scripts that have only a Native Script Scene ID
+and no managed tree (`owner.nodes` is null) cannot address the player by their node handles: those
+calls fail with `script_status.invalid_argument` before the animation callback is reached. Use the
+no-`node` overload for the default scene player, or attach the script to a managed document tree.
+Default node calls remain valid; detached contexts, destroyed-tree contexts, wrong threads and
+non-blocking threads are refused before any native animation callback (with `invalid_node`,
+`invalid_argument`, `script_failure` and `module_unavailable` respectively).
+
 The post-processing knobs are global too:
 
 ```csharp

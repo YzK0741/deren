@@ -79,15 +79,11 @@ namespace deren {
         public bool try_find_root(string name, out node_id root) {
             root = default;
             var current = nodes;
-            if (current == null || string.IsNullOrEmpty(name)) { return false; }
-            for (uint i = 0; i < current.count; ++i) {
-                var candidate = current.root(i);
-                if (current.tree.try_get_name(candidate, out var actual) && actual == name) {
-                    root = new node_id(candidate.handle, owner?.node_context);
-                    return true;
-                }
+            if (current == null || string.IsNullOrEmpty(name) || !current.try_find_root(name, out var candidate)) {
+                return false;
             }
-            return false;
+            root = new node_id(candidate.handle, owner?.node_context);
+            return true;
         }
 
         public bool try_get_child_count(node_id parent, out uint count) {

@@ -140,6 +140,10 @@ namespace game {
                     dynamic_node_bench.output_path = args[++i];
                     continue;
                 }
+                if (argument == "--dynamic-roots-bench" && i + 1 < args.Length) {
+                    dynamic_roots_bench.output_path = args[++i];
+                    continue;
+                }
                 if (argument == "--abi-contract-selftest" && i + 1 < args.Length) {
                     abi_contract_selftest.mode = args[++i];
                     continue;
@@ -288,6 +292,9 @@ namespace game {
             }
             if (dynamic_node_bench.output_path != null) {
                 return dynamic_node_bench.initialize(scripts);
+            }
+            if (dynamic_roots_bench.output_path != null) {
+                return dynamic_roots_bench.initialize(scripts);
             }
             if (abi_contract_selftest.mode != null) {
                 return abi_contract_selftest.initialize(scripts);

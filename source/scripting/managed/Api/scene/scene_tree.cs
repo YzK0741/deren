@@ -556,11 +556,19 @@ namespace deren {
             return try_get_child_count(default, out count);
         }
 
+        public bool try_get_root_count(out uint count, out script_status status) {
+            return try_get_child_count(default, out count, out status);
+        }
+
         /// <summary>
         /// Reads the root at <paramref name="index"/>.
         /// </summary>
         public bool try_get_root(uint index, out node_id root) {
             return try_get_child(default, index, out root);
+        }
+
+        public bool try_get_root(uint index, out node_id root, out script_status status) {
+            return try_get_child(default, index, out root, out status);
         }
 
         /// <summary>

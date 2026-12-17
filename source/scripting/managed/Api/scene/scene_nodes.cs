@@ -19,32 +19,46 @@ namespace deren {
 
         internal readonly scene_tree tree;
         private readonly node_id[] authored;
-        // Tombstones keep the surviving dynamic root order stable without shifting the list on
-        // every destroy; root_slots makes removal O(1).
+        // A compact live-root list. RemoveAt keeps surviving roots in their original order and
+        // leaves no history-sized tombstone storage behind.
         private readonly List<node_id> dynamic_roots = [];
-        private readonly Dictionary<ulong, int> root_slots = [];
         private readonly Dictionary<ulong, dynamic_entry> dynamic_nodes = [];
         private readonly List<ulong> scratch = [];
-        private uint dynamic_root_count;
 
         internal scene_nodes(scene_tree tree, node_id[] authored) {
             this.tree = tree;
             this.authored = authored;
         }
 
-        internal uint count => (uint)authored.Length + dynamic_root_count;
+        internal uint count => (uint)authored.Length + (uint)dynamic_roots.Count;
+
+        internal int root_storage_count => dynamic_roots.Count;
+
+        internal int root_tombstone_count => 0;
 
         internal node_id root(uint index) {
             if (index < authored.Length) { return authored[(int)index]; }
-            var remaining = index - (uint)authored.Length;
-            if (remaining >= dynamic_root_count) { return default; }
+            var slot = index - (uint)authored.Length;
+            return slot < (uint)dynamic_roots.Count ? dynamic_roots[(int)slot] : default;
+        }
+
+        internal bool try_find_root(string name, out node_id root) {
+            root = default;
+            for (var i = 0; i < authored.Length; ++i) {
+                if (tree.try_get_name(authored[i], out var actual) && actual == name) {
+                    root = authored[i];
+                    return true;
+                }
+            }
+            // Iterate the live list directly; do not call root(i) for every name candidate.
             for (var i = 0; i < dynamic_roots.Count; ++i) {
                 var candidate = dynamic_roots[i];
-                if (!candidate.is_valid) { continue; }
-                if (remaining == 0) { return candidate; }
-                --remaining;
+                if (tree.try_get_name(candidate, out var actual) && actual == name) {
+                    root = candidate;
+                    return true;
+                }
             }
-            return default;
+            return false;
         }
 
         internal bool create(string name, in transform_value pose, out node_id target, out script_status status) {
@@ -67,7 +81,7 @@ namespace deren {
 
         internal bool despawn(node_id target, out script_status status) {
             var handle = target.handle.value;
-            if (!root_slots.ContainsKey(handle)) {
+            if (!dynamic_nodes.TryGetValue(handle, out var entry) || entry.parent_handle != 0) {
                 status = script_status.invalid_node;
                 return false;
             }
@@ -81,10 +95,15 @@ namespace deren {
             var parent_handle = parent.handle.value;
             if (dynamic_nodes.TryGetValue(handle, out var existing)) {
                 if (existing.parent_handle == parent_handle) { return; }
+                if (existing.parent_handle == 0) { remove_root(handle); }
                 unlink_parent(existing.parent_handle, handle);
             }
             dynamic_nodes[handle] = new dynamic_entry(child, parent_handle);
-            link_child(parent_handle, handle);
+            if (parent_handle == 0) {
+                add_root(child);
+            } else {
+                link_child(parent_handle, handle);
+            }
         }
 
         internal bool try_destroy(node_id target, out script_status status) {
@@ -108,6 +127,7 @@ namespace deren {
             }
             if (!tree.try_reparent(target, parent, keep_transform, out status)) { return false; }
             var parent_handle = parent.handle.value;
+            var was_root = entry.parent_handle == 0;
             if (entry.parent_handle != parent_handle) {
                 unlink_parent(entry.parent_handle, handle);
                 entry.parent_handle = parent_handle;
@@ -116,8 +136,8 @@ namespace deren {
                 }
             }
             if (parent_handle == 0) {
-                add_root(target);
-            } else {
+                if (!was_root) { add_root(target); }
+            } else if (was_root) {
                 remove_root(handle);
             }
             return true;
@@ -129,18 +149,15 @@ namespace deren {
         }
 
         private void add_root(node_id node) {
-            var handle = node.handle.value;
-            if (root_slots.ContainsKey(handle)) { return; }
-            root_slots[handle] = dynamic_roots.Count;
             dynamic_roots.Add(node);
-            ++dynamic_root_count;
         }
 
         private void remove_root(ulong handle) {
-            if (!root_slots.TryGetValue(handle, out var slot)) { return; }
-            dynamic_roots[slot] = default;
-            root_slots.Remove(handle);
-            --dynamic_root_count;
+            for (var i = 0; i < dynamic_roots.Count; ++i) {
+                if (dynamic_roots[i].handle.value != handle) { continue; }
+                dynamic_roots.RemoveAt(i);
+                return;
+            }
         }
 
         private void link_child(ulong parent_handle, ulong child_handle) {
@@ -165,7 +182,9 @@ namespace deren {
                 }
             }
             for (var i = 0; i < scratch.Count; ++i) {
-                remove_root(scratch[i]);
+                if (dynamic_nodes.TryGetValue(scratch[i], out var entry) && entry.parent_handle == 0) {
+                    remove_root(scratch[i]);
+                }
                 dynamic_nodes.Remove(scratch[i]);
             }
         }
@@ -173,15 +192,11 @@ namespace deren {
         public void Dispose() {
             // on_destroy runs first and may already have released some roots.
             for (int i = dynamic_roots.Count - 1; i >= 0; --i) {
-                var root = dynamic_roots[i];
-                if (!root.is_valid) { continue; }
-                if (!tree.destroy_node(root, out var status)) {
+                if (!tree.destroy_node(dynamic_roots[i], out var status)) {
                     host_logger.write($"Scene: failed to release dynamic root ({status})");
                 }
             }
             dynamic_roots.Clear();
-            root_slots.Clear();
-            dynamic_root_count = 0;
             dynamic_nodes.Clear();
             scratch.Clear();
         }

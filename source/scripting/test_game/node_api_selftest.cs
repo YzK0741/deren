@@ -89,6 +89,18 @@ namespace deren {
                 first_child == second_child) {
                 return fail("child traversal failed");
             }
+            if (!tree.try_get_root_count(out var root_count, out var root_count_status) ||
+                root_count_status != script_status.success || root_count < 1 ||
+                !tree.try_get_root(0, out var first_root, out var first_root_status) ||
+                first_root_status != script_status.success || !first_root.is_alive() ||
+                !tree.try_get_root_count(out var legacy_root_count) || legacy_root_count != root_count ||
+                !tree.try_get_root(0, out var legacy_first_root) || legacy_first_root != first_root) {
+                return fail("root status overload failed");
+            }
+            if (tree.try_get_root(root_count, out _, out var out_of_range_status) ||
+                out_of_range_status != script_status.invalid_argument) {
+                return fail("out-of-range root status was not invalid_argument");
+            }
             if (!child.try_create_child("Grand", pose, out var grand) || !grand.is_alive() ||
                 !child.try_get_child_count(out count) || count != 1 ||
                 !child.try_get_child(0, out var found_grand) || found_grand != grand) {
@@ -221,6 +233,44 @@ namespace deren {
                 despawn_status != script_status.success || despawn_root.is_alive() || nodes.count != 1) {
                 return fail("dynamic despawn failed");
             }
+            if (!nodes.create("Order A", pose, out var order_a, out var order_status) ||
+                order_status != script_status.success ||
+                !nodes.create("Order B", pose, out var order_b, out order_status) ||
+                order_status != script_status.success ||
+                !nodes.create("Order C", pose, out var order_c, out order_status) ||
+                order_status != script_status.success || nodes.count != 4) {
+                return fail("ordered roots setup failed");
+            }
+            var order_c_script = new node_id(order_c.handle, script_one.node_context);
+            if (!order_c_script.try_reparent(order_a, true, out var order_reparent_status) ||
+                order_reparent_status != script_status.success || nodes.count != 3 ||
+                !order_c_script.try_reparent(default, true, out var order_root_status) ||
+                order_root_status != script_status.success || nodes.count != 4 ||
+                !tree.try_get_name(order_a, out var root_name) || root_name != "Order A" ||
+                !tree.try_get_name(order_b, out root_name) || root_name != "Order B" ||
+                !tree.try_get_name(order_c, out root_name) || root_name != "Order C" ||
+                !nodes.root(1).try_get_name(out root_name) || root_name != "Order A" ||
+                !nodes.root(2).try_get_name(out root_name) || root_name != "Order B" ||
+                !nodes.root(3).try_get_name(out root_name) || root_name != "Order C") {
+                return fail("ordered dynamic reparent failed");
+            }
+            if (!nodes.despawn(order_a, out var order_despawn_status) ||
+                order_despawn_status != script_status.success || nodes.count != 3 ||
+                !nodes.root(1).try_get_name(out root_name) || root_name != "Order B" ||
+                !nodes.root(2).try_get_name(out root_name) || root_name != "Order C") {
+                return fail("ordered dynamic root removal failed");
+            }
+            var order_b_script = new node_id(order_b.handle, script_one.node_context);
+            if (!order_b_script.try_destroy() || nodes.count != 2 ||
+                !nodes.root(1).try_get_name(out root_name) || root_name != "Order C" ||
+                nodes.root_storage_count != 1 || nodes.root_tombstone_count != 0) {
+                return fail("dynamic root compaction order failed");
+            }
+            if (!nodes.despawn(order_c, out var order_last_despawn_status) ||
+                order_last_despawn_status != script_status.success || nodes.count != 1 ||
+                nodes.root_storage_count != 0) {
+                return fail("ordered dynamic root cleanup failed");
+            }
             script_one.unbind();
             script_two.unbind();
             nodes.Dispose();
@@ -282,6 +332,12 @@ namespace deren {
             }
             if (!tree_b.destroy() || foreign.is_alive()) {
                 return fail("inactive tree destroy did not invalidate its node");
+            }
+            if (tree_b.try_get_root_count(out _, out var destroyed_root_count_status) ||
+                destroyed_root_count_status != script_status.invalid_argument ||
+                tree_b.try_get_root(0, out _, out var destroyed_root_status) ||
+                destroyed_root_status != script_status.invalid_argument) {
+                return fail("destroyed tree root status overloads failed");
             }
             return script_status.success;
         }
