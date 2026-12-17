@@ -57,6 +57,21 @@ namespace deren {
             same_bits(a.position.z, b.position.z) && same_bits(a.scale.x, b.scale.x) &&
             same_bits(a.scale.y, b.scale.y) && same_bits(a.scale.z, b.scale.z);
 
+        private static bool same_pose(transform_value a, transform_value b) =>
+            same_position_scale(a, b) &&
+            same_bits(a.rotation_degrees.x, b.rotation_degrees.x) &&
+            same_bits(a.rotation_degrees.y, b.rotation_degrees.y) &&
+            same_bits(a.rotation_degrees.z, b.rotation_degrees.z);
+
+        private static bool same_matrix(matrix_4x4 a, matrix_4x4 b) {
+            for (var row = 0; row < 4; ++row) {
+                for (var column = 0; column < 4; ++column) {
+                    if (!same_bits(a[row, column], b[row, column])) { return false; }
+                }
+            }
+            return true;
+        }
+
         private static bool same_linear(matrix_4x4 a, matrix_4x4 b) =>
             same_bits(a.m00, b.m00) && same_bits(a.m01, b.m01) && same_bits(a.m02, b.m02) &&
             same_bits(a.m10, b.m10) && same_bits(a.m11, b.m11) && same_bits(a.m12, b.m12) &&
@@ -139,10 +154,17 @@ namespace deren {
                 return fail("root create failed");
             }
             var q = quaternion.euler(10f, 20f, 30f);
-            if (!root.try_set_local_rotation(q) ||
-                !root.try_get_local_rotation(out var root_local) || !rotation_close(root_local, q, 0.001) ||
-                !root.try_get_world_rotation(out var root_world) || !rotation_close(root_world, q, 0.001)) {
-                return fail("basic local/world rotation failed");
+            var basic_set_status = script_status.success;
+            var basic_local_status = script_status.success;
+            var basic_world_status = script_status.success;
+            var root_local = default(quaternion);
+            var root_world = default(quaternion);
+            if (!root.try_set_local_rotation(q, out basic_set_status) ||
+                !root.try_get_local_rotation(out root_local, out basic_local_status) ||
+                !rotation_close(root_local, q, 0.001) ||
+                !root.try_get_world_rotation(out root_world, out basic_world_status) ||
+                !rotation_close(root_world, q, 0.001)) {
+                return fail($"basic local/world rotation failed set={basic_set_status} local={basic_local_status} world={basic_world_status} local_angle={angle_degrees(root_local, q)} expected=({q.x},{q.y},{q.z},{q.w}) actual=({root_local.x},{root_local.y},{root_local.z},{root_local.w})");
             }
             if (!capture(root, out var before_local, out _, out var before_pose) ||
                 !root.try_set_local_rotation(quaternion.identity) ||
@@ -294,6 +316,43 @@ namespace deren {
                 }
             }
 
+            // R2 review regression: large degree values must be reduced in double before the
+            // matrix/quaternion conversions so logical and geometric orientations agree.
+            var large_euler_values = new[] { 360f, -360f, 3600f, -3600f, 100000f, -100000f,
+                                             1000000f, -1000000f, 1000000000f, -1000000000f };
+            foreach (var large_value in large_euler_values) {
+                var large_euler_variants = new[] {
+                    new vector_3(large_value, 0f, 0f), new vector_3(0f, large_value, 0f),
+                    new vector_3(0f, 0f, large_value),
+                    new vector_3(large_value, -large_value, large_value * 0.5f)
+                };
+                for (var variant_index = 0; variant_index < large_euler_variants.Length; ++variant_index) {
+                    var large_pose = transform_value.identity;
+                    large_pose.rotation_degrees = large_euler_variants[variant_index];
+                    var large_target = quaternion.euler(large_euler_variants[variant_index]);
+                    if (!tree.try_create_node(default,
+                                              "Large Euler " + large_value + " " + variant_index,
+                                              large_pose, out var large_node) ||
+                        !large_node.try_get_local_rotation(out var large_local) ||
+                        !rotation_close(large_local, large_target, 0.001) ||
+                        !large_node.try_get_world_rotation(out var large_world) ||
+                        !rotation_close(large_world, large_target, 0.005) ||
+                        !large_node.try_get_local_matrix(out var large_matrix) ||
+                        !large_matrix.try_decompose(out _, out var large_matrix_rotation, out _) ||
+                        !rotation_close(large_matrix_rotation, large_local, 0.005)) {
+                        return fail("large Euler matrix/quaternion consistency failed " + large_value);
+                    }
+                    if (!large_node.try_set_local_rotation(large_target) ||
+                        !large_node.try_get_local_rotation(out var large_local_after) ||
+                        !rotation_close(large_local_after, large_target, 0.001) ||
+                        !large_node.try_set_world_rotation(large_target) ||
+                        !large_node.try_get_world_rotation(out var large_world_after) ||
+                        !rotation_close(large_world_after, large_target, 0.005)) {
+                        return fail("large Euler setter/readback consistency failed " + large_value);
+                    }
+                }
+            }
+
             // Own matrix shear: all rotation reads/writes refuse atomically.
             var shear_source_pose = transform_value.identity;
             var shear_child_pose = transform_value.identity;
@@ -306,9 +365,9 @@ namespace deren {
                 !tree.try_create_node(default, "Rotation Shear Target", shear_target_pose, out var shear_target) ||
                 !shear_child.try_reparent(shear_target, true, out var shear_reparent_status) ||
                 shear_reparent_status != script_status.success ||
-                !shear_child.try_get_local_matrix(out var shear_local_before, out _) ||
+                !capture(shear_child, out var shear_local_before, out var shear_world_before,
+                         out var shear_pose_before) ||
                 shear_local_before.try_decompose(out _, out _, out _) ||
-                !capture(shear_child, out _, out _, out var shear_pose_before) ||
                 shear_child.try_get_local_rotation(out _, out var shear_local_status) ||
                 shear_local_status != script_status.invalid_argument ||
                 shear_child.try_set_local_rotation(quaternion.identity, out var shear_set_local_status) ||
@@ -317,10 +376,85 @@ namespace deren {
                 shear_world_status != script_status.invalid_argument ||
                 shear_child.try_set_world_rotation(quaternion.identity, out var shear_set_world_status) ||
                 shear_set_world_status != script_status.invalid_argument ||
-                !same_position_scale(shear_pose_before, shear_pose_before) ||
-                !shear_child.try_get_local_matrix(out var shear_local_after, out _) ||
-                !same_linear(shear_local_before, shear_local_after)) {
+                !capture(shear_child, out var shear_local_after, out var shear_world_after,
+                         out var shear_pose_after) ||
+                !same_pose(shear_pose_before, shear_pose_after) ||
+                !same_matrix(shear_local_before, shear_local_after) ||
+                !same_matrix(shear_world_before, shear_world_after)) {
                 return fail("own local shear rotation rejection failed");
+            }
+
+            // R1 review regression: the same shear with a tiny 1e-5 Y scale must not be
+            // accepted by the old max(1.0, ...) linear tolerance.
+            var small_shear_variants = new[] {
+                (parent: new vector_3(2f, 1f, 1f), rotation: new vector_3(0f, 0f, 45f),
+                 scale: new vector_3(1f, 0.00001f, 1f)),
+                (parent: new vector_3(1f, 2f, 1f), rotation: new vector_3(0f, 0f, 45f),
+                 scale: new vector_3(0.00001f, 1f, 1f)),
+                (parent: new vector_3(1f, 2f, 1f), rotation: new vector_3(45f, 0f, 0f),
+                 scale: new vector_3(1f, 1f, 0.00001f))
+            };
+            for (var variant_index = 0; variant_index < small_shear_variants.Length; ++variant_index) {
+                var variant = small_shear_variants[variant_index];
+                var variant_parent_pose = transform_value.identity;
+                variant_parent_pose.scale = variant.parent;
+                var variant_child_pose = transform_value.identity;
+                variant_child_pose.rotation_degrees = variant.rotation;
+                variant_child_pose.scale = variant.scale;
+                var variant_get_local = script_status.success;
+                var variant_set_local = script_status.success;
+                var variant_get_world = script_status.success;
+                var variant_set_world = script_status.success;
+                if (!tree.try_create_node(default, "Small Shear Parent " + variant_index, variant_parent_pose,
+                                          out var variant_parent) ||
+                    !tree.try_create_node(default, "Small Shear Child " + variant_index, variant_child_pose,
+                                          out var variant_child) ||
+                    !variant_child.try_reparent(variant_parent, true, out var variant_reparent_status) ||
+                    variant_reparent_status != script_status.success ||
+                    !capture(variant_child, out var variant_local_before, out var variant_world_before,
+                             out var variant_pose_before) ||
+                    variant_child.try_get_local_rotation(out _, out variant_get_local) ||
+                    variant_get_local != script_status.invalid_argument ||
+                    variant_child.try_set_local_rotation(quaternion.identity, out variant_set_local) ||
+                    variant_set_local != script_status.invalid_argument ||
+                    variant_child.try_get_world_rotation(out _, out variant_get_world) ||
+                    variant_get_world != script_status.invalid_argument ||
+                    variant_child.try_set_world_rotation(quaternion.identity, out variant_set_world) ||
+                    variant_set_world != script_status.invalid_argument ||
+                    !capture(variant_child, out var variant_local_after, out var variant_world_after,
+                             out var variant_pose_after) ||
+                    !same_pose(variant_pose_before, variant_pose_after) ||
+                    !same_matrix(variant_local_before, variant_local_after) ||
+                    !same_matrix(variant_world_before, variant_world_after)) {
+                    return fail($"small-scale local shear rejection failed {variant_index} local={variant_get_local}/{variant_set_local} world={variant_get_world}/{variant_set_world}");
+                }
+            }
+
+            // Legal tiny-scale pure TRS remains writable/readable.
+            var tiny_rotation_pose = transform_value.identity;
+            tiny_rotation_pose.rotation_degrees = new vector_3(20f, 30f, 40f);
+            tiny_rotation_pose.scale = new vector_3(0.00001f, 0.00002f, 0.00003f);
+            if (!tree.try_create_node(default, "Tiny Rotation TRS", tiny_rotation_pose, out var tiny_rotation_node) ||
+                !tiny_rotation_node.try_set_local_rotation(quaternion.euler(15f, 25f, 35f)) ||
+                !tiny_rotation_node.try_get_local_rotation(out var tiny_rotation_local) ||
+                !rotation_close(tiny_rotation_local, quaternion.euler(15f, 25f, 35f), 0.001) ||
+                !tiny_rotation_node.try_get_world_rotation(out var tiny_rotation_world) ||
+                !rotation_close(tiny_rotation_world, quaternion.euler(15f, 25f, 35f), 0.005)) {
+                return fail("legal tiny TRS rotation failed");
+            }
+
+            // A shear ancestor rejects World Rotation but the child's own Local Rotation remains usable.
+            var ancestor_shear_child_pose = transform_value.identity;
+            ancestor_shear_child_pose.rotation_degrees = new vector_3(10f, 20f, 30f);
+            if (!tree.try_create_node(shear_child, "Ancestor Shear Child", ancestor_shear_child_pose,
+                                      out var ancestor_shear_child) ||
+                !ancestor_shear_child.try_get_local_rotation(out _) ||
+                !ancestor_shear_child.try_set_local_rotation(quaternion.euler(5f, 10f, 15f)) ||
+                ancestor_shear_child.try_get_world_rotation(out _, out var ancestor_get_world) ||
+                ancestor_get_world != script_status.invalid_argument ||
+                ancestor_shear_child.try_set_world_rotation(quaternion.identity, out var ancestor_set_world) ||
+                ancestor_set_world != script_status.invalid_argument) {
+                return fail("ancestor local shear rotation contract failed");
             }
 
             // Imported internal nodes are readable but read-only for rotation.

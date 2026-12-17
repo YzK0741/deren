@@ -61,9 +61,9 @@ namespace deren::app {
         }
 
         rotation_quaternion from_euler_degrees(double x_degrees, double y_degrees, double z_degrees) {
-            double const half_x = x_degrees * 0.5 * 3.14159265358979323846 / 180.0;
-            double const half_y = y_degrees * 0.5 * 3.14159265358979323846 / 180.0;
-            double const half_z = z_degrees * 0.5 * 3.14159265358979323846 / 180.0;
+            double const half_x = std::remainder(x_degrees, 360.0) * 0.5 * 3.14159265358979323846 / 180.0;
+            double const half_y = std::remainder(y_degrees, 360.0) * 0.5 * 3.14159265358979323846 / 180.0;
+            double const half_z = std::remainder(z_degrees, 360.0) * 0.5 * 3.14159265358979323846 / 180.0;
             rotation_quaternion const qx{std::sin(half_x), 0.0, 0.0, std::cos(half_x)};
             rotation_quaternion const qy{0.0, std::sin(half_y), 0.0, std::cos(half_y)};
             rotation_quaternion const qz{0.0, 0.0, std::sin(half_z), std::cos(half_z)};
@@ -158,16 +158,41 @@ namespace deren::app {
                 return false;
             }
             glm::mat4 const expected = to_local_matrix(pose);
-            for (int column = 0; column < 3; ++column) {
-                for (int row = 0; row < 3; ++row) {
-                    double const expected_value = expected[column][row];
-                    double const actual_value = local[column][row];
-                    if (!std::isfinite(expected_value) || !std::isfinite(actual_value)) {
+            glm::dvec3 expected_rows[3];
+            glm::dvec3 actual_rows[3];
+            double expected_lengths[3];
+            double actual_lengths[3];
+            for (int axis = 0; axis < 3; ++axis) {
+                expected_rows[axis] = {expected[axis][0], expected[axis][1], expected[axis][2]};
+                actual_rows[axis] = {local[axis][0], local[axis][1], local[axis][2]};
+                expected_lengths[axis] = glm::length(expected_rows[axis]);
+                actual_lengths[axis] = glm::length(actual_rows[axis]);
+                if (!std::isfinite(expected_lengths[axis]) || !std::isfinite(actual_lengths[axis]) ||
+                    expected_lengths[axis] == 0.0 || actual_lengths[axis] == 0.0) {
+                    return false;
+                }
+                expected_rows[axis] /= expected_lengths[axis];
+                actual_rows[axis] /= actual_lengths[axis];
+            }
+            for (int axis = 0; axis < 3; ++axis) {
+                for (int other = axis + 1; other < 3; ++other) {
+                    if (std::abs(glm::dot(actual_rows[axis], actual_rows[other])) > matrix_orthogonality_tolerance ||
+                        std::abs(glm::dot(expected_rows[axis], expected_rows[other])) > matrix_orthogonality_tolerance) {
                         return false;
                     }
-                    double const tolerance =
-                        pose_linear_tolerance * std::max(1.0, std::max(std::abs(expected_value), std::abs(actual_value)));
-                    if (std::abs(expected_value - actual_value) > tolerance) {
+                }
+            }
+            for (int axis = 0; axis < 3; ++axis) {
+                double const row_magnitude = std::max(expected_lengths[axis], actual_lengths[axis]);
+                double tolerance = pose_linear_tolerance * row_magnitude;
+                if (tolerance < static_cast<double>(std::numeric_limits<float>::denorm_min())) {
+                    tolerance = static_cast<double>(std::numeric_limits<float>::denorm_min());
+                }
+                for (int component = 0; component < 3; ++component) {
+                    double const difference =
+                        std::abs(expected_rows[axis][component] * expected_lengths[axis] -
+                                 actual_rows[axis][component] * actual_lengths[axis]);
+                    if (!std::isfinite(difference) || difference > tolerance) {
                         return false;
                     }
                 }

@@ -1631,7 +1631,12 @@ from the node to the root (`world = parent_world * local`; `A * B` applies B fir
 scale is not part of this product, so non-uniform and negative parent scales do not change the
 logical world rotation. Locals are read from placement Euler degrees (Y * X * Z) when a
 placement exists, after verifying that the placement rotation plus signed scale reproduces the
-actual local 3x3 linear part. Otherwise the imported matrix must be finite and affine with
+actual local 3x3 linear part. That verification is per-axis: each normalized basis row is
+checked for orthogonality (1e-4 dot tolerance), and the matrix error is compared against the
+individual row's magnitude (never a `max(1, ...)` floor), so a tiny axis cannot hide shear.
+Euler degrees are reduced modulo 360 in double precision before both the native matrix and
+quaternion conversions; the managed `quaternion.euler` path uses the same reduction, and the
+stored Euler value itself is not rewritten. Otherwise the imported matrix must be finite and affine with
 orthogonal normalized rows; for a negative determinant the mirror sign is assigned
 deterministically to the largest absolute scale axis (X, then Y, then Z on ties). A local matrix
 with unresolvable shear is rejected for both rotation reads and writes. Ancestor shear does not
