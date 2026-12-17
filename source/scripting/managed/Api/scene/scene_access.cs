@@ -21,7 +21,7 @@ namespace deren {
         }
 
         /// <summary>The scene node this script_base is attached to.</summary>
-        public node_id self => owner is null ? default : new node_id(owner.self_handle, owner);
+        public node_id self => owner is null ? default : new node_id(owner.self_handle, owner.node_context);
 
         /// <summary>Plays an authored audio source in this scene. By default playback restarts at the beginning.</summary>
         public bool try_play_audio_source(node_id source, bool restart = true) {
@@ -71,7 +71,7 @@ namespace deren {
 
         public bool try_get_root(uint index, out node_id root) {
             var raw = nodes?.root(index) ?? default;
-            root = raw.is_valid ? new node_id(raw.handle, owner) : default;
+            root = raw.is_valid ? new node_id(raw.handle, owner?.node_context) : default;
             return root.is_valid;
         }
 
@@ -79,15 +79,11 @@ namespace deren {
         public bool try_find_root(string name, out node_id root) {
             root = default;
             var current = nodes;
-            if (current == null || string.IsNullOrEmpty(name)) { return false; }
-            for (uint i = 0; i < current.count; ++i) {
-                var candidate = current.root(i);
-                if (current.tree.try_get_name(candidate, out var actual) && actual == name) {
-                    root = new node_id(candidate.handle, owner);
-                    return true;
-                }
+            if (current == null || string.IsNullOrEmpty(name) || !current.try_find_root(name, out var candidate)) {
+                return false;
             }
-            return false;
+            root = new node_id(candidate.handle, owner?.node_context);
+            return true;
         }
 
         public bool try_get_child_count(node_id parent, out uint count) {
@@ -99,7 +95,7 @@ namespace deren {
             child = default;
             if (!parent.is_valid || nodes is not { } current ||
                 !current.tree.try_get_child(parent, index, out var raw)) { return false; }
-            child = new node_id(raw.handle, owner);
+            child = new node_id(raw.handle, owner?.node_context);
             return true;
         }
 
@@ -132,7 +128,7 @@ namespace deren {
             target = default;
             status = script_status.module_unavailable;
             if (nodes is not { } current || !current.create(name, pose, out var raw, out status)) { return false; }
-            target = new node_id(raw.handle, owner);
+            target = new node_id(raw.handle, owner?.node_context);
             return true;
         }
 
@@ -152,7 +148,7 @@ namespace deren {
             owner.ensure_bound();
             if (owner.nodes is { } current) {
                 if (!current.spawn(asset_id, pose, out var raw, out status)) { return false; }
-                target = new node_id(raw.handle, owner);
+                target = new node_id(raw.handle, owner?.node_context);
                 return true;
             }
             // Standalone hosts may provide their own spawn slots without a managed document.
@@ -169,7 +165,7 @@ namespace deren {
                 status = script_status.script_failure;
                 return false;
             }
-            target = new node_id(handle, owner);
+            target = new node_id(handle, owner.node_context);
             return true;
         }
 

@@ -49,6 +49,11 @@ namespace deren {
         /// <summary>The fastest playback multiplier the host keeps.</summary>
         public const float max_speed = 16.0F;
 
+        private static bool try_resolve(node_id node, out ulong tree, out script_status status) {
+            tree = 0;
+            return node.try_resolve_animation(out tree, out status);
+        }
+
         /// <summary>The scene's first player, as of the frame the host last finished.</summary>
         public static bool try_get_info(out animation_info value) {
             return try_get_info(default, out value, out _);
@@ -65,8 +70,11 @@ namespace deren {
 
         public static bool try_get_info(node_id node, out animation_info value, out script_status status) {
             value = default;
+            if (!try_resolve(node, out var tree, out status)) {
+                return false;
+            }
             animation_state state;
-            status = scene_api.query_animation_state(node.tree_handle, node.handle, &state);
+            status = scene_api.query_animation_state(tree, node.handle, &state);
             if (status != script_status.success) {
                 return false;
             }
@@ -97,8 +105,12 @@ namespace deren {
 
         /// <summary>The number of clips a placement's player holds.</summary>
         public static bool try_get_clip_count(node_id node, out int count) {
+            count = 0;
+            if (!try_resolve(node, out var tree, out var status)) {
+                return false;
+            }
             uint value = 0;
-            var status = scene_api.query_animation_playable_count(node.tree_handle, node.handle, &value);
+            status = scene_api.query_animation_playable_count(tree, node.handle, &value);
             count = status == script_status.success ? checked((int)value) : 0;
             return status == script_status.success;
         }
@@ -143,8 +155,11 @@ namespace deren {
                 status = script_status.invalid_argument;
                 return false;
             }
+            if (!try_resolve(node, out var tree, out status)) {
+                return false;
+            }
             utf8_view view;
-            status = scene_api.query_animation_playable_name(node.tree_handle, node.handle, (uint)index, &view);
+            status = scene_api.query_animation_playable_name(tree, node.handle, (uint)index, &view);
             if (status != script_status.success) {
                 return false;
             }
@@ -189,7 +204,10 @@ namespace deren {
         }
 
         public static bool try_set_playing(node_id node, bool playing, out script_status status) {
-            status = scene_api.assign_animation_playing(node.tree_handle, node.handle, playing ? (byte)1 : (byte)0);
+            if (!try_resolve(node, out var tree, out status)) {
+                return false;
+            }
+            status = scene_api.assign_animation_playing(tree, node.handle, playing ? (byte)1 : (byte)0);
             report(status, playing ? "play" : "pause");
             return status == script_status.success;
         }
@@ -214,7 +232,10 @@ namespace deren {
                 status = script_status.invalid_argument;
                 return false;
             }
-            status = scene_api.assign_animation_select(node.tree_handle, node.handle, (uint)index);
+            if (!try_resolve(node, out var tree, out status)) {
+                return false;
+            }
+            status = scene_api.assign_animation_select(tree, node.handle, (uint)index);
             report(status, $"select clip {index}");
             return status == script_status.success;
         }
@@ -224,7 +245,10 @@ namespace deren {
             if (index < 0 || !float.IsFinite(seconds) || seconds < 0.0F) {
                 return false;
             }
-            var status = scene_api.assign_animation_cross_fade(node.tree_handle, node.handle, (uint)index, seconds);
+            if (!try_resolve(node, out var tree, out var status)) {
+                return false;
+            }
+            status = scene_api.assign_animation_cross_fade(tree, node.handle, (uint)index, seconds);
             report(status, $"blend to clip {index}");
             return status == script_status.success;
         }
@@ -249,7 +273,10 @@ namespace deren {
                 status = script_status.invalid_argument;
                 return false;
             }
-            status = scene_api.assign_animation_speed(node.tree_handle, node.handle, speed);
+            if (!try_resolve(node, out var tree, out status)) {
+                return false;
+            }
+            status = scene_api.assign_animation_speed(tree, node.handle, speed);
             report(status, $"speed {speed}");
             return status == script_status.success;
         }
@@ -277,7 +304,10 @@ namespace deren {
                 status = script_status.invalid_argument;
                 return false;
             }
-            status = scene_api.assign_animation_time(node.tree_handle, node.handle, seconds);
+            if (!try_resolve(node, out var tree, out status)) {
+                return false;
+            }
+            status = scene_api.assign_animation_time(tree, node.handle, seconds);
             report(status, $"seek {seconds}");
             return status == script_status.success;
         }

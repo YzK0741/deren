@@ -14,15 +14,19 @@ namespace deren {
     public sealed class scene_tree : IDisposable {
         private ulong handle;
         private bool active;
+        internal readonly tree_node_context context;
 
         private scene_tree(ulong handle) {
             this.handle = handle;
+            context = new tree_node_context(this);
         }
 
         /// <summary>
         /// True while this object still holds a native tree.
         /// </summary>
         public bool is_valid => handle != 0;
+
+        internal ulong native_handle => handle;
 
         /// <summary>
         /// True after this tree has been activated as the rendered scene.
@@ -139,7 +143,7 @@ namespace deren {
                 status = script_status.script_failure;
                 return false;
             }
-            node = new node_id(created);
+            node = new node_id(created, context);
             return true;
         }
 
@@ -256,7 +260,7 @@ namespace deren {
                 status = script_status.script_failure;
                 return false;
             }
-            root = new node_id(created);
+            root = new node_id(created, context);
             return true;
         }
 
@@ -285,25 +289,50 @@ namespace deren {
         }
 
         /// <summary>Gets the world bounds of the visible asset subtree, or its pivot when empty.</summary>
-        public unsafe bool try_get_bounds(node_id node, out vector_3 center, out float radius) {
+        public bool try_get_bounds(node_id node, out vector_3 center, out float radius) {
+            return try_get_bounds(node, out center, out radius, out _);
+        }
+
+        public bool try_get_bounds(node_id node, out vector_3 center, out float radius, out script_status status) {
             center = default;
             radius = 0;
-            if (!is_valid || !node.is_valid || !host_call_guard.host_calls_allowed) {
+            if (!is_valid) {
+                status = script_status.invalid_argument;
                 return false;
+            }
+            if (!node.is_valid) {
+                status = script_status.invalid_node;
+                return false;
+            }
+            status = query_bounds(handle, node.handle, out center, out radius);
+            return status == script_status.success;
+        }
+
+        internal static unsafe script_status query_bounds(ulong tree, node_handle node, out vector_3 center,
+                                                         out float radius) {
+            center = default;
+            radius = 0;
+            if (!host_call_guard.host_calls_allowed) {
+                host_call_guard.note_refusal();
+                return script_status.module_unavailable;
             }
             var status = resolve_node_bounds_api((uint)sizeof(nint), out var table);
             if (status != script_status.success || table == null) {
-                return false;
+                return status != script_status.success ? status : script_status.module_unavailable;
             }
             var query = table->query;
             vector_3 target = default;
             float range = 0;
-            if (query == null || query(handle, node.handle, &target, &range) != script_status.success) {
-                return false;
+            if (query == null) {
+                return script_status.module_unavailable;
+            }
+            status = query(tree, node, &target, &range);
+            if (status != script_status.success) {
+                return status;
             }
             center = target;
             radius = range;
-            return true;
+            return script_status.success;
         }
 
         /// <summary>Tests a world-space ray against visible asset bounds. A miss returns a default node.</summary>
@@ -318,7 +347,7 @@ namespace deren {
                 table->pick(handle, &origin, &direction, &hit) != script_status.success) {
                 return false;
             }
-            node = new node_id(hit);
+            node = new node_id(hit, context);
             return true;
         }
 
@@ -515,7 +544,7 @@ namespace deren {
                     status = script_status.script_failure;
                     return false;
                 }
-                child = new node_id(result);
+                child = new node_id(result, context);
             }
             return true;
         }
@@ -527,11 +556,19 @@ namespace deren {
             return try_get_child_count(default, out count);
         }
 
+        public bool try_get_root_count(out uint count, out script_status status) {
+            return try_get_child_count(default, out count, out status);
+        }
+
         /// <summary>
         /// Reads the root at <paramref name="index"/>.
         /// </summary>
         public bool try_get_root(uint index, out node_id root) {
             return try_get_child(default, index, out root);
+        }
+
+        public bool try_get_root(uint index, out node_id root, out script_status status) {
+            return try_get_child(default, index, out root, out status);
         }
 
         /// <summary>

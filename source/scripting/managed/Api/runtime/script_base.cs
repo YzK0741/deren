@@ -6,6 +6,7 @@ namespace deren {
     public abstract class script_base {
         private node_handle node;
         private int scene_thread;
+        private script_node_context? context;
         private Func<string, bool>? request_scene;
         internal Func<node_id, bool, bool>? play_audio_source;
         internal Func<node_id, bool>? stop_audio_source;
@@ -15,7 +16,9 @@ namespace deren {
         protected scene_access scene => new(this);
 
         /// <summary>The scene node this script_base instance is attached to.</summary>
-        protected node_id self => new(node, this);
+        protected node_id self => new(node, context);
+
+        internal node_context? node_context => context;
 
         internal node_handle self_handle => node;
 
@@ -63,13 +66,17 @@ namespace deren {
         internal void attach(ulong id, node_handle handle) => attach(id, handle, null);
 
         internal void attach(ulong id, node_handle handle, Func<string, bool>? change_scene) {
+            context?.deactivate();
             request_scene = change_scene;
             scene_id = id;
             node = handle;
             scene_thread = Environment.CurrentManagedThreadId;
+            context = new script_node_context(this, id, scene_thread);
         }
 
         internal void detach() {
+            context?.deactivate();
+            context = null;
             node = default;
             scene_id = 0;
             request_scene = null;
@@ -80,7 +87,8 @@ namespace deren {
         }
 
         internal void ensure_bound() {
-            if (Environment.CurrentManagedThreadId != scene_thread || node.value == 0) {
+            if (context is null || !context.is_active || Environment.CurrentManagedThreadId != scene_thread ||
+                node.value == 0) {
                 throw new InvalidOperationException("Scene access requires an attached script on its scene thread.");
             }
         }

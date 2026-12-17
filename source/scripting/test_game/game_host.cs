@@ -120,8 +120,28 @@ namespace game {
                     batch_destroy_selftest.requested = true;
                     continue;
                 }
+                if (argument == "--node-context-selftest") {
+                    node_context_selftest.requested = true;
+                    continue;
+                }
+                if (argument == "--node-api-selftest") {
+                    node_api_selftest.requested = true;
+                    continue;
+                }
                 if (argument == "--scene-world-bench" && i + 1 < args.Length) {
                     scene_world_bench.output_path = args[++i];
+                    continue;
+                }
+                if (argument == "--node-api-bench" && i + 1 < args.Length) {
+                    node_api_bench.output_path = args[++i];
+                    continue;
+                }
+                if (argument == "--dynamic-node-bench" && i + 1 < args.Length) {
+                    dynamic_node_bench.output_path = args[++i];
+                    continue;
+                }
+                if (argument == "--dynamic-roots-bench" && i + 1 < args.Length) {
+                    dynamic_roots_bench.output_path = args[++i];
                     continue;
                 }
                 if (argument == "--abi-contract-selftest" && i + 1 < args.Length) {
@@ -258,8 +278,23 @@ namespace game {
             if (batch_destroy_selftest.requested) {
                 return batch_destroy_selftest.initialize(scripts);
             }
+            if (node_context_selftest.requested) {
+                return node_context_selftest.initialize(scripts);
+            }
+            if (node_api_selftest.requested) {
+                return node_api_selftest.initialize(scripts);
+            }
             if (scene_world_bench.output_path != null) {
                 return scene_world_bench.initialize(scripts);
+            }
+            if (node_api_bench.output_path != null) {
+                return node_api_bench.initialize(scripts);
+            }
+            if (dynamic_node_bench.output_path != null) {
+                return dynamic_node_bench.initialize(scripts);
+            }
+            if (dynamic_roots_bench.output_path != null) {
+                return dynamic_roots_bench.initialize(scripts);
             }
             if (abi_contract_selftest.mode != null) {
                 return abi_contract_selftest.initialize(scripts);
@@ -651,6 +686,8 @@ namespace game {
                         render_settings.subtilis.set(true);
                         render_settings.subtilis.try_get_status(out _);
                         render_settings.lighting.set_sun_direction(new vector_3 { x = 0.0f, y = 1.0f, z = 0.0f });
+                        initially_hidden.try_get_transform(out _);
+                        initially_hidden.try_set_transform(transform_value.identity);
                     }, is_blocking: false) == 0) {
                 return frame_events_fail("a repeat task was refused");
             }

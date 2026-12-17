@@ -107,6 +107,8 @@ namespace {
     std::uint32_t lighting_rejections = 0;
     std::atomic<unsigned> render_settings_calls{0};
     std::atomic<unsigned> render_settings_queries{0};
+    std::atomic<unsigned> node_pose_reads{0};
+    std::atomic<unsigned> node_pose_writes{0};
     // ABI 26: the punctual light set. `engine_light_capacity` mirrors the host's own cap so the
     // fixture rejects an over-long rig exactly where the host does.
     // ABI 27: per-object material factors.
@@ -162,16 +164,20 @@ namespace {
     // ABI 35: the animation player. The helmet demo names no motion, so the player must stay absent
     // there; the animated-asset scenario asserts that the demo selected a clip and started its clock.
     std::uint32_t animation_queries = 0;
+    std::uint32_t animation_count_queries = 0;
     std::uint32_t animation_name_queries = 0;
     std::uint32_t animation_selects = 0;
     std::uint32_t animation_play_requests = 0;
     std::uint32_t animation_speed_requests = 0;
     std::uint32_t animation_time_requests = 0;
+    std::uint32_t animation_cross_fades = 0;
     std::uint32_t animation_last_select = ~0u;
     std::uint8_t animation_last_playing = 0;
     float animation_last_speed = 0.0F;
     // Off in the helmet scenario: an asset that names no motion must leave the player absent.
     bool animation_available = false;
+    bool animation_expect_live_tree = false;
+    std::uint32_t animation_live_tree_ok = 0;
     // The clip the fixture pretends the player holds; the names are reported from here.
     constexpr std::uint32_t animation_clip_count = 2;
     // ABI 46: the tree and the PLACEMENT node every animation entry must name. The scenario uses this
@@ -375,6 +381,10 @@ namespace {
             }
             state.tree_stack[--state.tree_depth] = {};
             ++state.trees_destroyed;
+            for (auto& node : state.nodes) {
+                node.value = 0;
+            }
+            state.roots = 0;
             return script_status::success;
         }
         return script_status::scene_not_found;
@@ -542,6 +552,7 @@ namespace {
     }
 
     script_status get_node_pose(std::uint64_t tree, node_handle node, transform_value* pose) {
+        ++node_pose_reads;
         auto& state = *module_context;
         if (tree == 0 || pose == nullptr) {
             return script_status::invalid_argument;
@@ -558,6 +569,7 @@ namespace {
     }
 
     script_status set_node_pose(std::uint64_t tree, node_handle node, transform_value const* pose) {
+        ++node_pose_writes;
         auto& state = *module_context;
         if (tree == 0 || pose == nullptr) {
             return script_status::invalid_argument;
@@ -644,6 +656,14 @@ namespace {
     // ABI 46: the fixture refuses a request that names another tree or another node, so a wrapper that
     // dropped the placement would see scene_not_found instead of the player.
     bool animation_targets(std::uint64_t tree, node_handle node) {
+        if (animation_expect_live_tree) {
+            if (module_context != nullptr && tree != 0 && tree == module_context->live_tree && node.value != 0) {
+                ++animation_live_tree_ok;
+                return true;
+            }
+            ++animation_wrong_nodes;
+            return false;
+        }
         if (tree == animation_tree && node.value == animation_placement) {
             return true;
         }
@@ -676,6 +696,7 @@ namespace {
     }
 
     script_status animation_playable_count(std::uint64_t tree, node_handle node, std::uint32_t* count) {
+        ++animation_count_queries;
         if (count == nullptr) {
             return script_status::invalid_argument;
         }
@@ -720,6 +741,17 @@ namespace {
             return script_status::module_unavailable;
         }
         return index < animation_clip_count ? script_status::success : script_status::invalid_argument;
+    }
+
+    script_status cross_fade_animation(std::uint64_t tree, node_handle node, std::uint32_t index, float seconds) {
+        ++animation_cross_fades;
+        if (!animation_targets(tree, node)) {
+            return script_status::scene_not_found;
+        }
+        if (!animation_available) {
+            return script_status::module_unavailable;
+        }
+        return index < animation_clip_count && seconds >= 0.0F ? script_status::success : script_status::invalid_argument;
     }
 
     script_status set_animation_playing(std::uint64_t tree, node_handle node, std::uint8_t playing) {
@@ -1654,6 +1686,7 @@ namespace {
                                          .get_toon_rig = get_toon_rig,
                                          .set_node_name = set_node_name,
                                          .set_scene_aspect = set_scene_aspect,
+                                         .cross_fade_animation = cross_fade_animation,
                                          .destroy_children = destroy_children,
                                          .destroy_children_range = destroy_children_range,
                                          .destroy_roots = destroy_roots};
@@ -2078,6 +2111,8 @@ namespace {
         }
         render_settings_calls = 0;
         render_settings_queries = 0;
+        node_pose_reads = 0;
+        node_pose_writes = 0;
         post_processing_requests = 0;
         lighting_requests = 0;
         if (scripts.before_frame == nullptr || scripts.after_frame == nullptr) {
@@ -2113,10 +2148,10 @@ namespace {
             return false;
         }
         if (render_settings_calls.load() != 0 || render_settings_queries.load() != 0 || post_processing_requests != 0 ||
-            lighting_requests != 0) {
-            std::fprintf(stderr, "frame events: a non-blocking render_settings call reached a native callback (%u/%u/%u/%u)\n",
+            lighting_requests != 0 || node_pose_reads.load() != 0 || node_pose_writes.load() != 0) {
+            std::fprintf(stderr, "frame events: a non-blocking call reached a native callback (%u/%u/%u/%u/%u/%u)\n",
                          render_settings_calls.load(), render_settings_queries.load(), post_processing_requests,
-                         lighting_requests);
+                         lighting_requests, node_pose_reads.load(), node_pose_writes.load());
             return false;
         }
         return true;
@@ -2171,6 +2206,65 @@ namespace {
         }
         if (scripts.stop() != script_status::success) {
             std::fputs("toon rig: managed stop failed\n", stderr);
+            return false;
+        }
+        return true;
+    }
+
+    // 6B-1: the node context lifecycle. The managed self check owns the scenario; the fake host
+    // provides the tree operations and confirms that the self check completed.
+    bool run_node_context(host_paths const& paths) {
+        char const* selftest_argv[]{"test_managed_host", "--node-context-selftest"};
+        auto selftest_paths = paths;
+        selftest_paths.argc = 2;
+        selftest_paths.argv = const_cast<char**>(selftest_argv);
+        scene_fixture scene;
+        module_context = &scene;
+        native_api const api{.log = scene_log,
+                             .get_module = get_scene_module,
+                             .request_screenshot = request_screenshot,
+                             .set_input_event_callback = set_input_callback,
+                             .abi_layout = publish_abi_layout,
+                             .notify_rendering = record_notify,
+                             .set_frame_boundary_timeout = record_timeout,
+                             .panic = record_panic};
+        managed_api scripts;
+        if (initialize_managed_host(selftest_paths, api, scripts).status != host_status::success) {
+            std::fputs("node context: managed host initialization failed\n", stderr);
+            return false;
+        }
+        animation_queries = 0;
+        animation_count_queries = 0;
+        animation_name_queries = 0;
+        animation_selects = 0;
+        animation_play_requests = 0;
+        animation_speed_requests = 0;
+        animation_time_requests = 0;
+        animation_cross_fades = 0;
+        animation_wrong_nodes = 0;
+        animation_live_tree_ok = 0;
+        animation_expect_live_tree = true;
+        if (update_scene(scripts, 7, 0.5F) != script_status::success) {
+            std::fputs("node context: the managed self check failed\n", stderr);
+            return false;
+        }
+        animation_expect_live_tree = false;
+        // The default-node call reaches the first player; the valid script-node call must reach it
+        // with the managed tree handle, not the Script Scene ID. Every invalid, detached,
+        // destroyed-tree, wrong-thread and non-blocking node call must stop before the native table.
+        if (animation_queries != 2 || animation_count_queries != 0 || animation_name_queries != 0 || animation_selects != 0 ||
+            animation_play_requests != 0 || animation_speed_requests != 0 || animation_time_requests != 0 ||
+            animation_cross_fades != 0 || animation_wrong_nodes != 1 || animation_live_tree_ok != 1) {
+            std::fprintf(stderr,
+                         "node context: animation callback counts queries=%u count=%u names=%u selects=%u play=%u "
+                         "speed=%u time=%u cross=%u wrong=%u live_tree=%u\n",
+                         animation_queries, animation_count_queries, animation_name_queries, animation_selects,
+                         animation_play_requests, animation_speed_requests, animation_time_requests, animation_cross_fades,
+                         animation_wrong_nodes, animation_live_tree_ok);
+            return false;
+        }
+        if (scripts.stop() != script_status::success) {
+            std::fputs("node context: managed stop failed\n", stderr);
             return false;
         }
         return true;
@@ -2596,6 +2690,13 @@ int main(int argc, char** argv) {
     if (scenario == "node_name") {
         if (!run_node_name(paths)) {
             std::fputs("Managed node rename failed\n", stderr);
+            return 1;
+        }
+        return 0;
+    }
+    if (scenario == "node_context") {
+        if (!run_node_context(paths)) {
+            std::fputs("Managed node context failed\n", stderr);
             return 1;
         }
         return 0;
