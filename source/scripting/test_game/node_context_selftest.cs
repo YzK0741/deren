@@ -88,6 +88,27 @@ namespace deren {
             if (!other.is_alive() || !other.try_get_transform(out _)) {
                 return fail("second script context is not usable");
             }
+            var context_free = new node_id(parent.handle);
+            if (parent != context_free || parent.GetHashCode() != context_free.GetHashCode()) {
+                return fail("node equality changed with the context");
+            }
+
+            var wrong_thread_failed = 0;
+            var wrong_thread = new Thread(() => {
+                try {
+                    if (first.try_get_transform(out _, out var status) ||
+                        status != script_status.script_failure) {
+                        Interlocked.Exchange(ref wrong_thread_failed, 1);
+                    }
+                } catch {
+                    Interlocked.Exchange(ref wrong_thread_failed, 1);
+                }
+            });
+            wrong_thread.Start();
+            wrong_thread.Join();
+            if (wrong_thread_failed != 0) {
+                return fail("a wrong script thread was not refused safely");
+            }
 
             var thread_refused = 0;
             var thread = new Thread(() => {
