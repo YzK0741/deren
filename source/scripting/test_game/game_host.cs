@@ -136,6 +136,10 @@ namespace game {
                 node_position_selftest.requested = true;
                 continue;
             }
+            if (argument == "--node-rotation-selftest") {
+                node_rotation_selftest.requested = true;
+                continue;
+            }
             if (argument == "--node-space-thread-selftest") {
                 node_space_thread_selftest.requested = true;
                 continue;
@@ -305,6 +309,9 @@ namespace game {
             }
             if (node_position_selftest.requested) {
                 return node_position_selftest.initialize(scripts);
+            }
+            if (node_rotation_selftest.requested) {
+                return node_rotation_selftest.initialize(scripts);
             }
             if (node_space_thread_selftest.requested) {
                 return node_space_thread_selftest.initialize(scripts);

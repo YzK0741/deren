@@ -1,0 +1,574 @@
+using deren.scripting;
+using deren.runtime;
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
+namespace deren {
+    // Real-host self check for Phase 6B-2C.2: logical rotation reads/writes.
+    internal static unsafe class node_rotation_selftest {
+        internal static bool requested;
+        private static bool checked_once;
+        private static scene_tree? main_tree;
+        private static scene_tree? other_tree;
+        private static node_id foreign;
+
+        private sealed class context_script : script_base {
+            internal node_id node => self;
+            internal void bind(ulong tree, node_handle handle) { attach(tree, handle); }
+            internal void unbind() { detach(); }
+        }
+
+        internal static script_status initialize(managed_api* scripts) {
+            if (!scene_tree.try_create(out var created) || created == null || !created.try_activate()) {
+                return script_status.script_failure;
+            }
+            main_tree = created;
+            if (!scene_tree.try_create(out var other) || other == null ||
+                !other.try_create_node(default, "Rotation Other", transform_value.identity, out foreign)) {
+                return script_status.script_failure;
+            }
+            other_tree = other;
+            scripts->update = &update;
+            scripts->stop = &stop;
+            return script_status.success;
+        }
+
+        [UnmanagedCallersOnly]
+        private static script_status update(frame_info* frame) {
+            if (checked_once) { return script_status.success; }
+            checked_once = true;
+            return run();
+        }
+
+        [UnmanagedCallersOnly]
+        private static script_status stop() => script_status.success;
+
+        private static script_status fail(string message) {
+            host_logger.write("Game: node rotation selftest: " + message);
+            return script_status.script_failure;
+        }
+
+        private static bool same_bits(float a, float b) =>
+            BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
+
+        private static bool same_position_scale(transform_value a, transform_value b) =>
+            same_bits(a.position.x, b.position.x) && same_bits(a.position.y, b.position.y) &&
+            same_bits(a.position.z, b.position.z) && same_bits(a.scale.x, b.scale.x) &&
+            same_bits(a.scale.y, b.scale.y) && same_bits(a.scale.z, b.scale.z);
+
+        private static bool same_linear(matrix_4x4 a, matrix_4x4 b) =>
+            same_bits(a.m00, b.m00) && same_bits(a.m01, b.m01) && same_bits(a.m02, b.m02) &&
+            same_bits(a.m10, b.m10) && same_bits(a.m11, b.m11) && same_bits(a.m12, b.m12) &&
+            same_bits(a.m20, b.m20) && same_bits(a.m21, b.m21) && same_bits(a.m22, b.m22);
+
+        private static bool same_translation(matrix_4x4 a, matrix_4x4 b) =>
+            same_bits(a.m30, b.m30) && same_bits(a.m31, b.m31) && same_bits(a.m32, b.m32) &&
+            same_bits(a.m33, b.m33) && same_bits(a.m03, b.m03) && same_bits(a.m13, b.m13) &&
+            same_bits(a.m23, b.m23);
+
+        private static void normalized_components(quaternion q, out double x, out double y, out double z, out double w) {
+            x = q.x; y = q.y; z = q.z; w = q.w;
+            var length = Math.Sqrt(x * x + y * y + z * z + w * w);
+            if (length > 0.0 && double.IsFinite(length)) {
+                x /= length; y /= length; z /= length; w /= length;
+            } else {
+                x = 0; y = 0; z = 0; w = 1;
+            }
+        }
+
+        private static double angle_degrees(quaternion a, quaternion b) {
+            normalized_components(a, out var ax, out var ay, out var az, out var aw);
+            normalized_components(b, out var bx, out var by, out var bz, out var bw);
+            var dw = aw * bw + ax * bx + ay * by + az * bz;
+            var dx = aw * bx - ax * bw - ay * bz + az * by;
+            var dy = aw * by + ax * bz - ay * bw - az * bx;
+            var dz = aw * bz - ax * by + ay * bx - az * bw;
+            return 2.0 * Math.Atan2(Math.Sqrt(dx * dx + dy * dy + dz * dz), Math.Abs(dw)) * 180.0 / Math.PI;
+        }
+
+        private static bool rotation_close(quaternion actual, quaternion expected, double tolerance) =>
+            double.IsFinite(angle_degrees(actual, expected)) && angle_degrees(actual, expected) <= tolerance;
+
+        private static bool vector_close(vector_3 a, vector_3 b, float tolerance = 1e-4f) =>
+            MathF.Abs(a.x - b.x) <= tolerance && MathF.Abs(a.y - b.y) <= tolerance &&
+            MathF.Abs(a.z - b.z) <= tolerance;
+
+        private static transform_value random_pose(Random random) {
+            var pose = transform_value.identity;
+            pose.position = new vector_3(
+                (float)(random.NextDouble() * 4.0 - 2.0),
+                (float)(random.NextDouble() * 4.0 - 2.0),
+                (float)(random.NextDouble() * 4.0 - 2.0));
+            pose.rotation_degrees = new vector_3(
+                (float)(random.NextDouble() * 360.0 - 180.0),
+                (float)(random.NextDouble() * 360.0 - 180.0),
+                (float)(random.NextDouble() * 360.0 - 180.0));
+            pose.scale = new vector_3(
+                (random.Next(2) == 0 ? -1f : 1f) * (0.25f + (float)random.NextDouble() * 1.75f),
+                (random.Next(2) == 0 ? -1f : 1f) * (0.25f + (float)random.NextDouble() * 1.75f),
+                (random.Next(2) == 0 ? -1f : 1f) * (0.25f + (float)random.NextDouble() * 1.75f));
+            return pose;
+        }
+
+        private static quaternion random_rotation(Random random) {
+            var x = (float)(random.NextDouble() * 360.0 - 180.0);
+            var y = (float)(random.NextDouble() * 360.0 - 180.0);
+            var z = (float)(random.NextDouble() * 360.0 - 180.0);
+            return quaternion.euler(x, y, z);
+        }
+
+        private static bool capture(node_id node, out matrix_4x4 local, out matrix_4x4 world,
+                                    out transform_value pose) {
+            local = default;
+            world = default;
+            pose = default;
+            return node.try_get_local_matrix(out local, out _) &&
+                   node.try_get_world_matrix(out world, out _) &&
+                   node.try_get_transform(out pose, out _);
+        }
+
+        private static script_status run() {
+            var tree = main_tree;
+            if (tree == null) { return fail("tree setup failed"); }
+            double euler_max_error = 0.0;
+            double euler_sum_error = 0.0;
+
+            // Basic local/world setters, q/-q no-op, non-unit/default and invalid inputs.
+            if (!tree.try_create_node(default, "Rotation Root", transform_value.identity, out var root)) {
+                return fail("root create failed");
+            }
+            var q = quaternion.euler(10f, 20f, 30f);
+            if (!root.try_set_local_rotation(q) ||
+                !root.try_get_local_rotation(out var root_local) || !rotation_close(root_local, q, 0.001) ||
+                !root.try_get_world_rotation(out var root_world) || !rotation_close(root_world, q, 0.001)) {
+                return fail("basic local/world rotation failed");
+            }
+            if (!capture(root, out var before_local, out _, out var before_pose) ||
+                !root.try_set_local_rotation(quaternion.identity) ||
+                !root.try_get_local_rotation(out var identity_local) ||
+                !rotation_close(identity_local, quaternion.identity, 0.001) ||
+                !root.try_set_local_rotation(new quaternion(0f, 0f, 0f, 2f)) ||
+                !root.try_get_local_rotation(out var unit_local) ||
+                !rotation_close(unit_local, quaternion.identity, 0.001) ||
+                !root.try_set_local_rotation(default) ||
+                !root.try_get_local_rotation(out var default_local) ||
+                !rotation_close(default_local, quaternion.identity, 0.001) ||
+                !root.try_set_local_rotation(new quaternion(0f, 1e30f, 0f, 0f)) ||
+                !root.try_get_local_rotation(out var huge_local) ||
+                !rotation_close(huge_local, quaternion.euler(0f, 180f, 0f), 0.001) ||
+                !root.try_set_local_rotation(new quaternion(0f, 1e-30f, 0f, 0f)) ||
+                !root.try_get_local_rotation(out var tiny_local) ||
+                !rotation_close(tiny_local, quaternion.euler(0f, 180f, 0f), 0.001) ||
+                !root.try_set_local_rotation(q) ||
+                !root.try_get_local_rotation(out var noop_before) ||
+                !root.try_get_transform(out var noop_pose_before) ||
+                !root.try_set_local_rotation(new quaternion(-noop_before.x, -noop_before.y, -noop_before.z, -noop_before.w)) ||
+                !root.try_get_transform(out var noop_pose_after) ||
+                !same_bits(noop_pose_before.rotation_degrees.x, noop_pose_after.rotation_degrees.x) ||
+                !same_bits(noop_pose_before.rotation_degrees.y, noop_pose_after.rotation_degrees.y) ||
+                !same_bits(noop_pose_before.rotation_degrees.z, noop_pose_after.rotation_degrees.z) ||
+                !same_position_scale(noop_pose_before, noop_pose_after)) {
+                return fail("rotation normalization or q/-q no-op contract failed");
+            }
+            if (!capture(root, out var invalid_local_before, out _, out var invalid_pose_before)) {
+                return fail("invalid capture failed");
+            }
+            if (root.try_set_local_rotation(new quaternion(float.NaN, 0f, 0f, 1f), out var nan_status) ||
+                nan_status != script_status.invalid_argument ||
+                root.try_set_world_rotation(new quaternion(0f, float.PositiveInfinity, 0f, 1f), out var inf_status) ||
+                inf_status != script_status.invalid_argument ||
+                !capture(root, out var invalid_local_after, out _, out var invalid_pose_after) ||
+                !same_linear(invalid_local_before, invalid_local_after) ||
+                !same_position_scale(invalid_pose_before, invalid_pose_after)) {
+                return fail("invalid quaternion input atomicity failed");
+            }
+
+            // Non-commutative composition and scale-independent logical world rotation.
+            var parent_pose = transform_value.identity;
+            parent_pose.rotation_degrees = new vector_3(0f, 90f, 0f);
+            parent_pose.scale = new vector_3(2f, 1f, 3f);
+            if (!tree.try_create_node(default, "Rotation Parent", parent_pose, out var parent) ||
+                !tree.try_create_node(parent, "Rotation Child", new transform_value {
+                    scale = new vector_3(0.5f, 1.5f, 0.7f), rotation_degrees = new vector_3(30f, 0f, 0f) },
+                    out var child) ||
+                !parent.try_set_local_rotation(quaternion.euler(0f, 90f, 0f)) ||
+                !child.try_set_local_rotation(quaternion.euler(30f, 0f, 0f)) ||
+                !child.try_get_world_rotation(out var child_world) ||
+                !parent.try_get_world_rotation(out var parent_world)) {
+                return fail("non-commutative setup failed");
+            }
+            var expected_world = parent_world * quaternion.euler(30f, 0f, 0f);
+            if (!rotation_close(child_world, expected_world, 0.005) ||
+                !vector_close(child_world * vector_3.forward,
+                              parent_world * (quaternion.euler(30f, 0f, 0f) * vector_3.forward))) {
+                return fail("non-commutative world rotation failed");
+            }
+            var scale_world_rotations = new List<quaternion>();
+            foreach (var scale in new[] { new vector_3(1f, 1f, 1f), new vector_3(2f, 1f, 3f),
+                                           new vector_3(-2f, 1f, 3f), new vector_3(-2f, -1f, 3f) }) {
+                var scaled_pose = transform_value.identity;
+                scaled_pose.rotation_degrees = new vector_3(0f, 90f, 0f);
+                scaled_pose.scale = scale;
+                if (!tree.try_create_node(default, "Scale Rotation Parent " + scale.x, scaled_pose, out var scaled_parent) ||
+                    !tree.try_create_node(scaled_parent, "Scale Rotation Child " + scale.x,
+                                          new transform_value {
+                                              scale = new vector_3(1f, 1f, 1f),
+                                              rotation_degrees = new vector_3(20f, 10f, 0f) },
+                                          out var scaled_child) ||
+                    !scaled_parent.try_set_local_rotation(quaternion.euler(0f, 90f, 0f)) ||
+                    !scaled_child.try_set_local_rotation(quaternion.euler(20f, 10f, 0f)) ||
+                    !scaled_child.try_get_world_rotation(out var scaled_world)) {
+                    return fail("scale-independent world rotation failed");
+                }
+                if (!rotation_close(scaled_world, quaternion.euler(0f, 90f, 0f) * quaternion.euler(20f, 10f, 0f), 0.005)) {
+                    return fail("scale-independent world rotation mismatch");
+                }
+                scale_world_rotations.Add(scaled_world);
+            }
+            for (var index = 1; index < scale_world_rotations.Count; ++index) {
+                if (!rotation_close(scale_world_rotations[0], scale_world_rotations[index], 0.005)) {
+                    return fail("parent scale changed logical world rotation");
+                }
+            }
+
+            // World setter: preserve position/scale and read back the requested quaternion.
+            if (!capture(child, out var child_local_before, out _, out var child_pose_before) ||
+                !child.try_set_world_rotation(quaternion.euler(0f, 30f, 40f), out var world_set_status) ||
+                world_set_status != script_status.success ||
+                !child.try_get_world_rotation(out var child_world_after) ||
+                !rotation_close(child_world_after, quaternion.euler(0f, 30f, 40f), 0.005) ||
+                !capture(child, out var child_local_after, out _, out var child_pose_after) ||
+                !same_position_scale(child_pose_before, child_pose_after) ||
+                !same_translation(child_local_before, child_local_after) ||
+                !child.try_get_local_rotation(out var child_local_rotation)) {
+                return fail("world rotation setter failed");
+            }
+            var expected_local = quaternion.inverse(parent_world) * quaternion.euler(0f, 30f, 40f);
+            if (!rotation_close(child_local_rotation, expected_local, 0.001)) {
+                return fail("world setter local inverse failed");
+            }
+            // Negative-scale placement preserves position and signed scale while rotating.
+            var negative_pose = transform_value.identity;
+            negative_pose.position = new vector_3(2f, -3f, 1f);
+            negative_pose.scale = new vector_3(-2f, 1f, 3f);
+            negative_pose.rotation_degrees = new vector_3(15f, 25f, -10f);
+            if (!tree.try_create_node(default, "Negative Scale Rotation", negative_pose, out var negative_node) ||
+                !capture(negative_node, out var negative_before_local, out _, out var negative_before_pose) ||
+                !negative_node.try_set_local_rotation(quaternion.euler(50f, -20f, 35f)) ||
+                !capture(negative_node, out var negative_after_local, out _, out var negative_after_pose) ||
+                !same_position_scale(negative_before_pose, negative_after_pose) ||
+                !same_translation(negative_before_local, negative_after_local) ||
+                !negative_node.try_get_local_rotation(out var negative_local_rotation) ||
+                !rotation_close(negative_local_rotation, quaternion.euler(50f, -20f, 35f), 0.001)) {
+                return fail("negative-scale rotation preservation failed");
+            }
+
+            // Euler singularities and 5,000 near-pole round trips.
+            var singular_pitches = new[] { 0f, 45f, 89f, 89.9f, 89.99f, 89.999f, 90f, 90.001f,
+                                           90.01f, 91f, 180f, 270f, 360f };
+            foreach (var pitch in singular_pitches) {
+                foreach (var sign in new[] { 1f, -1f }) {
+                    var target = quaternion.euler(sign * pitch, 35f, 70f);
+                    if (!root.try_set_local_rotation(target) || !root.try_get_local_rotation(out var actual) ||
+                        !rotation_close(actual, target, 0.001)) {
+                        return fail("Euler singularity round trip failed at " + (sign * pitch));
+                    }
+                }
+            }
+            var singular_random = new Random(20261218);
+            for (var index = 0; index < 5000; ++index) {
+                var pitch = (singular_random.Next(2) == 0 ? 1f : -1f) *
+                            (89.9f + (float)singular_random.NextDouble() * 0.2f);
+                var yaw = (float)(singular_random.NextDouble() * 360.0 - 180.0);
+                var roll = (float)(singular_random.NextDouble() * 360.0 - 180.0);
+                var target = quaternion.euler(pitch, yaw, roll);
+                if (!root.try_set_local_rotation(target) || !root.try_get_local_rotation(out var actual)) {
+                    return fail("near-pole random Euler round trip read failed " + index);
+                }
+                var singular_error = angle_degrees(actual, target);
+                euler_max_error = Math.Max(euler_max_error, singular_error);
+                euler_sum_error += singular_error;
+                if (!rotation_close(actual, target, 0.001)) {
+                    return fail("near-pole random Euler round trip failed " + index);
+                }
+            }
+
+            // Own matrix shear: all rotation reads/writes refuse atomically.
+            var shear_source_pose = transform_value.identity;
+            var shear_child_pose = transform_value.identity;
+            shear_child_pose.rotation_degrees = new vector_3(0f, 0f, 45f);
+            shear_child_pose.position = new vector_3(1f, 2f, 3f);
+            var shear_target_pose = transform_value.identity;
+            shear_target_pose.scale = new vector_3(2f, 1f, 1f);
+            if (!tree.try_create_node(default, "Rotation Shear Source", shear_source_pose, out var shear_source) ||
+                !tree.try_create_node(shear_source, "Rotation Shear Child", shear_child_pose, out var shear_child) ||
+                !tree.try_create_node(default, "Rotation Shear Target", shear_target_pose, out var shear_target) ||
+                !shear_child.try_reparent(shear_target, true, out var shear_reparent_status) ||
+                shear_reparent_status != script_status.success ||
+                !shear_child.try_get_local_matrix(out var shear_local_before, out _) ||
+                shear_local_before.try_decompose(out _, out _, out _) ||
+                !capture(shear_child, out _, out _, out var shear_pose_before) ||
+                shear_child.try_get_local_rotation(out _, out var shear_local_status) ||
+                shear_local_status != script_status.invalid_argument ||
+                shear_child.try_set_local_rotation(quaternion.identity, out var shear_set_local_status) ||
+                shear_set_local_status != script_status.invalid_argument ||
+                shear_child.try_get_world_rotation(out _, out var shear_world_status) ||
+                shear_world_status != script_status.invalid_argument ||
+                shear_child.try_set_world_rotation(quaternion.identity, out var shear_set_world_status) ||
+                shear_set_world_status != script_status.invalid_argument ||
+                !same_position_scale(shear_pose_before, shear_pose_before) ||
+                !shear_child.try_get_local_matrix(out var shear_local_after, out _) ||
+                !same_linear(shear_local_before, shear_local_after)) {
+                return fail("own local shear rotation rejection failed");
+            }
+
+            // Imported internal nodes are readable but read-only for rotation.
+            if (!asset_manager.try_load("damaged-helmet", out var asset) || !asset.is_valid) {
+                return fail("asset load failed");
+            }
+            try {
+                var asset_local_status = script_status.success;
+                var asset_world_status = script_status.success;
+                var asset_set_local_status = script_status.success;
+                var asset_set_world_status = script_status.success;
+                if (!tree.try_bind_asset(default, asset, transform_value.identity, out var asset_root) ||
+                    !asset_root.try_get_child_count(out var asset_child_count) || asset_child_count == 0 ||
+                    !asset_root.try_get_child(0, out var asset_child) ||
+                    !asset_child.try_get_local_matrix(out var asset_local_before, out _) ||
+                    !asset_child.try_get_local_rotation(out var asset_local_rotation, out asset_local_status) ||
+                    !asset_child.try_get_world_rotation(out var asset_world_rotation, out asset_world_status) ||
+                    !double.IsFinite(angle_degrees(asset_local_rotation, quaternion.identity)) ||
+                    !double.IsFinite(angle_degrees(asset_world_rotation, quaternion.identity)) ||
+                    asset_child.try_set_local_rotation(quaternion.identity, out asset_set_local_status) ||
+                    asset_set_local_status != script_status.invalid_node ||
+                    asset_child.try_set_world_rotation(quaternion.identity, out asset_set_world_status) ||
+                    asset_set_world_status != script_status.invalid_node ||
+                    !asset_child.try_get_local_matrix(out var asset_local_after, out _) ||
+                    !same_linear(asset_local_before, asset_local_after)) {
+                    return fail($"read-only imported rotation contract failed local_status={asset_local_status} world_status={asset_world_status} local_set={asset_set_local_status} world_set={asset_set_world_status}");
+                }
+            } finally {
+                asset_manager.release(asset);
+            }
+
+            // Script detach/reattach and destroyed tree lifecycle.
+            var nodes = new scene_nodes(tree, new[] { root });
+            try {
+                var script = new context_script();
+                var scene_id = tree.native_handle ^ 0x630000000UL;
+                script.bind(scene_id, root.handle);
+                script.nodes = nodes;
+                var script_root = script.node;
+                if (!script_root.try_set_local_rotation(quaternion.euler(5f, 10f, 15f)) ||
+                    !script_root.try_get_local_rotation(out _) ||
+                    !script_root.try_set_world_rotation(quaternion.euler(10f, 20f, 30f)) ||
+                    !script_root.try_get_world_rotation(out _)) {
+                    return fail("script context rotation failed");
+                }
+                script.unbind();
+                if (script_root.try_get_local_rotation(out _, out var detached_local_status) ||
+                    detached_local_status != script_status.invalid_node ||
+                    script_root.try_set_world_rotation(quaternion.identity, out var detached_world_status) ||
+                    detached_world_status != script_status.invalid_node) {
+                    return fail("detached script rotation accepted");
+                }
+                script.bind(scene_id + 1, root.handle);
+                script.nodes = nodes;
+                var reattached = script.node;
+                if (script_root.is_alive() || !reattached.is_alive() ||
+                    !reattached.try_get_local_rotation(out _)) {
+                    return fail("reattached script rotation failed");
+                }
+                script.unbind();
+            } finally {
+                nodes.Dispose();
+            }
+            if (!other_tree!.destroy() ||
+                foreign.try_get_world_rotation(out _, out var destroyed_status) ||
+                destroyed_status != script_status.invalid_argument) {
+                return fail("destroyed tree rotation contract failed");
+            }
+
+            // Random hierarchy: 10,000 local writes, 10,000 world writes, 5,000 chain
+            // recompositions, 5,000 non-uniform/negative scale combos, 1,000 failure atomics.
+            var random = new Random(20261217);
+            var random_nodes = new List<node_id>();
+            double chain_max_error = 0.0;
+            double chain_sum_error = 0.0;
+            double local_max_error = 0.0;
+            double local_sum_error = 0.0;
+            double world_max_error = 0.0;
+            double world_sum_error = 0.0;
+            for (var chain_index = 0; chain_index < 9; ++chain_index) {
+                var random_parent = chain_index == 0 ? default : random_nodes[chain_index - 1];
+                if (!tree.try_create_node(random_parent, "Rotation Random Chain " + chain_index,
+                                          random_pose(random), out var chain_node)) {
+                    return fail("random chain setup failed");
+                }
+                random_nodes.Add(chain_node);
+            }
+            for (var random_index = 0; random_index < 24; ++random_index) {
+                var random_parent = random.Next(5) == 0 ? default : random_nodes[random.Next(random_nodes.Count)];
+                if (!tree.try_create_node(random_parent, "Rotation Random " + random_index,
+                                          random_pose(random), out var random_node)) {
+                    return fail("random tree setup failed");
+                }
+                random_nodes.Add(random_node);
+            }
+            for (var query_index = 0; query_index < 5000; ++query_index) {
+                var node = random_nodes[random.Next(random_nodes.Count)];
+                if (!node.try_get_world_rotation(out var actual_world)) {
+                    return fail("random world rotation read failed " + query_index);
+                }
+                var expected = quaternion.identity;
+                var current = node;
+                var depth = 0;
+                while (current.is_valid) {
+                    if (!current.try_get_local_rotation(out var local) ||
+                        !current.try_get_parent(out var chain_parent, out _)) {
+                        return fail("random rotation chain read failed " + query_index);
+                    }
+                    expected = local * expected;
+                    current = chain_parent;
+                    if (++depth > 512) { return fail("random rotation chain cycle"); }
+                }
+                var chain_error = angle_degrees(actual_world, expected);
+                chain_max_error = Math.Max(chain_max_error, chain_error);
+                chain_sum_error += chain_error;
+                if (!rotation_close(actual_world, expected, 0.005)) {
+                    return fail("random chain world rotation mismatch " + query_index);
+                }
+            }
+            for (var write_index = 0; write_index < 10000; ++write_index) {
+                var node = random_nodes[random.Next(random_nodes.Count)];
+                var target = random_rotation(random);
+                if (!capture(node, out var local_before, out _, out var pose_before) ||
+                    !node.try_set_local_rotation(target, out var set_status) ||
+                    set_status != script_status.success ||
+                    !node.try_get_local_rotation(out var actual) ||
+                    !capture(node, out var local_after, out _, out var pose_after) ||
+                    !same_position_scale(pose_before, pose_after) ||
+                    !same_translation(local_before, local_after)) {
+                    return fail("random local rotation write failed " + write_index);
+                }
+                {
+                    var local_error = angle_degrees(actual, target);
+                    local_max_error = Math.Max(local_max_error, local_error);
+                    local_sum_error += local_error;
+                    if (!rotation_close(actual, target, 0.001)) {
+                        return fail("random local rotation precision failed " + write_index);
+                    }
+                }
+            }
+            for (var write_index = 0; write_index < 10000; ++write_index) {
+                var node = random_nodes[random.Next(random_nodes.Count)];
+                var target = random_rotation(random);
+                if (!capture(node, out var local_before, out _, out var pose_before) ||
+                    !node.try_set_world_rotation(target, out var set_status) ||
+                    set_status != script_status.success ||
+                    !node.try_get_world_rotation(out var actual) ||
+                    !capture(node, out var local_after, out _, out var pose_after) ||
+                    !same_position_scale(pose_before, pose_after) ||
+                    !same_translation(local_before, local_after)) {
+                    return fail("random world rotation write failed " + write_index);
+                }
+                {
+                    var world_error = angle_degrees(actual, target);
+                    world_max_error = Math.Max(world_max_error, world_error);
+                    world_sum_error += world_error;
+                    if (!rotation_close(actual, target, 0.005)) {
+                        return fail("random world rotation precision failed " + write_index);
+                    }
+                }
+            }
+            var scale_variants = new[] {
+                new vector_3(2f, 0.5f, -1.5f), new vector_3(-2f, 3f, 1f),
+                new vector_3(0.25f, -1.5f, 2.5f), new vector_3(-0.5f, -2f, 1.25f)
+            };
+            for (var combo_index = 0; combo_index < 5000; ++combo_index) {
+                var pose_variant = transform_value.identity;
+                pose_variant.scale = scale_variants[combo_index % scale_variants.Length];
+                pose_variant.rotation_degrees = new vector_3(10f + combo_index % 50, -20f, 30f);
+                if (!tree.try_create_node(default, "Rotation Scale Combo " + combo_index, pose_variant,
+                                          out var combo_node) ||
+                    !combo_node.try_set_local_rotation(random_rotation(random)) ||
+                    !combo_node.try_get_local_rotation(out var combo_local) ||
+                    !combo_node.try_set_world_rotation(random_rotation(random)) ||
+                    !combo_node.try_get_world_rotation(out var combo_world)) {
+                    return fail("non-uniform/negative scale rotation combo failed " + combo_index);
+                }
+            }
+            host_logger.write($"Game: node rotation errors local_max={local_max_error:F6} local_avg={local_sum_error / 10000.0:F6} world_max={world_max_error:F6} world_avg={world_sum_error / 10000.0:F6} chain_max={chain_max_error:F6} chain_avg={chain_sum_error / 5000.0:F6} euler_max={euler_max_error:F6} euler_avg={euler_sum_error / 5000.0:F6}");
+            for (var fail_index = 0; fail_index < 1000; ++fail_index) {
+                var node = random_nodes[random.Next(random_nodes.Count)];
+                if (!capture(node, out var local_before, out _, out var pose_before)) {
+                    return fail("rotation atomic capture failed");
+                }
+                quaternion invalid = fail_index % 3 == 0
+                    ? new quaternion(float.NaN, 0f, 0f, 1f)
+                    : fail_index % 3 == 1
+                        ? new quaternion(0f, float.PositiveInfinity, 0f, 1f)
+                        : new quaternion(0f, 0f, float.NegativeInfinity, 1f);
+                var world_write = fail_index % 2 == 0;
+                if (world_write) {
+                    if (node.try_set_world_rotation(invalid, out var status) ||
+                        status != script_status.invalid_argument) {
+                        return fail("invalid world rotation accepted " + fail_index);
+                    }
+                } else {
+                    if (node.try_set_local_rotation(invalid, out var status) ||
+                        status != script_status.invalid_argument) {
+                        return fail("invalid local rotation accepted " + fail_index);
+                    }
+                }
+                if (!capture(node, out var local_after, out _, out var pose_after) ||
+                    !same_linear(local_before, local_after) ||
+                    !same_position_scale(pose_before, pose_after)) {
+                    return fail("invalid rotation atomicity failed " + fail_index);
+                }
+            }
+
+            // 100,000 repeated local rotations: measure final drift and non-rotation fields.
+            var drift_pose = transform_value.identity;
+            drift_pose.position = new vector_3(2f, 3f, 4f);
+            drift_pose.scale = new vector_3(1.5f, -0.75f, 2f);
+            if (!tree.try_create_node(default, "Rotation Drift", drift_pose, out var drift_node) ||
+                !capture(drift_node, out var drift_local_before, out _, out var drift_pose_before) ||
+                !drift_node.try_set_local_rotation(quaternion.identity)) {
+                return fail("drift setup failed");
+            }
+            var drift_delta = quaternion.euler(0f, 0.01f, 0f);
+            for (var index = 0; index < 100000; ++index) {
+                if (!drift_node.try_get_local_rotation(out var current) ||
+                    !drift_node.try_set_local_rotation(drift_delta * current)) {
+                    return fail("drift update failed " + index);
+                }
+            }
+            if (!drift_node.try_get_local_rotation(out var drift_final) ||
+                !capture(drift_node, out var drift_local_after, out _, out var drift_pose_after)) {
+                return fail("drift final read failed");
+            }
+            var drift_error = angle_degrees(drift_final, quaternion.euler(0f, 1000f, 0f));
+            var drift_length_error = Math.Abs(Math.Sqrt((double)drift_final.x * drift_final.x +
+                                                        (double)drift_final.y * drift_final.y +
+                                                        (double)drift_final.z * drift_final.z +
+                                                        (double)drift_final.w * drift_final.w) - 1.0);
+            host_logger.write($"Game: node rotation drift angle_degrees={drift_error:F6} length_error={drift_length_error:F9}");
+            // Drift is a measurement, not a per-write 0.001/0.005 degree acceptance target:
+            // 100,000 Euler round trips are allowed a coarse regression guard of 1 degree here.
+            if (drift_error > 1.0 || drift_length_error > 1e-5 ||
+                !same_position_scale(drift_pose_before, drift_pose_after) ||
+                !same_translation(drift_local_before, drift_local_after)) {
+                return fail("incremental rotation drift contract failed");
+            }
+
+            if (tree.destroy()) { return fail("active rotation tree destroy unexpectedly succeeded"); }
+            if (!root.is_alive() || !root.try_set_local_rotation(quaternion.identity)) {
+                return fail("active destroy failure invalidated rotation");
+            }
+            host_logger.write("Game: node rotation selftest passed");
+            return script_status.success;
+        }
+    }
+}

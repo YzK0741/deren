@@ -24,6 +24,9 @@ namespace deren {
         private static node_id wide_child;
         private static node_id stale;
         private static node_id detached;
+        private static node_id imported_rotation_node;
+        private static node_id shear_rotation_node;
+        private static asset_handle imported_asset;
         private static scene_nodes? script_nodes;
         private static context_script? script;
         private static double sink;
@@ -159,6 +162,31 @@ namespace deren {
             var target = tree;
             if (target == null) {
                 return script_status.script_failure;
+            }
+            if (!imported_asset.is_valid) {
+                if (!asset_manager.try_load("damaged-helmet", out imported_asset) || !imported_asset.is_valid ||
+                    !target.try_bind_asset(default, imported_asset, transform_value.identity, out var asset_root) ||
+                    !asset_root.try_get_child_count(out var asset_child_count) || asset_child_count == 0 ||
+                    !asset_root.try_get_child(0, out imported_rotation_node)) {
+                    return script_status.script_failure;
+                }
+                var shear_source_pose = transform_value.identity;
+                var shear_child_pose = transform_value.identity;
+                shear_child_pose.rotation_degrees = new vector_3(0f, 0f, 45f);
+                shear_child_pose.position = new vector_3(1f, 2f, 3f);
+                var shear_target_pose = transform_value.identity;
+                shear_target_pose.scale = new vector_3(2f, 1f, 1f);
+                if (!target.try_create_node(default, "Rotation Bench Shear Source", shear_source_pose,
+                                            out var shear_source) ||
+                    !target.try_create_node(shear_source, "Rotation Bench Shear Child", shear_child_pose,
+                                            out var shear_child) ||
+                    !target.try_create_node(default, "Rotation Bench Shear Target", shear_target_pose,
+                                            out var shear_target) ||
+                    !shear_child.try_reparent(shear_target, true, out var reparent_status) ||
+                    reparent_status != script_status.success) {
+                    return script_status.script_failure;
+                }
+                shear_rotation_node = shear_child;
             }
             var lines = new List<string> {
                 "node_space benchmark (Release; time-based warmup 250ms; 5 rounds of >=30ms each)",
@@ -367,6 +395,127 @@ namespace deren {
             row("set_world_position_native_unchanged", () => {
                 var value = world_unchanged;
                 sink += (int)node_transform_api.write_world_position(target.native_handle, depth_32.handle, &value);
+            });
+
+            for (var index = 0; index < depths.Length; ++index) {
+                var node = depths[index];
+                var name = depth_names[index];
+                row("get_local_rotation_native_depth_" + name, () => {
+                    var rotation = default(quaternion);
+                    sink += (int)node_transform_api.read_local_rotation(target.native_handle, node.handle,
+                                                                        (float*)&rotation);
+                    sink += rotation.x + rotation.y + rotation.z + rotation.w;
+                });
+                row("get_local_rotation_csharp_depth_" + name, () => {
+                    if (node.try_get_local_rotation(out var rotation, out var status)) {
+                        sink += rotation.x + rotation.y + rotation.z + rotation.w;
+                    }
+                    sink += (int)status;
+                });
+                row("get_world_rotation_native_depth_" + name, () => {
+                    var rotation = default(quaternion);
+                    sink += (int)node_transform_api.read_world_rotation(target.native_handle, node.handle,
+                                                                        (float*)&rotation);
+                    sink += rotation.x + rotation.y + rotation.z + rotation.w;
+                });
+                row("get_world_rotation_csharp_depth_" + name, () => {
+                    if (node.try_get_world_rotation(out var rotation, out var status)) {
+                        sink += rotation.x + rotation.y + rotation.z + rotation.w;
+                    }
+                    sink += (int)status;
+                });
+                row("get_world_rotation_managed_depth_" + name, () => {
+                    var result = quaternion.identity;
+                    var current = node;
+                    var depth = 0;
+                    while (current.is_valid) {
+                        if (!current.try_get_local_rotation(out var local, out _) ||
+                            !current.try_get_parent(out var parent, out _)) {
+                            break;
+                        }
+                        result = local * result;
+                        current = parent;
+                        if (++depth > 512) { break; }
+                    }
+                    sink += result.x + result.y + result.z + result.w;
+                });
+                var rotation_toggle = index;
+                var rotation_a = quaternion.euler(10f + index, 20f, 30f);
+                var rotation_b = quaternion.euler(-10f - index, -20f, -30f);
+                row("set_local_rotation_native_depth_" + name, () => {
+                    var value = (rotation_toggle++ & 1) == 0 ? rotation_a : rotation_b;
+                    sink += (int)node_transform_api.write_local_rotation(target.native_handle, node.handle,
+                                                                        (float*)&value);
+                });
+                row("set_local_rotation_csharp_depth_" + name, () => {
+                    var value = (rotation_toggle++ & 1) == 0 ? rotation_a : rotation_b;
+                    sink += node.try_set_local_rotation(value, out var status) ? 1 : 0;
+                    sink += (int)status;
+                });
+                row("set_world_rotation_native_depth_" + name, () => {
+                    var value = (rotation_toggle++ & 1) == 0 ? rotation_a : rotation_b;
+                    sink += (int)node_transform_api.write_world_rotation(target.native_handle, node.handle,
+                                                                        (float*)&value);
+                });
+                row("set_world_rotation_csharp_depth_" + name, () => {
+                    var value = (rotation_toggle++ & 1) == 0 ? rotation_a : rotation_b;
+                    sink += node.try_set_world_rotation(value, out var status) ? 1 : 0;
+                    sink += (int)status;
+                });
+                if (index == 2) {
+                    depth_32.try_get_local_rotation(out var rotation_local_unchanged);
+                    depth_32.try_get_world_rotation(out var rotation_world_unchanged);
+                    row("set_local_rotation_csharp_unchanged", () => {
+                        sink += depth_32.try_set_local_rotation(rotation_local_unchanged, out var status) ? 1 : 0;
+                        sink += (int)status;
+                    });
+                    row("set_world_rotation_csharp_unchanged", () => {
+                        sink += depth_32.try_set_world_rotation(rotation_world_unchanged, out var status) ? 1 : 0;
+                        sink += (int)status;
+                    });
+                    row("set_local_rotation_native_unchanged", () => {
+                        var value = rotation_local_unchanged;
+                        sink += (int)node_transform_api.write_local_rotation(target.native_handle, depth_32.handle,
+                                                                            (float*)&value);
+                    });
+                    row("set_world_rotation_native_unchanged", () => {
+                        var value = rotation_world_unchanged;
+                        sink += (int)node_transform_api.write_world_rotation(target.native_handle, depth_32.handle,
+                                                                            (float*)&value);
+                    });
+                }
+            }
+            row("get_local_rotation_matrix_imported", () => {
+                if (imported_rotation_node.try_get_local_rotation(out var rotation, out var status)) {
+                    sink += rotation.x + rotation.y + rotation.z + rotation.w;
+                }
+                sink += (int)status;
+            });
+            row("get_world_rotation_matrix_imported", () => {
+                if (imported_rotation_node.try_get_world_rotation(out var rotation, out var status)) {
+                    sink += rotation.x + rotation.y + rotation.z + rotation.w;
+                }
+                sink += (int)status;
+            });
+            row("set_local_rotation_readonly_imported", () => {
+                sink += imported_rotation_node.try_set_local_rotation(quaternion.identity, out var status) ? 1 : 0;
+                sink += (int)status;
+            });
+            row("get_local_rotation_shear_rejected", () => {
+                sink += shear_rotation_node.try_get_local_rotation(out _, out var status) ? 1 : 0;
+                sink += (int)status;
+            });
+            row("get_world_rotation_shear_rejected", () => {
+                sink += shear_rotation_node.try_get_world_rotation(out _, out var status) ? 1 : 0;
+                sink += (int)status;
+            });
+            row("set_local_rotation_shear_rejected", () => {
+                sink += shear_rotation_node.try_set_local_rotation(quaternion.identity, out var status) ? 1 : 0;
+                sink += (int)status;
+            });
+            row("set_world_rotation_shear_rejected", () => {
+                sink += shear_rotation_node.try_set_world_rotation(quaternion.identity, out var status) ? 1 : 0;
+                sink += (int)status;
             });
 
             lines.Add("notes: parent_native calls node_transform_api.read_parent directly; parent_csharp calls node_id.try_get_parent. world_bounds_space calls scene_tree.query_node_space (the legacy node_bounds.space path); world_node_transform calls node_id.try_get_world_matrix. world_matrix_fallback_old_space is the old-space proxy on this new host; real fallback requires an old host. Position native rows call node_transform_api directly; csharp rows call node_id; managed rows compose public reads or the old try_get_transform/try_set_transform path. changed setters alternate targets and trigger scene_transforms_changed; unchanged setters should not notify.");

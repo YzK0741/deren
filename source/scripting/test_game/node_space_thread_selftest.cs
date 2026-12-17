@@ -119,7 +119,15 @@ namespace deren {
                         node.try_set_local_position(default, out var set_local_position_status) ||
                         set_local_position_status != expected ||
                         node.try_set_world_position(default, out var set_world_position_status) ||
-                        set_world_position_status != expected) {
+                        set_world_position_status != expected ||
+                        node.try_get_local_rotation(out _, out var local_rotation_status) ||
+                        local_rotation_status != expected ||
+                        node.try_set_local_rotation(quaternion.identity, out var set_local_rotation_status) ||
+                        set_local_rotation_status != expected ||
+                        node.try_get_world_rotation(out _, out var world_rotation_status) ||
+                        world_rotation_status != expected ||
+                        node.try_set_world_rotation(quaternion.identity, out var set_world_rotation_status) ||
+                        set_world_rotation_status != expected) {
                         Interlocked.Exchange(ref failed, 1);
                     }
                 } catch {

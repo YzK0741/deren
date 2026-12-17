@@ -448,6 +448,20 @@ export namespace deren::app {
                                                                 scripting::vector_3 const* position);
         static scripting::script_status assign_node_position(std::uint64_t tree, scripting::node_handle node,
                                                              scripting::vector_3 const* position, bool world_space);
+        static scripting::script_status get_node_local_rotation(std::uint64_t tree, scripting::node_handle node,
+                                                                float* rotation);
+        static scripting::script_status set_node_local_rotation(std::uint64_t tree, scripting::node_handle node,
+                                                                float const* rotation);
+        static scripting::script_status get_node_world_rotation(std::uint64_t tree, scripting::node_handle node,
+                                                                float* rotation);
+        static scripting::script_status set_node_world_rotation(std::uint64_t tree, scripting::node_handle node,
+                                                                float const* rotation);
+        static scripting::script_status resolve_local_rotation(engine::scene_tree::scene const* scene, utility::ecs::entity id,
+                                                               float rotation[4]);
+        static scripting::script_status resolve_world_rotation(engine::scene_tree::scene const* scene, utility::ecs::entity id,
+                                                               float rotation[4]);
+        static scripting::script_status assign_node_rotation(std::uint64_t tree, scripting::node_handle node,
+                                                             float const* rotation, bool world_space);
         static scripting::script_status query_node_bounds(std::uint64_t tree, scripting::node_handle node,
                                                           scripting::vector_3* center, float* radius);
         static scripting::script_status abi_layout(scripting::abi_layout_entry* out, std::uint32_t capacity);
