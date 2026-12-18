@@ -680,7 +680,7 @@ namespace deren::engine::scene_tree {
      *
      * @note structural-frozen tree only: the iterator keeps a stack of node addresses, so the
      *       tree must not be restructured (no make/import/clear, no push_back into a
-     *       node's children) while an iterator is valid. Setting node.local_matrix() or editing the
+     *       node's children) while an iterator is valid. Calling node.set_local_matrix(...) or editing the
      *       leaf contents in place is fine - that is what the demo's per-frame animation writes do.
      * @note not a std iterator category (no reference typedefs): deliberately minimal - only
      *       ++ / != / * / -> , enough for range-for and manual loops
