@@ -181,6 +181,9 @@ def _rerun_requested(log_text: str) -> bool:
         "rerun latex",
         "label(s) may have changed",
         "may have changed. rerun",
+        "there were undefined references",
+        "hyper reference",
+        "undefined on input line",
     ))
 
 
