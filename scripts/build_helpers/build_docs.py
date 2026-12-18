@@ -187,10 +187,18 @@ def _rerun_requested(log_text: str) -> bool:
     ))
 
 
-def _index_was_read(log_text: str) -> bool:
+def _index_was_read(latex: Path, log_text: str) -> bool:
+    """The generated index is input through the .aux and need not appear in the log.
+
+    TeX reports a missing file with "No file refman.ind"; XeTeX otherwise may
+    omit the short index inclusion from its transcript.  The authoritative
+    check is the normalized file produced by makeindex plus the absence of
+    that missing-file warning.
+    """
+    index = latex / "refman.ind"
     if "no file refman.ind" in log_text.lower():
         return False
-    return "refman.ind" in log_text
+    return index.is_file() and "\\begin{theindex}" in index.read_text(encoding="utf-8", errors="replace")
 
 
 def _is_image_flake(log_text: str) -> bool:
@@ -281,7 +289,7 @@ def _xelatex_loop(
 
         state = _state(latex)
         rerun = _rerun_requested(text)
-        index_read = (not _index_has_entries(index)) or (_index_was_read(text) and not index_updated)
+        index_read = (not _index_has_entries(index)) or (_index_was_read(latex, text) and not index_updated)
         stable_pair = previous_state is not None and state == previous_state
         rounds.append({
             "round": number,
