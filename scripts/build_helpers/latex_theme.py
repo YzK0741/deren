@@ -105,3 +105,20 @@ def apply_theme(latex_dir: Path, theme_dir: Path, repo_root: Path) -> str:
     inject_theme(latex_dir / "refman.tex", version)
     prepare_theme_assets(latex_dir, theme_dir)
     return version
+
+
+def normalize_index(index_path: Path) -> int:
+    """Repair only the literal leaked <tt> wrappers, preserving index keys."""
+    if not index_path.is_file():
+        return 0
+    text = index_path.read_text(encoding="utf-8")
+    opens = text.count("$<$tt$>$")
+    closes = text.count("$<$/tt$>$")
+    if opens != closes:
+        raise ThemeError("unbalanced literal <tt> wrappers in {}".format(index_path))
+    updated = text.replace("$<$tt$>$", "{\\ttfamily ").replace("$<$/tt$>$", "}")
+    if updated != text:
+        temporary = index_path.with_name(index_path.name + ".theme-new")
+        temporary.write_text(updated, encoding="utf-8")
+        os.replace(str(temporary), str(index_path))
+    return opens

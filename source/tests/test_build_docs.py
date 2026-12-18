@@ -400,6 +400,21 @@ class ThemeInjectionTests(unittest.TestCase):
         with self.assertRaises(theme.ThemeError):
             theme.prepare_theme_assets(self.root / "latex", theme_dir)
 
+    def test_index_normalization_only_repairs_literal_tt_wrappers(self):
+        index = self.root / "refman.ind"
+        index.write_text(
+            "\\begin{theindex}\n"
+            "\\item {$<$tt$>$operator$<$T$>$ $<$/tt$>$: note}, \\hyperpage{4}\n"
+            "\\item operator$<$T$>, \\hyperpage{5}\n"
+            "\\end{theindex}\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(theme.normalize_index(index), 1)
+        result = index.read_text(encoding="utf-8")
+        self.assertIn("{\\ttfamily operator$<$T$>$ }: note", result)
+        self.assertIn("\\item operator$<$T$>, \\hyperpage{5}", result)
+        self.assertEqual(theme.normalize_index(index), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

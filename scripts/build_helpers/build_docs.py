@@ -34,7 +34,7 @@ from common import (
     print_log_tail,
     run_command,
 )
-from latex_theme import ThemeError, apply_theme
+from latex_theme import ThemeError, apply_theme, normalize_index
 
 
 ENGINES = ("xelatex", "pdflatex")
@@ -261,10 +261,18 @@ def _xelatex_loop(
         index_updated = False
         if _index_has_entries(index) and idx_hash != indexed_hash:
             index_log = logs / "makeindex-round-{0:02d}.log".format(number)
-            mk_code = _run_logged([makeindex, "refman.idx"], index_log, latex)
+            index_command = [makeindex]
+            if theme_dir is not None and (theme_dir / "deren.ist").is_file():
+                index_command += ["-s", str(theme_dir / "deren.ist")]
+            index_command.append("refman.idx")
+            mk_code = _run_logged(index_command, index_log, latex)
             if mk_code != 0:
                 _tail(index_log)
                 raise BuildError("makeindex failed with exit {}; see {}".format(mk_code, index_log))
+            try:
+                normalize_index(latex / "refman.ind")
+            except ThemeError as error:
+                raise BuildError("index normalization failed: {}".format(error))
             indexed_hash = idx_hash
             index_updated = True
 
