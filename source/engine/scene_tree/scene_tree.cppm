@@ -1,8 +1,9 @@
 // ============================================================================
 // module: deren.engine.scene_tree  (peer of deren.engine.runtime - the scene tree the
 //         frame facade renders)
-// module version: 3.0.0  (independent of the app version in CMakeLists project(VERSION))
+// module version: 3.1.0  (independent of the app version in CMakeLists project(VERSION))
 //
+// 3.1.0: add scene_node local matrix accessors and local revision tracking.
 // 3.0.0: node identity/ownership are read-only accessors, node and sibling-list moves are
 //        private, node lists expose controlled iterators, and adoption overloads accept only
 //        detached nodes. Existing attached-node moves go through scene::reparent_node().
@@ -199,6 +200,9 @@ namespace deren::engine::scene_tree {
         // Back-pointer used to register a child that is added after this node is already attached.
         // Null for a detached subtree; scene::add_root()/add_child() adopt the whole subtree.
         scene* scene_owner = nullptr;
+        // Monotonic local-transform revision. Direct writes to the public local field remain possible
+        // during migration and do not update this counter; set_local_matrix() owns the update path.
+        std::uint64_t revision = 0;
 
     public:
         // runtime draw filter: a hidden node's primitive leaf and its whole subtree are skipped by
@@ -221,6 +225,26 @@ namespace deren::engine::scene_tree {
         }
         [[nodiscard]] bool is_attached() const noexcept {
             return scene_owner != nullptr;
+        }
+        [[nodiscard]] glm::mat4 const& local_matrix() const noexcept {
+            return this->local;
+        }
+        [[nodiscard]] std::uint64_t local_revision() const noexcept {
+            return this->revision;
+        }
+        /**
+         * @ingroup engine_scene_tree
+         * @brief replace the local matrix only when it differs from the current matrix
+         * @return true when the matrix changed and local_revision() increased
+         * @note equality is exact component-wise matrix equality, with no tolerance
+         */
+        bool set_local_matrix(glm::mat4 const& value) noexcept {
+            if (this->local == value) {
+                return false;
+            }
+            this->local = value;
+            ++this->revision;
+            return true;
         }
 
         scene_node() = default;

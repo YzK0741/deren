@@ -3,6 +3,7 @@
 // detachment, component lookup, and cascading component destruction.
 #include "vk_test.h"
 
+#include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
 #include <iterator>
 #include <type_traits>
@@ -38,6 +39,8 @@ namespace {
 
 int main() {
     using namespace deren::engine::scene_tree;
+
+    deren::vk_test::write_line("scene_node sizeof={} alignof={}", sizeof(scene_node), alignof(scene_node));
 
     // A root added to a scene gets a live ECS entity immediately.
     {
@@ -304,6 +307,218 @@ int main() {
         CHECK(world.reparent_node(world.roots[1].node_id(), world.roots[0].node_id(), &local));
         CHECK(world.roots[0].children.size() == 1);
         CHECK(world.roots[0].children[0].local == local);
+    }
+
+    // Local matrix accessors and revision tracking; equality is exact, not tolerance-based.
+    {
+        scene_node node;
+        CHECK(node.local_matrix() == glm::mat4(1.0f));
+        CHECK(node.local_revision() == 0);
+
+        glm::mat4 const first = glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 3.0f, 4.0f));
+        CHECK(node.set_local_matrix(first));
+        CHECK(node.local_matrix() == first);
+        CHECK(node.local_revision() == 1);
+        CHECK(!node.set_local_matrix(first));
+        CHECK(node.local_revision() == 1);
+
+        glm::mat4 near = first;
+        near[0][0] = std::nextafter(near[0][0], 2.0f);
+        CHECK(near[0][0] > first[0][0]);
+        CHECK(node.set_local_matrix(near));
+        CHECK(node.local_matrix() == near);
+        CHECK(node.local_revision() == 2);
+
+        glm::mat4 const direct = glm::scale(glm::mat4(1.0f), glm::vec3(2.0f));
+        node.local = direct;
+        CHECK(node.local_matrix() == direct);
+        CHECK(node.local_revision() == 2);
+    }
+
+    // Clone copies the matrix but starts every cloned node at revision zero.
+    {
+        scene_node source;
+        glm::mat4 const root_local = glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f));
+        CHECK(source.set_local_matrix(root_local));
+        CHECK(source.set_local_matrix(glm::scale(glm::mat4(1.0f), glm::vec3(2.0f))));
+        scene_node& child = source.add_child();
+        glm::mat4 const child_local = glm::rotate(glm::mat4(1.0f), 0.25f, glm::vec3(0.0f, 1.0f, 0.0f));
+        CHECK(child.set_local_matrix(child_local));
+
+        scene_node copy = source.clone();
+        CHECK(copy.local_matrix() == source.local_matrix());
+        CHECK(copy.local_revision() == 0);
+        CHECK(copy.children.size() == 1);
+        CHECK(copy.children[0].local_matrix() == child_local);
+        CHECK(copy.children[0].local_revision() == 0);
+        CHECK(source.local_revision() == 2);
+        CHECK(child.local_revision() == 1);
+    }
+
+    // Internal moves preserve revision, including root-list reallocation and child adoption.
+    {
+        scene world;
+        scene_node detached;
+        glm::mat4 const root_local = glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f));
+        CHECK(detached.set_local_matrix(root_local));
+        scene_node& nested = detached.add_child();
+        glm::mat4 const nested_local = glm::scale(glm::mat4(1.0f), glm::vec3(3.0f, 2.0f, 1.0f));
+        CHECK(nested.set_local_matrix(nested_local));
+
+        scene_node* const adopted = world.add_root(std::move(detached));
+        CHECK(adopted != nullptr);
+        if (adopted != nullptr) {
+            entity const adopted_id = adopted->node_id();
+            CHECK(adopted->local_matrix() == root_local);
+            CHECK(adopted->local_revision() == 1);
+            CHECK(adopted->children.size() == 1);
+            CHECK(adopted->children[0].local_matrix() == nested_local);
+            CHECK(adopted->children[0].local_revision() == 1);
+
+            for (int i = 0; i < 64; ++i) {
+                world.add_root();
+            }
+            scene_node* const relocated = world.find_node(adopted_id);
+            CHECK(relocated != nullptr);
+            if (relocated != nullptr) {
+                CHECK(relocated->local_matrix() == root_local);
+                CHECK(relocated->local_revision() == 1);
+                CHECK(relocated->children.size() == 1);
+                CHECK(relocated->children[0].local_matrix() == nested_local);
+                CHECK(relocated->children[0].local_revision() == 1);
+
+                scene_node child_tree;
+                glm::mat4 const child_local = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 3.0f, 0.0f));
+                CHECK(child_tree.set_local_matrix(child_local));
+                scene_node* const added = relocated->add_child(std::move(child_tree));
+                CHECK(added != nullptr);
+                if (added != nullptr) {
+                    CHECK(added->local_matrix() == child_local);
+                    CHECK(added->local_revision() == 1);
+                }
+            }
+        }
+    }
+
+    // Reparent migrates same-parent and moved-node matrix updates to set_local_matrix().
+    {
+        scene world;
+        scene_node& parent = world.add_root();
+        entity const parent_id = parent.node_id();
+        scene_node& child = parent.add_child();
+        glm::mat4 const first = glm::translate(glm::mat4(1.0f), glm::vec3(1.0f, 2.0f, 3.0f));
+        CHECK(child.set_local_matrix(first));
+        entity const child_id = child.node_id();
+
+        glm::mat4 const same = first;
+        CHECK(world.reparent_node(child_id, parent.node_id(), &same));
+        scene_node* const unchanged = world.find_node(child_id);
+        CHECK(unchanged != nullptr);
+        if (unchanged != nullptr) {
+            CHECK(unchanged->local_matrix() == first);
+            CHECK(unchanged->local_revision() == 1);
+        }
+
+        glm::mat4 const second = glm::scale(glm::mat4(1.0f), glm::vec3(4.0f, 5.0f, 6.0f));
+        CHECK(world.reparent_node(child_id, parent.node_id(), &second));
+        scene_node* const changed = world.find_node(child_id);
+        CHECK(changed != nullptr);
+        if (changed != nullptr) {
+            CHECK(changed->local_matrix() == second);
+            CHECK(changed->local_revision() == 2);
+        }
+
+        CHECK(world.reparent_node(child_id, entity{}));
+        scene_node* const moved = world.find_node(child_id);
+        CHECK(moved != nullptr);
+        if (moved != nullptr) {
+            CHECK(moved->local_matrix() == second);
+            CHECK(moved->local_revision() == 2);
+        }
+        scene_node* const remaining_parent = world.find_node(parent_id);
+        CHECK(remaining_parent != nullptr);
+        if (remaining_parent != nullptr) {
+            CHECK(remaining_parent->children.empty());
+        }
+    }
+
+    // Reparent copies new_local before detaching a sibling, so an alias into the source children stays valid.
+    {
+        scene world;
+        scene_node& parent = world.add_root();
+        entity const parent_id = parent.node_id();
+        entity const first_id = parent.add_child().node_id();
+        entity const second_id = parent.add_child().node_id();
+        scene_node* const first = world.find_node(first_id);
+        scene_node* const second = world.find_node(second_id);
+        CHECK(first != nullptr);
+        CHECK(second != nullptr);
+        if (first != nullptr && second != nullptr) {
+            glm::mat4 const first_local = glm::translate(glm::mat4(1.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+            CHECK(first->set_local_matrix(first_local));
+            glm::mat4 const alias_local = glm::translate(glm::mat4(1.0f), glm::vec3(7.0f, 8.0f, 9.0f));
+            CHECK(second->set_local_matrix(alias_local));
+
+            CHECK(world.reparent_node(first_id, entity{}, &second->local));
+            scene_node* const moved = world.find_node(first_id);
+            scene_node* const sibling = world.find_node(second_id);
+            CHECK(moved != nullptr);
+            CHECK(sibling != nullptr);
+            if (moved != nullptr) {
+                CHECK(moved->local_matrix() == alias_local);
+                CHECK(moved->local_revision() == 2);
+            }
+            if (sibling != nullptr) {
+                CHECK(sibling->local_matrix() == alias_local);
+                CHECK(sibling->local_revision() == 1);
+            }
+            scene_node* const remaining_parent = world.find_node(parent_id);
+            CHECK(remaining_parent != nullptr);
+            if (remaining_parent != nullptr) {
+                CHECK(remaining_parent->children.size() == 1);
+            }
+            CHECK(world.roots.size() == 2);
+        }
+    }
+
+    // Failed reparents leave hierarchy, local matrix and local revision untouched.
+    {
+        scene world;
+        scene_node& root = world.add_root();
+        glm::mat4 const root_local = glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f));
+        CHECK(root.set_local_matrix(root_local));
+        scene_node& child = root.add_child();
+        glm::mat4 const child_local = glm::rotate(glm::mat4(1.0f), 0.5f, glm::vec3(0.0f, 1.0f, 0.0f));
+        CHECK(child.set_local_matrix(child_local));
+        entity const root_id = root.node_id();
+        entity const child_id = child.node_id();
+        glm::mat4 const replacement = glm::scale(glm::mat4(1.0f), glm::vec3(4.0f));
+        entity const missing{999999u, 1u};
+
+        CHECK(!world.reparent_node(entity{}, entity{}, &replacement));
+        CHECK(!world.reparent_node(root_id, missing, &replacement));
+        CHECK(!world.reparent_node(root_id, child_id, &replacement));
+        CHECK(!world.reparent_node(root_id, root_id, &replacement));
+        CHECK(!world.reparent_node(child_id, child_id, &replacement));
+
+        scene_node* const unchanged_root = world.find_node(root_id);
+        scene_node* const unchanged_child = world.find_node(child_id);
+        CHECK(unchanged_root == &root);
+        CHECK(unchanged_child == &child);
+        if (unchanged_root != nullptr) {
+            CHECK(unchanged_root->local_matrix() == root_local);
+            CHECK(unchanged_root->local_revision() == 1);
+            CHECK(unchanged_root->owner_scene() == &world);
+        }
+        if (unchanged_child != nullptr) {
+            CHECK(unchanged_child->local_matrix() == child_local);
+            CHECK(unchanged_child->local_revision() == 1);
+            CHECK(unchanged_child->owner_scene() == &world);
+        }
+        CHECK(world.roots.size() == 1);
+        CHECK(root.children.size() == 1);
+        CHECK(root.children[0].node_id() == child_id);
+        CHECK(root.owner_scene() == &world);
     }
 
     // Cycles are refused: a node cannot move onto itself or under its own descendant.

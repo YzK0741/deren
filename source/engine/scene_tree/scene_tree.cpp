@@ -289,6 +289,7 @@ namespace deren::engine::scene_tree {
         scene_node copy;
         copy.node_name = this->node_name;
         copy.local = this->local;
+        // copy.revision stays 0: a clone starts a new local-transform baseline.
         copy.source_index = this->source_index;
         copy.import_instance = this->import_instance;
         copy.visible = this->visible;
@@ -583,7 +584,7 @@ namespace deren::engine::scene_tree {
             // Repeating the same parent must not reorder siblings.
             auto* node = find_node(id);
             if (node != nullptr && new_local != nullptr) {
-                node->local = *new_local;
+                (void)node->set_local_matrix(*new_local);
             }
             return node != nullptr;
         }
@@ -602,7 +603,7 @@ namespace deren::engine::scene_tree {
             return false;
         }
         if (new_local != nullptr) {
-            moved.local = replacement;
+            (void)moved.set_local_matrix(replacement);
         }
         if (new_parent.valid()) {
             // The destination may have shifted during detach. Its path is now up to date.
