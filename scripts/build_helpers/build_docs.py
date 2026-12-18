@@ -34,6 +34,7 @@ from common import (
     print_log_tail,
     run_command,
 )
+from latex_theme import ThemeError, apply_theme
 
 
 ENGINES = ("xelatex", "pdflatex")
@@ -482,6 +483,7 @@ def _print_dry_run(
     print("compile order:")
     print("  1. doxygen <generated config> (cwd {})".format(repo_root.resolve()))
     if latex_engine == "xelatex":
+        print("theme: docs/latex_theme (late-preamble injection, assets copied after Doxygen)")
         print("  2. xelatex -interaction=nonstopmode -halt-on-error -file-line-error refman.tex")
         print("  3. makeindex refman.idx only when index entries exist and their content changed")
         print("  4. repeat steps 2-3 until at least two stable rounds, index read, and no rerun request (maximum 8 rounds)")
@@ -543,7 +545,13 @@ def build(
             raise BuildError("Doxygen did not generate {}".format(work / "html" / "index.html"))
         try:
             if latex_engine == "xelatex":
-                rounds = _xelatex_loop(latex, logs, repo_root, engine_tool, makeindex, None)
+                theme_dir = repo_root / "docs" / "latex_theme"
+                try:
+                    version = apply_theme(latex, theme_dir, repo_root)
+                except ThemeError as error:
+                    raise BuildError("LaTeX theme injection failed: {}".format(error))
+                print("applied deren LaTeX theme for version {} (attempt {})".format(version, attempt))
+                rounds = _xelatex_loop(latex, logs, repo_root, engine_tool, makeindex, theme_dir)
             else:
                 _compile_pdflatex_legacy(latex, logs, engine_tool, makeindex)
             succeeded = True

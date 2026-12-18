@@ -1,0 +1,227 @@
+%% deren Reference Manual XeLaTeX theme.
+%% Loaded only through the generated late-preamble marker. Doxygen and xeCJK
+%% have already been loaded; this file reuses those packages.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{deren_theme}[2026/12/18 deren manual theme v1]
+
+\ifdefined\derenversion\else
+  \PackageError{deren_theme}{The build version macro is missing}{Apply the theme through build_docs.py.}
+\fi
+
+\definecolor{derenink}{HTML}{0B2130}
+\definecolor{derenaccent}{HTML}{087267}
+\definecolor{derenmuted}{HTML}{526567}
+\definecolor{derenhair}{HTML}{B9CBC7}
+\definecolor{derenpaper}{HTML}{FFFEFA}
+\definecolor{derencodebg}{HTML}{0B2634}
+\definecolor{derenlight}{HTML}{F2F7ED}
+\definecolor{derenkeyword}{HTML}{7EF1D6}
+\definecolor{derencodecomment}{HTML}{9FC1C0}
+\definecolor{derencodestring}{HTML}{B8E6C8}
+\definecolor{derenpanel}{HTML}{F5F8F3}
+
+\newfontfamily\derenHeading{Bodoni MT}[
+  UprightFont=* Italic,
+  ItalicFont=* Italic,
+  BoldFont=* Bold Italic,
+  BoldItalicFont=* Bold Italic]
+\newfontfamily\derenBodoniBold{Bodoni MT}[
+  UprightFont=* Bold Italic,
+  ItalicFont=* Bold Italic,
+  BoldFont=* Bold Italic,
+  BoldItalicFont=* Bold Italic]
+\newfontfamily\derenChapterNumber{Bodoni MT}[
+  UprightFont=*,
+  BoldFont=* Bold]
+\newfontfamily\derenMono{Consolas}
+
+\setmainfont{Baskerville Old Face}[AutoFakeBold=1.15]
+\setsansfont{Baskerville Old Face}[AutoFakeBold=1.15]
+\setmonofont{Consolas}
+\renewcommand{\familydefault}{\rmdefault}
+
+\makeatletter
+\renewcommand{\normalsize}{\@setfontsize\normalsize{13.8bp}{18bp}}
+\renewcommand{\small}{\@setfontsize\small{11.5bp}{14.5bp}}
+\renewcommand{\footnotesize}{\@setfontsize\footnotesize{10.3bp}{13bp}}
+\renewcommand{\scriptsize}{\@setfontsize\scriptsize{9bp}{11bp}}
+\renewcommand{\tiny}{\@setfontsize\tiny{8bp}{9.5bp}}
+\makeatother
+
+\geometry{includefoot,includehead,paperwidth=210mm,paperheight=297mm,
+  left=47bp,right=47bp,top=38bp,headheight=22bp,headsep=20bp,
+  footskip=25bp,bottom=50bp}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{7bp plus 1bp minus 1bp}
+\setlength{\emergencystretch}{2.5em}
+\setlength{\tabcolsep}{5bp}
+\renewcommand{\arraystretch}{1.22}
+\captionsetup{font={small,color=derenink},labelsep=quad,justification=centering,skip=5bp}
+\renewcommand{\tableheadbgcolor}{derenpaper}
+
+\hypersetup{colorlinks=true,linkcolor=derenaccent,citecolor=derenaccent,
+  urlcolor=derenaccent,filecolor=derenaccent,menucolor=derenaccent,
+  pdfborder={0 0 0},bookmarksnumbered=true,bookmarksdepth=9,
+  pdfcreator={deren documentation build}}
+
+\fancypagestyle{derenfancy}{%
+  \fancyhf{}%
+  \fancyhead[L]{\derenHeading\fontsize{12.5bp}{14bp}\selectfont\color{derenink}deren}%
+  \fancyhead[R]{\derenMono\fontsize{9bp}{11bp}\selectfont\color{derenmuted}\rightmark}%
+  \fancyfoot[L]{\derenMono\fontsize{8.4bp}{10bp}\selectfont\color{derenmuted}REFERENCE MANUAL\enspace/\enspace \derenversion}%
+  \fancyfoot[R]{\derenHeading\fontsize{10.5bp}{12bp}\selectfont\color{derenink}\thepage}%
+  \renewcommand{\headrulewidth}{0.35bp}%
+  \renewcommand{\footrulewidth}{0.35bp}%
+  \renewcommand{\headrule}{\hbox to\headwidth{\color{derenhair}\leaders\hrule height \headrulewidth\hfill}}%
+  \renewcommand{\footrule}{\hbox to\headwidth{\color{derenhair}\leaders\hrule height \footrulewidth\hfill}}%
+}
+\fancypagestyle{plain}{\pagestyle{derenfancy}}
+\fancypagestyle{fancyplain}{\pagestyle{derenfancy}}
+\fancypagestyle{derenchapter}{%
+  \fancyhf{}%
+  \fancyfoot[L]{\derenMono\fontsize{8.4bp}{10bp}\selectfont\color{derenmuted}REFERENCE MANUAL\enspace/\enspace \derenversion}%
+  \fancyfoot[R]{\derenHeading\fontsize{10.5bp}{12bp}\selectfont\color{derenink}\thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0.35bp}%
+  \renewcommand{\headrule}{}%
+  \renewcommand{\footrule}{\hbox to\headwidth{\color{derenhair}\leaders\hrule height \footrulewidth\hfill}}%
+}
+
+\makeatletter
+\newcommand{\deren@cnt@section}{%
+  {\color{derenaccent}\derenChapterNumber\fontsize{54bp}{54bp}\selectfont\thesection}%
+  \hspace{11bp}{\color{derenhair}\rule[-5bp]{0.55bp}{47bp}}\hspace{14bp}}
+\newcommand{\deren@cnt@subsection}{%
+  {\derenMono\fontsize{11bp}{13bp}\selectfont\color{derenaccent}\thesubsection}\hspace{14bp}}
+\renewcommand{\@seccntformat}[1]{%
+  \ifcsname deren@cnt@#1\endcsname\csname deren@cnt@#1\endcsname
+  \else{\csname the#1\endcsname}\hspace{0.7em}\fi}
+
+\newcommand{\deren@chapterformat}{\raggedright\normalfont\derenHeading\fontsize{29bp}{34bp}\selectfont\color{derenink}}
+\newcommand{\deren@sectionformat}{\raggedright\normalfont\derenHeading\fontsize{22bp}{26bp}\selectfont\color{derenink}}
+\newcommand{\deren@subsectionformat}{\raggedright\normalfont\derenHeading\fontsize{15bp}{19bp}\selectfont\color{derenink}}
+\newcommand{\deren@minorformat}{\raggedright\normalfont\derenMono\fontsize{10.3bp}{13bp}\selectfont\bfseries\color{derenink}}
+
+\RenewDocumentCommand{\doxysection}{s o m}{%
+  \clearpage\thispagestyle{derenchapter}%
+  \IfBooleanTF{#1}
+    {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}{#3}}
+      {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}[#2]{#3}}}}
+\RenewDocumentCommand{\doxysubsection}{s o m}{%
+  \IfBooleanTF{#1}
+    {\@startsection{subsection}{2}{0pt}{20bp plus 6bp minus 4bp}{8bp}{\deren@sectionformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{subsection}{2}{0pt}{20bp plus 6bp minus 4bp}{8bp}{\deren@sectionformat}{#3}}
+      {\@startsection{subsection}{2}{0pt}{20bp plus 6bp minus 4bp}{8bp}{\deren@sectionformat}[#2]{#3}}}}
+\RenewDocumentCommand{\doxysubsubsection}{s o m}{%
+  \IfBooleanTF{#1}
+    {\@startsection{subsubsection}{3}{0pt}{14bp plus 4bp minus 3bp}{5bp}{\deren@subsectionformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{subsubsection}{3}{0pt}{14bp plus 4bp minus 3bp}{5bp}{\deren@subsectionformat}{#3}}
+      {\@startsection{subsubsection}{3}{0pt}{14bp plus 4bp minus 3bp}{5bp}{\deren@subsectionformat}[#2]{#3}}}}
+\RenewDocumentCommand{\doxysubsubsubsection}{s o m}{%
+  \IfBooleanTF{#1}
+    {\@startsection{subsubsubsection}{4}{0pt}{12bp plus 3bp minus 2bp}{4bp}{\deren@minorformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{subsubsubsection}{4}{0pt}{12bp plus 3bp minus 2bp}{4bp}{\deren@minorformat}{#3}}
+      {\@startsection{subsubsubsection}{4}{0pt}{12bp plus 3bp minus 2bp}{4bp}{\deren@minorformat}[#2]{#3}}}}
+\RenewDocumentCommand{\doxysubsubsubsubsection}{s o m}{%
+  \IfBooleanTF{#1}
+    {\@startsection{subsubsubsubsection}{5}{0pt}{9bp}{3bp}{\deren@minorformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{subsubsubsubsection}{5}{0pt}{9bp}{3bp}{\deren@minorformat}{#3}}
+      {\@startsection{subsubsubsubsection}{5}{0pt}{9bp}{3bp}{\deren@minorformat}[#2]{#3}}}}
+\RenewDocumentCommand{\doxyparagraph}{s o m}{%
+  \IfBooleanTF{#1}
+    {\@startsection{paragraph}{8}{0pt}{9bp}{3bp}{\deren@minorformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{paragraph}{8}{0pt}{9bp}{3bp}{\deren@minorformat}{#3}}
+      {\@startsection{paragraph}{8}{0pt}{9bp}{3bp}{\deren@minorformat}[#2]{#3}}}}
+\makeatother
+
+\makeatletter
+\let\deren@origgrave\`
+\RenewDocumentCommand{\`}{m}{%
+  \if\relax\detokenize{#1}\relax\textasciigrave\else\deren@origgrave{#1}\fi}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection\enspace/\enspace #1}{\thesection\enspace/\enspace #1}}
+\renewcommand{\subsectionmark}[1]{\markright{\thesection\enspace/\enspace #1}}
+
+\renewcommand{\+}{}
+\let\deren@origttfamily\ttfamily
+\renewcommand{\ttfamily}{\deren@origttfamily\color{derenaccent}}
+\colorlet{comment}{derencodecomment}
+\colorlet{keyword}{derenkeyword}
+\colorlet{keywordtype}{derenkeyword}
+\colorlet{keywordflow}{derenkeyword}
+\colorlet{preprocessor}{derenkeyword}
+\colorlet{stringliteral}{derencodestring}
+\colorlet{charliteral}{derencodestring}
+\renewcommand{\DoxyChecked}{\rlap{\raisebox{0.3ex}{\hspace{0.4ex}\tiny\derenCheck}}$\square$}
+
+\RequirePackage{tcolorbox}
+\tcbuselibrary{breakable}
+\let\deren@origDoxyCode\DoxyCode
+\let\deren@origendDoxyCode\endDoxyCode
+\RenewDocumentEnvironment{DoxyCode}{m}{%
+  \begin{tcolorbox}[breakable,colback=derencodebg,colframe=derencodebg,
+    boxrule=0bp,arc=0bp,left=13bp,right=13bp,top=10bp,bottom=11bp,
+    before skip=8bp,after skip=10bp]%
+  \deren@origDoxyCode{#1}%
+  \color{derenlight}\fontsize{10.3bp}{14bp}\selectfont
+  \settowidth{\DoxyCodeWidth}{000000}%
+}{\deren@origendDoxyCode\end{tcolorbox}}
+
+\RenewDocumentEnvironment{DoxyDesc}{m +b}{%
+  \par\addvspace{5bp}%
+  \begin{tcolorbox}[colback=derenpanel,colframe=derenaccent,
+    boxrule=0bp,arc=0bp,leftrule=1.1bp,rightrule=0bp,toprule=0bp,bottomrule=0bp,
+    left=12bp,right=9bp,top=7bp,bottom=7bp,before skip=0bp,after skip=5bp]%
+  {\derenMono\fontsize{9.5bp}{12bp}\selectfont\bfseries\color{derenaccent}#1}\quad #2%
+  \end{tcolorbox}\par\addvspace{4bp}%
+}{}
+
+\newcommand{\derencoverpage}{%
+  \thispagestyle{empty}%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=south west,inner sep=0] at (current page.south west)
+      {\includegraphics[width=\paperwidth,height=\paperheight]{cover-background.pdf}};
+    \draw[derenhair,line width=0.35bp]
+      ([xshift=45bp,yshift=-70bp]current page.north west) --
+      ([xshift=-45bp,yshift=-70bp]current page.north east);
+    \draw[derenhair,line width=0.35bp]
+      ([xshift=45bp,yshift=89bp]current page.south west) --
+      ([xshift=-45bp,yshift=89bp]current page.south east);
+    \node[anchor=base west,inner sep=0,text=derenlight]
+      at ([xshift=45bp,yshift=-53bp]current page.north west)
+      {\derenMono\fontsize{10bp}{12bp}\selectfont REAL-TIME RENDERING};
+    \node[anchor=base east,inner sep=0,text=derenlight]
+      at ([xshift=-45bp,yshift=-53bp]current page.north east)
+      {\derenMono\fontsize{10bp}{12bp}\selectfont VERSION \derenversion};
+    \node[anchor=base west,inner sep=0,text=derenlight]
+      at ([xshift=45bp,yshift=-187bp]current page.north west)
+      {\derenBodoniBold\fontsize{46bp}{52bp}\selectfont deren};
+    \node[anchor=base west,inner sep=0,text=derenlight]
+      at ([xshift=45bp,yshift=-240bp]current page.north west)
+      {\derenHeading\fontsize{43bp}{48bp}\selectfont Reference Manual};
+    \node[anchor=base west,inner sep=0,text=derenlight]
+      at ([xshift=45bp,yshift=-795bp]current page.north west)
+      {\derenMono\fontsize{10bp}{12bp}\selectfont modern C++};
+    \node[anchor=base west,inner sep=0,text=derenlight]
+      at ([xshift=205bp,yshift=-795bp]current page.north west)
+      {\derenMono\fontsize{10bp}{12bp}\selectfont modern C\#};
+    \node[anchor=base east,inner sep=0,text=derenlight]
+      at ([xshift=-45bp,yshift=-795bp]current page.north east)
+      {\derenMono\fontsize{10bp}{12bp}\selectfont modern render feature};
+  \end{tikzpicture}%
+}
+
+\AtBeginDocument{%
+  \normalsize\selectfont\raggedright\pagestyle{derenfancy}%
+  \color{derenink}%
+  \hypersetup{bookmarksdepth=9}%
+}
+\pagecolor{derenpaper}
+\makeatother
+\endinput
