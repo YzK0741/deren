@@ -101,8 +101,42 @@
 \newcommand{\deren@sectionformat}{\raggedright\normalfont\derenHeading\fontsize{22bp}{26bp}\selectfont\color{derenink}}
 \newcommand{\deren@subsectionformat}{\raggedright\normalfont\derenHeading\fontsize{15bp}{19bp}\selectfont\color{derenink}}
 \newcommand{\deren@minorformat}{\raggedright\normalfont\derenMono\fontsize{10.3bp}{13bp}\selectfont\bfseries\color{derenink}}
+\newif\ifderen@localchapter
+\newif\ifderen@largechapter
+\newcommand{\deren@maybe@localtoc}{%
+  \ifderen@localchapter
+    \par\vspace{8bp}\noindent{\color{derenhair}\rule{\linewidth}{0.35bp}}\par\vspace{6bp}%
+    \begingroup
+      \etocsetstyle{subsection}{}{}{\deren@localtocline}{}%
+      \localtableofcontentswithrelativedepth{1}%
+    \endgroup
+    \vspace{7bp}%
+    \global\deren@localchapterfalse
+  \fi
+}
+\newcommand{\deren@maybe@largechapternav}{%
+  \ifderen@largechapter
+    \par\vspace{5bp}\noindent
+    {\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenmuted}%
+      COMPLETE INDEX:\quad
+      \hyperref[section.24]{Class index (A--Z)}\quad/\quad
+      \hyperref[section.25]{File index (A--Z)}}\par\vspace{7bp}%
+    \global\deren@largechapterfalse
+  \fi
+}
 
 \RenewDocumentCommand{\doxysection}{s o m}{%
+  \edef\deren@nextsection{\number\numexpr\value{section}+1\relax}%
+  \ifnum\deren@nextsection<18\relax
+    \global\deren@localchaptertrue\global\deren@largechapterfalse
+  \else
+    \global\deren@localchapterfalse
+    \ifnum\deren@nextsection>30\relax
+      \ifnum\deren@nextsection<33\relax
+        \global\deren@largechaptertrue
+      \else\global\deren@largechapterfalse\fi
+    \else\global\deren@largechapterfalse\fi
+  \fi
   \clearpage\thispagestyle{derenchapter}%
   \IfBooleanTF{#1}
     {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}*{#3}}
@@ -110,6 +144,8 @@
       {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}{#3}}
       {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}[#2]{#3}}}}
 \RenewDocumentCommand{\doxysubsection}{s o m}{%
+  \deren@maybe@localtoc
+  \deren@maybe@largechapternav
   \IfBooleanTF{#1}
     {\@startsection{subsection}{2}{0pt}{20bp plus 6bp minus 4bp}{8bp}{\deren@sectionformat}*{#3}}
     {\IfNoValueTF{#2}
@@ -159,6 +195,16 @@
 \colorlet{stringliteral}{derencodestring}
 \colorlet{charliteral}{derencodestring}
 \renewcommand{\DoxyChecked}{\rlap{\raisebox{0.3ex}{\hspace{0.4ex}\tiny\derenCheck}}$\square$}
+\newif\ifderen@infigure
+\let\deren@origincludegraphics\includegraphics
+\renewcommand{\includegraphics}[2][]{%
+  \ifderen@infigure
+    \adjustbox{max width=\linewidth,max height=0.38\textheight}{\deren@origincludegraphics[#1]{#2}}%
+  \else
+    \deren@origincludegraphics[#1]{#2}%
+  \fi}
+\AddToHook{env/figure/before}{\global\deren@infiguretrue}
+\AddToHook{env/figure/after}{\global\deren@infigurefalse}
 
 \RequirePackage{tcolorbox}
 \tcbuselibrary{breakable}
@@ -215,6 +261,52 @@
       at ([xshift=-45bp,yshift=-795bp]current page.north east)
       {\derenMono\fontsize{10bp}{12bp}\selectfont modern render feature};
   \end{tikzpicture}%
+}
+
+\newcommand{\deren@tocgroup}[1]{%
+  \par\vspace{8bp}\noindent
+  {\derenHeading\bfseries\fontsize{14bp}{17bp}\selectfont\color{derenaccent}#1}\par\vspace{2bp}%
+}
+\newcommand{\deren@maybe@tocgroup}{%
+  \if\relax\detokenize\expandafter{\etocnumber}\relax\else
+    \ifnum\etocnumber=1\relax\deren@tocgroup{Engine guides}\fi
+    \ifnum\etocnumber=15\relax\deren@tocgroup{C\# scripting}\fi
+    \ifnum\etocnumber=18\relax\deren@tocgroup{Indexes}\fi
+    \ifnum\etocnumber=26\relax\deren@tocgroup{API reference}\fi
+  \fi
+}
+\newcommand{\deren@tocline}{%
+  \noindent
+  \etoclink{%
+    \makebox[24bp][l]{\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenaccent}\etocnumber}%
+    {\color{derenink}\etocname\nobreak
+      \leaders\hbox to 3bp{\hss\textcolor{derenhair}{.}\hss}\hfill
+      \makebox[22bp][r]{\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenink}\etocpage}}%
+  }\par
+}
+\newcommand{\deren@localtocline}{%
+  \noindent
+  \etoclink{%
+    \makebox[34bp][l]{\derenMono\fontsize{9.5bp}{13bp}\selectfont\color{derenaccent}\etocnumber}%
+    {\color{derenink}\etocname\nobreak
+      \leaders\hbox to 3bp{\hss\textcolor{derenhair}{.}\hss}\hfill
+      \makebox[22bp][r]{\derenHeading\fontsize{10bp}{12bp}\selectfont\color{derenink}\etocpage}}%
+  }\par
+}
+\let\deren@origtableofcontents\tableofcontents
+\renewcommand{\tableofcontents}{%
+  \begingroup
+    \etocsetnexttocdepth{section}%
+    \etocsetstyle{section}{}{}{\deren@tocline}{}%
+    \deren@origtableofcontents
+    \par\clearpage
+  \endgroup
+}
+\renewcommand{\contentsname}{\texorpdfstring{\derenHeading\fontsize{40bp}{45bp}\selectfont Contents}{Contents}}
+\renewcommand{\indexname}{\texorpdfstring{\derenHeading\fontsize{40bp}{45bp}\selectfont Index}{Index}}
+\newcommand{\derenindexletter}[1]{%
+  \par\vspace{10bp}\noindent
+  {\derenHeading\bfseries\fontsize{30bp}{33bp}\selectfont\color{derenaccent}#1}\par\vspace{4bp}%
 }
 
 \AtBeginDocument{%
