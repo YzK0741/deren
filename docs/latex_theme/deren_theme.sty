@@ -339,20 +339,20 @@
 }
 
 \newcommand{\deren@tocgroup}[1]{%
-  \par\vspace{8bp}\noindent
-  {\derenHeading\bfseries\fontsize{14bp}{17bp}\selectfont\color{derenaccent}#1}\par\vspace{2bp}%
+  \par\vspace{2bp}\noindent
+  {\derenHeading\bfseries\fontsize{10.5bp}{12bp}\selectfont\color{derenaccent}#1}\par\vspace{0.5bp}%
 }
 \newcommand{\deren@tocline}{%
   \etocifnumbered
-    {\noindent
+    {\noindent{\fontsize{10.3bp}{10.8bp}\selectfont
      \etoclink{%
        \makebox[24bp][l]{\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenaccent}\etocnumber}%
        {\color{derenink}\etocname\nobreak
          \leaders\hbox to 3bp{\hss\textcolor{derenhair}{.}\hss}\hfill
          \makebox[22bp][r]{\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenink}\etocpage}}%
-     }\par}
-    {\par\vspace{8bp}\noindent
-     {\derenHeading\bfseries\fontsize{14bp}{17bp}\selectfont\color{derenaccent}\etocname}\par\vspace{2bp}}%
+     }\par}}
+    {\par\vspace{2bp}\noindent
+     {\derenHeading\bfseries\fontsize{10.5bp}{12bp}\selectfont\color{derenaccent}\etocname}\par\vspace{0.5bp}}%
 }
 \newcommand{\deren@localtocline}{%
   \noindent
@@ -368,10 +368,10 @@
   \begingroup
     \noindent
     \begin{minipage}[b]{0.72\linewidth}
-      {\derenHeading\fontsize{40bp}{45bp}\selectfont\color{derenink}Contents}
+      {\derenHeading\fontsize{32bp}{36bp}\selectfont\color{derenink}Contents}
     \end{minipage}\hfill
     \raisebox{-4bp}{\includegraphics[width=64bp]{contents-saddle.pdf}}\par
-    \vspace{18bp}%
+    \vspace{2bp}%
     \etocsetnexttocdepth{section}%
     \etocsetstyle{section}{}{}{\deren@tocline}{}%
     \deren@origtableofcontents

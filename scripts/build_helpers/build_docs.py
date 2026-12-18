@@ -209,7 +209,12 @@ def _index_was_read(latex: Path, log_text: str) -> bool:
 
 
 def _is_image_flake(log_text: str) -> bool:
-    return "xpdf: reading PDF image failed" in log_text or "Problems running epstopdf" in log_text
+    return (
+        "xpdf: reading PDF image failed" in log_text
+        or "Problems running epstopdf" in log_text
+        or "Unable to load picture or PDF file" in log_text
+        or "not a recognized image format" in log_text
+    )
 
 
 def _copy_log(source: Path, destination: Path) -> None:

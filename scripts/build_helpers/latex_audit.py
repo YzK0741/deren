@@ -163,6 +163,7 @@ def collect_tex(tex_dir: Path) -> Dict[str, object]:
             line_end = text.find("\n", match.end())
             segment = text[match.end(): line_end if line_end >= 0 else len(text)]
             signature = normalize_tex(segment)
+            signature_source = segment
             if not signature:
                 rest = text[line_end + 1:] if line_end >= 0 else ""
                 next_line = rest.split("\n", 1)[0]
@@ -175,8 +176,14 @@ def collect_tex(tex_dir: Path) -> Dict[str, object]:
                 ))
                 if declaration_heading:
                     signature = normalize_tex(next_line)
+                    signature_source = next_line
                 elif not stripped.startswith("\\"):
                     signature = normalize_tex(next_line)
+                    signature_source = next_line
+            if re.search(r"(?<!\\)&", signature_source):
+                # A description-table field name is not a declaration even when
+                # Doxygen happens to emit a Hypertarget/label pair for it.
+                signature = ""
             if signature:
                 signatures[match.group(1) + "|" + match.group(2)] = signature
     refman = texts.get("refman", "")
