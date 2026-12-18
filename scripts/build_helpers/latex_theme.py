@@ -6,12 +6,21 @@ import os
 import re
 import shutil
 from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+from latex_audit import brace_arg, normalize_tex
 
 THEME_REVISION = 1
 SUPPORTED_DOXYGEN = "1.18.0"
 BEGIN_MARKER = "% deren-latex-theme: begin v{}".format(THEME_REVISION)
 END_MARKER = "% deren-latex-theme: end v{}".format(THEME_REVISION)
 REQUIRED_ASSETS = ("cover-background.pdf", "contents-saddle.pdf")
+GROUP_TITLES = {
+    "guides": "Engine guides",
+    "csharp": "C\\# scripting",
+    "indexes": "Indexes",
+    "api": "API reference",
+}
 
 
 class ThemeError(RuntimeError):
@@ -122,3 +131,330 @@ def normalize_index(index_path: Path) -> int:
         temporary.write_text(updated, encoding="utf-8")
         os.replace(str(temporary), str(index_path))
     return opens
+
+
+def classify_chapter(title: str) -> str:
+    text = normalize_tex(title).strip()
+    if text == "Index":
+        return "finalindex"
+    if text in ("Class Index",):
+        return "classindex"
+    if text in ("File Index",):
+        return "fileindex"
+    if text.endswith("Index") or text.endswith("Hierarchy"):
+        return "indexes"
+    if text in ("Class Documentation",):
+        return "classdocs"
+    if text in ("File Documentation",):
+        return "filedocs"
+    if text.endswith("Documentation"):
+        return "api"
+    if text.startswith("C#"):
+        return "csharp"
+    return "guides"
+
+
+def _ordered_sections(refman: Path) -> List[Tuple[Path, int, str]]:
+    events: List[Tuple[Path, int, str]] = []
+    text = refman.read_text(encoding="utf-8")
+    begin = text.find("\\begin{document}")
+    if begin < 0:
+        raise ThemeError("refman.tex has no begin{document}")
+    pattern = re.compile(r"\\doxysection\*?\{|\\input\{")
+    pos = begin
+    while True:
+        match = pattern.search(text, pos)
+        if not match:
+            break
+        if match.group(0).startswith("\\doxysection"):
+            title, end = brace_arg(text, match.end() - 1)
+            events.append((refman, match.start(), title))
+            pos = end
+        else:
+            close = text.find("}", match.end())
+            name = text[match.end():close]
+            child = refman.parent / name
+            if not child.suffix:
+                child = child.with_suffix(".tex")
+            if child.is_file():
+                child_text = child.read_text(encoding="utf-8")
+                for section in re.finditer(r"\\doxysection\*?\{", child_text):
+                    title, _ = brace_arg(child_text, section.end() - 1)
+                    events.append((child, section.start(), title))
+            pos = close + 1
+    return events
+
+
+def inject_chapter_roles(refman: Path) -> Dict[str, str]:
+    """Mark real chapter roles from their titles instead of fixed numbers."""
+    events = _ordered_sections(refman)
+    inserts: Dict[Path, Dict[int, str]] = {}
+    seen_groups = set()
+    assigned: Dict[str, str] = {}
+    for path, position, title in events:
+        role = classify_chapter(title)
+        prefix = "\\derenroleset{{{}}}\n".format(role)
+        if role in GROUP_TITLES and role not in seen_groups:
+            prefix += "\\addcontentsline{{toc}}{{section}}{{{}}}\n".format(GROUP_TITLES[role])
+            seen_groups.add(role)
+        if role == "classindex":
+            prefix += "\\hypertarget{deren-class-index}{}\n"
+        elif role == "fileindex":
+            prefix += "\\hypertarget{deren-file-index}{}\n"
+        inserts.setdefault(path, {})[position] = prefix
+        assigned[normalize_tex(title)] = role
+    for path, positions in inserts.items():
+        text = path.read_text(encoding="utf-8")
+        for position in sorted(positions, reverse=True):
+            text = text[:position] + positions[position] + text[position:]
+        temporary = path.with_name(path.name + ".roles-new")
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(str(temporary), str(path))
+    return assigned
+
+
+def install_doxygen_aliases(latex_dir: Path) -> Dict[str, str]:
+    """Give Doxygen's broken enum-only hyperlink names the owning declaration target."""
+    texts = {path: path.read_text(encoding="utf-8") for path in sorted(latex_dir.glob("*.tex"))}
+    anchors = set()
+    for text in texts.values():
+        anchors.update(re.findall(r"\\hypertarget\{([^}]+)\}", text))
+        anchors.update(re.findall(r"\\Hypertarget\{([^}]+)\}", text))
+    link_pattern = re.compile(r"\\(?:hyperlink|doxylink|doxysectlink)\{([^}]+)\}")
+    links_by_file: Dict[Path, set] = {}
+    targets = set()
+    for path, text in texts.items():
+        found = set(link_pattern.findall(text))
+        links_by_file[path] = found
+        targets.update(found)
+    missing = sorted(
+        target for target in targets
+        if target not in anchors and re.search(r"_a[0-9a-f]{32,}$", target)
+    )
+    owners: Dict[str, str] = {}
+    positions: Dict[Path, Dict[int, List[str]]] = {}
+    for target in missing:
+        candidates = [anchor for anchor in anchors if target.startswith(anchor) and len(anchor) >= 32]
+        if not candidates:
+            raise ThemeError("cannot map broken Doxygen link target {}".format(target))
+        owner = max(candidates, key=len)
+        owners[target] = owner
+        owner_re = re.compile(r"\\Hypertarget\{" + re.escape(owner) + r"\}")
+        preferred = [path for path in texts if target in links_by_file.get(path, set()) and owner_re.search(texts[path])]
+        definition = preferred[0] if preferred else next(path for path, text in texts.items() if owner_re.search(text))
+        match = owner_re.search(texts[definition])
+        positions.setdefault(definition, {}).setdefault(match.start(), []).append(
+            "\\hypertarget{{{}}}{{}}\n".format(target)
+        )
+    for path, by_position in positions.items():
+        text = texts[path]
+        for position in sorted(by_position, reverse=True):
+            text = text[:position] + "".join(by_position[position]) + text[position:]
+        temporary = path.with_name(path.name + ".aliases-new")
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(str(temporary), str(path))
+    return owners
+
+
+def _escape_verbatim(text: str) -> str:
+    special = {
+        "\\": "\\textbackslash{}", "{": "\\{", "}": "\\}", "#": "\\#",
+        "$": "\\$", "%": "\\%", "&": "\\&", "_": "\\_", "^": "\\^{}",
+        "~": "\\~{}",
+    }
+    out: List[str] = []
+    run = 0
+    breakable = set("/_-.,:;)]>")
+    for char in text:
+        if char == " ":
+            out.append("\\ ")
+            run = 0
+        elif char == "\t":
+            out.append("\\ \\ \\ \\ ")
+            run = 0
+        else:
+            out.append(special.get(char, char))
+            run = 0 if char in breakable else run + 1
+        if char in breakable or run >= 18:
+            out.append("\\allowbreak{}")
+            run = 0
+    return "".join(out)
+
+
+def _table_rows(body: str):
+    rows: List[List[str]] = []
+    row: List[str] = []
+    cell: List[str] = []
+    depth = 0
+    i = 0
+    while i < len(body):
+        char = body[i]
+        if char == "\\":
+            if i + 1 < len(body) and body[i + 1] == "\\" and depth == 0:
+                row.append("".join(cell).strip())
+                rows.append(row)
+                row, cell = [], []
+                i += 2
+                while i < len(body) and body[i] in " \t":
+                    i += 1
+                if i < len(body) and body[i] == "*":
+                    i += 1
+                if i < len(body) and body[i] == "[":
+                    close = body.find("]", i)
+                    if close >= 0:
+                        i = close + 1
+                continue
+            if i + 1 < len(body):
+                cell.append(body[i:i + 2])
+                i += 2
+                continue
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth = max(0, depth - 1)
+        if char == "&" and depth == 0:
+            row.append("".join(cell).strip())
+            cell = []
+        else:
+            cell.append(char)
+        i += 1
+    if "".join(cell).strip() or row:
+        row.append("".join(cell).strip())
+        rows.append(row)
+    return [[cell for cell in row if cell and cell != "\\hline"] for row in rows if any(row)]
+
+
+def _breakable_cell(cell: str) -> str:
+    out: List[str] = []
+    run = 0
+    i = 0
+    protected = {"\\hyperlink", "\\doxylink", "\\doxysectlink", "\\href", "\\label",
+                 "\\hypertarget", "\\Hypertarget", "\\index", "\\ref", "\\pageref"}
+    while i < len(cell):
+        char = cell[i]
+        if char == "\\":
+            match = re.match(r"\\[A-Za-z@]+\*?", cell[i:])
+            if match:
+                token = match.group(0)
+                out.append(token)
+                i += len(token)
+                if token in protected:
+                    while i < len(cell) and cell[i] in " \t":
+                        out.append(cell[i])
+                        i += 1
+                    if i < len(cell) and cell[i] == "{":
+                        depth = 0
+                        begin = i
+                        while i < len(cell):
+                            if cell[i] == "\\" and i + 1 < len(cell):
+                                i += 2
+                                continue
+                            if cell[i] == "{":
+                                depth += 1
+                            elif cell[i] == "}":
+                                depth -= 1
+                                if depth == 0:
+                                    i += 1
+                                    break
+                            i += 1
+                        out.append(cell[begin:i])
+                    run = 0
+                    continue
+                if token in ("\\_", "\\/", "\\+", "\\-"):
+                    out.append("\\allowbreak{}")
+                run = 0
+                continue
+        out.append(char)
+        if char.isalnum():
+            run += 1
+        else:
+            run = 0
+        if char in "/_.-," or run >= 18:
+            out.append("\\allowbreak{}")
+            run = 0
+        i += 1
+    return "".join(out)
+
+
+def _inject_inline_code_breaks(text: str) -> str:
+    pattern = re.compile(r"\{\\ttfamily(?=[\\ \t])")
+    out: List[str] = []
+    cursor = 0
+    for match in pattern.finditer(text):
+        if match.start() < cursor:
+            continue
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        prefix = text[line_start:match.start()]
+        if re.search(r"\\(?:doxy[a-z]*section|section|subsection|addcontentsline|index)\b", prefix):
+            continue
+        depth = 0
+        i = match.start()
+        while i < len(text):
+            if text[i] == "\\" and i + 1 < len(text):
+                i += 2
+                continue
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        if i >= len(text) or depth != 0:
+            continue
+        content = text[match.end():i].lstrip()
+        out.append(text[cursor:match.end()])
+        out.append(" " if content else "")
+        out.append(_breakable_cell(content))
+        out.append("}")
+        cursor = i + 1
+    out.append(text[cursor:])
+    return "".join(out)
+
+
+def transform_generated_structures(latex_dir: Path) -> Dict[str, int]:
+    """Stream tall verbatim blocks and oversized Doxygen table rows."""
+    stats = {"verbatim_blocks": 0, "flow_tables": 0}
+    verb_pat = re.compile(r"\\begin\{DoxyVerb\}(.*?)\\end\{DoxyVerb\}", re.DOTALL)
+    table_pat = re.compile(
+        r"\\begin\{DoxyTable\}\{(\d+)\}\{([^}]*)\}\{([^}]*)\}\{([01])\}(.*?)\\end\{DoxyTable\}",
+        re.DOTALL,
+    )
+    for path in sorted(latex_dir.glob("*.tex")):
+        text = path.read_text(encoding="utf-8")
+        def verb(match):
+            stats["verbatim_blocks"] += 1
+            lines = match.group(1).splitlines()
+            rendered = ["\\begin{derenverbatim}"]
+            for line in lines:
+                rendered.append("\\derenverbline{" + _escape_verbatim(line) + "}")
+            rendered.append("\\end{derenverbatim}")
+            return "\n".join(rendered)
+        text = verb_pat.sub(verb, text)
+        def table(match):
+            columns = int(match.group(1))
+            caption, label, rowhead = match.group(2), match.group(3), match.group(4)
+            rows = _table_rows(match.group(5))
+            widest = max((len(cell) for row in rows for cell in row), default=0)
+            total = sum(len(cell) for row in rows for cell in row)
+            if widest <= 420 and total <= 2600:
+                return match.group(0)
+            stats["flow_tables"] += 1
+            headers = rows[0] if rowhead == "1" and rows else []
+            data = rows[1:] if headers else rows
+            rendered = ["\\begin{derenflowtable}{" + str(columns) + "}"]
+            if caption:
+                rendered.append("\\derenflowcaption{" + caption + "}")
+            for row in data:
+                rendered.append("\\derenflowrowstart")
+                for index in range(columns):
+                    cell = row[index] if index < len(row) else ""
+                    header = headers[index] if index < len(headers) else "Column " + str(index + 1)
+                    rendered.append("\\derenflowcell{" + header + "}{" + _breakable_cell(cell) + "}")
+                rendered.append("\\derenflowrowend")
+            rendered.append("\\end{derenflowtable}")
+            return "\n".join(rendered)
+        text = table_pat.sub(table, text)
+        text = _inject_inline_code_breaks(text)
+        path.write_text(text, encoding="utf-8")
+    return stats

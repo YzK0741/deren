@@ -157,7 +157,7 @@ def collect_tex(tex_dir: Path) -> Dict[str, object]:
                 "raw": title,
                 "text": normalize_tex(title),
             })
-        anchor_pattern = re.compile(r"\\Hypertarget\{([^}]+)\}\\%?\s*\\label\{([^}]+)\}")
+        anchor_pattern = re.compile(r"\\Hypertarget\{([^}]+)\}\s*\\label\{([^}]+)\}")
         for match in anchor_pattern.finditer(text):
             anchors[match.group(1)] += 1
             line_end = text.find("\n", match.end())
@@ -166,7 +166,16 @@ def collect_tex(tex_dir: Path) -> Dict[str, object]:
             if not signature:
                 rest = text[line_end + 1:] if line_end >= 0 else ""
                 next_line = rest.split("\n", 1)[0]
-                if not next_line.lstrip().startswith("\\begin"):
+                stripped = next_line.lstrip()
+                declaration_heading = stripped.startswith((
+                    "\\subsubsection*{template",
+                    "\\subsubsection*{class",
+                    "\\subsubsection*{struct",
+                    "\\subsubsection*{union",
+                ))
+                if declaration_heading:
+                    signature = normalize_tex(next_line)
+                elif not stripped.startswith("\\"):
                     signature = normalize_tex(next_line)
             if signature:
                 signatures[match.group(1) + "|" + match.group(2)] = signature
@@ -234,6 +243,9 @@ def collect_pdf(path: Path, include_links: bool = True) -> Dict[str, object]:
                     link_destinations[link["nameddest"]] += 1
     names = doc.resolve_names()
     name_sha = hashlib.sha256("\n".join(sorted(names)).encode("utf-8")).hexdigest()
+    broken_named_links = Counter({
+        name: count for name, count in link_destinations.items() if name not in names
+    })
     result = {
         "page_count": doc.page_count,
         "metadata": {key: doc.metadata.get(key) for key in ("title", "author", "subject", "creator", "producer")},
@@ -242,6 +254,7 @@ def collect_pdf(path: Path, include_links: bool = True) -> Dict[str, object]:
         "fonts": [list(item) for item in sorted(fonts)],
         "named_destination_count": len(names),
         "named_destination_sha256": name_sha,
+        "broken_named_links": dict(sorted(broken_named_links.items())),
         "link_kind_counts": dict(sorted(link_kinds.items())),
         "link_named_destinations": dict(sorted(link_destinations.items())),
     }

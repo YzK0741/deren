@@ -34,7 +34,14 @@ from common import (
     print_log_tail,
     run_command,
 )
-from latex_theme import ThemeError, apply_theme, normalize_index
+from latex_theme import (
+    ThemeError,
+    apply_theme,
+    inject_chapter_roles,
+    install_doxygen_aliases,
+    normalize_index,
+    transform_generated_structures,
+)
 
 
 ENGINES = ("xelatex", "pdflatex")
@@ -567,8 +574,14 @@ def build(
                 theme_dir = repo_root / "docs" / "latex_theme"
                 try:
                     version = apply_theme(latex, theme_dir, repo_root)
+                    roles = inject_chapter_roles(latex / "refman.tex")
+                    aliases = install_doxygen_aliases(latex)
+                    structure_stats = transform_generated_structures(latex)
                 except ThemeError as error:
                     raise BuildError("LaTeX theme injection failed: {}".format(error))
+                (logs / "theme-roles.json").write_text(json.dumps(roles, indent=2) + "\n", encoding="utf-8")
+                (logs / "doxygen-link-aliases.json").write_text(json.dumps(aliases, indent=2) + "\n", encoding="utf-8")
+                (logs / "structure-transform.json").write_text(json.dumps(structure_stats, indent=2) + "\n", encoding="utf-8")
                 print("applied deren LaTeX theme for version {} (attempt {})".format(version, attempt))
                 rounds = _xelatex_loop(latex, logs, repo_root, engine_tool, makeindex, theme_dir)
             else:

@@ -33,6 +33,7 @@ def main(argv: List[str] = None) -> int:
     parser.add_argument("baseline", type=Path)
     parser.add_argument("final", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--strict", action="store_true", help="fail on regressions, empty extraction, or broken named targets")
     args = parser.parse_args(argv)
     old = json.loads(args.baseline.read_text(encoding="utf-8"))
     new = json.loads(args.final.read_text(encoding="utf-8"))
@@ -84,6 +85,32 @@ def main(argv: List[str] = None) -> int:
         },
         "diagnostics_final": new.get("diagnostics", {}),
     }
+    errors: List[str] = []
+    for category in ("labels", "hypertargets", "anchor_pairs", "links", "image_refs", "index_keys"):
+        delta = result[category]
+        if delta["old_total"] > 0 and delta["new_total"] == 0:
+            errors.append("{} extraction became empty".format(category))
+        if delta["missing"]:
+            errors.append("{} missing {} occurrence(s)".format(category, sum(delta["missing"].values())))
+    if not ot.get("signatures"):
+        errors.append("baseline signature extraction is empty")
+    elif not nt.get("signatures"):
+        errors.append("final signature extraction is empty")
+    if signatures["missing_anchors"]:
+        errors.append("{} signature anchor(s) missing".format(len(signatures["missing_anchors"])))
+    if signatures["changed"]:
+        errors.append("{} signature(s) changed".format(len(signatures["changed"])))
+    if heading_missing:
+        errors.append("{} heading occurrence(s) missing".format(sum(heading_missing.values())))
+    broken = pdf_new.get("broken_named_links", {})
+    if broken:
+        errors.append("{} internal link target(s) not in the final PDF named destinations".format(len(broken)))
+    if pdf_old and pdf_new and pdf_old.get("named_destination_count", 0) > 0:
+        old_names_present = pdf_old.get("named_destination_sha256") is not None
+        new_names_present = pdf_new.get("named_destination_sha256") is not None
+        if old_names_present and not new_names_present:
+            errors.append("final PDF named destination extraction is empty")
+    result["strict_errors"] = errors
     text = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -91,6 +118,10 @@ def main(argv: List[str] = None) -> int:
     else:
         print(text)
     print("comparison written" if args.output else "comparison complete")
+    if args.strict and errors:
+        for error in errors:
+            print("latex_compare: {}".format(error), file=sys.stderr)
+        return 1
     return 0
 
 

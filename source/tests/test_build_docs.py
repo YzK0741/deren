@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import io
+import json
 import os
 import shutil
 import sys
@@ -15,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "build_helpers"))
 import build_docs as docs  # noqa: E402
 import latex_theme as theme  # noqa: E402
+import latex_compare as compare  # noqa: E402
+import latex_audit as audit  # noqa: E402
 
 
 def option(config: str, name: str) -> str:
@@ -151,6 +155,9 @@ class BuildDocsTests(unittest.TestCase):
             return "0.7.0"
 
         stack.enter_context(mock.patch.object(docs, "apply_theme", side_effect=fake_apply))
+        stack.enter_context(mock.patch.object(docs, "inject_chapter_roles", return_value={"deren": "guides"}))
+        stack.enter_context(mock.patch.object(docs, "install_doxygen_aliases", return_value={}))
+        stack.enter_context(mock.patch.object(docs, "transform_generated_structures", return_value={"verbatim_blocks": 0, "flow_tables": 0}))
         stack.enter_context(mock.patch.object(docs, "run_command", side_effect=runner))
         return stack
 
@@ -414,6 +421,128 @@ class ThemeInjectionTests(unittest.TestCase):
         self.assertIn("{\\ttfamily operator$<$T$>$ }: note", result)
         self.assertIn("\\item operator$<$T$>, \\hyperpage{5}", result)
         self.assertEqual(theme.normalize_index(index), 0)
+
+
+class AuditStrictTests(unittest.TestCase):
+    def manifest(self):
+        return {
+            "tex": {
+                "tex_files": 1, "tex_sha256": {}, "input_order": [], "chapters": [],
+                "top_level_headings": [], "headings": [{"level": "section", "text": "Title"}],
+                "labels": {"target": 1}, "hypertargets": {"target": 1}, "anchor_pairs": {"target": 1},
+                "links": {"target": 1}, "image_refs": {"figure.pdf": 1}, "index_keys": {"key": 1},
+                "signatures": {"target": "int f(int value)"},
+            },
+            "pdf": {
+                "page_count": 1, "outline": [{"level": 1, "title": "Title", "page": 1}],
+                "outline_titles": {"Title": 1}, "named_destination_count": 1,
+                "named_destination_sha256": "abc", "broken_named_links": {},
+                "link_kind_counts": {"4": 1}, "link_named_destinations": {"target": 1},
+            },
+            "diagnostics": {},
+        }
+
+    def run_strict(self, baseline, final):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            old, new = root / "old.json", root / "new.json"
+            old.write_text(json.dumps(baseline), encoding="utf-8")
+            new.write_text(json.dumps(final), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                return compare.main([str(old), str(new), "--strict"])
+
+    def test_equal_manifest_passes_strict(self):
+        self.assertEqual(self.run_strict(self.manifest(), self.manifest()), 0)
+
+    def test_deleted_overload_fails_strict(self):
+        final = self.manifest()
+        final["tex"]["signatures"] = {}
+        final["tex"]["anchor_pairs"] = {}
+        self.assertNotEqual(self.run_strict(self.manifest(), final), 0)
+
+    def test_changed_parameter_fails_strict(self):
+        final = self.manifest()
+        final["tex"]["signatures"]["target"] = "int f(long value)"
+        self.assertNotEqual(self.run_strict(self.manifest(), final), 0)
+
+    def test_empty_extraction_fails_strict(self):
+        old = self.manifest()
+        new = self.manifest()
+        old["tex"]["signatures"] = {}
+        new["tex"]["signatures"] = {}
+        old["tex"]["labels"] = {}
+        new["tex"]["labels"] = {}
+        self.assertNotEqual(self.run_strict(old, new), 0)
+
+    def test_missing_named_destination_fails_strict(self):
+        final = self.manifest()
+        final["pdf"]["broken_named_links"] = {"gone": 1}
+        self.assertNotEqual(self.run_strict(self.manifest(), final), 0)
+
+    def test_multiline_templates_and_non_signature_anchor(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            (root / "refman.tex").write_text("\\begin{document}\\end{document}\n", encoding="utf-8")
+            (root / "page.tex").write_text(
+                "\\doxysubsection{Types}\n"
+                "\\Hypertarget{overload_a}\\label{overload_a} int f(int x)\n"
+                "\\Hypertarget{overload_b}\\label{overload_b} int f(double x)\n"
+                "\\Hypertarget{template_a}\\label{template_a}\n"
+                "\\subsubsection*{template<typename T>\\newline struct Box$<$ T $>$}\n"
+                "\\Hypertarget{plain}\\label{plain}\n"
+                "\\doxysubsubsubsection*{Detailed Description}\n",
+                encoding="utf-8",
+            )
+            data = audit.collect_tex(root)
+            self.assertEqual(len(data["anchor_pairs"]), 4)
+            self.assertEqual(len(data["signatures"]), 3)
+            self.assertEqual(data["signatures"]["overload_a|overload_a"], "int f(int x)")
+            self.assertEqual(data["signatures"]["overload_b|overload_b"], "int f(double x)")
+            self.assertIn("template", data["signatures"]["template_a|template_a"])
+
+    def test_dynamic_group_roles_survive_inserted_chapter_before_indexes(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            refman = root / "refman.tex"
+            refman.write_text(
+                "\\begin{document}\n"
+                "\\doxysection{New rendering guide}\n"
+                "\\doxysection{New C\\# guide}\n"
+                "\\doxysection{Module Index}\n"
+                "\\doxysection{Class Index}\n"
+                "\\doxysection{File Index}\n"
+                "\\doxysection{Module Documentation}\n"
+                "\\doxysection{Class Documentation}\n"
+                "\\doxysection{File Documentation}\n"
+                "\\end{document}\n",
+                encoding="utf-8",
+            )
+            theme.inject_chapter_roles(refman)
+            text = refman.read_text(encoding="utf-8")
+            self.assertEqual(text.count("Engine guides"), 1)
+            self.assertIn("\\derenroleset{indexes}\n\\addcontentsline{toc}{section}{Indexes}\n\\doxysection{Module Index}", text)
+            self.assertIn("\\hypertarget{deren-class-index}{}", text)
+            self.assertIn("\\hypertarget{deren-file-index}{}", text)
+            self.assertNotIn("section.24", text)
+
+    def test_verbatim_and_oversized_table_are_streamed_without_losing_text(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            path = root / "page.tex"
+            huge = "long-cell-text " * 60
+            path.write_text(
+                "\\begin{DoxyVerb}a very long verbatim row that must stream\nsecond line\\end{DoxyVerb}\n"
+                "\\begin{DoxyTable}{2}{}{}{1}Header A & Header B \\\\\n"
+                + huge + " & tail text \\\\\n\\end{DoxyTable}\n",
+                encoding="utf-8",
+            )
+            stats = theme.transform_generated_structures(root)
+            result = path.read_text(encoding="utf-8")
+            self.assertEqual(stats, {"verbatim_blocks": 1, "flow_tables": 1})
+            self.assertIn("\\derenverbline{", result)
+            self.assertIn("\\begin{derenflowtable}", result)
+            self.assertIn("long-\\allowbreak{}cell-\\allowbreak{}text", result)
+            self.assertIn("Header B", result)
 
 
 if __name__ == "__main__":
