@@ -26,27 +26,64 @@
 %% \DeclareUnicodeCharacter line here rather than deleting the character from the comment
 %% that produced it - those characters are traceability data, not decoration.
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{latex_unicode}[2026/10/02 unicode support for the generated manual]
+\ProvidesPackage{latex_unicode}[2026/12/18 unicode support for the generated manual]
 
-\RequirePackage{CJKutf8}
+\RequirePackage{iftex}
 
-% The CJK environment has to cover the whole body, but it must not be opened from
-% \AtBeginDocument: doxygen's preamble loads more packages from its \AtBeginDocument
-% hooks (natbib/backref do), and opening a group first makes LaTeX abort with
-%   ! LaTeX Error: Loading a class or package in a group.
-% The kernel hook begindocument/end runs after those hooks, and enddocument runs before
-% the final page is shipped out.
-\AddToHook{begindocument/end}{\begin{CJK*}{UTF8}{gbsn}}
-\AddToHook{enddocument}{\end{CJK*}}
+\ifPDFTeX
+  \RequirePackage{CJKutf8}
 
-% Symbols outside the CJK ranges that utf8.def has no entry for.
-\DeclareUnicodeCharacter{2299}{\ensuremath{\odot}}          % hadamard / elementwise product
-\DeclareUnicodeCharacter{2208}{\ensuremath{\in}}            % element of
-\DeclareUnicodeCharacter{2212}{\ensuremath{-}}              % minus sign
-\DeclareUnicodeCharacter{2460}{\textcircled{\scriptsize 1}} % circled digit one
-\DeclareUnicodeCharacter{26A0}{\textbf{!}}                  % warning sign
-\DeclareUnicodeCharacter{207B}{\ensuremath{^{-}}}           % superscript minus
-\DeclareUnicodeCharacter{FF08}{(}                            % fullwidth left parenthesis
-\DeclareUnicodeCharacter{FF09}{)}                            % fullwidth right parenthesis
-\DeclareUnicodeCharacter{FF0C}{,}                            % fullwidth comma
+  % The CJK environment has to cover the whole body, but it must not be opened from
+  % \AtBeginDocument: doxygen's preamble loads more packages from its \AtBeginDocument
+  % hooks (natbib/backref do), and opening a group first makes LaTeX abort with
+  %   ! LaTeX Error: Loading a class or package in a group.
+  % The kernel hook begindocument/end runs after those hooks, and enddocument runs before
+  % the final page is shipped out.
+  \AddToHook{begindocument/end}{\begin{CJK*}{UTF8}{gbsn}}
+  \AddToHook{enddocument}{\end{CJK*}}
+
+  % Symbols outside the CJK ranges that utf8.def has no entry for.
+  \DeclareUnicodeCharacter{2299}{\ensuremath{\odot}}          % hadamard / elementwise product
+  \DeclareUnicodeCharacter{2208}{\ensuremath{\in}}            % element of
+  \DeclareUnicodeCharacter{2212}{\ensuremath{-}}              % minus sign
+  \DeclareUnicodeCharacter{2460}{\textcircled{\scriptsize 1}} % circled digit one
+  \DeclareUnicodeCharacter{26A0}{\textbf{!}}                  % warning sign
+  \DeclareUnicodeCharacter{207B}{\ensuremath{^{-}}}           % superscript minus
+  \DeclareUnicodeCharacter{FF08}{(}                            % fullwidth left parenthesis
+  \DeclareUnicodeCharacter{FF09}{)}                            % fullwidth right parenthesis
+  \DeclareUnicodeCharacter{FF0C}{,}                            % fullwidth comma
+\else
+  % XeTeX and LuaTeX read UTF-8 directly.  Do not load CJKutf8, open a CJK
+  % group, or register pdfTeX inputenc declarations in this branch.  xeCJK
+  % supplies the Chinese fallback for prose, code, headings and bookmarks;
+  % the few symbol glyphs absent from the text fonts use Segoe UI Symbol.
+  \RequirePackage{xeCJK}
+  \setCJKmainfont{Microsoft YaHei}[BoldFont=Microsoft YaHei Bold]
+  \setCJKsansfont{Microsoft YaHei}[BoldFont=Microsoft YaHei Bold]
+  \setCJKmonofont{Microsoft YaHei}
+  \RequirePackage{newunicodechar}
+  \newfontfamily\derenUnicodeFallback{Segoe UI Symbol}
+  \newcommand{\derenSymbol}[1]{{\derenUnicodeFallback #1}}
+  \newcommand{\derenCheck}{\begingroup\derenUnicodeFallback\symbol{"2713}\endgroup}
+  \renewcommand{\checkmark}{\derenCheck}
+  \newunicodechar{⊙}{\derenSymbol{⊙}}
+  \newunicodechar{∈}{\ensuremath{\in}}
+  \newunicodechar{−}{\ensuremath{-}}
+  \newunicodechar{⚠}{\derenSymbol{⚠}}
+  \newunicodechar{✓}{\ensuremath{\derenCheck}}
+  \newunicodechar{①}{\derenSymbol{①}}
+  \newunicodechar{②}{\derenSymbol{②}}
+  \newunicodechar{③}{\derenSymbol{③}}
+  \newunicodechar{④}{\derenSymbol{④}}
+  \newunicodechar{⑤}{\derenSymbol{⑤}}
+  \newunicodechar{⑥}{\derenSymbol{⑥}}
+  \newunicodechar{⑦}{\derenSymbol{⑦}}
+  \newunicodechar{⑧}{\derenSymbol{⑧}}
+  \newunicodechar{⑨}{\derenSymbol{⑨}}
+  \newunicodechar{⑩}{\derenSymbol{⑩}}
+  \newunicodechar{⁻}{\ensuremath{^{-}}}
+  \newunicodechar{^^^^ff08}{(}
+  \newunicodechar{^^^^ff09}{)}
+  \newunicodechar{^^^^ff0c}{,}
+\fi
 \endinput

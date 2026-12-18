@@ -71,8 +71,13 @@ python scripts/build_helpers/build.py --build-dir build-local Release
 python scripts/build_helpers/run.py run build/source/scripting/test_game --capture-frames 60
 python scripts/build_helpers/run.py --type Debug -- --version
 
-# Doxygen HTML + LaTeX manual
+# Doxygen HTML + LaTeX manual (XeLaTeX by default)
 python scripts/build_helpers/build_docs.py
+
+# PDF only: choose an engine, or preview the effective configuration
+python scripts/build_helpers/build_docs.py --pdf-only --latex-engine xelatex
+python scripts/build_helpers/build_docs.py --pdf-only --latex-engine pdflatex
+python scripts/build_helpers/build_docs.py --dry-run --pdf-only --latex-engine xelatex
 ```
 
 RelWithDebInfo builds go to `build/` (the default: optimised, with line tables), Debug to `build-debug/` and the opt-in Release to `build-release/`; pass `--build-dir` to either helper to override. Windows-only capture, gate and probe scripts live in `scripts/gates/`.
@@ -132,7 +137,7 @@ The project uses **Doxygen**; every module, class, interface and shader is annot
 python scripts/build_helpers/build_docs.py
 ```
 
-Output: `docs/html/` (open `docs/html/index.html`) and `docs/latex/refman.pdf`. The LaTeX step needs a TeX distribution (`pdflatex` / `makeindex`). The build script handles the intermittent `epstopdf` failure by regenerating graphs and retrying once.
+Output: `docs/html/` (open `docs/html/index.html`) and `docs/latex/refman.pdf`. The default LaTeX engine is XeLaTeX; `--latex-engine pdflatex` selects the legacy pdfLaTeX style. Both need a TeX distribution with the matching engine and `makeindex`; the legacy path can also use `make`. Doxygen and TeX run in an isolated directory under `tmp/docs-build`, and a successful result is published to the documented output paths. `--pdf-only` neither cleans nor checks HTML. The XeLaTeX driver runs `makeindex` when the index input changes, compiles until two rounds have a stable navigation state, and stops after at most eight rounds. A matching generated-image read error gets one Doxygen regeneration and retry; missing tools, fonts, or glyphs fail with the log path instead of falling back silently. `--dry-run` writes nothing.
 
 Development docs:
 
