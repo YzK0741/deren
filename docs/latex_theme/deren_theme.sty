@@ -108,6 +108,7 @@
 \newcommand{\deren@minorformat}{\raggedright\normalfont\derenMono\fontsize{10.3bp}{13bp}\selectfont\bfseries\color{derenink}}
 \newif\ifderen@localchapter
 \newif\ifderen@largechapter
+\newif\ifderen@tocjustended
 \def\deren@role@guides{guides}
 \def\deren@role@csharp{csharp}
 \def\deren@role@classdocs{classdocs}
@@ -144,12 +145,13 @@
     \global\deren@largechaptertrue\global\deren@localchapterfalse\fi
   \ifx\deren@currentrole\deren@role@filedocs
     \global\deren@largechaptertrue\global\deren@localchapterfalse\fi
-  \clearpage\thispagestyle{derenchapter}%
+  \ifderen@tocjustended\global\deren@tocjustendedfalse\else\clearpage\fi
+  \thispagestyle{derenchapter}%
   \IfBooleanTF{#1}
     {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}*{#3}}
     {\IfNoValueTF{#2}
       {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}{#3}}
-      {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}[#2]{#3}}}}
+      {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}[#2]{#3}}}\thispagestyle{derenchapter}\AddToHookNext{shipout/after}{\pagestyle{derenfancy}}}
 \RenewDocumentCommand{\doxysubsection}{s o m}{%
   \deren@maybe@localtoc
   \deren@maybe@largechapternav
@@ -339,20 +341,32 @@
 }
 
 \newcommand{\deren@tocgroup}[1]{%
-  \par\vspace{2bp}\noindent
-  {\derenHeading\bfseries\fontsize{10.5bp}{12bp}\selectfont\color{derenaccent}#1}\par\vspace{0.5bp}%
+  \par\vspace{1bp}\noindent
+  {\derenHeading\bfseries\fontsize{10.5bp}{10.5bp}\selectfont\color{derenaccent}#1}\par\vspace{0bp}%
+}
+\ExplSyntaxOn
+\cs_set_eq:NN \derenStreq \str_if_eq:eeTF
+\ExplSyntaxOff
+\newcommand{\deren@tocindexline}{%
+  \noindent{\fontsize{10.3bp}{10.5bp}\selectfont
+    \etoclink{\makebox[24bp][l]{}%
+      {\color{derenink}\etocname\nobreak
+        \leaders\hbox to 3bp{\hss\textcolor{derenhair}{.}\hss}\hfill
+        \makebox[22bp][r]{\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenink}\etocpage}}}%
+  }\par
 }
 \newcommand{\deren@tocline}{%
   \etocifnumbered
-    {\noindent{\fontsize{10.3bp}{10.8bp}\selectfont
+    {\noindent{\fontsize{10.3bp}{10.2bp}\selectfont
      \etoclink{%
        \makebox[24bp][l]{\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenaccent}\etocnumber}%
        {\color{derenink}\etocname\nobreak
          \leaders\hbox to 3bp{\hss\textcolor{derenhair}{.}\hss}\hfill
          \makebox[22bp][r]{\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenink}\etocpage}}%
      }\par}}
-    {\par\vspace{2bp}\noindent
-     {\derenHeading\bfseries\fontsize{10.5bp}{12bp}\selectfont\color{derenaccent}\etocname}\par\vspace{0.5bp}}%
+    {\derenStreq{\etocname}{Index}{\deren@tocindexline}{%
+      \par\vspace{1bp}\noindent
+      {\derenHeading\bfseries\fontsize{10.5bp}{10.5bp}\selectfont\color{derenaccent}\etocname}\par\vspace{0bp}}}%
 }
 \newcommand{\deren@localtocline}{%
   \noindent
@@ -364,18 +378,21 @@
   }\par
 }
 \let\deren@origtableofcontents\tableofcontents
+\newcommand{\deren@applyfirstpagestyle}{\pagestyle{derenchapter}}
 \renewcommand{\tableofcontents}{%
   \begingroup
     \noindent
     \begin{minipage}[b]{0.72\linewidth}
-      {\derenHeading\fontsize{32bp}{36bp}\selectfont\color{derenink}Contents}
+      {\derenHeading\fontsize{31bp}{35bp}\selectfont\color{derenink}Contents}
     \end{minipage}\hfill
     \raisebox{-4bp}{\includegraphics[width=64bp]{contents-saddle.pdf}}\par
-    \vspace{2bp}%
+    \vspace{0bp}%
     \etocsetnexttocdepth{section}%
     \etocsetstyle{section}{}{}{\deren@tocline}{}%
     \deren@origtableofcontents
-    \par\clearpage
+    \par
+    \global\deren@tocjustendedtrue
+    \aftergroup\deren@applyfirstpagestyle
   \endgroup
 }
 \renewcommand{\contentsname}{Contents}
