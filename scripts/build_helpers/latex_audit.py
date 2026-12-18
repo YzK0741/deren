@@ -130,6 +130,35 @@ def idx_keys(path: Optional[Path]) -> Counter:
     return keys
 
 
+def _semantic_tex(text: str) -> str:
+    """Read the same logical headings and signatures in both TeX layouts.
+
+    Keep the original optional title (including TeX escapes). Reassemble the
+    three displayed fields so an edited argument remains visible to the audit.
+    """
+    out = []
+    pos = 0
+    for match in re.finditer(r"\\(doxysubsection(?=\[\{)|derenapisummary(?:long|row))\b", text):
+        start = match.end()
+        if match[1] == "doxysubsection":
+            title, end = brace_arg(text, start + 1)
+            if not text.startswith(r"]{\derentypeheading", end):
+                continue
+            _, stop = brace_arg(text, end + 1)
+            replacement = r"\doxysubsection{" + title + "}"
+        else:
+            typ, end = brace_arg(text, start)
+            name, end = brace_arg(text, end)
+            args, stop = brace_arg(text, end)
+            replacement = " ".join(part for part in (typ, r"{\bfseries " + name + "}", args) if part)
+        if stop <= start:
+            raise ValueError("Malformed API layout at offset {}".format(start))
+        out.extend((text[pos:match.start()], replacement))
+        pos = stop
+    out.append(text[pos:])
+    return "".join(out)
+
+
 def collect_tex(tex_dir: Path) -> Dict[str, object]:
     tex_files = sorted(tex_dir.glob("*.tex"))
     texts: Dict[str, str] = {}
@@ -142,6 +171,7 @@ def collect_tex(tex_dir: Path) -> Dict[str, object]:
     anchors = Counter()
     for path in tex_files:
         text = path.read_text(encoding="utf-8", errors="replace")
+        text = _semantic_tex(text)
         texts[path.stem] = text
         labels.update(args[0] for args in command_args(text, "label"))
         hypertargets.update(args[0] for args in command_args(text, "hypertarget"))
@@ -185,11 +215,16 @@ def collect_tex(tex_dir: Path) -> Dict[str, object]:
                 # Doxygen happens to emit a Hypertarget/label pair for it.
                 signature = ""
             if signature:
+                # TeX layout glue and spaces before HLSL semantics do not
+                # change a declaration. Keep accessors and parameter values.
+                clean = re.sub(r"\\hspace\{[\d.]+cm\}", " ", signature_source)
+                signature = re.sub(r"\s+:(?!:)", ":", normalize_tex(clean))
                 signatures[match.group(1) + "|" + match.group(2)] = signature
     refman = texts.get("refman", "")
     # Match only inputs outside the ToC; the first \input after \begin{document}
     # and every continuation are page files.
     begin = refman.find("\\begin{document}")
+    refman_inputs = []
     if begin >= 0:
         refman_inputs = re.findall(r"\\input\{([^}]+)\}", refman[begin:])
     chapters = []
@@ -204,17 +239,13 @@ def collect_tex(tex_dir: Path) -> Dict[str, object]:
         if match:
             title, _ = brace_arg(text, match.end() - 1)
             chapters.append({"level": "section", "raw": title, "text": normalize_tex(title), "input": name})
-    inputs_order = []
-    begin = refman.find("\\begin{document}")
-    if begin >= 0:
-        inputs_order = re.findall(r"\\input\{([^}]+)\}", refman[begin:])
     index_file = tex_dir / "refman.idx"
     index = idx_keys(index_file)
     top_headings = [item for item in headings if item["level"] == "section"]
     return {
         "tex_files": len(tex_files),
         "tex_sha256": {path.name: sha256(path) for path in tex_files},
-        "input_order": inputs_order,
+        "input_order": refman_inputs,
         "chapters": chapters,
         "top_level_headings": top_headings,
         "headings": headings,
@@ -251,7 +282,8 @@ def collect_pdf(path: Path, include_links: bool = True) -> Dict[str, object]:
     names = doc.resolve_names()
     name_sha = hashlib.sha256("\n".join(sorted(names)).encode("utf-8")).hexdigest()
     broken_named_links = Counter({
-        name: count for name, count in link_destinations.items() if name not in names
+        name: count for name, count in link_destinations.items()
+        if not 0 <= names.get(name, {}).get("page", -1) < doc.page_count
     })
     result = {
         "page_count": doc.page_count,

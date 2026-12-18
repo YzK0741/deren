@@ -116,6 +116,19 @@ def apply_theme(latex_dir: Path, theme_dir: Path, repo_root: Path) -> str:
     return version
 
 
+def _index_display(match: re.Match) -> str:
+    """Format simple index records after sorting, keeping the link payload."""
+    level, term, pages = match.groups()
+    def breaks(value: str) -> str:
+        return re.sub(r"::|[/.]", lambda m: m[0] + r"\allowbreak{}", value)
+
+    separator = "/" if "/" in term else "::" if "::" in term else "."
+    scope, _, name = term.rpartition(separator)
+    if level == "item" and scope and name and (separator != "." or term.startswith("deren.")):
+        return r"\item \derenindexentry{" + breaks(scope) + "}{" + breaks(name) + "}{" + pages + "}"
+    return "\\" + level + " {" + breaks(term) + "}, " + pages
+
+
 def normalize_index(index_path: Path) -> int:
     """Repair only the literal leaked <tt> wrappers, preserving index keys."""
     if not index_path.is_file():
@@ -126,6 +139,11 @@ def normalize_index(index_path: Path) -> int:
     if opens != closes:
         raise ThemeError("unbalanced literal <tt> wrappers in {}".format(index_path))
     updated = text.replace("$<$tt$>$", "{\\ttfamily ").replace("$<$/tt$>$", "}")
+    # Unknown TeX, templates and multi-page ranges keep MakeIndex's layout.
+    updated = re.sub(
+        r"\\(item|subitem|subsubitem) \{((?:[A-Za-z0-9:./-]|\\_)+)\},\s*(\\hyperpage\{\d+\})(?=\s*$)",
+        _index_display, updated, flags=re.MULTILINE,
+    )
     if updated != text:
         temporary = index_path.with_name(index_path.name + ".theme-new")
         temporary.write_text(updated, encoding="utf-8")
@@ -321,7 +339,8 @@ def _table_rows(body: str):
     if "".join(cell).strip() or row:
         row.append("".join(cell).strip())
         rows.append(row)
-    return [[cell for cell in row if cell and cell != "\\hline"] for row in rows if any(row)]
+    # Blank cells still own a column. Dropping one shifts all following labels.
+    return [row for row in rows if any(c and c != r"\hline" for c in row)]
 
 
 def _breakable_cell(cell: str) -> str:
@@ -369,7 +388,7 @@ def _breakable_cell(cell: str) -> str:
             run += 1
         else:
             run = 0
-        if char in "/_.-," or run >= 18:
+        if char in "/_.-,(" or run >= 18:
             out.append("\\allowbreak{}")
             run = 0
         i += 1
@@ -405,7 +424,13 @@ def _inject_inline_code_breaks(text: str) -> str:
         content = text[match.end():i].lstrip()
         out.append(text[cursor:match.end()])
         out.append(" " if content else "")
-        out.append(_breakable_cell(content))
+        # Doxygen spells template delimiters as paired TeX/PDF strings.
+        # Discretionaries must follow both arguments, never enter a PDF key.
+        code = _breakable_cell(content)
+        for bracket in "<>":
+            token = r"\texorpdfstring{$" + bracket + "$}{" + bracket + "}"
+            code = code.replace(token, token + r"\allowbreak{}")
+        out.append(code)
         out.append("}")
         cursor = i + 1
     out.append(text[cursor:])
@@ -423,12 +448,11 @@ _API_KINDS = {
 
 
 def _plain_tex(value: str) -> str:
-    return (value.replace("\\", "\\textbackslash{}")
-            .replace("{", "\\{").replace("}", "\\}")
+    return (value.replace("\\", "\\textbackslash ").replace("{", "\\{").replace("}", "\\}")
             .replace("#", "\\#").replace("$", "\\$").replace("%", "\\%")
-            .replace("&", "\\&").replace("_", "\\_").replace("^", "\\textasciicircum{}")
+            .replace("&", "\\&").replace("_", "\\_\\allowbreak{}").replace("^", "\\textasciicircum{}")
             .replace("~", "\\textasciitilde{}").replace("<", "\\textless{}")
-            .replace(">", "\\textgreater{}"))
+            .replace(">", "\\textgreater{}").replace("::", "::\\allowbreak{}"))
 
 
 def _split_qualified(symbol: str) -> Tuple[str, str]:
@@ -438,9 +462,9 @@ def _split_qualified(symbol: str) -> Tuple[str, str]:
     i = 0
     while i < len(symbol) - 1:
         char = symbol[i]
-        if char == "<":
+        if char in "<(":
             angle += 1
-        elif char == ">":
+        elif char in ">)":
             angle = max(0, angle - 1)
         elif angle == 0 and symbol[i:i + 2] == "::":
             cpp = i
@@ -504,13 +528,21 @@ def _api_summary_item(item: str) -> Optional[Tuple[str, str, str, str]]:
 
 
 def _api_summary_block(body: str, category: str) -> Optional[str]:
+    # Only convert flat member lists. Leave nested lists and unknown
+    # description structures intact rather than discarding TeX commands.
+    if r"\begin{DoxyCompactItemize}" in body:
+        return None
     sanitized = re.sub(
         r"\\begin\{DoxyCompactList\}\\small\\item\\em\s*",
         lambda _match: "\\derenapidesc{",
         body,
     )
+    if r"\begin{DoxyCompactList}" in sanitized:
+        return None
     sanitized = sanitized.replace("\\end{DoxyCompactList}", "}")
-    raw_items = re.split(r"\\item(?![A-Za-z])", sanitized)[1:]
+    preamble, *raw_items = re.split(r"\\item(?![A-Za-z])", sanitized)
+    if preamble.strip():
+        return None
     parsed = [_api_summary_item(item) for item in raw_items]
     if not parsed or any(item is None for item in parsed):
         return None
@@ -525,9 +557,15 @@ def _api_summary_block(body: str, category: str) -> Optional[str]:
     for prefix, type_raw, member_raw, rest_raw in parsed:
         if prefix:
             out.append(prefix)
-        plain_len = len(normalize_tex(type_raw + " " + member_raw + " " + rest_raw))
-        macro = "derenapisummarylong" if plain_len > 130 else "derenapisummaryrow"
-        out.append("\\" + macro + "{" + type_raw + "}{" + member_raw + "}{" + rest_raw + "}")
+        # Keep descriptions outside the signature cells. They need the full
+        # measure and must remain page-breakable for long XML summaries.
+        args, marker, desc = rest_raw.partition("\\derenapidesc{")
+        lengths = [len(normalize_tex(field)) for field in (type_raw, member_raw, args)]
+        wide = lengths[0] > 17 or lengths[1] > 25 or lengths[2] > 88
+        macro = "derenapisummarylong" if wide else "derenapisummaryrow"
+        out.append("\\" + macro + "{" + type_raw + "}{" + member_raw + "}{" + args.rstrip() + "}")
+        if marker:
+            out.append(marker + desc)
     out.append("\\end{derenapisummary}")
     return "\n".join(out)
 
@@ -546,11 +584,12 @@ def transform_api_pages(latex_dir: Path) -> Dict[str, int]:
         match = re.search(r" (" + suffix_pattern + r")$", title)
         if not match:
             continue
-        symbol = title[:match.start()]
+        symbol = title[:match.start()].replace("< ", "<").replace(" >", ">")
         namespace, name = _split_qualified(symbol)
         kind = _API_KINDS[match.group(1)]
-        short = _plain_tex(title)
-        formatted = "\\derentypeheading{{{}}}{{{}}}{{{}}}".format(
+        short = "{" + heading.group(1) + "}"
+        formatted = "\\derentypeheading{{{}}}{{{}}}{{{}}}{{{}}}".format(
+            22 if len(name) <= 32 else 16 if len(name) <= 54 else 12,
             _plain_tex(name), _plain_tex(namespace), kind
         )
         text = text[:heading.start()] + "\\doxysubsection[{}]{{{}}}".format(short, formatted) + text[heading.end():]
@@ -616,6 +655,8 @@ def transform_generated_structures(latex_dir: Path) -> Dict[str, int]:
             if widest <= 420 and total <= 2600:
                 return match.group(0)
             stats["flow_tables"] += 1
+            if any(len(row) != columns for row in rows):
+                return match.group(0)
             headers = rows[0] if rowhead == "1" and rows else []
             data = rows[1:] if headers else rows
             rendered = ["\\begin{derenflowtable}{" + str(columns) + "}"]

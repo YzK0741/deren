@@ -187,8 +187,8 @@ class BuildDocsTests(unittest.TestCase):
             self.repo / "tmp" / "warnings.log",
         )
         text = config.read_text(encoding="utf-8")
-        self.assertIn('@INCLUDE = "{}"'.format((self.repo / "Doxyfile").as_posix()), text)
-        self.assertIn('OUTPUT_DIRECTORY = "{}"'.format((self.repo / "tmp" / "out with spaces").as_posix()), text)
+        self.assertIn('@INCLUDE = "{}"'.format((self.repo / "Doxyfile").resolve().as_posix()), text)
+        self.assertIn('OUTPUT_DIRECTORY = "{}"'.format((self.repo / "tmp" / "out with spaces").resolve().as_posix()), text)
         self.assertIn("GENERATE_HTML = NO", text)
         self.assertIn("LATEX_CMD_NAME = xelatex", text)
 
@@ -450,6 +450,72 @@ class AuditStrictTests(unittest.TestCase):
             new.write_text(json.dumps(final), encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 return compare.main([str(old), str(new), "--strict"])
+
+    def test_missing_pdf_bookmark_or_skipped_links_fails_strict(self):
+        for key in ("outline_titles", "link_kind_counts"):
+            final = self.manifest()
+            final["pdf"][key] = {}
+            self.assertNotEqual(self.run_strict(self.manifest(), final), 0)
+
+    def test_api_layout_preserves_overloads_and_detects_parameter_edit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            page = root / "class.tex"
+            page.write_text(
+                r"""\doxysubsection{deren.\+session(float scale=1.0f) Class Reference}
+\doxysubsubsubsection*{Public Member Functions}
+\begin{DoxyCompactItemize}
+\item
+\Hypertarget{a}\label{a}
+static bool {\bfseries read} (float x)
+\begin{DoxyCompactList}\small\item\em Read the value. \end{DoxyCompactList}
+\item
+\Hypertarget{b}\label{b}
+static bool {\bfseries read} (float x, out int status)
+\end{DoxyCompactItemize}
+""", encoding="utf-8")
+            before = audit.collect_tex(root)
+            self.assertEqual(theme.transform_api_pages(root)["summary_rows"], 2)
+            rendered = page.read_text(encoding="utf-8")
+            self.assertIn(r"{session(float scale=1.0f)}{deren}{CLASS}", rendered)
+            self.assertIn(r"\derenapidesc{Read the value.", rendered)
+            after = audit.collect_tex(root)
+            for field in ("headings", "signatures", "anchor_pairs"):
+                self.assertEqual(before[field], after[field])
+            self.assertEqual(len(after["signatures"]), 2)
+            self.assertEqual(theme.transform_api_pages(root)["summary_rows"], 0)
+            page.write_text(rendered.replace("out int", "out long"), encoding="utf-8")
+            self.assertNotEqual(after["signatures"], audit.collect_tex(root)["signatures"])
+
+    def test_index_formats_only_simple_single_page_entries(self):
+        with tempfile.TemporaryDirectory() as folder:
+            index = Path(folder) / "refman.ind"
+            multi = r"\item {other::type}, \hyperpage{3}, \hyperpage{7}"
+            index.write_text(
+                "\\item {one::handle},\n  \\hyperpage{1}\n"
+                "\\item {deren.handle}, \\hyperpage{2}\n"
+                "\\item {source/tools/file.cpp}, \\hyperpage{9}\n" + multi, encoding="utf-8")
+            theme.normalize_index(index)
+            result = index.read_text(encoding="utf-8")
+            self.assertIn(r"\derenindexentry{one}{handle}{\hyperpage{1}}", result)
+            self.assertIn(r"\derenindexentry{deren}{handle}{\hyperpage{2}}", result)
+            self.assertIn(r"source/\allowbreak{}tools", result)
+            self.assertIn(multi, result)
+            theme.normalize_index(index)
+            self.assertEqual(index.read_text(encoding="utf-8"), result)
+
+    def test_fallback_preserves_empty_cells_and_nested_lists(self):
+        self.assertEqual(theme._table_rows(r"a & & c \\"), [["a", "", "c"]])
+        nested = r"\item int {\bfseries a}\begin{DoxyCompactItemize}\item b"
+        self.assertIsNone(theme._api_summary_block(nested, "Public attributes"))
+
+    def test_template_breaks_do_not_modify_link_target(self):
+        target = r"\hyperlink{abc_123}{vector}"
+        angle = r"\texorpdfstring{$<$}{<}"
+        code = theme._inject_inline_code_breaks(r"{\ttfamily " + target + angle + "float}")
+        self.assertIn(target, code)
+        self.assertIn(angle + r"\allowbreak{}", code)
+
 
     def test_equal_manifest_passes_strict(self):
         self.assertEqual(self.run_strict(self.manifest(), self.manifest()), 0)

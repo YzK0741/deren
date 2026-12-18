@@ -102,6 +102,12 @@ def main(argv: List[str] = None) -> int:
         errors.append("{} signature(s) changed".format(len(signatures["changed"])))
     if heading_missing:
         errors.append("{} heading occurrence(s) missing".format(sum(heading_missing.values())))
+    if outline_missing:
+        errors.append("{} PDF bookmark(s) missing".format(sum(outline_missing.values())))
+    if pdf_old.get("link_kind_counts") and not pdf_new.get("link_kind_counts"):
+        errors.append("PDF link extraction became empty")
+    if pdf_new.get("error"):
+        errors.append(str(pdf_new["error"]))
     broken = pdf_new.get("broken_named_links", {})
     if broken:
         errors.append("{} internal link target(s) not in the final PDF named destinations".format(len(broken)))
