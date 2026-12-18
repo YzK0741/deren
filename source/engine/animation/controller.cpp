@@ -254,7 +254,8 @@ namespace deren::engine::animation {
                 if (target.node == nullptr) {
                     continue; // the node disappeared after a structural edit; rebind() will retry
                 }
-                target.node->local = target.scene_root ? glm::translate(glm::mat4(1.0f), this->import_shift) * trs : trs;
+                glm::mat4 const local = target.scene_root ? glm::translate(glm::mat4(1.0f), this->import_shift) * trs : trs;
+                (void)target.node->set_local_matrix(local);
             }
         }
         this->host.scene_changed();
@@ -388,8 +389,7 @@ namespace deren::engine::animation {
             // Sampling a paused/constant channel still publishes morph and skin state each frame.
             // Only an actual local change invalidates scene bounds; compare every target so an
             // external edit is observed even when the sample time and other targets are unchanged.
-            if (target.node->local != local) {
-                target.node->local = local;
+            if (target.node->set_local_matrix(local)) {
                 changed = true;
             }
         }
@@ -404,12 +404,13 @@ namespace deren::engine::animation {
         std::ranges::fill(this->skin_relative_cache, glm::mat4(1.0f));
         auto const collect = [this](auto&& self, deren::engine::scene_tree::scene_node const& node,
                                     glm::mat4 const& parent_world, glm::mat4 const& parent_relative) -> void {
-            glm::mat4 const world = parent_world * node.local;
+            auto const& local = node.local_matrix();
+            glm::mat4 const world = parent_world * local;
             glm::mat4 relative(1.0f);
             // Reset the relative transform outside the import. Primitive model matrices
             // already include the gameplay placement above the imported skeleton.
             if (node.import_instance == this->import_id) {
-                relative = parent_relative * node.local;
+                relative = parent_relative * local;
                 if (auto const it = this->skin_world_index.find(node.source_index); it != this->skin_world_index.end()) {
                     this->skin_world_cache[it->second] = world;
                     this->skin_relative_cache[it->second] = relative;

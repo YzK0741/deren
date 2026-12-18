@@ -5443,10 +5443,11 @@ namespace deren::engine {
                 node.source_index =
                     nfirst.get_source_index(); // asset node index (e.g. glTF): animation targets map onto the tree through it
                 node.import_instance = result.import_instance;
-                node.local = nfirst.get_local_transform();
+                glm::mat4 local = nfirst.get_local_transform();
                 if (depth == 0) {
-                    node.local = glm::translate(glm::mat4(1.0f), offset) * node.local; // scene root gets the offset
+                    local = glm::translate(glm::mat4(1.0f), offset) * local; // scene root gets the offset
                 }
+                (void)node.set_local_matrix(local);
                 // attach under the parent (depth-1), the requested destination parent, or as a new scene root
                 if (depth == 0) {
                     if (destination_parent != nullptr) {

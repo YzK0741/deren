@@ -516,7 +516,7 @@ namespace deren::app {
             wrapper = &parent_node->add_child();
         }
         wrapper->node_name.assign(source->asset_id);
-        wrapper->local = to_local_matrix(*offset);
+        (void)wrapper->set_local_matrix(to_local_matrix(*offset));
         auto const wrapper_handle = to_handle(wrapper->node_id());
         if (engine::scene_tree::components().try_emplace<placement>(to_entity(wrapper_handle), placement{*offset}) == nullptr) {
             scene->destroy_node(wrapper->node_id());
@@ -576,7 +576,7 @@ namespace deren::app {
                 auto const& value = scene_value.nodes[index];
                 auto& node = target.add_child();
                 node.node_name.assign(value.name.data(), value.name.size());
-                node.local = value.local_transform;
+                (void)node.set_local_matrix(value.local_transform);
                 node.source_index = value.source_index;
                 if (!add_node_components(node,
                                          pose_from_matrix(value.local_transform).value_or(scripting::transform_value{}))) {

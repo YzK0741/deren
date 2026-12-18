@@ -4500,9 +4500,9 @@ namespace deren::engine {
         // pipeline it draws with (the record path groups leaves by node name / pipeline)
         scene_tree::scene_node& leaf = this->get_scene().add_root();
         leaf.node_name = deren::utility::vessel::string(pipeline_name);
-        leaf.local = info.model_matrix;  // world = identity * local (root)
-        leaf.attach(std::move(created)); // a deren::engine::primitive is a scene_tree::primitive
-        this->bvh_dirty = true;          // new leaf -> culling BVH must be rebuilt
+        (void)leaf.set_local_matrix(info.model_matrix); // world = identity * local (root)
+        leaf.attach(std::move(created));                // a deren::engine::primitive is a scene_tree::primitive
+        this->bvh_dirty = true;                         // new leaf -> culling BVH must be rebuilt
         return result;
     }
 

@@ -105,7 +105,7 @@ namespace deren::app {
             added = &parent_node->add_child();
         }
         added->node_name.assign(name.data == nullptr ? "" : name.data, name.length);
-        added->local = to_local_matrix(*local);
+        (void)added->set_local_matrix(to_local_matrix(*local));
         auto const handle = to_handle(added->node_id());
         if (engine::scene_tree::components().try_emplace<placement>(to_entity(handle), placement{*local}) == nullptr) {
             scene->destroy_node(added->node_id());

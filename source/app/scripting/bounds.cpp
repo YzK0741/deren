@@ -33,7 +33,7 @@ namespace deren::app {
             if (!node.visible) {
                 return;
             }
-            glm::mat4 const world = parent * node.local;
+            glm::mat4 const world = parent * node.local_matrix();
             if (auto const* bound = engine::scene_tree::components().try_get<pipeline_binding>(node.node_id());
                 bound && glm::determinant(world) != 0.0F) {
                 glm::mat4 const inverse = glm::inverse(world);
@@ -87,7 +87,7 @@ namespace deren::app {
         bool has_bounds = false;
         auto collect = [&](auto&& self, engine::scene_tree::scene_node const& current, glm::mat4 const& parent, bool selected,
                            bool visible) -> void {
-            glm::mat4 const world = parent * current.local;
+            glm::mat4 const world = parent * current.local_matrix();
             if (current.node_id() == id) {
                 pivot = glm::vec3(world[3]);
                 found = true;
