@@ -40,6 +40,7 @@ from latex_theme import (
     inject_chapter_roles,
     install_doxygen_aliases,
     normalize_index,
+    transform_api_pages,
     transform_generated_structures,
 )
 
@@ -582,11 +583,13 @@ def build(
                     roles = inject_chapter_roles(latex / "refman.tex")
                     aliases = install_doxygen_aliases(latex)
                     structure_stats = transform_generated_structures(latex)
+                    api_stats = transform_api_pages(latex)
                 except ThemeError as error:
                     raise BuildError("LaTeX theme injection failed: {}".format(error))
                 (logs / "theme-roles.json").write_text(json.dumps(roles, indent=2) + "\n", encoding="utf-8")
                 (logs / "doxygen-link-aliases.json").write_text(json.dumps(aliases, indent=2) + "\n", encoding="utf-8")
                 (logs / "structure-transform.json").write_text(json.dumps(structure_stats, indent=2) + "\n", encoding="utf-8")
+                (logs / "api-transform.json").write_text(json.dumps(api_stats, indent=2) + "\n", encoding="utf-8")
                 print("applied deren LaTeX theme for version {} (attempt {})".format(version, attempt))
                 rounds = _xelatex_loop(latex, logs, repo_root, engine_tool, makeindex, theme_dir)
             else:

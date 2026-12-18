@@ -412,6 +412,182 @@ def _inject_inline_code_breaks(text: str) -> str:
     return "".join(out)
 
 
+_API_KINDS = {
+    "Struct Template Reference": "STRUCT TEMPLATE",
+    "Class Template Reference": "CLASS TEMPLATE",
+    "Struct Reference": "STRUCT",
+    "Class Reference": "CLASS",
+    "Interface Reference": "INTERFACE",
+    "Namespace Reference": "NAMESPACE",
+}
+
+
+def _plain_tex(value: str) -> str:
+    return (value.replace("\\", "\\textbackslash{}")
+            .replace("{", "\\{").replace("}", "\\}")
+            .replace("#", "\\#").replace("$", "\\$").replace("%", "\\%")
+            .replace("&", "\\&").replace("_", "\\_").replace("^", "\\textasciicircum{}")
+            .replace("~", "\\textasciitilde{}").replace("<", "\\textless{}")
+            .replace(">", "\\textgreater{}"))
+
+
+def _split_qualified(symbol: str) -> Tuple[str, str]:
+    angle = 0
+    cpp = -1
+    dot = -1
+    i = 0
+    while i < len(symbol) - 1:
+        char = symbol[i]
+        if char == "<":
+            angle += 1
+        elif char == ">":
+            angle = max(0, angle - 1)
+        elif angle == 0 and symbol[i:i + 2] == "::":
+            cpp = i
+            i += 1
+        elif angle == 0 and char == ".":
+            dot = i
+        i += 1
+    split = cpp if cpp >= 0 else dot
+    if split < 0:
+        return "", symbol
+    return symbol[:split], symbol[split + (2 if cpp >= 0 else 1):]
+
+
+def _api_summary_item(item: str) -> Optional[Tuple[str, str, str, str]]:
+    lines = item.splitlines()
+    nonempty = [index for index, line in enumerate(lines) if line.strip()]
+    if not nonempty:
+        return None
+    sig_index = next((index for index in nonempty if "{\\bfseries" in lines[index]), None)
+    if sig_index is None:
+        return None
+    sig_line = lines[sig_index]
+    start = sig_line.find("{\\bfseries")
+    before = lines[:sig_index]
+    prefix_lines: List[str] = []
+    type_lines: List[str] = []
+    for line in before:
+        if not line.strip():
+            continue
+        if not type_lines and line.lstrip().startswith(("\\Hypertarget", "\\label", "\\index")):
+            prefix_lines.append(line)
+        else:
+            type_lines.append(line)
+    prefix = "\n".join(prefix_lines).strip()
+    type_raw = "\n".join(type_lines + [sig_line[:start].strip()]).strip()
+    depth = 0
+    end = start
+    while end < len(sig_line):
+        if sig_line[end] == "\\" and end + 1 < len(sig_line):
+            end += 2
+            continue
+        if sig_line[end] == "{":
+            depth += 1
+        elif sig_line[end] == "}":
+            depth -= 1
+            if depth == 0:
+                break
+        end += 1
+    if end >= len(sig_line) or depth != 0:
+        return None
+    inner = sig_line[start + 1:end].strip()
+    if not inner.startswith("\\bfseries"):
+        return None
+    member_raw = inner[len("\\bfseries"):].strip()
+    rest_raw = "\n".join(part for part in [sig_line[end + 1:].strip()] + lines[sig_index + 1:] if part.strip()).strip()
+    rest_raw = re.sub(r"\\begin\{DoxyCompactList\}\\small\\item\\em\s*", "", rest_raw)
+    rest_raw = rest_raw.replace("\\end{DoxyCompactList}", "")
+    if not member_raw:
+        return None
+    return prefix, type_raw, member_raw, rest_raw
+
+
+def _api_summary_block(body: str, category: str) -> Optional[str]:
+    sanitized = re.sub(
+        r"\\begin\{DoxyCompactList\}\\small\\item\\em\s*",
+        lambda _match: "\\derenapidesc{",
+        body,
+    )
+    sanitized = sanitized.replace("\\end{DoxyCompactList}", "}")
+    raw_items = re.split(r"\\item(?![A-Za-z])", sanitized)[1:]
+    parsed = [_api_summary_item(item) for item in raw_items]
+    if not parsed or any(item is None for item in parsed):
+        return None
+    lower = category.lower()
+    if "function" in lower or "method" in lower:
+        columns = ("TYPE", "MEMBER", "ARGUMENTS / QUALIFIERS")
+    elif any(word in lower for word in ("attribute", "field", "property", "enumerator")):
+        columns = ("TYPE", "MEMBER", "INITIALIZER")
+    else:
+        columns = ("TYPE", "MEMBER", "SIGNATURE / VALUE")
+    out = ["\\begin{derenapisummary}{" + columns[0] + "}{" + columns[1] + "}{" + columns[2] + "}"]
+    for prefix, type_raw, member_raw, rest_raw in parsed:
+        if prefix:
+            out.append(prefix)
+        plain_len = len(normalize_tex(type_raw + " " + member_raw + " " + rest_raw))
+        macro = "derenapisummarylong" if plain_len > 130 else "derenapisummaryrow"
+        out.append("\\" + macro + "{" + type_raw + "}{" + member_raw + "}{" + rest_raw + "}")
+    out.append("\\end{derenapisummary}")
+    return "\n".join(out)
+
+
+def transform_api_pages(latex_dir: Path) -> Dict[str, int]:
+    stats = {"type_pages": 0, "summary_rows": 0, "declaration_blocks": 0}
+    suffix_pattern = "|".join(re.escape(name) for name in _API_KINDS)
+    heading_re = re.compile(r"^\\doxysubsection\{(.*)\}$", re.MULTILINE)
+    compact_re = re.compile(r"\\begin\{DoxyCompactItemize\}(.*?)\\end\{DoxyCompactItemize\}", re.DOTALL)
+    for path in sorted(latex_dir.glob("*.tex")):
+        text = path.read_text(encoding="utf-8")
+        heading = heading_re.search(text)
+        if not heading:
+            continue
+        title = normalize_tex(heading.group(1))
+        match = re.search(r" (" + suffix_pattern + r")$", title)
+        if not match:
+            continue
+        symbol = title[:match.start()]
+        namespace, name = _split_qualified(symbol)
+        kind = _API_KINDS[match.group(1)]
+        short = _plain_tex(title)
+        formatted = "\\derentypeheading{{{}}}{{{}}}{{{}}}".format(
+            _plain_tex(name), _plain_tex(namespace), kind
+        )
+        text = text[:heading.start()] + "\\doxysubsection[{}]{{{}}}".format(short, formatted) + text[heading.end():]
+        stats["type_pages"] += 1
+
+        def compact(match: re.Match) -> str:
+            category = ""
+            before = text[:match.start()]
+            headers = list(re.finditer(r"\\doxysubsubsubsection\*\{([^{}]*)\}", before))
+            if headers:
+                category = normalize_tex(headers[-1].group(1))
+            converted = _api_summary_block(match.group(1), category)
+            if converted is None:
+                return match.group(0)
+            stats["summary_rows"] += converted.count("\\derenapisummaryrow") + converted.count("\\derenapisummarylong")
+            return converted
+
+        text = compact_re.sub(compact, text)
+
+        declaration_re = re.compile(r"\\subsubsection\*\{")
+        pos = 0
+        while True:
+            decl = declaration_re.search(text, pos)
+            if not decl:
+                break
+            raw, end = brace_arg(text, decl.end() - 1)
+            plain = normalize_tex(raw).strip()
+            if re.match(r"^(template|class|struct|union|enum)\b", plain):
+                text = text[:decl.start()] + "\\begin{derendeclaration}\n" + raw + "\n\\end{derendeclaration}" + text[end:]
+                stats["declaration_blocks"] += 1
+                pos = decl.start() + len("\\begin{derendeclaration}")
+            else:
+                pos = end
+        path.write_text(text, encoding="utf-8")
+    return stats
+
+
 def transform_generated_structures(latex_dir: Path) -> Dict[str, int]:
     """Stream tall verbatim blocks and oversized Doxygen table rows."""
     stats = {"verbatim_blocks": 0, "flow_tables": 0}

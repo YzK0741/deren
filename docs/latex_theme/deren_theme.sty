@@ -237,6 +237,41 @@
 \newcommand{\derenflowrowend}{%
   \par\noindent{\color{derenhair}\rule{\linewidth}{0.25bp}}\par
 }
+\newcommand{\derentypeheading}[3]{%
+  \begin{minipage}[t]{\linewidth}\raggedright\normalfont
+    \if\relax\detokenize{#2}\relax\else
+      {\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenmuted}#2\par}\vspace{2bp}%
+    \fi
+    {\derenCodeMono\bfseries\fontsize{26bp}{30bp}\selectfont\color{derenink}#1\par}%
+    \vspace{2bp}{\derenMono\fontsize{8.5bp}{10.5bp}\selectfont\color{derenaccent}#3}%
+  \end{minipage}}
+\newenvironment{derenapisummary}[3]{%
+  \par\begingroup\setlength{\parindent}{0bp}\setlength{\parskip}{0bp}%
+  \noindent
+  \begin{minipage}[b]{0.20\linewidth}\raggedright\derenMono\fontsize{7.5bp}{9bp}\selectfont\color{derenmuted}#1\end{minipage}\hfill
+  \begin{minipage}[b]{0.25\linewidth}\raggedright\derenMono\fontsize{7.5bp}{9bp}\selectfont\color{derenmuted}#2\end{minipage}\hfill
+  \begin{minipage}[b]{0.49\linewidth}\raggedright\derenMono\fontsize{7.5bp}{9bp}\selectfont\color{derenmuted}#3\end{minipage}\par
+  \vspace{2bp}\noindent{\color{derenhair}\rule{\linewidth}{0.35bp}}\par\vspace{3bp}%
+}{\par\endgroup}
+\newcommand{\derenapisummaryrow}[3]{%
+  \par\noindent
+  \begin{minipage}[t]{0.20\linewidth}\raggedright\derenMono\fontsize{9bp}{12bp}\selectfont\color{derenmuted}#1\strut\end{minipage}\hfill
+  \begin{minipage}[t]{0.25\linewidth}\raggedright\derenCodeMono\bfseries\fontsize{9.2bp}{12bp}\selectfont\color{derenaccent}#2\strut\end{minipage}\hfill
+  \begin{minipage}[t]{0.49\linewidth}\raggedright\derenMono\fontsize{9bp}{12bp}\selectfont\color{derenink}#3\strut\end{minipage}\par
+  \vspace{4bp}\noindent{\color{derenhair}\rule{\linewidth}{0.2bp}}\par\vspace{2bp}%
+}
+\newcommand{\derenapisummarylong}[3]{%
+  \par\noindent{\derenCodeMono\bfseries\fontsize{9.5bp}{12.5bp}\selectfont\color{derenaccent}#2}\par
+  \noindent{\derenMono\fontsize{9bp}{12bp}\selectfont\color{derenink}#1\enspace #3}\par
+  \vspace{4bp}\noindent{\color{derenhair}\rule{\linewidth}{0.2bp}}\par\vspace{2bp}%
+}
+\newcommand{\derenapidesc}[1]{\par{\small\color{derenmuted}#1}}
+\newenvironment{derendeclaration}{%
+  \par\begingroup
+  \begin{tcolorbox}[colback=derencodebg,colframe=derencodebg,coltext=derenlight,boxrule=0bp,arc=0bp,
+    left=11bp,right=11bp,top=8bp,bottom=8bp,before skip=5bp,after skip=7bp]%
+  \derenCodeMono\fontsize{10bp}{13bp}\selectfont\color{derenlight}\raggedright
+}{\end{tcolorbox}\par\endgroup}
 \RenewDocumentEnvironment{DoxyTable}{m +m m m +b}{%
   \par\def\hascaption{#2}\def\haslabel{#3}%
   \ifx\hascaption\empty
