@@ -90,8 +90,14 @@ namespace {
     int audio_module_mode = 0;
     int rml_module_mode = 0;
     int node_bounds_module_mode = 0;
+    int node_transform_module_mode = 0;
     int asset_catalog_module_mode = 0;
     int render_settings_module_mode = 0;
+    std::uint32_t node_transform_parent_calls = 0;
+    std::uint32_t node_transform_local_calls = 0;
+    std::uint32_t node_transform_world_calls = 0;
+    std::uint32_t node_transform_position_calls = 0;
+    std::uint32_t node_bounds_space_calls = 0;
 
     bool* log_target = nullptr;
     std::uint32_t screenshot_requests = 0;
@@ -1442,6 +1448,7 @@ namespace {
 
     script_status node_bounds_space_fake(std::uint64_t const tree, node_handle const node, float* const world,
                                          float* const parent_world) {
+        ++node_bounds_space_calls;
         if (tree == 0) {
             return script_status::scene_not_found;
         }
@@ -1458,6 +1465,72 @@ namespace {
             world[index] = index % 5 == 0 ? 1.0F : 0.0F;
             parent_world[index] = index % 5 == 0 ? 1.0F : 0.0F;
         }
+        return script_status::success;
+    }
+
+    script_status node_transform_parent_fake(std::uint64_t const tree, node_handle const node, node_handle* const parent) {
+        ++node_transform_parent_calls;
+        if (tree == 0) {
+            return script_status::scene_not_found;
+        }
+        if (node.value == 0) {
+            return script_status::invalid_node;
+        }
+        if (parent == nullptr) {
+            return script_status::invalid_argument;
+        }
+        *parent = {.value = (std::uint64_t{1} << 32) | 2u};
+        return script_status::success;
+    }
+
+    script_status node_transform_local_fake(std::uint64_t const tree, node_handle const node, float* const matrix) {
+        ++node_transform_local_calls;
+        if (tree == 0) {
+            return script_status::scene_not_found;
+        }
+        if (node.value == 0) {
+            return script_status::invalid_node;
+        }
+        if (matrix == nullptr) {
+            return script_status::invalid_argument;
+        }
+        for (int index = 0; index != 16; ++index) {
+            matrix[index] = index % 5 == 0 ? 1.0F : 0.0F;
+        }
+        return script_status::success;
+    }
+
+    script_status node_transform_world_fake(std::uint64_t const tree, node_handle const node, float* const matrix) {
+        ++node_transform_world_calls;
+        if (tree == 0) {
+            return script_status::scene_not_found;
+        }
+        if (node.value == 0) {
+            return script_status::invalid_node;
+        }
+        if (matrix == nullptr) {
+            return script_status::invalid_argument;
+        }
+        for (int index = 0; index != 16; ++index) {
+            matrix[index] = index % 5 == 0 ? 1.0F : 0.0F;
+        }
+        return script_status::success;
+    }
+
+    script_status node_transform_position_fake(std::uint64_t const tree, node_handle const node, float* const position) {
+        ++node_transform_position_calls;
+        if (tree == 0) {
+            return script_status::scene_not_found;
+        }
+        if (node.value == 0) {
+            return script_status::invalid_node;
+        }
+        if (position == nullptr) {
+            return script_status::invalid_argument;
+        }
+        position[0] = 0.0F;
+        position[1] = 0.0F;
+        position[2] = 0.0F;
         return script_status::success;
     }
 
@@ -1511,6 +1584,22 @@ namespace {
                          : node_bounds_module_mode == 2 ? 2 * sizeof(void*)
                          : node_bounds_module_mode == 5 ? 17u
                                                         : sizeof(bounds);
+            return script_status::success;
+        }
+        if (module == static_cast<std::uint32_t>(native_module::node_transform)) {
+            struct node_transform_api {
+                decltype(&node_transform_parent_fake) get_parent;
+                decltype(&node_transform_local_fake) get_local_matrix;
+                decltype(&node_transform_world_fake) get_world_matrix;
+                decltype(&node_transform_position_fake) get_world_position;
+            };
+            static constexpr node_transform_api transform{node_transform_parent_fake, node_transform_local_fake,
+                                                          node_transform_world_fake, node_transform_position_fake};
+            if (node_transform_module_mode == 0) {
+                return script_status::module_unavailable;
+            }
+            *table = &transform;
+            *byte_size = sizeof(transform);
             return script_status::success;
         }
         if (module == static_cast<std::uint32_t>(native_module::asset_catalog)) {
@@ -2270,6 +2359,84 @@ namespace {
         return true;
     }
 
+    // 6B-2B review follow-up: all five node space queries must be refused before any native
+    // callback (new node_transform module or legacy node_bounds.space fallback) runs. Phase 1
+    // makes one main-thread world query so the selected path is proven reachable; the host then
+    // resets its counters and phase 2 runs wrong-thread and non-blocking calls.
+    bool run_node_space_thread(host_paths const& paths, bool fallback) {
+        char const* selftest_argv[]{"test_managed_host", "--node-space-thread-selftest"};
+        auto selftest_paths = paths;
+        selftest_paths.argc = 2;
+        selftest_paths.argv = const_cast<char**>(selftest_argv);
+        scene_fixture scene;
+        module_context = &scene;
+        node_bounds_module_mode = 3;
+        node_transform_module_mode = fallback ? 0 : 1;
+        node_transform_parent_calls = 0;
+        node_transform_local_calls = 0;
+        node_transform_world_calls = 0;
+        node_transform_position_calls = 0;
+        node_bounds_space_calls = 0;
+        native_api const api{.log = scene_log,
+                             .get_module = get_scene_module,
+                             .request_screenshot = request_screenshot,
+                             .set_input_event_callback = set_input_callback,
+                             .abi_layout = publish_abi_layout,
+                             .notify_rendering = record_notify,
+                             .set_frame_boundary_timeout = record_timeout,
+                             .panic = record_panic};
+        managed_api scripts;
+        if (initialize_managed_host(selftest_paths, api, scripts).status != host_status::success) {
+            std::fputs("node space thread: managed host initialization failed\n", stderr);
+            return false;
+        }
+        if (update_scene(scripts, 7, 0.5F) != script_status::success) {
+            std::fputs("node space thread: the main-thread reachability phase failed\n", stderr);
+            return false;
+        }
+        if (fallback) {
+            if (node_bounds_space_calls != 1 || node_transform_world_calls != 0 || node_transform_parent_calls != 0 ||
+                node_transform_local_calls != 0 || node_transform_position_calls != 0) {
+                std::fprintf(
+                    stderr,
+                    "node space thread: fallback reachability counts space=%u world=%u parent=%u local=%u position=%u\n",
+                    node_bounds_space_calls, node_transform_world_calls, node_transform_parent_calls,
+                    node_transform_local_calls, node_transform_position_calls);
+                return false;
+            }
+        } else if (node_transform_world_calls != 1 || node_bounds_space_calls != 0 || node_transform_parent_calls != 0 ||
+                   node_transform_local_calls != 0 || node_transform_position_calls != 0) {
+            std::fprintf(stderr,
+                         "node space thread: native reachability counts space=%u world=%u parent=%u local=%u position=%u\n",
+                         node_bounds_space_calls, node_transform_world_calls, node_transform_parent_calls,
+                         node_transform_local_calls, node_transform_position_calls);
+            return false;
+        }
+        node_transform_parent_calls = 0;
+        node_transform_local_calls = 0;
+        node_transform_world_calls = 0;
+        node_transform_position_calls = 0;
+        node_bounds_space_calls = 0;
+        if (update_scene(scripts, 8, 0.5F) != script_status::success) {
+            std::fputs("node space thread: the refusal phase failed\n", stderr);
+            return false;
+        }
+        if (node_transform_parent_calls != 0 || node_transform_local_calls != 0 || node_transform_world_calls != 0 ||
+            node_transform_position_calls != 0 || node_bounds_space_calls != 0) {
+            std::fprintf(
+                stderr,
+                "node space thread: refused calls reached native callbacks space=%u world=%u parent=%u local=%u position=%u\n",
+                node_bounds_space_calls, node_transform_world_calls, node_transform_parent_calls, node_transform_local_calls,
+                node_transform_position_calls);
+            return false;
+        }
+        if (scripts.stop() != script_status::success) {
+            std::fputs("node space thread: managed stop failed\n", stderr);
+            return false;
+        }
+        return true;
+    }
+
     // ABI 40: renaming a node. The demo turns itself into a self check when it sees
     // `--node-name-selftest`: it creates and activates a tree, creates one named node, renames it and
     // reads the name back, then proves an empty name, a 300-byte name and a well-formed but stale
@@ -2697,6 +2864,13 @@ int main(int argc, char** argv) {
     if (scenario == "node_context") {
         if (!run_node_context(paths)) {
             std::fputs("Managed node context failed\n", stderr);
+            return 1;
+        }
+        return 0;
+    }
+    if (scenario == "node_space_thread_modern" || scenario == "node_space_thread_fallback") {
+        if (!run_node_space_thread(paths, scenario == "node_space_thread_fallback")) {
+            std::fputs("Managed node space thread refusal failed\n", stderr);
             return 1;
         }
         return 0;

@@ -11,5 +11,7 @@ namespace deren.scripting {
         asset_catalog = 11,
         /// <summary>Optional render settings and feature-lane controls (see <c>render_settings_api</c>).</summary>
         render_settings = 12,
+        /// <summary>Optional spatial hierarchy and world matrix queries (see <c>node_transform_api</c>).</summary>
+        node_transform = 13,
     }
 }

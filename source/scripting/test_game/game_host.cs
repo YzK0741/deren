@@ -124,10 +124,22 @@ namespace game {
                     node_context_selftest.requested = true;
                     continue;
                 }
-                if (argument == "--node-api-selftest") {
-                    node_api_selftest.requested = true;
-                    continue;
-                }
+            if (argument == "--node-api-selftest") {
+                node_api_selftest.requested = true;
+                continue;
+            }
+            if (argument == "--node-space-selftest") {
+                node_space_selftest.requested = true;
+                continue;
+            }
+            if (argument == "--node-space-thread-selftest") {
+                node_space_thread_selftest.requested = true;
+                continue;
+            }
+            if (argument == "--node-space-bench" && i + 1 < args.Length) {
+                node_space_bench.output_path = args[++i];
+                continue;
+            }
                 if (argument == "--scene-world-bench" && i + 1 < args.Length) {
                     scene_world_bench.output_path = args[++i];
                     continue;
@@ -283,6 +295,15 @@ namespace game {
             }
             if (node_api_selftest.requested) {
                 return node_api_selftest.initialize(scripts);
+            }
+            if (node_space_selftest.requested) {
+                return node_space_selftest.initialize(scripts);
+            }
+            if (node_space_thread_selftest.requested) {
+                return node_space_thread_selftest.initialize(scripts);
+            }
+            if (node_space_bench.output_path != null) {
+                return node_space_bench.initialize(scripts);
             }
             if (scene_world_bench.output_path != null) {
                 return scene_world_bench.initialize(scripts);

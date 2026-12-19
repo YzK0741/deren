@@ -12,6 +12,87 @@ namespace deren {
         private static bool checked_once;
         private static int fake_mode;
         private static byte* fake_table;
+        private static nint* fake_node_transform_table;
+        private static int fake_node_transform_mode;
+        private static int fake_node_transform_calls;
+
+        [UnmanagedCallersOnly]
+        private static script_status fake_node_transform_parent(ulong tree, node_handle node, node_handle* parent) {
+            ++fake_node_transform_calls;
+            if (fake_node_transform_mode == 8) { return script_status.script_failure; }
+            parent->value = (1UL << 32) | 7UL;
+            return script_status.success;
+        }
+
+        [UnmanagedCallersOnly]
+        private static script_status fake_node_transform_local(ulong tree, node_handle node, float* matrix) {
+            ++fake_node_transform_calls;
+            if (fake_node_transform_mode == 8) { return script_status.script_failure; }
+            matrix[0] = 2f;
+            return script_status.success;
+        }
+
+        [UnmanagedCallersOnly]
+        private static script_status fake_node_transform_world(ulong tree, node_handle node, float* matrix) {
+            ++fake_node_transform_calls;
+            if (fake_node_transform_mode == 8) { return script_status.script_failure; }
+            matrix[0] = 3f;
+            return script_status.success;
+        }
+
+        [UnmanagedCallersOnly]
+        private static script_status fake_node_transform_position(ulong tree, node_handle node, float* position) {
+            ++fake_node_transform_calls;
+            if (fake_node_transform_mode == 8) { return script_status.script_failure; }
+            position[0] = 4f;
+            return script_status.success;
+        }
+
+        [UnmanagedCallersOnly]
+        private static script_status fake_node_transform_get_module(uint module, void** table, uint* byte_size) {
+            *table = null;
+            *byte_size = 0;
+            if (module != (uint)native_module.node_transform) {
+                return script_status.module_unavailable;
+            }
+            switch (fake_node_transform_mode) {
+                case 0:
+                    return script_status.module_unavailable;
+                case 1:
+                    return script_status.success;
+                case 2:
+                    *table = fake_node_transform_table;
+                    *byte_size = 7;
+                    return script_status.success;
+                case 3:
+                    *table = fake_node_transform_table;
+                    *byte_size = (uint)sizeof(nint);
+                    return script_status.success;
+                case 4:
+                case 8:
+                    *table = fake_node_transform_table;
+                    *byte_size = 4u * (uint)sizeof(nint);
+                    return script_status.success;
+                case 5:
+                    *table = fake_node_transform_table;
+                    *byte_size = 6u * (uint)sizeof(nint);
+                    return script_status.success;
+                case 6:
+                    *table = fake_node_transform_table;
+                    *byte_size = 2u * (uint)sizeof(nint);
+                    return script_status.success;
+                case 7:
+                    *table = fake_node_transform_table;
+                    *byte_size = 3u * (uint)sizeof(nint);
+                    return script_status.success;
+                case 9:
+                    *table = (byte*)fake_node_transform_table + 1;
+                    *byte_size = 4u * (uint)sizeof(nint);
+                    return script_status.success;
+                default:
+                    return script_status.invalid_argument;
+            }
+        }
 
         internal static script_status initialize(managed_api* scripts) {
             scripts->update = &update;
@@ -199,6 +280,134 @@ namespace deren {
                 return script_status.script_failure;
             }
 
+            // Prefix-compatible node_transform table contract, on a synthetic fake native_api.
+            var nt_entries = stackalloc nint[6];
+            nt_entries[0] = (nint)(delegate* unmanaged<ulong, node_handle, node_handle*, script_status>)&fake_node_transform_parent;
+            nt_entries[1] = (nint)(delegate* unmanaged<ulong, node_handle, float*, script_status>)&fake_node_transform_local;
+            nt_entries[2] = (nint)(delegate* unmanaged<ulong, node_handle, float*, script_status>)&fake_node_transform_world;
+            nt_entries[3] = (nint)(delegate* unmanaged<ulong, node_handle, float*, script_status>)&fake_node_transform_position;
+            nt_entries[4] = 0;
+            nt_entries[5] = 0;
+            fake_node_transform_table = nt_entries;
+            var nt_fake = default(native_api);
+            nt_fake.get_module = &fake_node_transform_get_module;
+            var nt_parent = default(node_handle);
+            var nt_matrix = new matrix_4x4();
+            var nt_position = new vector_3();
+            fake_node_transform_mode = 0;
+            if (node_transform_api.initialize(&nt_fake) != script_status.module_unavailable ||
+                node_transform_api.is_ready() || !node_transform_api.should_use_space_world_fallback ||
+                !node_transform_api.should_use_space_world_position_fallback ||
+                node_transform_api.read_parent(1, default, &nt_parent) != script_status.module_unavailable ||
+                fake_node_transform_calls != 0) {
+                host_logger.write("abi contract: node_transform absent table contract failed");
+                return script_status.script_failure;
+            }
+            node_transform_api.shutdown();
+            if (node_transform_api.is_ready() || node_transform_api.should_use_space_world_fallback ||
+                node_transform_api.should_use_space_world_position_fallback ||
+                node_transform_api.read_parent(1, default, &nt_parent) != script_status.module_unavailable) {
+                host_logger.write("abi contract: node_transform shutdown contract failed");
+                return script_status.script_failure;
+            }
+            foreach (var nt_invalid_mode in new[] { 1, 2, 9 }) {
+                fake_node_transform_mode = nt_invalid_mode;
+                if (node_transform_api.initialize(&nt_fake) != script_status.module_invalid ||
+                    node_transform_api.is_ready() || node_transform_api.should_use_space_world_fallback ||
+                    node_transform_api.should_use_space_world_position_fallback ||
+                    node_transform_api.read_world_matrix(1, default, (float*)&nt_matrix) !=
+                    script_status.module_invalid || fake_node_transform_calls != 0) {
+                    host_logger.write($"abi contract: node_transform invalid table {nt_invalid_mode} failed");
+                    return script_status.script_failure;
+                }
+            }
+            nt_entries[0] = 0;
+            fake_node_transform_mode = 3;
+            if (node_transform_api.initialize(&nt_fake) != script_status.module_invalid ||
+                node_transform_api.is_ready() || node_transform_api.should_use_space_world_fallback ||
+                fake_node_transform_calls != 0) {
+                host_logger.write("abi contract: node_transform null required entry failed");
+                return script_status.script_failure;
+            }
+            nt_entries[0] = (nint)(delegate* unmanaged<ulong, node_handle, node_handle*, script_status>)&fake_node_transform_parent;
+            fake_node_transform_mode = 4;
+            fake_node_transform_calls = 0;
+            if (node_transform_api.initialize(&nt_fake) != script_status.success || !node_transform_api.is_ready() ||
+                node_transform_api.should_use_space_world_fallback ||
+                node_transform_api.should_use_space_world_position_fallback ||
+                node_transform_api.read_parent(1, default, &nt_parent) != script_status.success ||
+                node_transform_api.read_local_matrix(1, default, (float*)&nt_matrix) != script_status.success ||
+                node_transform_api.read_world_matrix(1, default, (float*)&nt_matrix) != script_status.success ||
+                node_transform_api.read_world_position(1, default, (float*)&nt_position) != script_status.success ||
+                fake_node_transform_calls != 4) {
+                host_logger.write("abi contract: node_transform minimum table failed");
+                return script_status.script_failure;
+            }
+            fake_node_transform_mode = 5;
+            if (node_transform_api.initialize(&nt_fake) != script_status.success || !node_transform_api.is_ready() ||
+                node_transform_api.should_use_space_world_fallback) {
+                host_logger.write("abi contract: node_transform extended table failed");
+                return script_status.script_failure;
+            }
+            fake_node_transform_mode = 6;
+            fake_node_transform_calls = 0;
+            if (node_transform_api.initialize(&nt_fake) != script_status.success || !node_transform_api.is_ready() ||
+                !node_transform_api.should_use_space_world_fallback ||
+                !node_transform_api.should_use_space_world_position_fallback ||
+                node_transform_api.read_parent(1, default, &nt_parent) != script_status.success ||
+                node_transform_api.read_local_matrix(1, default, (float*)&nt_matrix) != script_status.success ||
+                node_transform_api.read_world_matrix(1, default, (float*)&nt_matrix) !=
+                script_status.module_unavailable ||
+                node_transform_api.read_world_position(1, default, (float*)&nt_position) !=
+                script_status.module_unavailable || fake_node_transform_calls != 2) {
+                host_logger.write("abi contract: node_transform two-entry prefix failed");
+                return script_status.script_failure;
+            }
+            fake_node_transform_mode = 7;
+            fake_node_transform_calls = 0;
+            if (node_transform_api.initialize(&nt_fake) != script_status.success || !node_transform_api.is_ready() ||
+                node_transform_api.should_use_space_world_fallback ||
+                !node_transform_api.should_use_space_world_position_fallback ||
+                node_transform_api.read_world_matrix(1, default, (float*)&nt_matrix) != script_status.success ||
+                node_transform_api.read_world_position(1, default, (float*)&nt_position) !=
+                script_status.module_unavailable || fake_node_transform_calls != 1) {
+                host_logger.write("abi contract: node_transform three-entry prefix failed");
+                return script_status.script_failure;
+            }
+            fake_node_transform_mode = 8;
+            fake_node_transform_calls = 0;
+            if (node_transform_api.initialize(&nt_fake) != script_status.success ||
+                node_transform_api.should_use_space_world_fallback ||
+                node_transform_api.should_use_space_world_position_fallback ||
+                node_transform_api.read_world_matrix(1, default, (float*)&nt_matrix) != script_status.script_failure ||
+                fake_node_transform_calls != 1) {
+                host_logger.write("abi contract: node_transform native failure contract failed");
+                return script_status.script_failure;
+            }
+            fake_node_transform_mode = 4;
+            if (node_transform_api.initialize(&nt_fake) != script_status.success) {
+                return script_status.script_failure;
+            }
+            node_transform_api.shutdown();
+            fake_node_transform_calls = 0;
+            if (node_transform_api.read_parent(1, default, &nt_parent) != script_status.module_unavailable ||
+                node_transform_api.read_world_matrix(1, default, (float*)&nt_matrix) !=
+                script_status.module_unavailable || fake_node_transform_calls != 0) {
+                host_logger.write("abi contract: node_transform post-shutdown call failed");
+                return script_status.script_failure;
+            }
+            fake_node_transform_mode = 1;
+            node_transform_api.initialize(&nt_fake);
+            fake_node_transform_calls = 0;
+            if (node_transform_api.read_parent(1, default, &nt_parent) != script_status.module_invalid ||
+                fake_node_transform_calls != 0) {
+                host_logger.write("abi contract: node_transform stale pointer contract failed");
+                return script_status.script_failure;
+            }
+            if (node_transform_api.initialize(&core) != script_status.module_unavailable) {
+                return script_status.script_failure;
+            }
+
             if (!scene_tree.try_create(out var dead) || dead == null) {
                 host_logger.write("abi contract: dead tree create failed");
                 return script_status.script_failure;
@@ -257,6 +466,46 @@ namespace deren {
                         return script_status.script_failure;
                     }
                 }
+            }
+            // node_transform is absent in this fake host. Only world matrix/position may fall back to
+            // node_bounds.space; local matrix and parent have no fallback. Native errors are preserved.
+            var fallback_parent = node.try_get_parent(out _, out var fallback_parent_status);
+            var fallback_local = node.try_get_local_matrix(out _, out var fallback_local_status);
+            var fallback_world = node.try_get_world_matrix(out var fallback_world_matrix, out var fallback_world_status);
+            var fallback_position = node.try_get_world_position(out var fallback_world_position,
+                                                                out var fallback_position_status);
+            var fallback_inverse = node.try_get_world_to_local_matrix(out var fallback_inverse_matrix,
+                                                                      out var fallback_inverse_status);
+            var space_available = mode == "full";
+            var space_failure = mode == "space_failure";
+            var space_invalid = mode == "invalid_table" || mode == "bad_size";
+            var expected_space_status = space_available ? script_status.success
+                                      : space_failure ? script_status.script_failure
+                                      : space_invalid ? script_status.module_invalid
+                                                      : script_status.module_unavailable;
+            if (fallback_parent || fallback_parent_status != script_status.module_unavailable ||
+                fallback_local || fallback_local_status != script_status.module_unavailable ||
+                fallback_world != space_available || fallback_world_status != expected_space_status ||
+                fallback_position != space_available || fallback_position_status != expected_space_status ||
+                fallback_inverse != space_available || fallback_inverse_status != expected_space_status) {
+                host_logger.write($"abi contract: fallback status mismatch for mode {mode}");
+                return script_status.script_failure;
+            }
+            if (space_available) {
+                if (fallback_world_matrix != matrix_4x4.identity ||
+                    fallback_inverse_matrix != matrix_4x4.identity ||
+                    fallback_world_position != vector_3.zero) {
+                    host_logger.write("abi contract: space fallback values were wrong");
+                    return script_status.script_failure;
+                }
+            }
+            var default_node = default(node_id);
+            if (default_node.try_get_parent(out _, out var default_parent_status) ||
+                default_parent_status != script_status.invalid_node ||
+                default_node.try_get_world_matrix(out _, out var default_world_status) ||
+                default_world_status != script_status.invalid_node) {
+                host_logger.write("abi contract: default node entered native query");
+                return script_status.script_failure;
             }
             var catalog = asset_catalog.open();
             if (absent) {

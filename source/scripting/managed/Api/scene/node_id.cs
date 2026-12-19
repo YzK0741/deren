@@ -448,6 +448,168 @@ namespace deren {
             return status == script_status.success;
         }
 
+        private bool try_get_query_context(out node_context? current, out ulong tree, out script_status status) {
+            tree = 0;
+            if (!try_access(out current, out status)) {
+                return false;
+            }
+            tree = current!.tree_handle;
+            if (tree == 0) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Reads the immediate parent. A root succeeds with a default parent; stale, foreign and
+        /// default nodes fail with invalid_node. The result inherits this node's context.
+        /// </summary>
+        public bool try_get_parent(out node_id parent) => try_get_parent(out parent, out _);
+
+        public unsafe bool try_get_parent(out node_id parent, out script_status status) {
+            parent = default;
+            if (!try_get_query_context(out var current, out var tree, out status)) {
+                return false;
+            }
+            node_handle parent_handle = default;
+            status = node_transform_api.read_parent(tree, handle, &parent_handle);
+            if (status != script_status.success) {
+                return false;
+            }
+            parent = parent_handle.value == 0 ? default : new node_id(parent_handle, current);
+            return true;
+        }
+
+        /// <summary>Reads the exact native local matrix; unlike TRS extraction it preserves shear.</summary>
+        public bool try_get_local_matrix(out matrix_4x4 matrix) => try_get_local_matrix(out matrix, out _);
+
+        public unsafe bool try_get_local_matrix(out matrix_4x4 matrix, out script_status status) {
+            matrix = default;
+            if (!try_get_query_context(out _, out var tree, out status)) {
+                return false;
+            }
+            var value = new matrix_4x4();
+            status = node_transform_api.read_local_matrix(tree, handle, (float*)&value);
+            if (status != script_status.success) {
+                return false;
+            }
+            if (!value.is_finite) {
+                status = script_status.script_failure;
+                return false;
+            }
+            matrix = value;
+            return true;
+        }
+
+        /// <summary>
+        /// Reads the native world matrix. Older hosts without the node_transform module fall back
+        /// to node_bounds.space; invalid modules and native failures never fall back.
+        /// </summary>
+        public bool try_get_world_matrix(out matrix_4x4 matrix) => try_get_world_matrix(out matrix, out _);
+
+        public unsafe bool try_get_world_matrix(out matrix_4x4 matrix, out script_status status) {
+            matrix = default;
+            if (!try_get_query_context(out var current, out var tree, out status)) {
+                return false;
+            }
+            if (node_transform_api.should_use_space_world_fallback) {
+                var tree_object = current!.tree;
+                if (tree_object == null) {
+                    status = script_status.module_unavailable;
+                    return false;
+                }
+                var space_status = tree_object.query_node_space(this, out var world_native, out _);
+                if (space_status != script_status.success) {
+                    status = space_status;
+                    return false;
+                }
+                var fallback = matrix_4x4.from(world_native);
+                if (!fallback.is_finite) {
+                    status = script_status.script_failure;
+                    return false;
+                }
+                matrix = fallback;
+                status = script_status.success;
+                return true;
+            }
+            var value = new matrix_4x4();
+            status = node_transform_api.read_world_matrix(tree, handle, (float*)&value);
+            if (status != script_status.success) {
+                return false;
+            }
+            if (!value.is_finite) {
+                status = script_status.script_failure;
+                return false;
+            }
+            matrix = value;
+            return true;
+        }
+
+        /// <summary>
+        /// Reads the world-space translation. The native path uses the modern module; older hosts
+        /// may fall back to node_bounds.space's world matrix translation.
+        /// </summary>
+        public bool try_get_world_position(out vector_3 position) => try_get_world_position(out position, out _);
+
+        public unsafe bool try_get_world_position(out vector_3 position, out script_status status) {
+            position = default;
+            if (!try_get_query_context(out var current, out var tree, out status)) {
+                return false;
+            }
+            if (node_transform_api.should_use_space_world_position_fallback) {
+                var tree_object = current!.tree;
+                if (tree_object == null) {
+                    status = script_status.module_unavailable;
+                    return false;
+                }
+                var space_status = tree_object.query_node_space(this, out var world_native, out _);
+                if (space_status != script_status.success) {
+                    status = space_status;
+                    return false;
+                }
+                var fallback = new vector_3(world_native.M41, world_native.M42, world_native.M43);
+                if (!fallback.is_finite) {
+                    status = script_status.script_failure;
+                    return false;
+                }
+                position = fallback;
+                status = script_status.success;
+                return true;
+            }
+            var value = default(vector_3);
+            status = node_transform_api.read_world_position(tree, handle, (float*)&value);
+            if (status != script_status.success) {
+                return false;
+            }
+            if (!value.is_finite) {
+                status = script_status.script_failure;
+                return false;
+            }
+            position = value;
+            return true;
+        }
+
+        /// <summary>
+        /// Inverts the current world matrix. Singular, non-finite, or numerically unusable matrices
+        /// fail with invalid_argument and a default output; no unverified approximation is returned.
+        /// </summary>
+        public bool try_get_world_to_local_matrix(out matrix_4x4 matrix) =>
+            try_get_world_to_local_matrix(out matrix, out _);
+
+        public bool try_get_world_to_local_matrix(out matrix_4x4 matrix, out script_status status) {
+            matrix = default;
+            if (!try_get_world_matrix(out var world, out status)) {
+                return false;
+            }
+            if (!world.try_inverse(out matrix)) {
+                matrix = default;
+                status = script_status.invalid_argument;
+                return false;
+            }
+            return true;
+        }
+
         public bool Equals(node_id other) {
             return handle.value == other.handle.value;
         }

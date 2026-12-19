@@ -33,6 +33,9 @@ namespace deren::app {
         case static_cast<std::uint32_t>(scripting::native_module::node_bounds):
             published = get_node_bounds_module();
             break;
+        case static_cast<std::uint32_t>(scripting::native_module::node_transform):
+            published = get_node_transform_module();
+            break;
         case static_cast<std::uint32_t>(scripting::native_module::collision):
             published = get_collision_module();
             break;
