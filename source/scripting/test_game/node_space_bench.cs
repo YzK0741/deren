@@ -13,6 +13,7 @@ namespace deren {
     // measures after warm-up, never creates a tree or initializes a module inside a timed loop.
     internal static unsafe class node_space_bench {
         internal static string? output_path;
+        internal static string? filter;
         private static bool measured;
         private static scene_tree? tree;
         private static node_id depth_1;
@@ -195,6 +196,9 @@ namespace deren {
                 "case,best_ns,median_ns,min_ns,max_ns,alloc_bytes,iterations",
             };
             void row(string name, Action action) {
+                if (filter != null && Array.IndexOf(filter.Split(','), name) < 0) {
+                    return;
+                }
                 var result = measure(action);
                 var allocation = allocated_per_call(action, 10000);
                 lines.Add(string.Create(CultureInfo.InvariantCulture,

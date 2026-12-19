@@ -132,7 +132,11 @@ namespace {
     inline void write_initial(scene_node& node, glm::mat4 const& value) noexcept {
         node.local = value;
     }
+#if defined(DEREN_BENCH_LAYOUT_B)
+    constexpr char const* variant_name = "layout";
+#else
     constexpr char const* variant_name = "before";
+#endif
 #else
     inline glm::mat4 const& read_local(scene_node const& node) noexcept {
         return node.local_matrix();
@@ -526,7 +530,17 @@ namespace {
     }
 
     void hierarchy_cases(writer& out) {
-        for (int depth : {8, 32, 128, 1024}) {
+        auto finite_matrix = [](glm::mat4 const& matrix) {
+            for (int row = 0; row < 4; ++row) {
+                for (int column = 0; column < 4; ++column) {
+                    if (!std::isfinite(matrix[row][column])) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        };
+        for (int depth : {1, 8, 32, 128, 1024}) {
             scene world;
             scene_node* tail = &world.add_root();
             write_initial(*tail, glm::mat4(1.0f));
@@ -538,17 +552,25 @@ namespace {
             out.row("hierarchy", "find_node_chain", depth,
                     measure([&] { return reinterpret_cast<std::uintptr_t>(world.find_node(target)); }), 1, 0, -1, -1);
             glm::mat4 world_matrix{1.0f};
-            out.row("hierarchy", "find_world_chain", depth,
-                    measure([&] { return world.find_world(target, world_matrix) ? 1u : 0u; }), 1, 0, -1, -1);
-            entity parent{};
-            out.row("hierarchy", "parent_query_chain", depth, measure([&] {
-                        bool const found = world.find_parent(target, parent);
-                        if (!found) {
+            out.row("hierarchy", "find_world_chain", depth, measure([&] {
+                        bool const found = world.find_world(target, world_matrix);
+                        if (!found || !finite_matrix(world_matrix)) {
                             g_correctness = false;
                         }
                         return found ? 1u : 0u;
                     }),
                     1, 0, -1, -1);
+            entity parent{};
+            if (depth > 1) {
+                out.row("hierarchy", "parent_query_chain", depth, measure([&] {
+                            bool const found = world.find_parent(target, parent);
+                            if (!found) {
+                                g_correctness = false;
+                            }
+                            return found ? 1u : 0u;
+                        }),
+                        1, 0, -1, -1);
+            }
         }
         for (int nodes : {1000, 10000}) {
             scene world;
@@ -563,8 +585,14 @@ namespace {
             out.row("hierarchy", "find_node_wide", nodes,
                     measure([&] { return reinterpret_cast<std::uintptr_t>(world.find_node(target)); }), 1, 0, -1, -1);
             glm::mat4 world_matrix{1.0f};
-            out.row("hierarchy", "find_world_wide", nodes,
-                    measure([&] { return world.find_world(target, world_matrix) ? 1u : 0u; }), 1, 0, -1, -1);
+            out.row("hierarchy", "find_world_wide", nodes, measure([&] {
+                        bool const found = world.find_world(target, world_matrix);
+                        if (!found || !finite_matrix(world_matrix)) {
+                            g_correctness = false;
+                        }
+                        return found ? 1u : 0u;
+                    }),
+                    1, 0, -1, -1);
         }
         for (int nodes : {10000, 100000}) {
             scene world;
@@ -580,7 +608,7 @@ namespace {
             std::mt19937 rng(1234u + static_cast<unsigned>(nodes));
             std::shuffle(targets.begin(), targets.end(), rng);
             std::size_t cursor = 0;
-            out.row("hierarchy", "find_node_random", nodes, measure([&] {
+            out.row("hierarchy", "find_node_random_wide", nodes, measure([&] {
                         entity const target = targets[cursor++ % targets.size()];
                         scene_node* const found = world.find_node(target);
                         if (found == nullptr) {
@@ -591,10 +619,59 @@ namespace {
                     1, 0, -1, -1);
             glm::mat4 world_matrix{1.0f};
             cursor = 0;
-            out.row("hierarchy", "find_world_random", nodes, measure([&] {
+            out.row("hierarchy", "find_world_random_wide", nodes, measure([&] {
                         entity const target = targets[cursor++ % targets.size()];
                         bool const found = world.find_world(target, world_matrix);
-                        if (!found) {
+                        if (!found || !finite_matrix(world_matrix)) {
+                            g_correctness = false;
+                        }
+                        return found ? 1u : 0u;
+                    }),
+                    1, 0, -1, -1);
+        }
+        for (int nodes : {10000, 100000}) {
+            scene world;
+            scene_node& root = world.add_root();
+            write_initial(root, glm::mat4(1.0f));
+            std::vector<entity> targets;
+            targets.reserve(static_cast<std::size_t>(nodes));
+            std::size_t const wide_count = static_cast<std::size_t>(nodes) / 2;
+            for (std::size_t i = 0; i < wide_count; ++i) {
+                scene_node& child = root.add_child();
+                write_initial(child, glm::mat4(1.0f));
+                targets.push_back(child.node_id());
+            }
+            std::size_t const chain_count = static_cast<std::size_t>(nodes) - wide_count;
+            constexpr std::size_t mixed_chain_count = 512;
+            std::size_t const base_length = chain_count / mixed_chain_count;
+            std::size_t const extra = chain_count % mixed_chain_count;
+            for (std::size_t chain = 0; chain < mixed_chain_count; ++chain) {
+                scene_node* tail = &root;
+                std::size_t const length = base_length + (chain < extra ? 1u : 0u);
+                for (std::size_t i = 0; i < length; ++i) {
+                    tail = &tail->add_child();
+                    write_initial(*tail, glm::mat4(1.0f));
+                    targets.push_back(tail->node_id());
+                }
+            }
+            std::mt19937 rng(5678u + static_cast<unsigned>(nodes));
+            std::shuffle(targets.begin(), targets.end(), rng);
+            std::size_t cursor = 0;
+            out.row("hierarchy", "find_node_random_mixed", nodes, measure([&] {
+                        entity const target = targets[cursor++ % targets.size()];
+                        scene_node* const found = world.find_node(target);
+                        if (found == nullptr) {
+                            g_correctness = false;
+                        }
+                        return reinterpret_cast<std::uintptr_t>(found);
+                    }),
+                    1, 0, -1, -1);
+            glm::mat4 world_matrix{1.0f};
+            cursor = 0;
+            out.row("hierarchy", "find_world_random_mixed", nodes, measure([&] {
+                        entity const target = targets[cursor++ % targets.size()];
+                        bool const found = world.find_world(target, world_matrix);
+                        if (!found || !finite_matrix(world_matrix)) {
                             g_correctness = false;
                         }
                         return found ? 1u : 0u;
@@ -775,13 +852,71 @@ namespace {
             }
         }
     }
+
+    void write_layout_info(std::string const& directory) {
+        scene world;
+        constexpr std::size_t root_count = 64;
+        for (std::size_t i = 0; i < root_count; ++i) {
+            world.add_root();
+        }
+        scene_node& root = world.roots[0];
+        for (std::size_t i = 0; i < root_count; ++i) {
+            root.add_child();
+        }
+        auto const root0 = reinterpret_cast<std::uintptr_t>(&world.roots[0]);
+        auto const root1 = reinterpret_cast<std::uintptr_t>(&world.roots[1]);
+        auto const child0 = reinterpret_cast<std::uintptr_t>(&root.children[0]);
+        auto const child1 = reinterpret_cast<std::uintptr_t>(&root.children[1]);
+        auto const local_address = reinterpret_cast<std::uintptr_t>(&read_local(root)[0][0]);
+        std::size_t local_aligned16 = 0;
+        std::size_t local_aligned64 = 0;
+        for (std::size_t i = 0; i < root_count; ++i) {
+            auto const address = reinterpret_cast<std::uintptr_t>(&read_local(root.children[i])[0][0]);
+            if ((address & 15u) == 0) {
+                ++local_aligned16;
+            }
+            if ((address & 63u) == 0) {
+                ++local_aligned64;
+            }
+        }
+        std::ofstream layout(directory + "/layout.txt");
+        layout << "variant=" << variant_name << '\n'
+               << "sizeof_scene_node=" << sizeof(scene_node) << '\n'
+               << "alignof_scene_node=" << alignof(scene_node) << '\n'
+               << "local_offset_from_node=" << (local_address - root0) << '\n'
+               << "root_stride_bytes=" << (root1 - root0) << '\n'
+               << "child_stride_bytes=" << (child1 - child0) << '\n'
+               << "root0_address_mod64=" << (root0 % 64u) << '\n'
+               << "local_address_mod16=" << (local_address % 16u) << '\n'
+               << "local_address_mod64=" << (local_address % 64u) << '\n'
+               << "sampled_local_alignment16=" << local_aligned16 << "/" << root_count << '\n'
+               << "sampled_local_alignment64=" << local_aligned64 << "/" << root_count << '\n';
+    }
+
+    void reference_cases(writer& out) {
+        std::uint64_t state = 0x9e3779b97f4a7c15ull;
+        out.row("reference", "fixed_compute_xorshift", 0, measure([&] {
+                    std::uint64_t value = state;
+                    for (int i = 0; i < 64; ++i) {
+                        value ^= value << 13;
+                        value ^= value >> 7;
+                        value ^= value << 17;
+                    }
+                    state = value;
+                    return value;
+                }),
+                -1, -1, -1, -1);
+    }
 } // namespace
 
 int main(int argc, char** argv) {
     if (argc < 2) {
         return 2;
     }
-    writer out{std::string(argv[1])};
+    std::string const directory = argv[1];
+    write_layout_info(directory);
+    writer out{directory};
+    reference_cases(out);
     local_cases(out);
     hierarchy_cases(out);
     animation_cases(out);
