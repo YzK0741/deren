@@ -28,6 +28,8 @@ import deren.engine.primitive;
 
 namespace {
     using namespace deren::engine::animation;
+    using deren::engine::scene_tree::scene_node;
+    using deren::utility::ecs::entity;
 
     struct cpu_primitive final : deren::engine::primitive {
         void draw(deren::engine::render_environment&) const override {
@@ -112,7 +114,7 @@ namespace {
         void add_node(std::size_t index, float x, bool leaf = false) {
             auto& n = tree.add_root();
             n.source_index = index;
-            n.local = glm::translate(glm::mat4(1.0f), glm::vec3(x, 0.0f, 0.0f));
+            (void)n.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(x, 0.0f, 0.0f)));
             if (leaf) {
                 auto p = std::make_unique<cpu_primitive>();
                 p->vertex_count = 1;
@@ -142,15 +144,15 @@ namespace {
         second.set_time(0.75f);
         first.update(0.0f);
         second.update(0.0f);
-        CHECK(std::fabs(h.tree.roots[0].local[3].x - 2.5f) < 1e-4f);
-        CHECK(std::fabs(h.tree.roots[1].local[3].x - 7.5f) < 1e-4f);
+        CHECK(std::fabs(h.tree.roots[0].local_matrix()[3].x - 2.5f) < 1e-4f);
+        CHECK(std::fabs(h.tree.roots[1].local_matrix()[3].x - 7.5f) < 1e-4f);
         // Pause only the second: the first keeps moving while the second's pose stays put.
         second.set_playing(false);
         first.set_playing(true);
         first.update(0.1f);
         second.update(0.1f);
-        CHECK(h.tree.roots[0].local[3].x > 2.5f);
-        CHECK(std::fabs(h.tree.roots[1].local[3].x - 7.5f) < 1e-4f);
+        CHECK(h.tree.roots[0].local_matrix()[3].x > 2.5f);
+        CHECK(std::fabs(h.tree.roots[1].local_matrix()[3].x - 7.5f) < 1e-4f);
         first.set_playing(false);
     }
 
@@ -173,9 +175,9 @@ namespace {
         c.init(src, h.callbacks(), glm::vec3(0.0f), 1);
         c.set_time(0.5f);
         c.update(0.0f);
-        CHECK(std::fabs(h.tree.roots[0].local[3].x - 5.0f) < 1e-4f);
-        CHECK(std::fabs(h.tree.roots[1].local[3].x - 90.0f) < 1e-4f);
-        CHECK(std::fabs(h.tree.roots[0].children[0].local[3].x) < 1e-4f);
+        CHECK(std::fabs(h.tree.roots[0].local_matrix()[3].x - 5.0f) < 1e-4f);
+        CHECK(std::fabs(h.tree.roots[1].local_matrix()[3].x - 90.0f) < 1e-4f);
+        CHECK(std::fabs(h.tree.roots[0].children[0].local_matrix()[3].x) < 1e-4f);
     }
 
     void test_controller_reports_only_actual_transform_changes() {
@@ -198,42 +200,46 @@ namespace {
         c.init(src, h.callbacks(), glm::vec3(3.0f, 0.0f, 0.0f), 1);
         c.set_time(0.5f);
         c.update(0.0f);
-        CHECK(h.tree.roots[0].local[3].x == 8.0f);
-        CHECK(h.tree.roots[1].local[3].x == 8.0f);
+        CHECK(h.tree.roots[0].local_matrix()[3].x == 8.0f);
+        CHECK(h.tree.roots[1].local_matrix()[3].x == 8.0f);
         auto changes = h.scene_changes;
         CHECK(changes > 0);
         c.update(0.1f); // paused pose still samples, but changes neither target
         CHECK(h.scene_changes == changes);
         // The second target can be edited externally while the sampled time stays fixed.
-        h.tree.roots[1].local[3].x = 99.0f;
+        glm::mat4 edited = h.tree.roots[1].local_matrix();
+        edited[3].x = 99.0f;
+        CHECK(h.tree.roots[1].set_local_matrix(edited));
         c.update(0.0f);
         CHECK(h.scene_changes == ++changes);
-        CHECK(h.tree.roots[1].local[3].x == 8.0f);
+        CHECK(h.tree.roots[1].local_matrix()[3].x == 8.0f);
         c.set_time(0.25f); // scrub backwards must still invalidate
         c.update(0.0f);
         CHECK(h.scene_changes == ++changes);
-        CHECK(h.tree.roots[0].local[3].x == 5.5f);
+        CHECK(h.tree.roots[0].local_matrix()[3].x == 5.5f);
         c.set_time(std::nextafter(std::nextafter(0.25f, 1.0f), 1.0f)); // motion survives TRS rounding
         c.update(0.0f);
         CHECK(h.scene_changes == ++changes);
-        CHECK(h.tree.roots[0].local[3].x > 5.5f);
+        CHECK(h.tree.roots[0].local_matrix()[3].x > 5.5f);
         c.set_playing(true);
         c.update(0.1f);
         CHECK(h.scene_changes == ++changes);
-        CHECK(std::fabs(h.tree.roots[0].local[3].x - 6.5f) < 1e-5f);
+        CHECK(std::fabs(h.tree.roots[0].local_matrix()[3].x - 6.5f) < 1e-5f);
         c.select(1);                         // a different clip at the same time can change the pose
         CHECK(h.scene_changes == ++changes); // select resets the previous clip to rest
         c.set_time(0.25f);
         c.update(0.0f);
         CHECK(h.scene_changes == ++changes);
-        CHECK(h.tree.roots[0].local[3].x == 10.0f);
+        CHECK(h.tree.roots[0].local_matrix()[3].x == 10.0f);
         c.set_playing(true);
         c.update(0.1f); // time advances, constant channel does not move
         CHECK(h.scene_changes == changes);
-        h.tree.roots[1].local[3].x = std::nanf("");
+        glm::mat4 invalid = h.tree.roots[1].local_matrix();
+        invalid[3].x = std::nanf("");
+        CHECK(h.tree.roots[1].set_local_matrix(invalid));
         c.update(0.0f); // invalid external data must not compare as an unchanged pose
         CHECK(h.scene_changes == ++changes);
-        CHECK(h.tree.roots[1].local[3].x == 10.0f);
+        CHECK(h.tree.roots[1].local_matrix()[3].x == 10.0f);
     }
 
     void test_controller_morph_history_follows_frames_across_slots() {
@@ -297,9 +303,10 @@ namespace {
         CHECK(c.skin_rig_count() == 2);
         CHECK(!c.joint_world(0, 0).has_value());
         for (int frame = 0; frame < 2; ++frame) {
-            h.tree.roots[1].local = glm::translate(glm::mat4(1.0f), glm::vec3(-7.0f + static_cast<float>(frame), 0.0f, 0.0f)) *
-                                    glm::rotate(glm::mat4(1.0f), 0.3f, glm::vec3(0.0f, 1.0f, 0.0f)) *
-                                    glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 3.0f, 1.0f));
+            CHECK(h.tree.roots[1].set_local_matrix(
+                glm::translate(glm::mat4(1.0f), glm::vec3(-7.0f + static_cast<float>(frame), 0.0f, 0.0f)) *
+                glm::rotate(glm::mat4(1.0f), 0.3f, glm::vec3(0.0f, 1.0f, 0.0f)) *
+                glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 3.0f, 1.0f))));
             c.update(0.0f);
             auto const joint_world = c.joint_world(1, 0);
             CHECK(joint_world.has_value());
@@ -343,17 +350,17 @@ namespace {
         player.cross_fade(1, 0.5f);
         player.set_playing(true);
         player.update(0.0f);
-        CHECK(std::fabs(host.tree.roots[0].local[3].x - 8.0f) < 1e-4f);
+        CHECK(std::fabs(host.tree.roots[0].local_matrix()[3].x - 8.0f) < 1e-4f);
         player.update(0.25f);
-        CHECK(std::fabs(host.tree.roots[0].local[3].x - 5.75f) < 1e-4f);
+        CHECK(std::fabs(host.tree.roots[0].local_matrix()[3].x - 5.75f) < 1e-4f);
         player.update(0.25f);
-        CHECK(std::fabs(host.tree.roots[0].local[3].x - 5.0f) < 1e-4f);
+        CHECK(std::fabs(host.tree.roots[0].local_matrix()[3].x - 5.0f) < 1e-4f);
     }
 
     void test_skin_palette_excludes_moving_placement() {
         controller_host host;
         auto& placement = host.tree.add_root();
-        placement.local = glm::translate(glm::mat4(1.0f), glm::vec3(3.0f, 0.0f, 0.0f));
+        CHECK(placement.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(3.0f, 0.0f, 0.0f))));
         auto& mesh = placement.add_child();
         mesh.import_instance = 13;
         mesh.source_index = 0;
@@ -361,7 +368,7 @@ namespace {
         auto& joint = placement.add_child();
         joint.import_instance = 13;
         joint.source_index = 1;
-        joint.local = glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f));
+        CHECK(joint.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f))));
 
         test_node source_mesh, source_joint;
         source_mesh.skin_index = 0;
@@ -372,9 +379,9 @@ namespace {
         player.init(source, host.callbacks(), glm::vec3(0.0f), 13);
         player.update(0.0f);
 
-        placement.local = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 4.0f, 7.0f)) *
-                          glm::rotate(glm::mat4(1.0f), 0.5f, glm::vec3(0.0f, 1.0f, 0.0f)) *
-                          glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 1.0f, 3.0f));
+        CHECK(placement.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 4.0f, 7.0f)) *
+                                         glm::rotate(glm::mat4(1.0f), 0.5f, glm::vec3(0.0f, 1.0f, 0.0f)) *
+                                         glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 1.0f, 3.0f))));
         player.update(0.0f);
         auto const* leaf = static_cast<deren::engine::primitive*>(placement.children[0].primitive_leaf.get());
         glm::vec4 const vertex(1.0f, 0.0f, 0.0f, 1.0f);
@@ -383,7 +390,226 @@ namespace {
         auto const world = player.joint_world(0, 0);
         CHECK(world.has_value());
         if (world) {
-            CHECK(glm::length((*world)[3] - placement.local * placement.children[1].local[3]) < 1e-4f);
+            CHECK(glm::length((*world)[3] - placement.local_matrix() * placement.children[1].local_matrix()[3]) < 1e-4f);
+        }
+    }
+
+    void test_controller_local_revision_contract() {
+        // Every target is sampled independently: a change in the first target cannot short-circuit later ones.
+        {
+            controller_host h;
+            h.add_node(0, 0.0f);
+            h.add_node(1, 0.0f);
+            for (auto& node : h.tree.roots) {
+                node.import_instance = 1;
+            }
+            test_node first_model, second_model;
+            test_source src;
+            src.node_by_source = {{0, &first_model}, {1, &second_model}};
+            src.animations.push_back({"move",
+                                      {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                      {{channel_path::translation, 0, 0}, {channel_path::translation, 0, 1}}});
+            controller c;
+            c.init(src, h.callbacks(), glm::vec3(0.0f), 1);
+            c.set_time(0.5f);
+            c.update(0.0f);
+            CHECK(std::fabs(h.tree.roots[0].local_matrix()[3].x - 5.0f) < 1e-4f);
+            CHECK(std::fabs(h.tree.roots[1].local_matrix()[3].x - 5.0f) < 1e-4f);
+            CHECK(h.tree.roots[0].local_revision() == 1);
+            CHECK(h.tree.roots[1].local_revision() == 1);
+            auto changes = h.scene_changes;
+
+            c.update(0.0f); // paused, same sampled pose
+            CHECK(h.tree.roots[0].local_revision() == 1);
+            CHECK(h.tree.roots[1].local_revision() == 1);
+            CHECK(h.scene_changes == changes);
+
+            glm::mat4 edited0 = h.tree.roots[0].local_matrix();
+            edited0[3].x = 99.0f;
+            CHECK(h.tree.roots[0].set_local_matrix(edited0));
+            glm::mat4 edited1 = h.tree.roots[1].local_matrix();
+            edited1[3].x = 101.0f;
+            CHECK(h.tree.roots[1].set_local_matrix(edited1));
+            auto const rev0 = h.tree.roots[0].local_revision();
+            auto const rev1 = h.tree.roots[1].local_revision();
+            c.update(0.0f);
+            CHECK(h.tree.roots[0].local_revision() == rev0 + 1);
+            CHECK(h.tree.roots[1].local_revision() == rev1 + 1);
+            CHECK(std::fabs(h.tree.roots[0].local_matrix()[3].x - 5.0f) < 1e-4f);
+            CHECK(std::fabs(h.tree.roots[1].local_matrix()[3].x - 5.0f) < 1e-4f);
+            CHECK(h.scene_changes == changes + 1);
+
+            glm::mat4 only_second = h.tree.roots[1].local_matrix();
+            only_second[3].x = 222.0f;
+            CHECK(h.tree.roots[1].set_local_matrix(only_second));
+            changes = h.scene_changes;
+            auto const first_rev = h.tree.roots[0].local_revision();
+            auto const second_rev = h.tree.roots[1].local_revision();
+            c.update(0.0f);
+            CHECK(h.tree.roots[0].local_revision() == first_rev);
+            CHECK(h.tree.roots[1].local_revision() == second_rev + 1);
+            CHECK(h.scene_changes == changes + 1);
+
+            c.set_playing(false);
+            changes = h.scene_changes;
+            auto const paused0 = h.tree.roots[0].local_revision();
+            auto const paused1 = h.tree.roots[1].local_revision();
+            c.update(0.25f);
+            CHECK(h.tree.roots[0].local_revision() == paused0);
+            CHECK(h.tree.roots[1].local_revision() == paused1);
+            CHECK(h.scene_changes == changes);
+
+            glm::mat4 paused_external = h.tree.roots[1].local_matrix();
+            paused_external[3].x = 333.0f;
+            CHECK(h.tree.roots[1].set_local_matrix(paused_external));
+            CHECK(h.tree.roots[1].local_revision() == paused1 + 1);
+            c.set_playing(true);
+            c.update(0.0f);
+            CHECK(h.tree.roots[1].local_revision() == paused1 + 2);
+            CHECK(std::fabs(h.tree.roots[1].local_matrix()[3].x - 5.0f) < 1e-4f);
+        }
+
+        // A constant channel keeps publishing every frame without bumping revision after the first sample.
+        {
+            controller_host h;
+            h.add_node(0, 0.0f);
+            h.tree.roots[0].import_instance = 1;
+            test_node model;
+            test_source src;
+            src.node_by_source.emplace(0, &model);
+            src.animations.push_back({"constant",
+                                      {{{0.0f, 1.0f}, {7.0f, 0.0f, 0.0f, 7.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                      {{channel_path::translation, 0, 0}}});
+            controller c;
+            c.init(src, h.callbacks(), glm::vec3(0.0f), 1);
+            c.set_time(0.0f);
+            c.update(0.0f);
+            CHECK(h.tree.roots[0].local_revision() == 1);
+            auto changes = h.scene_changes;
+            c.set_playing(true);
+            for (int frame = 0; frame < 4; ++frame) {
+                c.update(0.1f);
+            }
+            CHECK(std::fabs(h.tree.roots[0].local_matrix()[3].x - 7.0f) < 1e-4f);
+            CHECK(h.tree.roots[0].local_revision() == 1);
+            CHECK(h.scene_changes == changes);
+        }
+
+        // Clip switching resets to the base pose and samples the new clip, bumping only on actual changes.
+        {
+            controller_host h;
+            h.add_node(0, 0.0f);
+            h.tree.roots[0].import_instance = 1;
+            test_node model;
+            test_source src;
+            src.node_by_source.emplace(0, &model);
+            src.animations.push_back({"base",
+                                      {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                      {{channel_path::translation, 0, 0}}});
+            src.animations.push_back({"offset",
+                                      {{{0.0f, 1.0f}, {7.0f, 0.0f, 0.0f, 7.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                      {{channel_path::translation, 0, 0}}});
+            controller c;
+            c.init(src, h.callbacks(), glm::vec3(0.0f), 1);
+            c.set_time(0.0f);
+            c.update(0.0f);
+            CHECK(h.tree.roots[0].local_revision() == 0);
+            auto changes = h.scene_changes;
+
+            c.select(1); // reset to base 0: matrix unchanged, existing notification retained
+            CHECK(h.tree.roots[0].local_revision() == 0);
+            CHECK(h.scene_changes == changes + 1);
+            c.update(0.0f);
+            CHECK(h.tree.roots[0].local_revision() == 1);
+            CHECK(std::fabs(h.tree.roots[0].local_matrix()[3].x - 7.0f) < 1e-4f);
+            CHECK(h.scene_changes == changes + 2);
+
+            changes = h.scene_changes;
+            c.select(0); // reset to base 0: matrix changes
+            CHECK(h.tree.roots[0].local_revision() == 2);
+            CHECK(h.tree.roots[0].local_matrix()[3].x == 0.0f);
+            CHECK(h.scene_changes == changes + 1);
+            c.update(0.0f);
+            CHECK(h.tree.roots[0].local_revision() == 2);
+            CHECK(h.scene_changes == changes + 1);
+
+            changes = h.scene_changes;
+            c.select(1); // reset to base 0 again: matrix unchanged, notification still retained
+            CHECK(h.tree.roots[0].local_revision() == 2);
+            CHECK(h.scene_changes == changes + 1);
+            c.update(0.0f);
+            CHECK(h.tree.roots[0].local_revision() == 3);
+            CHECK(h.scene_changes == changes + 2);
+        }
+
+        // Rebind follows moved nodes after a structural edit, and a removed target is skipped safely.
+        {
+            controller_host h;
+            h.add_node(0, 0.0f);
+            h.tree.roots[0].import_instance = 1;
+            entity const first_id = h.tree.roots[0].node_id();
+            test_node model;
+            test_source src;
+            src.node_by_source.emplace(0, &model);
+            src.animations.push_back({"move",
+                                      {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                      {{channel_path::translation, 0, 0}}});
+            controller c;
+            c.init(src, h.callbacks(), glm::vec3(0.0f), 1);
+            for (int i = 0; i < 32; ++i) {
+                h.add_node(99, 50.0f + static_cast<float>(i));
+            }
+            c.rebind();
+            c.set_time(0.5f);
+            c.update(0.0f);
+            scene_node* const moved = h.tree.find_node(first_id);
+            CHECK(moved != nullptr);
+            if (moved != nullptr) {
+                CHECK(std::fabs(moved->local_matrix()[3].x - 5.0f) < 1e-4f);
+                CHECK(moved->local_revision() == 1);
+            }
+            for (std::size_t i = 1; i < h.tree.roots.size(); ++i) {
+                CHECK(h.tree.roots[i].local_matrix()[3].x == 50.0f + static_cast<float>(i - 1));
+                CHECK(h.tree.roots[i].local_revision() == 1);
+            }
+
+            CHECK(h.tree.destroy_node(first_id));
+            h.add_node(0, 0.0f);
+            h.tree.roots.back().import_instance = 1;
+            entity const replacement_id = h.tree.roots.back().node_id();
+            c.rebind();
+            c.set_time(0.5f);
+            c.update(0.0f);
+            scene_node* const replacement = h.tree.find_node(replacement_id);
+            CHECK(replacement != nullptr);
+            if (replacement != nullptr) {
+                CHECK(std::fabs(replacement->local_matrix()[3].x - 5.0f) < 1e-4f);
+                CHECK(replacement->local_revision() == 1);
+            }
+        }
+        {
+            controller_host h;
+            h.add_node(0, 0.0f);
+            h.add_node(1, 0.0f);
+            for (auto& node : h.tree.roots) {
+                node.import_instance = 1;
+            }
+            test_node first_model, second_model;
+            test_source src;
+            src.node_by_source = {{0, &first_model}, {1, &second_model}};
+            src.animations.push_back({"both",
+                                      {{{0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f}, 3, interpolation::linear}},
+                                      {{channel_path::translation, 0, 0}, {channel_path::translation, 0, 1}}});
+            controller c;
+            c.init(src, h.callbacks(), glm::vec3(0.0f), 1);
+            entity const removed_id = h.tree.roots[1].node_id();
+            CHECK(h.tree.destroy_node(removed_id));
+            c.rebind();
+            c.set_time(0.5f);
+            c.update(0.0f);
+            CHECK(h.tree.roots.size() == 1);
+            CHECK(std::fabs(h.tree.roots[0].local_matrix()[3].x - 5.0f) < 1e-4f);
+            CHECK(h.tree.roots[0].local_revision() == 1);
         }
     }
 
@@ -401,23 +627,23 @@ namespace {
         deren::engine::scene_tree::scene tree;
         auto& background = tree.add_root();
         background.import_instance = 2;
-        background.local = glm::translate(glm::mat4(1.0f), glm::vec3(100.0f, 0.0f, 0.0f));
+        CHECK(background.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(100.0f, 0.0f, 0.0f))));
         auto& background_camera = background.add_child();
         background_camera.import_instance = 2;
         background_camera.source_index = 7;
-        background_camera.local = glm::translate(glm::mat4(1.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+        CHECK(background_camera.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(1.0f, 0.0f, 0.0f))));
 
         auto& model = tree.add_root();
         model.import_instance = 1;
-        model.local = glm::translate(glm::mat4(1.0f), glm::vec3(10.0f, 20.0f, 30.0f)) *
-                      glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+        CHECK(model.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(10.0f, 20.0f, 30.0f)) *
+                                     glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f))));
         auto& parent = model.add_child();
         parent.import_instance = 1;
-        parent.local = glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 3.0f, 4.0f));
+        CHECK(parent.set_local_matrix(glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 3.0f, 4.0f))));
         auto& camera = parent.add_child();
         camera.import_instance = 1;
         camera.source_index = 7;
-        camera.local = glm::translate(glm::mat4(1.0f), glm::vec3(1.0f, 2.0f, 3.0f));
+        CHECK(camera.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(1.0f, 2.0f, 3.0f))));
 
         glm::mat4 world(1.0f);
         CHECK(deren::engine::scene_tree::find_world(tree, 1, 7, world));
@@ -1015,6 +1241,7 @@ int32_t main() {
     test_two_controllers_drive_two_imports_independently();
     test_controller_does_not_animate_other_assets_or_synthetic_leaves();
     test_controller_reports_only_actual_transform_changes();
+    test_controller_local_revision_contract();
     test_controller_morph_history_follows_frames_across_slots();
     test_controller_shared_skin_is_instance_independent();
     test_cross_fade_advances_the_destination();

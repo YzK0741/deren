@@ -161,3 +161,17 @@ if(NOT deren_clang_runtime_dir)
 endif()
 set_tests_properties(${managed_host_tests} PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:shared_utility>;PATH=path_list_prepend:${deren_clang_runtime_dir}")
+
+set(scene_transform_game_project "${CMAKE_CURRENT_SOURCE_DIR}/../tests/scene_transform_revision_game/Game.csproj")
+set(scene_transform_game_output "${CMAKE_CURRENT_BINARY_DIR}/scene_transform_revision_game")
+set(scene_transform_game_assembly "${scene_transform_game_output}/Game.dll")
+add_custom_command(OUTPUT "${scene_transform_game_assembly}"
+    COMMAND "${DOTNET_EXECUTABLE}" build "${scene_transform_game_project}"
+        --configuration Release --artifacts-path "${CMAKE_CURRENT_BINARY_DIR}/dotnet"
+        --output "${scene_transform_game_output}"
+    DEPENDS "${scene_transform_game_project}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../tests/scene_transform_revision_game/GameHost.cs"
+        ${base_files}
+    VERBATIM)
+add_custom_target(deren_managed_scene_transform_test_game DEPENDS "${scene_transform_game_assembly}")
+add_dependencies(deren_managed_scene_transform_test_game deren_scripts_base)

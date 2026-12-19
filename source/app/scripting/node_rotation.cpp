@@ -275,7 +275,7 @@ namespace deren::app {
             return scripting::script_status::invalid_node;
         }
         if (auto const* const placement_value = engine::scene_tree::components().try_get<placement>(id)) {
-            if (!pose_linear_matches(placement_value->transform, scene_node->local)) {
+            if (!pose_linear_matches(placement_value->transform, scene_node->local_matrix())) {
                 return scripting::script_status::invalid_argument;
             }
             rotation_quaternion q = from_euler_degrees(placement_value->transform.rotation_degrees);
@@ -286,7 +286,7 @@ namespace deren::app {
             return scripting::script_status::success;
         }
         rotation_quaternion q;
-        if (!quaternion_from_matrix(scene_node->local, q) || !write_rotation(q, rotation)) {
+        if (!quaternion_from_matrix(scene_node->local_matrix(), q) || !write_rotation(q, rotation)) {
             return scripting::script_status::invalid_argument;
         }
         return scripting::script_status::success;
@@ -441,7 +441,7 @@ namespace deren::app {
         auto candidate_pose = placement_value->transform;
         candidate_pose.rotation_degrees = {.x = euler_x, .y = euler_y, .z = euler_z};
         glm::mat4 candidate_local = to_local_matrix(candidate_pose);
-        candidate_local[3] = scene_node->local[3];
+        candidate_local[3] = scene_node->local_matrix()[3];
         if (!finite_matrix(candidate_local) || !pose_linear_matches(candidate_pose, candidate_local)) {
             return scripting::script_status::invalid_argument;
         }
@@ -457,10 +457,8 @@ namespace deren::app {
                 return scripting::script_status::invalid_argument;
             }
         }
-        bool const changed = candidate_local != scene_node->local;
         placement_value->transform = candidate_pose;
-        if (changed) {
-            scene_node->local = candidate_local;
+        if (scene_node->set_local_matrix(candidate_local)) {
             if (entry->active && entry->owner != nullptr &&
                 entry->owner->host.scene_transforms_changed != nullptr) {
                 entry->owner->host.scene_transforms_changed(entry->owner->host.context);

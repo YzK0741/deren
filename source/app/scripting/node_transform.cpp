@@ -106,7 +106,7 @@ namespace deren::app {
                 if (parent_node == nullptr) {
                     return false;
                 }
-                world = parent_node->local * world;
+                world = parent_node->local_matrix() * world;
                 current = parent;
                 if (!scene->find_parent(current, parent)) {
                     return false;
@@ -195,7 +195,7 @@ namespace deren::app {
         if (found == nullptr) {
             return scripting::script_status::invalid_node;
         }
-        glm::mat4 const& local = found->local;
+        glm::mat4 const& local = found->local_matrix();
         if (!finite_matrix(local)) {
             return scripting::script_status::script_failure;
         }
@@ -265,7 +265,8 @@ namespace deren::app {
         if (found == nullptr) {
             return scripting::script_status::invalid_node;
         }
-        glm::vec3 const value{found->local[3][0], found->local[3][1], found->local[3][2]};
+        glm::mat4 const& local = found->local_matrix();
+        glm::vec3 const value{local[3][0], local[3][1], local[3][2]};
         if (!finite_position(value)) {
             return scripting::script_status::script_failure;
         }
@@ -320,7 +321,7 @@ namespace deren::app {
         if (!finite_position(local_position)) {
             return scripting::script_status::invalid_argument;
         }
-        glm::mat4 candidate = scene_node->local;
+        glm::mat4 candidate = scene_node->local_matrix();
         candidate[3][0] = local_position.x;
         candidate[3][1] = local_position.y;
         candidate[3][2] = local_position.z;
@@ -336,10 +337,8 @@ namespace deren::app {
                 return scripting::script_status::invalid_argument;
             }
         }
-        bool const changed = candidate != scene_node->local;
         placement_value->transform.position = {.x = local_position.x, .y = local_position.y, .z = local_position.z};
-        if (changed) {
-            scene_node->local = candidate;
+        if (scene_node->set_local_matrix(candidate)) {
             if (entry->active && entry->owner != nullptr &&
                 entry->owner->host.scene_transforms_changed != nullptr) {
                 entry->owner->host.scene_transforms_changed(entry->owner->host.context);

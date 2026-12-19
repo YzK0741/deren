@@ -1,8 +1,9 @@
 // ============================================================================
 // module: deren.engine.scene_tree  (peer of deren.engine.runtime - the scene tree the
 //         frame facade renders)
-// module version: 3.0.0  (independent of the app version in CMakeLists project(VERSION))
+// module version: 3.1.0  (independent of the app version in CMakeLists project(VERSION))
 //
+// 3.1.0: add scene_node local matrix accessors and local revision tracking.
 // 3.0.0: node identity/ownership are read-only accessors, node and sibling-list moves are
 //        private, node lists expose controlled iterators, and adoption overloads accept only
 //        detached nodes. Existing attached-node moves go through scene::reparent_node().
@@ -87,7 +88,7 @@ namespace deren::engine::scene_tree {
 
         /**
          * @brief store the accumulated world transform of the node that contains the leaf
-         * @param world parent_world * node.local (computed by update_world)
+         * @param world parent_world * node.local_matrix() (computed by update_world)
          */
         virtual void set_world(glm::mat4 const& world) = 0;
 
@@ -183,7 +184,11 @@ namespace deren::engine::scene_tree {
         // NOT `name`: find_node takes a parameter of that name, and a parameter would hide the
         // member - MSVC /W4 reports C4458, which /WX turns into an error (clang's -Wshadow is off).
         deren::utility::vessel::string node_name = {}; // debugging / future animation lookup
-        glm::mat4 local = glm::mat4(1.0f);             // local transform (T*R*S or full matrix)
+
+    private:
+        glm::mat4 local_ = glm::mat4(1.0f); // local transform (T*R*S or full matrix)
+
+    public:
         // identity of the source node this runtime node was rebuilt from: import_scene records
         // the structural iterator's get_source_index() here (the glTF loader stores the asset
         // node index), so callers can map e.g. animation channel targets onto the live tree
@@ -199,6 +204,8 @@ namespace deren::engine::scene_tree {
         // Back-pointer used to register a child that is added after this node is already attached.
         // Null for a detached subtree; scene::add_root()/add_child() adopt the whole subtree.
         scene* scene_owner = nullptr;
+        // Monotonic local-transform revision. set_local_matrix() is the only public update path.
+        std::uint64_t revision = 0;
 
     public:
         // runtime draw filter: a hidden node's primitive leaf and its whole subtree are skipped by
@@ -222,6 +229,42 @@ namespace deren::engine::scene_tree {
         [[nodiscard]] bool is_attached() const noexcept {
             return scene_owner != nullptr;
         }
+        /**
+         * @ingroup engine_scene_tree
+         * @brief read-only reference to this node's local matrix
+         * @note The reference is valid for this node's lifetime; do not retain it across destruction,
+         *       structural moves or sibling reallocation. Reading does not change local_revision().
+         */
+        [[nodiscard, gnu::always_inline]] inline glm::mat4 const& local_matrix() const noexcept {
+            return this->local_;
+        }
+        /**
+         * @ingroup engine_scene_tree
+         * @brief number of actual local-matrix changes on this node
+         * @note This is a local-matrix version only, not a hierarchy, Placement, world-matrix or render
+         *       version. Parent changes do not bump a child's revision, and revision itself does not make
+         *       the node thread-safe. Consumers should compare for equality, not ordering.
+         */
+        [[nodiscard, gnu::always_inline]] inline std::uint64_t local_revision() const noexcept {
+            return this->revision;
+        }
+        /**
+         * @ingroup engine_scene_tree
+         * @brief replace the local matrix only when it differs from the current matrix
+         * @return true when the matrix changed and local_revision() increased
+         * @note equality is exact component-wise matrix equality, with no tolerance
+         * @note This is the only normal local-matrix write path. Clone initializes a new node at revision
+         *       zero and internal ownership moves retain the revision; structural changes that preserve
+         *       the matrix do not increment it. Matrix validity is the responsibility of higher-level APIs.
+         */
+        [[gnu::always_inline]] inline bool set_local_matrix(glm::mat4 const& value) noexcept {
+            if (this->local_ == value) {
+                return false;
+            }
+            this->local_ = value;
+            ++this->revision;
+            return true;
+        }
 
         scene_node() = default;
         // unique_ptr makes the node non-copyable; define an explicit clone for subtree copies
@@ -244,7 +287,7 @@ namespace deren::engine::scene_tree {
         /**
          * @ingroup engine_scene_tree
          * @brief append a new child node (empty: name "", identity local) and return it, so the
-         *        caller fills it in place: add_child().node_name = ...; add_child().local = ...;
+         *        caller fills it in place: add_child().node_name = ...; add_child().set_local_matrix(...);
          * @return the appended child (reference valid until the next structural mutation of
          *         this node's children vector - pushing more children may reallocate)
          */
@@ -610,7 +653,7 @@ namespace deren::engine::scene_tree {
     /**
      * @ingroup engine_scene_tree
      * @brief depth-first walk that accumulates world transforms and pushes them
-     *        into every primitive leaf: world(child) = world(parent) * child.local
+     *        into every primitive leaf: world(child) = world(parent) * child.local_matrix()
      * @param node subtree root to walk (call once per scene root with mat4(1))
      * @param parent_world accumulated world of this node's parent
      */
@@ -629,7 +672,7 @@ namespace deren::engine::scene_tree {
         if (!node.visible) {
             return; // hidden nodes hide their whole subtree, including shadow-caster collection
         }
-        glm::mat4 const world = parent_world * node.local;
+        glm::mat4 const world = parent_world * node.local_matrix();
         if (node.primitive_leaf) {
             visit(node, world);
         }
@@ -647,14 +690,14 @@ namespace deren::engine::scene_tree {
      * recursive lambdas:
      * @code {.cpp}
      * for (scene_node& node : scene) {          // scene.begin()/scene.end()
-     *     // node.node_name / node.local / node.source_index / node.primitive_leaf
+     *     // node.node_name / node.local_matrix() / node.source_index / node.primitive_leaf
      * }
      * @endcode
      *
      * @note structural-frozen tree only: the iterator keeps a stack of node addresses, so the
      *       tree must not be restructured (no make/import/clear, no push_back into a
-     *       node's children) while an iterator is valid. Editing node.local or the leaf
-     *       contents in place is fine - that is what the demo's per-frame animation writes do.
+     *       node's children) while an iterator is valid. Calling node.set_local_matrix(...) or editing the
+     *       leaf contents in place is fine - that is what the demo's per-frame animation writes do.
      * @note not a std iterator category (no reference typedefs): deliberately minimal - only
      *       ++ / != / * / -> , enough for range-for and manual loops
      */

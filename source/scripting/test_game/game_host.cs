@@ -148,6 +148,10 @@ namespace game {
                 node_space_bench.output_path = args[++i];
                 continue;
             }
+            if (argument == "--node-space-filter" && i + 1 < args.Length) {
+                node_space_bench.filter = args[++i];
+                continue;
+            }
                 if (argument == "--scene-world-bench" && i + 1 < args.Length) {
                     scene_world_bench.output_path = args[++i];
                     continue;

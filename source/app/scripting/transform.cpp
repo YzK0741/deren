@@ -37,7 +37,7 @@ namespace deren::app {
             return scripting::script_status::success;
         }
         // Renderer-imported children have a local matrix even without a managed placement.
-        auto const pose = pose_from_matrix(scene_node->local);
+        auto const pose = pose_from_matrix(scene_node->local_matrix());
         if (!pose) {
             return scripting::script_status::invalid_argument;
         }
@@ -68,8 +68,7 @@ namespace deren::app {
         }
         placement_value->transform = *value;
         auto const local = to_local_matrix(*value);
-        if (scene_node->local != local) {
-            scene_node->local = local;
+        if (scene_node->set_local_matrix(local)) {
             if (entry->active && entry->owner != nullptr && entry->owner->host.scene_transforms_changed != nullptr) {
                 entry->owner->host.scene_transforms_changed(entry->owner->host.context);
             }

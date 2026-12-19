@@ -243,7 +243,7 @@ namespace deren::engine::scene_tree {
     }
 
     void update_world(scene_node& node, glm::mat4 const& parent_world) {
-        glm::mat4 const world = parent_world * node.local;
+        glm::mat4 const world = parent_world * node.local_matrix();
         if (node.primitive_leaf) {
             node.primitive_leaf->set_world(world);
         }
@@ -288,7 +288,8 @@ namespace deren::engine::scene_tree {
     scene_node scene_node::clone() const {
         scene_node copy;
         copy.node_name = this->node_name;
-        copy.local = this->local;
+        copy.local_ = this->local_;
+        // copy.revision stays 0: a clone starts a new local-transform baseline.
         copy.source_index = this->source_index;
         copy.import_instance = this->import_instance;
         copy.visible = this->visible;
@@ -501,7 +502,7 @@ namespace deren::engine::scene_tree {
             if (item == nullptr || item->owner != this || item->node == nullptr || item->node->node_id() != current) {
                 return false;
             }
-            glm::mat4 const& local = item->node->local;
+            glm::mat4 const& local = item->node->local_matrix();
             world = local * world;
             if (first) {
                 first = false;
@@ -583,7 +584,7 @@ namespace deren::engine::scene_tree {
             // Repeating the same parent must not reorder siblings.
             auto* node = find_node(id);
             if (node != nullptr && new_local != nullptr) {
-                node->local = *new_local;
+                (void)node->set_local_matrix(*new_local);
             }
             return node != nullptr;
         }
@@ -602,7 +603,7 @@ namespace deren::engine::scene_tree {
             return false;
         }
         if (new_local != nullptr) {
-            moved.local = replacement;
+            (void)moved.set_local_matrix(replacement);
         }
         if (new_parent.valid()) {
             // The destination may have shifted during detach. Its path is now up to date.
@@ -623,7 +624,7 @@ namespace deren::engine::scene_tree {
     bool find_world(scene const& parent, std::uint64_t const import_instance, std::size_t const source_index,
                     glm::mat4& output) {
         auto const visit = [&](auto&& self, scene_node const& node, glm::mat4 const& parent_world) -> bool {
-            glm::mat4 const world = parent_world * node.local;
+            glm::mat4 const world = parent_world * node.local_matrix();
             if (node.import_instance == import_instance && node.source_index == source_index) {
                 output = world;
                 return true;

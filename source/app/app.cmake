@@ -193,6 +193,31 @@ target_link_libraries(rmlui_support PUBLIC promise vstd_lib static_utility deren
     PRIVATE RmlUi::Core stb_vendored)
 target_link_libraries(app_support rmlui_support)
 
+if(VR_BUILD_TESTS)
+    target_compile_definitions(app_support PRIVATE DEREN_APP_SCRIPTING_TEST_ACCESS)
+    target_sources(app_support PRIVATE source/app/app_scripting_test_access.cpp)
+
+    add_executable(test_scene_transform_revision source/tests/test_scene_transform_revision.cpp)
+    target_link_libraries(test_scene_transform_revision PRIVATE
+        "$<TARGET_FILE:app_support>"
+        deren_scripting_audio
+        app_config
+        asset_library
+        deren_assets
+        deren_engine
+        static_utility
+        vstd_lib
+        backend_loader
+        rmlui_support
+        deren_managed_host)
+    add_dependencies(test_scene_transform_revision app_support)
+    target_compile_definitions(test_scene_transform_revision PRIVATE
+        VR_SCENE_TRANSFORM_TEST_GAME="${CMAKE_BINARY_DIR}/source/scripting/scene_transform_revision_game/Game.dll")
+    add_dependencies(test_scene_transform_revision deren_managed_runtime deren_managed_scene_transform_test_game)
+    add_test(NAME test_scene_transform_revision COMMAND test_scene_transform_revision)
+    list(APPEND DEREN_OPTIONAL_TEST_TARGETS test_scene_transform_revision)
+endif()
+
 if(VR_BUILD_TESTS AND WIN32)
     add_executable(test_ime_text source/tests/test_ime_text.cpp)
     target_link_libraries(test_ime_text PRIVATE vstd_lib)
