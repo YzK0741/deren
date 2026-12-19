@@ -97,6 +97,9 @@ namespace {
     std::uint32_t node_transform_local_calls = 0;
     std::uint32_t node_transform_world_calls = 0;
     std::uint32_t node_transform_position_calls = 0;
+    std::uint32_t node_transform_set_world_position_calls = 0;
+    std::uint32_t node_transform_get_local_position_calls = 0;
+    std::uint32_t node_transform_set_local_position_calls = 0;
     std::uint32_t node_bounds_space_calls = 0;
 
     bool* log_target = nullptr;
@@ -1534,6 +1537,52 @@ namespace {
         return script_status::success;
     }
 
+    script_status node_transform_set_world_position_fake(std::uint64_t const tree, node_handle const node,
+                                                         vector_3* const position) {
+        ++node_transform_set_world_position_calls;
+        if (tree == 0) {
+            return script_status::scene_not_found;
+        }
+        if (node.value == 0) {
+            return script_status::invalid_node;
+        }
+        if (position == nullptr) {
+            return script_status::invalid_argument;
+        }
+        return script_status::success;
+    }
+
+    script_status node_transform_get_local_position_fake(std::uint64_t const tree, node_handle const node,
+                                                         vector_3* const position) {
+        ++node_transform_get_local_position_calls;
+        if (tree == 0) {
+            return script_status::scene_not_found;
+        }
+        if (node.value == 0) {
+            return script_status::invalid_node;
+        }
+        if (position == nullptr) {
+            return script_status::invalid_argument;
+        }
+        *position = {.x = 0.0F, .y = 0.0F, .z = 0.0F};
+        return script_status::success;
+    }
+
+    script_status node_transform_set_local_position_fake(std::uint64_t const tree, node_handle const node,
+                                                         vector_3* const position) {
+        ++node_transform_set_local_position_calls;
+        if (tree == 0) {
+            return script_status::scene_not_found;
+        }
+        if (node.value == 0) {
+            return script_status::invalid_node;
+        }
+        if (position == nullptr) {
+            return script_status::invalid_argument;
+        }
+        return script_status::success;
+    }
+
     script_status asset_catalog_directory_fake(utf8_view, utf8_view* const result) {
         if (result == nullptr) {
             return script_status::invalid_argument;
@@ -1592,9 +1641,17 @@ namespace {
                 decltype(&node_transform_local_fake) get_local_matrix;
                 decltype(&node_transform_world_fake) get_world_matrix;
                 decltype(&node_transform_position_fake) get_world_position;
+                decltype(&node_transform_set_world_position_fake) set_world_position;
+                decltype(&node_transform_get_local_position_fake) get_local_position;
+                decltype(&node_transform_set_local_position_fake) set_local_position;
             };
-            static constexpr node_transform_api transform{node_transform_parent_fake, node_transform_local_fake,
-                                                          node_transform_world_fake, node_transform_position_fake};
+            static constexpr node_transform_api transform{node_transform_parent_fake,
+                                                          node_transform_local_fake,
+                                                          node_transform_world_fake,
+                                                          node_transform_position_fake,
+                                                          node_transform_set_world_position_fake,
+                                                          node_transform_get_local_position_fake,
+                                                          node_transform_set_local_position_fake};
             if (node_transform_module_mode == 0) {
                 return script_status::module_unavailable;
             }
@@ -2376,6 +2433,9 @@ namespace {
         node_transform_local_calls = 0;
         node_transform_world_calls = 0;
         node_transform_position_calls = 0;
+        node_transform_set_world_position_calls = 0;
+        node_transform_get_local_position_calls = 0;
+        node_transform_set_local_position_calls = 0;
         node_bounds_space_calls = 0;
         native_api const api{.log = scene_log,
                              .get_module = get_scene_module,
@@ -2396,7 +2456,9 @@ namespace {
         }
         if (fallback) {
             if (node_bounds_space_calls != 1 || node_transform_world_calls != 0 || node_transform_parent_calls != 0 ||
-                node_transform_local_calls != 0 || node_transform_position_calls != 0) {
+                node_transform_local_calls != 0 || node_transform_position_calls != 0 ||
+                node_transform_set_world_position_calls != 0 || node_transform_get_local_position_calls != 0 ||
+                node_transform_set_local_position_calls != 0) {
                 std::fprintf(
                     stderr,
                     "node space thread: fallback reachability counts space=%u world=%u parent=%u local=%u position=%u\n",
@@ -2405,7 +2467,9 @@ namespace {
                 return false;
             }
         } else if (node_transform_world_calls != 1 || node_bounds_space_calls != 0 || node_transform_parent_calls != 0 ||
-                   node_transform_local_calls != 0 || node_transform_position_calls != 0) {
+                   node_transform_local_calls != 0 || node_transform_position_calls != 0 ||
+                   node_transform_set_world_position_calls != 0 || node_transform_get_local_position_calls != 0 ||
+                   node_transform_set_local_position_calls != 0) {
             std::fprintf(stderr,
                          "node space thread: native reachability counts space=%u world=%u parent=%u local=%u position=%u\n",
                          node_bounds_space_calls, node_transform_world_calls, node_transform_parent_calls,
@@ -2416,13 +2480,18 @@ namespace {
         node_transform_local_calls = 0;
         node_transform_world_calls = 0;
         node_transform_position_calls = 0;
+        node_transform_set_world_position_calls = 0;
+        node_transform_get_local_position_calls = 0;
+        node_transform_set_local_position_calls = 0;
         node_bounds_space_calls = 0;
         if (update_scene(scripts, 8, 0.5F) != script_status::success) {
             std::fputs("node space thread: the refusal phase failed\n", stderr);
             return false;
         }
         if (node_transform_parent_calls != 0 || node_transform_local_calls != 0 || node_transform_world_calls != 0 ||
-            node_transform_position_calls != 0 || node_bounds_space_calls != 0) {
+            node_transform_position_calls != 0 || node_transform_set_world_position_calls != 0 ||
+            node_transform_get_local_position_calls != 0 || node_transform_set_local_position_calls != 0 ||
+            node_bounds_space_calls != 0) {
             std::fprintf(
                 stderr,
                 "node space thread: refused calls reached native callbacks space=%u world=%u parent=%u local=%u position=%u\n",

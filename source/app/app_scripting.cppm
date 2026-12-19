@@ -440,6 +440,14 @@ export namespace deren::app {
         static scripting::script_status get_node_world_matrix(std::uint64_t tree, scripting::node_handle node, float* matrix);
         static scripting::script_status get_node_world_position(std::uint64_t tree, scripting::node_handle node,
                                                                 float* position);
+        static scripting::script_status set_node_world_position(std::uint64_t tree, scripting::node_handle node,
+                                                                scripting::vector_3 const* position);
+        static scripting::script_status get_node_local_position(std::uint64_t tree, scripting::node_handle node,
+                                                                scripting::vector_3* position);
+        static scripting::script_status set_node_local_position(std::uint64_t tree, scripting::node_handle node,
+                                                                scripting::vector_3 const* position);
+        static scripting::script_status assign_node_position(std::uint64_t tree, scripting::node_handle node,
+                                                             scripting::vector_3 const* position, bool world_space);
         static scripting::script_status query_node_bounds(std::uint64_t tree, scripting::node_handle node,
                                                           scripting::vector_3* center, float* radius);
         static scripting::script_status abi_layout(scripting::abi_layout_entry* out, std::uint32_t capacity);

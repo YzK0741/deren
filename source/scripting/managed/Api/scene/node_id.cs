@@ -590,6 +590,65 @@ namespace deren {
             return true;
         }
 
+        /// <summary>Reads the local translation column of the exact native local matrix.</summary>
+        public bool try_get_local_position(out vector_3 position) => try_get_local_position(out position, out _);
+
+        public unsafe bool try_get_local_position(out vector_3 position, out script_status status) {
+            position = default;
+            if (!try_get_query_context(out _, out var tree, out status)) {
+                return false;
+            }
+            var value = default(vector_3);
+            status = node_transform_api.read_local_position(tree, handle, &value);
+            if (status != script_status.success) {
+                return false;
+            }
+            if (!value.is_finite) {
+                status = script_status.script_failure;
+                return false;
+            }
+            position = value;
+            return true;
+        }
+
+        /// <summary>
+        /// Replaces only the local translation. The local 3x3 linear part, placement rotation,
+        /// placement scale and any shear stay unchanged.
+        /// </summary>
+        public bool try_set_local_position(vector_3 position) => try_set_local_position(position, out _);
+
+        public unsafe bool try_set_local_position(vector_3 position, out script_status status) {
+            if (!position.is_finite) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            if (!try_get_query_context(out _, out var tree, out status)) {
+                return false;
+            }
+            var value = position;
+            status = node_transform_api.write_local_position(tree, handle, &value);
+            return status == script_status.success;
+        }
+
+        /// <summary>
+        /// Places this node at a world position by solving against the parent world matrix in
+        /// double-precision affine arithmetic. Only the local translation changes.
+        /// </summary>
+        public bool try_set_world_position(vector_3 position) => try_set_world_position(position, out _);
+
+        public unsafe bool try_set_world_position(vector_3 position, out script_status status) {
+            if (!position.is_finite) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            if (!try_get_query_context(out _, out var tree, out status)) {
+                return false;
+            }
+            var value = position;
+            status = node_transform_api.write_world_position(tree, handle, &value);
+            return status == script_status.success;
+        }
+
         /// <summary>
         /// Inverts the current world matrix. Singular, non-finite, or numerically unusable matrices
         /// fail with invalid_argument and a default output; no unverified approximation is returned.

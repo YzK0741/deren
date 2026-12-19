@@ -49,6 +49,28 @@ namespace deren {
         }
 
         [UnmanagedCallersOnly]
+        private static script_status fake_node_transform_set_world(ulong tree, node_handle node, vector_3* position) {
+            ++fake_node_transform_calls;
+            if (fake_node_transform_mode == 8) { return script_status.script_failure; }
+            return script_status.success;
+        }
+
+        [UnmanagedCallersOnly]
+        private static script_status fake_node_transform_get_local(ulong tree, node_handle node, vector_3* position) {
+            ++fake_node_transform_calls;
+            if (fake_node_transform_mode == 8) { return script_status.script_failure; }
+            position[0] = new vector_3(5f, 6f, 7f);
+            return script_status.success;
+        }
+
+        [UnmanagedCallersOnly]
+        private static script_status fake_node_transform_set_local(ulong tree, node_handle node, vector_3* position) {
+            ++fake_node_transform_calls;
+            if (fake_node_transform_mode == 8) { return script_status.script_failure; }
+            return script_status.success;
+        }
+
+        [UnmanagedCallersOnly]
         private static script_status fake_node_transform_get_module(uint module, void** table, uint* byte_size) {
             *table = null;
             *byte_size = 0;
@@ -88,6 +110,10 @@ namespace deren {
                 case 9:
                     *table = (byte*)fake_node_transform_table + 1;
                     *byte_size = 4u * (uint)sizeof(nint);
+                    return script_status.success;
+                case 10:
+                    *table = fake_node_transform_table;
+                    *byte_size = 8u * (uint)sizeof(nint);
                     return script_status.success;
                 default:
                     return script_status.invalid_argument;
@@ -281,13 +307,15 @@ namespace deren {
             }
 
             // Prefix-compatible node_transform table contract, on a synthetic fake native_api.
-            var nt_entries = stackalloc nint[6];
+            var nt_entries = stackalloc nint[8];
             nt_entries[0] = (nint)(delegate* unmanaged<ulong, node_handle, node_handle*, script_status>)&fake_node_transform_parent;
             nt_entries[1] = (nint)(delegate* unmanaged<ulong, node_handle, float*, script_status>)&fake_node_transform_local;
             nt_entries[2] = (nint)(delegate* unmanaged<ulong, node_handle, float*, script_status>)&fake_node_transform_world;
             nt_entries[3] = (nint)(delegate* unmanaged<ulong, node_handle, float*, script_status>)&fake_node_transform_position;
-            nt_entries[4] = 0;
-            nt_entries[5] = 0;
+            nt_entries[4] = (nint)(delegate* unmanaged<ulong, node_handle, vector_3*, script_status>)&fake_node_transform_set_world;
+            nt_entries[5] = (nint)(delegate* unmanaged<ulong, node_handle, vector_3*, script_status>)&fake_node_transform_get_local;
+            nt_entries[6] = (nint)(delegate* unmanaged<ulong, node_handle, vector_3*, script_status>)&fake_node_transform_set_local;
+            nt_entries[7] = 0;
             fake_node_transform_table = nt_entries;
             var nt_fake = default(native_api);
             nt_fake.get_module = &fake_node_transform_get_module;
@@ -339,14 +367,24 @@ namespace deren {
                 node_transform_api.read_local_matrix(1, default, (float*)&nt_matrix) != script_status.success ||
                 node_transform_api.read_world_matrix(1, default, (float*)&nt_matrix) != script_status.success ||
                 node_transform_api.read_world_position(1, default, (float*)&nt_position) != script_status.success ||
+                node_transform_api.write_world_position(1, default, &nt_position) != script_status.module_unavailable ||
+                node_transform_api.read_local_position(1, default, &nt_position) != script_status.module_unavailable ||
+                node_transform_api.write_local_position(1, default, &nt_position) != script_status.module_unavailable ||
                 fake_node_transform_calls != 4) {
                 host_logger.write("abi contract: node_transform minimum table failed");
                 return script_status.script_failure;
             }
             fake_node_transform_mode = 5;
+            fake_node_transform_calls = 0;
+            nt_position = new vector_3();
             if (node_transform_api.initialize(&nt_fake) != script_status.success || !node_transform_api.is_ready() ||
-                node_transform_api.should_use_space_world_fallback) {
-                host_logger.write("abi contract: node_transform extended table failed");
+                node_transform_api.should_use_space_world_fallback ||
+                node_transform_api.write_world_position(1, default, &nt_position) != script_status.success ||
+                node_transform_api.read_local_position(1, default, &nt_position) != script_status.success ||
+                nt_position.x != 5f || nt_position.y != 6f || nt_position.z != 7f ||
+                node_transform_api.write_local_position(1, default, &nt_position) != script_status.module_unavailable ||
+                fake_node_transform_calls != 2) {
+                host_logger.write("abi contract: node_transform six-entry prefix failed");
                 return script_status.script_failure;
             }
             fake_node_transform_mode = 6;
@@ -382,6 +420,20 @@ namespace deren {
                 node_transform_api.read_world_matrix(1, default, (float*)&nt_matrix) != script_status.script_failure ||
                 fake_node_transform_calls != 1) {
                 host_logger.write("abi contract: node_transform native failure contract failed");
+                return script_status.script_failure;
+            }
+            fake_node_transform_mode = 10;
+            fake_node_transform_calls = 0;
+            nt_position = new vector_3();
+            if (node_transform_api.initialize(&nt_fake) != script_status.success || !node_transform_api.is_ready() ||
+                node_transform_api.should_use_space_world_fallback ||
+                node_transform_api.should_use_space_world_position_fallback ||
+                node_transform_api.write_world_position(1, default, &nt_position) != script_status.success ||
+                node_transform_api.read_local_position(1, default, &nt_position) != script_status.success ||
+                nt_position.x != 5f || nt_position.y != 6f || nt_position.z != 7f ||
+                node_transform_api.write_local_position(1, default, &nt_position) != script_status.success ||
+                fake_node_transform_calls != 3) {
+                host_logger.write("abi contract: node_transform full seven-entry extended table failed");
                 return script_status.script_failure;
             }
             fake_node_transform_mode = 4;
