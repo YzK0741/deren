@@ -16,39 +16,70 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: aggregate.py <phase6b2d2c-directory>")
     root = Path(sys.argv[1])
-    variants = ("before", "after")
+    variants = ["before", "after"]
+    if (root / "normal").exists():
+        variants.append("normal")
     runs = {variant: sorted(p for p in (root / variant).iterdir() if p.is_dir()) for variant in variants}
     for variant, dirs in runs.items():
         if len(dirs) < 5:
             raise SystemExit("need at least 5 {} runs, found {}".format(variant, len(dirs)))
     grouped = {}
     order = []
+    keys_by_variant = {}
     for variant in variants:
         for run in runs[variant]:
             rows = read_rows(run / "native.csv")
             if not rows:
                 raise SystemExit("empty native.csv in {}".format(run))
             seen = set()
+            current_keys = set()
             for row in rows:
                 key = (row["layer"], row["case"], int(row["nodes"]), variant)
                 if key in seen:
                     raise SystemExit("duplicate {} in {}".format(key, run))
                 seen.add(key)
+                current_keys.add(key[:3])
+                if row["variant"] != variant:
+                    raise SystemExit("variant mismatch {} in {}".format(row["variant"], run))
                 for field in ("best_ns", "median_ns", "min_ns", "max_ns"):
                     value = float(row[field])
                     if not math.isfinite(value) or value <= 0:
                         raise SystemExit("invalid {} in {}".format(field, run))
                 if int(row["iterations"]) <= 0:
                     raise SystemExit("invalid iteration count in {}".format(run))
+                if int(row["iterations"]) * float(row["min_ns"]) < 30_000_000.0:
+                    raise SystemExit("short timing round {} {} {} in {}".format(row["layer"], row["case"], row["nodes"], run))
                 base_key = (row["layer"], row["case"], int(row["nodes"]))
                 if base_key not in grouped:
                     grouped[base_key] = {}
                     order.append(base_key)
                 grouped[base_key][variant] = row
+            if variant in keys_by_variant and keys_by_variant[variant] != current_keys:
+                raise SystemExit("inconsistent case set across runs for {}".format(variant))
+            keys_by_variant[variant] = current_keys
+            correctness_path = run / "correctness.csv"
+            if correctness_path.exists():
+                correctness_rows = read_rows(correctness_path)
+                if not correctness_rows:
+                    raise SystemExit("empty correctness.csv in {}".format(run))
+                for correctness_row in correctness_rows:
+                    if correctness_row["valid"] != "1":
+                        raise SystemExit("invalid correctness sample {} {} in {}".format(
+                            correctness_row["layer"], correctness_row["case"], run))
+                    if correctness_row["variant"] != variant:
+                        raise SystemExit("correctness variant mismatch in {}".format(run))
+
+    union = set().union(*keys_by_variant.values())
+    variant_specific = {("local", "write_unconditional", 1), ("local", "read_local_revision", 1)}
+    for variant, keys in keys_by_variant.items():
+        missing = union - keys
+        unexpected = {key for key in missing if key not in variant_specific}
+        if unexpected:
+            raise SystemExit("missing cases for {}: {}".format(variant, sorted(unexpected)))
 
     summary_fields = ["layer", "case", "nodes", "variant", "runs", "iterations", "best_ns", "median_ns",
                       "min_ns", "max_ns", "median_min_ns", "median_max_ns", "changed_nodes", "unchanged_nodes",
-                      "revision_delta", "notifications"]
+                      "revision_delta", "notifications", "total_calls", "positive_results", "min_round_ns"]
     summary_rows = []
     for key in order:
         for variant in variants:
@@ -73,6 +104,8 @@ def main():
                 "median_min_ns": medians[0], "median_max_ns": medians[-1],
                 "changed_nodes": rows[0]["changed_nodes"], "unchanged_nodes": rows[0]["unchanged_nodes"],
                 "revision_delta": rows[0]["revision_delta"], "notifications": rows[0]["notifications"],
+                "total_calls": rows[0]["total_calls"], "positive_results": rows[0]["positive_results"],
+                "min_round_ns": min(float(row["min_round_ns"]) for row in rows),
             })
 
     def write_csv(path, fields, rows):

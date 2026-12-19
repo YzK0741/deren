@@ -11,6 +11,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <iomanip>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <random>
@@ -32,11 +33,15 @@ namespace {
     constexpr double calibration_ns = 10'000'000.0;
     constexpr double target_round_ns = 30'000'000.0;
     constexpr int trials = 5;
+    bool g_correctness = true;
 
     struct stats {
         std::uint64_t iterations = 0;
         double best = 0.0, median = 0.0, min = 0.0, max = 0.0;
         std::uint64_t checksum = 0;
+        std::uint64_t total_calls = 0;
+        std::uint64_t positive_results = 0;
+        double min_round_ns = 0.0;
     };
 
     [[nodiscard]] double elapsed_ns(std::chrono::steady_clock::time_point const start) {
@@ -45,31 +50,54 @@ namespace {
 
     template <class F> [[nodiscard]] stats measure(F&& action) {
         std::uint64_t volatile sink = 0;
+        std::uint64_t total_calls = 0;
+        std::uint64_t positive_results = 0;
+        auto const call = [&] {
+            std::uint64_t const result = action();
+            sink ^= result;
+            ++total_calls;
+            if (result == 1) {
+                ++positive_results;
+            }
+        };
         auto start = std::chrono::steady_clock::now();
         while (elapsed_ns(start) < warmup_ns) {
             for (int i = 0; i < 64; ++i) {
-                sink ^= action();
+                call();
             }
         }
         std::uint64_t calibrated = 0;
         start = std::chrono::steady_clock::now();
         do {
             for (int i = 0; i < 64; ++i) {
-                sink ^= action();
+                call();
                 ++calibrated;
             }
         } while (elapsed_ns(start) < calibration_ns);
         double const per_call = elapsed_ns(start) / static_cast<double>(calibrated);
-        std::uint64_t iterations = static_cast<std::uint64_t>(std::ceil(target_round_ns / std::max(per_call, 1.0)));
+        std::uint64_t iterations =
+            std::max<std::uint64_t>(1, static_cast<std::uint64_t>(std::ceil(target_round_ns / std::max(per_call, 1.0))));
 
         std::vector<double> samples;
         samples.reserve(trials);
-        for (int trial = 0; trial < trials; ++trial) {
-            start = std::chrono::steady_clock::now();
-            for (std::uint64_t i = 0; i < iterations; ++i) {
-                sink ^= action();
+        double min_round = 0.0;
+        for (;;) {
+            samples.clear();
+            min_round = std::numeric_limits<double>::infinity();
+            for (int trial = 0; trial < trials; ++trial) {
+                start = std::chrono::steady_clock::now();
+                for (std::uint64_t i = 0; i < iterations; ++i) {
+                    call();
+                }
+                double const round_ns = elapsed_ns(start);
+                min_round = std::min(min_round, round_ns);
+                samples.push_back(round_ns / static_cast<double>(iterations));
             }
-            samples.push_back(elapsed_ns(start) / static_cast<double>(iterations));
+            if (min_round >= target_round_ns) {
+                break;
+            }
+            double const scale = target_round_ns / std::max(min_round, 1.0) * 1.05;
+            iterations = std::max<std::uint64_t>(iterations + 1, static_cast<std::uint64_t>(std::ceil(iterations * scale)));
         }
         std::sort(samples.begin(), samples.end());
         return {.iterations = iterations,
@@ -77,7 +105,10 @@ namespace {
                 .median = samples[trials / 2],
                 .min = samples.front(),
                 .max = samples.back(),
-                .checksum = sink};
+                .checksum = sink,
+                .total_calls = total_calls,
+                .positive_results = positive_results,
+                .min_round_ns = min_round};
     }
 
 #if defined(DEREN_BENCH_BEFORE_LOCAL)
@@ -115,7 +146,11 @@ namespace {
     inline void write_initial(scene_node& node, glm::mat4 const& value) noexcept {
         (void)node.set_local_matrix(value);
     }
+#if defined(DEREN_BENCH_NORMAL_LOCAL)
+    constexpr char const* variant_name = "normal";
+#else
     constexpr char const* variant_name = "after";
+#endif
 #endif
 
     struct bench_attribute {
@@ -193,6 +228,8 @@ namespace {
         std::unique_ptr<deren::engine::animation::controller> controller;
         animation_case mode = animation_case::paused;
         std::uint64_t step_index = 0;
+        std::uint64_t external_edits = 0;
+        std::uint64_t external_restores = 0;
 
         animation_fixture(std::size_t const targets, animation_case const requested)
             : mode(requested) {
@@ -300,9 +337,14 @@ namespace {
             if (mode == animation_case::external_edit) {
                 std::size_t const target = static_cast<std::size_t>(step_index % host.tree.roots.size());
                 glm::mat4 edited = read_local(host.tree.roots[target]);
+                glm::mat4 const before_edit = edited;
                 edited[3].x += 100.0f;
                 (void)write_changed(host.tree.roots[target], edited);
+                ++external_edits;
                 controller->update(0.0f);
+                if (read_local(host.tree.roots[target]) == before_edit) {
+                    ++external_restores;
+                }
             } else if (mode == animation_case::clip_switch) {
                 ++step_index;
                 controller->select(static_cast<std::size_t>(step_index & 1u));
@@ -320,22 +362,41 @@ namespace {
 
     struct writer {
         std::ofstream output;
-        explicit writer(std::string const& path)
-            : output(path) {
+        std::ofstream correctness;
+        explicit writer(std::string const& directory)
+            : output(directory + "/native.csv")
+            , correctness(directory + "/correctness.csv") {
             output << "variant,layer,case,nodes,iterations,best_ns,median_ns,min_ns,max_ns,checksum,changed_nodes,"
-                      "unchanged_nodes,revision_delta,notifications\n";
+                      "unchanged_nodes,revision_delta,notifications,total_calls,positive_results,min_round_ns\n";
+            correctness << "variant,layer,case,nodes,changed_nodes,unchanged_nodes,revision_delta,notifications,"
+                           "external_edits,external_restores,valid,reason\n";
         }
         void row(std::string const& layer, std::string const& name, std::size_t const nodes, stats const& s,
                  long long const changed, long long const unchanged, long long const revision_delta,
                  long long const notifications) {
             output << variant_name << ',' << layer << ',' << name << ',' << nodes << ',' << s.iterations << ',' << std::fixed
                    << std::setprecision(3) << s.best << ',' << s.median << ',' << s.min << ',' << s.max << ',' << s.checksum
-                   << ',' << changed << ',' << unchanged << ',' << revision_delta << ',' << notifications << '\n';
+                   << ',' << changed << ',' << unchanged << ',' << revision_delta << ',' << notifications << ','
+                   << s.total_calls << ',' << s.positive_results << ',' << s.min_round_ns << '\n';
+        }
+        void correctness_row(std::string const& layer, std::string const& name, std::size_t const nodes,
+                             long long const changed, long long const unchanged, long long const revision_delta,
+                             long long const notifications, long long const external_edits, long long const external_restores,
+                             bool const valid, std::string const& reason) {
+            correctness << variant_name << ',' << layer << ',' << name << ',' << nodes << ',' << changed << ',' << unchanged
+                        << ',' << revision_delta << ',' << notifications << ',' << external_edits << ',' << external_restores
+                        << ',' << (valid ? 1 : 0) << ',' << reason << '\n';
         }
     };
 
     void local_cases(writer& out) {
-        scene_node node;
+        scene world;
+        constexpr std::size_t node_count = 8;
+        for (std::size_t i = 0; i < node_count; ++i) {
+            auto& node = world.add_root();
+            write_initial(node, glm::translate(glm::mat4(1.0f), glm::vec3(static_cast<float>(i + 1), 0.0f, 0.0f)));
+        }
+        scene_node& node = world.roots[0];
         std::vector<glm::mat4> matrices;
         matrices.reserve(256);
         for (int i = 0; i < 256; ++i) {
@@ -345,64 +406,123 @@ namespace {
                                glm::scale(glm::mat4(1.0f), glm::vec3(1.0f + f * 0.001f)));
         }
         write_initial(node, matrices[0]);
-        std::size_t cursor = 0;
+        std::size_t cursor = 1;
         auto next = [&]() -> glm::mat4 const& {
             glm::mat4 const& value = matrices[cursor % matrices.size()];
             ++cursor;
             return value;
         };
-        auto hash = [](glm::mat4 const& m) { return static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(m[3].x)); };
-        out.row("local", "read_local_ref", 1,
-                measure([&] { return static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(read_local(node)[3].x)); }), -1,
+        auto hash_matrix = [](glm::mat4 const& m) {
+            std::uint64_t h = 1469598103934665603ull;
+            for (int i = 0; i < 16; ++i) {
+                h ^= std::bit_cast<std::uint32_t>(m[i / 4][i % 4]);
+                h *= 1099511628211ull;
+            }
+            return h;
+        };
+        std::size_t visit_index = 0;
+        auto visit = [&]() -> scene_node& {
+            std::size_t const index = (visit_index++ * 5u) & (node_count - 1);
+            return world.roots[index];
+        };
+        out.row("local", "baseline_noop", 1, measure([&] { return static_cast<std::uint64_t>(visit_index++ & 0xffffu); }), -1,
                 -1, -1, -1);
-        out.row("local", "read_local_copy", 1, measure([&] {
-                    glm::mat4 const copy = read_local(node);
-                    return hash(copy);
+        out.row("local", "read_local_ref", 1, measure([&] { return hash_matrix(read_local(visit())); }), -1, -1, -1, -1);
+        std::vector<glm::mat4> copy_buffer(64, glm::mat4(1.0f));
+        stats copy_stats = measure([&] {
+            std::size_t const slot = visit_index & 63u;
+            copy_buffer[slot] = read_local(visit());
+            return hash_matrix(copy_buffer[(slot + 17u) & 63u]);
+        });
+        for (glm::mat4 const& stored : copy_buffer) {
+            copy_stats.checksum ^= hash_matrix(stored);
+        }
+        out.row("local", "read_local_copy", 1, copy_stats, -1, -1, -1, -1);
+        out.row("local", "read_translation", 1, measure([&] {
+                    glm::mat4 const& m = read_local(visit());
+                    std::uint64_t h = 1469598103934665603ull;
+                    for (float const value : {m[3].x, m[3].y, m[3].z}) {
+                        h ^= std::bit_cast<std::uint32_t>(value);
+                        h *= 1099511628211ull;
+                    }
+                    return h;
                 }),
                 -1, -1, -1, -1);
-        out.row("local", "read_translation", 1, measure([&] { return hash(read_local(node)); }), -1, -1, -1, -1);
 #if !defined(DEREN_BENCH_BEFORE_LOCAL)
         out.row("local", "read_local_revision", 1, measure([&] { return read_revision(node); }), -1, -1, -1, -1);
 #endif
-        out.row("local", "write_changed", 1, measure([&] { return write_changed(node, next()) ? 1u : 0u; }), -1, -1, -1, -1);
-        glm::mat4 const fixed = read_local(node);
-        out.row("local", "write_unchanged", 1, measure([&] { return write_changed(node, fixed) ? 1u : 0u; }), -1, -1, -1, -1);
+        auto record_write = [&](char const* name, auto&& action, int const expected_kind) {
+            std::uint64_t const revision_before = read_revision(node);
+            stats const result = measure(action);
+            std::uint64_t const revision_delta = read_revision(node) - revision_before;
+            long long const changed = static_cast<long long>(result.positive_results);
+            long long const unchanged = static_cast<long long>(result.total_calls - result.positive_results);
+            bool valid = false;
+            if (expected_kind == 1) {
+                valid = changed == static_cast<long long>(result.total_calls);
+            } else if (expected_kind == 0) {
+                valid = changed == 0;
+            } else {
+                long long diff = changed * 2 - static_cast<long long>(result.total_calls);
+                if (diff < 0) {
+                    diff = -diff;
+                }
+                valid = diff <= 1;
+            }
 #if defined(DEREN_BENCH_BEFORE_LOCAL)
-        out.row("local", "write_unconditional", 1, measure([&] { return write_unconditional(node, fixed) ? 1u : 0u; }), -1, -1,
-                -1, -1);
+            if (valid && revision_delta != 0) {
+                valid = false;
+            }
+#else
+            if (valid && revision_delta != result.positive_results) {
+                valid = false;
+            }
+#endif
+            if (!valid) {
+                g_correctness = false;
+            }
+            out.row("local", name, 1, result, changed, unchanged, static_cast<long long>(revision_delta), -1);
+            out.correctness_row("local", name, 1, changed, unchanged, static_cast<long long>(revision_delta), -1, 0, 0, valid,
+                                valid ? "write_ratio_ok" : "write_ratio_mismatch");
+        };
+        record_write("write_changed", [&] { return write_changed(node, next()) ? 1u : 0u; }, 1);
+        glm::mat4 const fixed = read_local(node);
+        record_write("write_unchanged", [&] { return write_changed(node, fixed) ? 1u : 0u; }, 0);
+#if defined(DEREN_BENCH_BEFORE_LOCAL)
+        record_write("write_unconditional", [&] { return write_unconditional(node, fixed) ? 1u : 0u; }, 1);
 #endif
         std::size_t mixed_cursor = 0;
         glm::mat4 current = read_local(node);
-        out.row("local", "write_mixed_50", 1, measure([&] {
-                    if ((mixed_cursor++ & 1u) == 0) {
-                        current = matrices[(mixed_cursor / 2) % matrices.size()];
-                    }
-                    return write_changed(node, current) ? 1u : 0u;
-                }),
-                -1, -1, -1, -1);
+        record_write(
+            "write_mixed_50",
+            [&] {
+                if ((mixed_cursor++ & 1u) == 0) {
+                    current = matrices[(mixed_cursor / 2) % matrices.size()];
+                }
+                return write_changed(node, current) ? 1u : 0u;
+            },
+            2);
         std::size_t translation_cursor = 0;
         std::vector<glm::mat4> translations;
         translations.reserve(256);
         for (int i = 0; i < 256; ++i) {
             translations.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(static_cast<float>(i + 1), 0.0f, 0.0f)));
         }
-        out.row("local", "write_translation_only", 1, measure([&] {
-                    return write_changed(node, translations[translation_cursor++ % translations.size()]) ? 1u : 0u;
-                }),
-                -1, -1, -1, -1);
+        record_write(
+            "write_translation_only",
+            [&] { return write_changed(node, translations[translation_cursor++ % translations.size()]) ? 1u : 0u; }, 1);
         std::vector<glm::mat4> rotations;
         rotations.reserve(256);
         for (int i = 0; i < 256; ++i) {
             rotations.push_back(glm::rotate(glm::mat4(1.0f), static_cast<float>(i + 1) * 0.01f, glm::vec3(0.0f, 1.0f, 0.0f)));
         }
         std::size_t rotation_cursor = 0;
-        out.row("local", "write_rotation_only", 1,
-                measure([&] { return write_changed(node, rotations[rotation_cursor++ % rotations.size()]) ? 1u : 0u; }), -1, -1,
-                -1, -1);
+        record_write(
+            "write_rotation_only",
+            [&] { return write_changed(node, rotations[rotation_cursor++ % rotations.size()]) ? 1u : 0u; }, 1);
         std::size_t full_cursor = 0;
-        out.row("local", "write_full_trs", 1,
-                measure([&] { return write_changed(node, matrices[full_cursor++ % matrices.size()]) ? 1u : 0u; }), -1, -1, -1,
-                -1);
+        record_write(
+            "write_full_trs", [&] { return write_changed(node, matrices[full_cursor++ % matrices.size()]) ? 1u : 0u; }, 1);
     }
 
     void hierarchy_cases(writer& out) {
@@ -420,6 +540,15 @@ namespace {
             glm::mat4 world_matrix{1.0f};
             out.row("hierarchy", "find_world_chain", depth,
                     measure([&] { return world.find_world(target, world_matrix) ? 1u : 0u; }), 1, 0, -1, -1);
+            entity parent{};
+            out.row("hierarchy", "parent_query_chain", depth, measure([&] {
+                        bool const found = world.find_parent(target, parent);
+                        if (!found) {
+                            g_correctness = false;
+                        }
+                        return found ? 1u : 0u;
+                    }),
+                    1, 0, -1, -1);
         }
         for (int nodes : {1000, 10000}) {
             scene world;
@@ -436,6 +565,89 @@ namespace {
             glm::mat4 world_matrix{1.0f};
             out.row("hierarchy", "find_world_wide", nodes,
                     measure([&] { return world.find_world(target, world_matrix) ? 1u : 0u; }), 1, 0, -1, -1);
+        }
+        for (int nodes : {10000, 100000}) {
+            scene world;
+            scene_node& root = world.add_root();
+            write_initial(root, glm::mat4(1.0f));
+            std::vector<entity> targets;
+            targets.reserve(static_cast<std::size_t>(nodes));
+            for (int i = 0; i < nodes; ++i) {
+                scene_node& child = root.add_child();
+                write_initial(child, glm::mat4(1.0f));
+                targets.push_back(child.node_id());
+            }
+            std::mt19937 rng(1234u + static_cast<unsigned>(nodes));
+            std::shuffle(targets.begin(), targets.end(), rng);
+            std::size_t cursor = 0;
+            out.row("hierarchy", "find_node_random", nodes, measure([&] {
+                        entity const target = targets[cursor++ % targets.size()];
+                        scene_node* const found = world.find_node(target);
+                        if (found == nullptr) {
+                            g_correctness = false;
+                        }
+                        return reinterpret_cast<std::uintptr_t>(found);
+                    }),
+                    1, 0, -1, -1);
+            glm::mat4 world_matrix{1.0f};
+            cursor = 0;
+            out.row("hierarchy", "find_world_random", nodes, measure([&] {
+                        entity const target = targets[cursor++ % targets.size()];
+                        bool const found = world.find_world(target, world_matrix);
+                        if (!found) {
+                            g_correctness = false;
+                        }
+                        return found ? 1u : 0u;
+                    }),
+                    1, 0, -1, -1);
+        }
+        {
+            scene world;
+            scene_node& parent_a = world.add_root();
+            write_initial(parent_a, glm::mat4(1.0f));
+            entity const parent_a_id = parent_a.node_id();
+            scene_node& parent_b = world.add_root();
+            write_initial(parent_b, glm::mat4(1.0f));
+            entity const parent_b_id = parent_b.node_id();
+            scene_node& child = world.find_node(parent_a_id)->add_child();
+            write_initial(child, glm::mat4(1.0f));
+            entity const child_id = child.node_id();
+            out.row("hierarchy", "reparent_same_parent", 1, measure([&] {
+                        bool const ok = world.reparent_node(child_id, parent_a_id);
+                        if (!ok) {
+                            g_correctness = false;
+                        }
+                        return ok ? 1u : 0u;
+                    }),
+                    1, 0, -1, -1);
+            std::size_t cross_index = 0;
+            out.row("hierarchy", "reparent_cross_parent", 1, measure([&] {
+                        ++cross_index;
+                        entity const target = (cross_index & 1u) != 0 ? parent_b_id : parent_a_id;
+                        bool const ok = world.reparent_node(child_id, target);
+                        if (!ok) {
+                            g_correctness = false;
+                        }
+                        return ok ? 1u : 0u;
+                    }),
+                    1, 0, -1, -1);
+            std::vector<glm::mat4> overrides;
+            overrides.reserve(64);
+            for (int i = 0; i < 64; ++i) {
+                overrides.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(static_cast<float>(i + 1), 0.0f, 0.0f)));
+            }
+            std::size_t override_index = 0;
+            out.row("hierarchy", "reparent_with_override", 1, measure([&] {
+                        ++override_index;
+                        entity const target = (override_index & 1u) != 0 ? parent_b_id : parent_a_id;
+                        glm::mat4 const& replacement = overrides[override_index % overrides.size()];
+                        bool const ok = world.reparent_node(child_id, target, &replacement);
+                        if (!ok) {
+                            g_correctness = false;
+                        }
+                        return ok ? 1u : 0u;
+                    }),
+                    1, 0, -1, -1);
         }
         for (int nodes : {1024}) {
             scene world;
@@ -459,7 +671,6 @@ namespace {
             for (animation_case mode : {animation_case::paused, animation_case::constant, animation_case::translation,
                                         animation_case::rotation, animation_case::full_trs, animation_case::mixed,
                                         animation_case::external_edit, animation_case::clip_switch}) {
-                auto fixture = std::make_unique<animation_fixture>(targets, mode);
                 char const* case_name = "paused";
                 switch (mode) {
                 case animation_case::paused:
@@ -488,34 +699,79 @@ namespace {
                     break;
                 }
 
+                // Correctness uses its own fresh fixture and one observed step; timing uses a second fixture.
+                auto correctness_fixture = std::make_unique<animation_fixture>(targets, mode);
                 std::vector<glm::mat4> before_matrices;
                 std::vector<std::uint64_t> before_revisions;
                 before_matrices.reserve(targets);
                 before_revisions.reserve(targets);
                 for (std::size_t i = 0; i < targets; ++i) {
-                    before_matrices.push_back(read_local(fixture->host.tree.roots[i]));
-                    before_revisions.push_back(read_revision(fixture->host.tree.roots[i]));
+                    before_matrices.push_back(read_local(correctness_fixture->host.tree.roots[i]));
+                    before_revisions.push_back(read_revision(correctness_fixture->host.tree.roots[i]));
                 }
-                std::uint64_t const notifications_before = fixture->host.scene_changes;
-                fixture->step();
+                std::uint64_t const notifications_before = correctness_fixture->host.scene_changes;
+                correctness_fixture->step();
                 std::size_t changed = 0;
                 std::uint64_t revision_delta = 0;
                 for (std::size_t i = 0; i < targets; ++i) {
-                    auto const& root = fixture->host.tree.roots[i];
+                    auto const& root = correctness_fixture->host.tree.roots[i];
                     if (read_local(root) != before_matrices[i]) {
                         ++changed;
                     }
-                    if (read_revision(root) >= before_revisions[i]) {
-                        revision_delta += read_revision(root) - before_revisions[i];
-                    }
+                    revision_delta += read_revision(root) - before_revisions[i];
                 }
-                if (mode == animation_case::external_edit && changed == 0 && revision_delta >= 2) {
-                    changed = 1;
+                std::uint64_t const notifications = correctness_fixture->host.scene_changes - notifications_before;
+                std::size_t expected_changed = 0;
+                [[maybe_unused]] std::uint64_t expected_revision = 0;
+                std::uint64_t expected_notifications = 0;
+                switch (mode) {
+                case animation_case::paused:
+                case animation_case::constant:
+                    break;
+                case animation_case::translation:
+                case animation_case::rotation:
+                case animation_case::full_trs:
+                    expected_changed = targets;
+                    expected_revision = targets;
+                    expected_notifications = 1;
+                    break;
+                case animation_case::mixed:
+                    expected_changed = targets / 2;
+                    expected_revision = targets / 2;
+                    expected_notifications = 1;
+                    break;
+                case animation_case::external_edit:
+                    expected_revision = 2;
+                    expected_notifications = 1;
+                    break;
+                case animation_case::clip_switch:
+                    expected_changed = targets;
+                    expected_revision = targets;
+                    expected_notifications = 2;
+                    break;
                 }
-                stats const measured = measure([&] { return fixture->step(); });
+                bool valid = changed == expected_changed && notifications == expected_notifications;
+#if !defined(DEREN_BENCH_BEFORE_LOCAL)
+                valid = valid && revision_delta == expected_revision;
+#endif
+                if (mode == animation_case::external_edit) {
+                    valid = valid && correctness_fixture->external_edits == 1 && correctness_fixture->external_restores == 1;
+                }
+                if (!valid) {
+                    g_correctness = false;
+                }
+                out.correctness_row("animation", case_name, targets, static_cast<long long>(changed),
+                                    static_cast<long long>(targets - changed), static_cast<long long>(revision_delta),
+                                    static_cast<long long>(notifications),
+                                    static_cast<long long>(correctness_fixture->external_edits),
+                                    static_cast<long long>(correctness_fixture->external_restores), valid,
+                                    valid ? "animation_sample_ok" : "animation_sample_mismatch");
+
+                auto timing_fixture = std::make_unique<animation_fixture>(targets, mode);
+                stats const measured = measure([&] { return timing_fixture->step(); });
                 out.row("animation", case_name, targets, measured, static_cast<long long>(changed),
                         static_cast<long long>(targets - changed), static_cast<long long>(revision_delta),
-                        static_cast<long long>(fixture->host.scene_changes - notifications_before));
+                        static_cast<long long>(notifications));
             }
         }
     }
@@ -525,9 +781,9 @@ int main(int argc, char** argv) {
     if (argc < 2) {
         return 2;
     }
-    writer out(std::string(argv[1]) + "/native.csv");
+    writer out{std::string(argv[1])};
     local_cases(out);
     hierarchy_cases(out);
     animation_cases(out);
-    return 0;
+    return g_correctness ? 0 : 1;
 }
