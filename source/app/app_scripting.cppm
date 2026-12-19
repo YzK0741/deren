@@ -13,6 +13,12 @@ import deren.scripting.managed_host;
 import deren.scripting.rml_ui_api;
 import deren.utility;
 
+#if defined(DEREN_APP_SCRIPTING_TEST_ACCESS)
+namespace deren::app {
+    struct scripting_test_access;
+}
+#endif
+
 export namespace deren::app {
     /**
      * @brief Decoded source data for one managed asset binding.
@@ -389,6 +395,9 @@ export namespace deren::app {
         void clear_asset_binder() noexcept;
 
     private:
+#if defined(DEREN_APP_SCRIPTING_TEST_ACCESS)
+        friend struct scripting_test_access;
+#endif
         struct managed_tree {
             std::uint64_t id = 0;
             std::unique_ptr<engine::scene_tree::scene> owned;

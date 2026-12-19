@@ -1117,6 +1117,12 @@ if(VR_BUILD_TESTS)
     # Opt-in CPU benchmark for the indexed scene-tree lookup; not part of CTest.
     add_executable(bench_scene_tree EXCLUDE_FROM_ALL source/tests/bench_scene_tree.cpp)
     target_link_libraries(bench_scene_tree PRIVATE deren_engine vstd_lib)
+    add_executable(bench_scene_local_revision EXCLUDE_FROM_ALL source/tests/bench_scene_local_revision.cpp)
+    target_link_libraries(bench_scene_local_revision PRIVATE deren_engine vstd_lib)
+    target_compile_options(bench_scene_local_revision PRIVATE ${COMPILE_OPTIONS})
+    if(DEREN_BENCH_BEFORE_LOCAL)
+        target_compile_definitions(bench_scene_local_revision PRIVATE DEREN_BENCH_BEFORE_LOCAL)
+    endif()
     # CPU oracle for a standalone CUDA experiment; CUDA is not a project/build dependency.
     # The oracle is an untracked scratch tool in some worktrees, so the opt-in target only exists when it does.
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/ibl_cuda_spike/cpu_reference.cpp")

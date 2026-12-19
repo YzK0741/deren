@@ -229,10 +229,23 @@ namespace deren::engine::scene_tree {
         [[nodiscard]] bool is_attached() const noexcept {
             return scene_owner != nullptr;
         }
-        [[nodiscard]] glm::mat4 const& local_matrix() const noexcept {
+        /**
+         * @ingroup engine_scene_tree
+         * @brief read-only reference to this node's local matrix
+         * @note The reference is valid for this node's lifetime; do not retain it across destruction,
+         *       structural moves or sibling reallocation. Reading does not change local_revision().
+         */
+        [[nodiscard, gnu::always_inline]] inline glm::mat4 const& local_matrix() const noexcept {
             return this->local_;
         }
-        [[nodiscard]] std::uint64_t local_revision() const noexcept {
+        /**
+         * @ingroup engine_scene_tree
+         * @brief number of actual local-matrix changes on this node
+         * @note This is a local-matrix version only, not a hierarchy, Placement, world-matrix or render
+         *       version. Parent changes do not bump a child's revision, and revision itself does not make
+         *       the node thread-safe. Consumers should compare for equality, not ordering.
+         */
+        [[nodiscard, gnu::always_inline]] inline std::uint64_t local_revision() const noexcept {
             return this->revision;
         }
         /**
@@ -240,8 +253,11 @@ namespace deren::engine::scene_tree {
          * @brief replace the local matrix only when it differs from the current matrix
          * @return true when the matrix changed and local_revision() increased
          * @note equality is exact component-wise matrix equality, with no tolerance
+         * @note This is the only normal local-matrix write path. Clone initializes a new node at revision
+         *       zero and internal ownership moves retain the revision; structural changes that preserve
+         *       the matrix do not increment it. Matrix validity is the responsibility of higher-level APIs.
          */
-        bool set_local_matrix(glm::mat4 const& value) noexcept {
+        [[gnu::always_inline]] inline bool set_local_matrix(glm::mat4 const& value) noexcept {
             if (this->local_ == value) {
                 return false;
             }

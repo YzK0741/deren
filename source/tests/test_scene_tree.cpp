@@ -434,6 +434,61 @@ int main() {
         CHECK(child.local_revision() == 1);
     }
 
+    // Cross-level revisions stay independent and a clone evolves without changing its source.
+    {
+        scene tree;
+        scene_node& chain_root = tree.add_root();
+        CHECK(chain_root.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(1.0f, 0.0f, 0.0f))));
+        scene_node& chain_parent = chain_root.add_child();
+        CHECK(chain_parent.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f))));
+        scene_node& chain_child = chain_parent.add_child();
+        CHECK(chain_child.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(3.0f, 0.0f, 0.0f))));
+        scene_node& chain_leaf = chain_child.add_child();
+        CHECK(chain_leaf.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(4.0f, 0.0f, 0.0f))));
+        entity const leaf_id = chain_leaf.node_id();
+        entity const child_id = chain_child.node_id();
+        entity const root_id = chain_root.node_id();
+
+        CHECK(chain_root.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(5.0f, 0.0f, 0.0f))));
+        CHECK(chain_parent.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(6.0f, 0.0f, 0.0f))));
+        CHECK(chain_child.set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(7.0f, 0.0f, 0.0f))));
+        CHECK(!chain_child.set_local_matrix(chain_child.local_matrix()));
+        CHECK(chain_root.local_revision() == 2);
+        CHECK(chain_parent.local_revision() == 2);
+        CHECK(chain_child.local_revision() == 2);
+        CHECK(chain_leaf.local_revision() == 1);
+        glm::mat4 leaf_world{1.0f};
+        CHECK(tree.find_world(leaf_id, leaf_world));
+        CHECK(leaf_world[3].x == 22.0f);
+
+        CHECK(tree.reparent_node(child_id, root_id));
+        scene_node* const moved_child = tree.find_node(child_id);
+        scene_node* const moved_leaf = tree.find_node(leaf_id);
+        CHECK(moved_child != nullptr && moved_leaf != nullptr);
+        if (moved_child != nullptr && moved_leaf != nullptr) {
+            CHECK(moved_child->local_revision() == 2);
+            CHECK(moved_leaf->local_revision() == 1);
+            CHECK(moved_leaf->set_local_matrix(glm::translate(glm::mat4(1.0f), glm::vec3(8.0f, 0.0f, 0.0f))));
+            CHECK(moved_leaf->local_revision() == 2);
+            CHECK(tree.find_world(leaf_id, leaf_world));
+            CHECK(leaf_world[3].x == 20.0f);
+        }
+
+        scene_node* const original = tree.find_node(root_id);
+        CHECK(original != nullptr);
+        if (original != nullptr) {
+            scene_node copy = original->clone();
+            CHECK(copy.local_revision() == 0);
+            CHECK(copy.children.size() == 2);
+            CHECK(copy.children[0].local_revision() == 0);
+            CHECK(copy.children[1].children[0].local_revision() == 0);
+            CHECK(copy.set_local_matrix(glm::scale(glm::mat4(1.0f), glm::vec3(2.0f))));
+            CHECK(copy.local_revision() == 1);
+            CHECK(original->local_revision() == 2);
+            CHECK(copy.children[0].local_revision() == 0);
+        }
+    }
+
     // Internal moves preserve revision, including root-list reallocation and child adoption.
     {
         scene world;
