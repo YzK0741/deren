@@ -470,7 +470,7 @@ jobs:
         # product and runs all nine (`ctest -LE device` there, run 43693954145 job 132750290510: 9/9 Passed),
         # which is also the only place they CAN run: this lane deliberately builds test targets only.
         #
-        # `test_rml_document|test_rml_scripting|test_ime_text|test_glfw_input` ARE EXCLUDED FOR A THIRD REASON, again not to drop coverage:
+        # `test_rml_document|test_rml_scripting|test_ime_text|test_glfw_input|test_scene_transform_revision` ARE EXCLUDED FOR A THIRD REASON, again not to drop coverage:
         # source/app/app.cmake registers them as DEREN_OPTIONAL_TEST_TARGETS (behind VR_BUILD_TESTS), so they are
         # not in VR_TEST_TARGETS - and the --target list above must equal VR_TEST_TARGETS in BOTH directions,
         # which source/tests/test_docs.cpp check 6 enforces. This lane therefore has no executable for them and
@@ -478,4 +478,4 @@ jobs:
         # job builds the whole product and runs both (ctest -LE device there: both Passed).
         # `managed_math` is excluded for the same reason: source/scripting/CMakeLists.txt registers it as a
         # .NET test target outside VR_TEST_TARGETS, so this lane does not build managed_math.dll.
-        run: ctest --test-dir build-asan --output-on-failure -E "test_native_boundary_zero|managed_host_|test_rml_document|test_rml_scripting|test_ime_text|test_glfw_input|managed_math" -LE device
+        run: ctest --test-dir build-asan --output-on-failure -E "test_native_boundary_zero|managed_host_|test_rml_document|test_rml_scripting|test_ime_text|test_glfw_input|managed_math|test_scene_transform_revision" -LE device
