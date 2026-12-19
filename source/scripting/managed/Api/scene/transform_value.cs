@@ -20,6 +20,9 @@ namespace deren {
         public readonly vector_3 right => rotation * vector_3.right;
         public readonly vector_3 up => rotation * vector_3.up;
 
+        /// <summary>Local matrix in the project's row-vector convention: scale * rotation * translation.</summary>
+        public readonly matrix_4x4 matrix => matrix_4x4.trs(position, rotation, scale);
+
         public readonly vector_3 transform_point(vector_3 point) => position + rotation * (scale * point);
 
         /// <summary>Transforms a parent-space point to local space. Zero scale is not invertible.</summary>
