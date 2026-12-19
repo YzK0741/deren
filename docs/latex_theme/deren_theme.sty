@@ -1,0 +1,470 @@
+%% deren Reference Manual XeLaTeX theme.
+%% Loaded only through the generated late-preamble marker. Doxygen and xeCJK
+%% have already been loaded; this file reuses those packages.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{deren_theme}[2026/12/18 deren manual theme v1]
+
+\ifdefined\derenversion\else
+  \PackageError{deren_theme}{The build version macro is missing}{Apply the theme through build_docs.py.}
+\fi
+
+\definecolor{derenink}{HTML}{0B2130}
+\definecolor{derenaccent}{HTML}{087267}
+\definecolor{derenmuted}{HTML}{526567}
+\definecolor{derenhair}{HTML}{B9CBC7}
+\definecolor{derenpaper}{HTML}{FFFEFA}
+\definecolor{derencodebg}{HTML}{0B2634}
+\definecolor{derenlight}{HTML}{F2F7ED}
+\definecolor{derenkeyword}{HTML}{7EF1D6}
+\definecolor{derencodeLink}{HTML}{9ED8FF}
+\definecolor{derencodecomment}{HTML}{9FC1C0}
+\definecolor{derencodestring}{HTML}{B8E6C8}
+\definecolor{derenpanel}{HTML}{F5F8F3}
+
+\newfontfamily\derenHeading{Bodoni MT}[
+  UprightFont=* Italic,
+  ItalicFont=* Italic,
+  BoldFont=* Bold Italic,
+  BoldItalicFont=* Bold Italic]
+\newfontfamily\derenBodoniBold{Bodoni MT}[
+  UprightFont=* Bold Italic,
+  ItalicFont=* Bold Italic,
+  BoldFont=* Bold Italic,
+  BoldItalicFont=* Bold Italic]
+\newfontfamily\derenChapterNumber{Bodoni MT}[
+  UprightFont=*,
+  BoldFont=* Bold]
+\newfontfamily\derenMono{Consolas}[Ligatures={TeXOff}]
+\newfontfamily\derenCodeMono{Consolas}[Ligatures={TeXOff}]
+\newfontfamily\derenHyphenFont{Cascadia Mono}[Ligatures={TeXOff}]
+\begingroup\lccode`\~`\-\lowercase{\endgroup\def~{{\derenHyphenFont\char45}}}
+
+\setmainfont{Baskerville Old Face}[AutoFakeBold=1.15]
+\setsansfont{Baskerville Old Face}[AutoFakeBold=1.15]
+\setmonofont{Cascadia Mono}[Ligatures={TeXOff}]
+\renewcommand{\familydefault}{\rmdefault}
+
+\makeatletter
+\renewcommand{\normalsize}{\@setfontsize\normalsize{13.8bp}{18bp}}
+\renewcommand{\small}{\@setfontsize\small{11.5bp}{14.5bp}}
+\renewcommand{\footnotesize}{\@setfontsize\footnotesize{10.3bp}{13bp}}
+\renewcommand{\scriptsize}{\@setfontsize\scriptsize{9bp}{11bp}}
+\renewcommand{\tiny}{\@setfontsize\tiny{8bp}{9.5bp}}
+\makeatother
+
+\geometry{includefoot,includehead,paperwidth=210mm,paperheight=297mm,
+  left=47bp,right=47bp,top=19bp,headheight=41bp,headsep=20bp,
+  footskip=25bp,bottom=50bp}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{7bp plus 1bp minus 1bp}
+\setlength{\emergencystretch}{2.5em}
+\setlength{\tabcolsep}{5bp}
+\renewcommand{\arraystretch}{1.22}
+\captionsetup{font={small,color=derenink},labelsep=quad,justification=centering,skip=5bp}
+\renewcommand{\tableheadbgcolor}{derenpaper}
+
+\hypersetup{colorlinks=true,linkcolor=derenaccent,citecolor=derenaccent,
+  urlcolor=derenaccent,filecolor=derenaccent,menucolor=derenaccent,
+  pdfborder={0 0 0},bookmarksnumbered=true,bookmarksdepth=9,
+  pdfcreator={deren documentation build}}
+
+\fancypagestyle{derenfancy}{%
+  \fancyhf{}%
+  \fancyhead[L]{\derenHeading\fontsize{12.5bp}{14bp}\selectfont\color{derenink}deren}%
+  \fancyhead[R]{\makebox[0.72\textwidth][r]{\parbox[b]{0.72\textwidth}{\raggedleft
+    \derenMono\fontsize{9bp}{11bp}\selectfont\color{derenmuted}\rightmark}}}%
+  \fancyfoot[L]{\derenMono\fontsize{8.4bp}{10bp}\selectfont\color{derenmuted}REFERENCE MANUAL\enspace/\enspace \derenversion}%
+  \fancyfoot[R]{\derenHeading\fontsize{10.5bp}{12bp}\selectfont\color{derenink}\thepage}%
+  \renewcommand{\headrulewidth}{0.35bp}%
+  \renewcommand{\footrulewidth}{0.35bp}%
+  \renewcommand{\headrule}{\hbox to\headwidth{\color{derenhair}\leaders\hrule height \headrulewidth\hfill}}%
+  \renewcommand{\footrule}{\hbox to\headwidth{\color{derenhair}\leaders\hrule height \footrulewidth\hfill}}%
+}
+\fancypagestyle{plain}{\pagestyle{derenfancy}}
+\fancypagestyle{fancyplain}{\pagestyle{derenfancy}}
+\fancypagestyle{derenchapter}{%
+  \fancyhf{}%
+  \fancyfoot[L]{\derenMono\fontsize{8.4bp}{10bp}\selectfont\color{derenmuted}REFERENCE MANUAL\enspace/\enspace \derenversion}%
+  \fancyfoot[R]{\derenHeading\fontsize{10.5bp}{12bp}\selectfont\color{derenink}\thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0.35bp}%
+  \renewcommand{\headrule}{}%
+  \renewcommand{\footrule}{\hbox to\headwidth{\color{derenhair}\leaders\hrule height \footrulewidth\hfill}}%
+}
+
+\makeatletter
+\newcommand{\deren@cnt@section}{%
+  {\color{derenaccent}\derenChapterNumber\fontsize{54bp}{54bp}\selectfont\thesection}%
+  \hspace{11bp}{\color{derenhair}\rule[-5bp]{0.55bp}{47bp}}\hspace{14bp}}
+\newcommand{\deren@cnt@subsection}{%
+  {\derenMono\fontsize{11bp}{13bp}\selectfont\color{derenaccent}\thesubsection}\hspace{14bp}}
+\renewcommand{\@seccntformat}[1]{%
+  \ifcsname deren@cnt@#1\endcsname\csname deren@cnt@#1\endcsname
+  \else{\csname the#1\endcsname}\hspace{0.7em}\fi}
+
+\newcommand{\deren@chapterformat}{\raggedright\normalfont\derenHeading\fontsize{29bp}{34bp}\selectfont\color{derenink}}
+\newcommand{\deren@sectionformat}{\raggedright\normalfont\derenHeading\fontsize{22bp}{26bp}\selectfont\color{derenink}}
+\newcommand{\deren@subsectionformat}{\raggedright\normalfont\derenHeading\fontsize{15bp}{19bp}\selectfont\color{derenink}}
+\newcommand{\deren@minorformat}{\raggedright\normalfont\derenHeading\fontsize{17bp}{21bp}\selectfont\color{derenink}}
+\newif\ifderen@localchapter
+\newif\ifderen@largechapter
+\def\deren@role@guides{guides}
+\def\deren@role@csharp{csharp}
+\def\deren@role@classdocs{classdocs}
+\def\deren@role@filedocs{filedocs}
+\def\deren@currentrole{guides}
+% Ship the previous page before recording any group, class or file links.
+\newcommand{\derenroleset}[1]{%
+  \clearpage\phantomsection\def\deren@currentrole{#1}}
+\newcommand{\deren@maybe@localtoc}{%
+  \ifderen@localchapter
+    \par\vspace{8bp}\noindent{\color{derenhair}\rule{\linewidth}{0.35bp}}\par\vspace{6bp}%
+    \begingroup
+      \etocsetstyle{subsection}{}{}{\deren@localtocline}{}%
+      \fontsize{12bp}{15bp}\selectfont\setlength{\parskip}{1bp}%
+      \localtableofcontentswithrelativedepth{1}%
+    \endgroup
+    \vspace{7bp}%
+    \global\deren@localchapterfalse
+  \fi
+}
+\newcommand{\deren@maybe@largechapternav}{%
+  \ifderen@largechapter
+    \par\vspace{5bp}\noindent
+    {\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenmuted}%
+      COMPLETE INDEX:\quad
+      \hyperlink{deren-class-index}{Class index (A--Z)}\quad/\quad
+      \hyperlink{deren-file-index}{File index (A--Z)}}\par\vspace{7bp}%
+    \global\deren@largechapterfalse
+  \fi
+}
+
+\RenewDocumentCommand{\doxysection}{s o m}{%
+  \global\deren@localchapterfalse\global\deren@largechapterfalse
+  \ifx\deren@currentrole\deren@role@guides\global\deren@localchaptertrue\fi
+  \ifx\deren@currentrole\deren@role@csharp\global\deren@localchaptertrue\fi
+  \ifx\deren@currentrole\deren@role@classdocs
+    \global\deren@largechaptertrue\global\deren@localchapterfalse\fi
+  \ifx\deren@currentrole\deren@role@filedocs
+    \global\deren@largechaptertrue\global\deren@localchapterfalse\fi
+  \thispagestyle{derenchapter}%
+  \IfBooleanTF{#1}
+    {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}{#3}}
+      {\@startsection{section}{1}{0pt}{9bp}{17bp}{\deren@chapterformat}[#2]{#3}}}}
+\RenewDocumentCommand{\doxysubsection}{s o m}{%
+  \deren@maybe@localtoc
+  \deren@maybe@largechapternav
+  \IfBooleanTF{#1}
+    {\@startsection{subsection}{2}{0pt}{20bp plus 6bp minus 4bp}{8bp}{\deren@sectionformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{subsection}{2}{0pt}{20bp plus 6bp minus 4bp}{8bp}{\deren@sectionformat}{#3}}
+      {\@startsection{subsection}{2}{0pt}{20bp plus 6bp minus 4bp}{8bp}{\deren@sectionformat}[#2]{#3}}}}
+\RenewDocumentCommand{\doxysubsubsection}{s o m}{%
+  \IfBooleanTF{#1}
+    {\@startsection{subsubsection}{3}{0pt}{14bp plus 4bp minus 3bp}{5bp}{\deren@subsectionformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{subsubsection}{3}{0pt}{14bp plus 4bp minus 3bp}{5bp}{\deren@subsectionformat}{#3}}
+      {\@startsection{subsubsection}{3}{0pt}{14bp plus 4bp minus 3bp}{5bp}{\deren@subsectionformat}[#2]{#3}}}}
+\RenewDocumentCommand{\doxysubsubsubsection}{s o m}{%
+  \IfBooleanTF{#1}
+    {\@startsection{subsubsubsection}{4}{0pt}{12bp plus 3bp minus 2bp}{4bp}{\deren@minorformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{subsubsubsection}{4}{0pt}{12bp plus 3bp minus 2bp}{4bp}{\deren@minorformat}{#3}}
+      {\@startsection{subsubsubsection}{4}{0pt}{12bp plus 3bp minus 2bp}{4bp}{\deren@minorformat}[#2]{#3}}}}
+\RenewDocumentCommand{\doxysubsubsubsubsection}{s o m}{%
+  \IfBooleanTF{#1}
+    {\@startsection{subsubsubsubsection}{5}{0pt}{9bp}{3bp}{\deren@minorformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{subsubsubsubsection}{5}{0pt}{9bp}{3bp}{\deren@minorformat}{#3}}
+      {\@startsection{subsubsubsubsection}{5}{0pt}{9bp}{3bp}{\deren@minorformat}[#2]{#3}}}}
+\RenewDocumentCommand{\doxyparagraph}{s o m}{%
+  \IfBooleanTF{#1}
+    {\@startsection{paragraph}{8}{0pt}{9bp}{3bp}{\deren@minorformat}*{#3}}
+    {\IfNoValueTF{#2}
+      {\@startsection{paragraph}{8}{0pt}{9bp}{3bp}{\deren@minorformat}{#3}}
+      {\@startsection{paragraph}{8}{0pt}{9bp}{3bp}{\deren@minorformat}[#2]{#3}}}}
+\makeatother
+
+\makeatletter
+\let\deren@origgrave\`
+\RenewDocumentCommand{\`}{m}{%
+  \if\relax\detokenize{#1}\relax\textasciigrave\else\deren@origgrave{#1}\fi}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection\enspace/\enspace #1}{\thesection\enspace/\enspace #1}}
+\renewcommand{\subsectionmark}[1]{\markright{\thesection\enspace/\enspace #1}}
+
+\renewcommand{\+}{\allowbreak{}}
+\let\deren@origttfamily\ttfamily
+\renewcommand{\ttfamily}{\deren@origttfamily\color{derenaccent}}
+\colorlet{comment}{derencodecomment}
+\colorlet{keyword}{derenkeyword}
+\colorlet{keywordtype}{derenkeyword}
+\colorlet{keywordflow}{derenkeyword}
+\colorlet{preprocessor}{derenkeyword}
+\colorlet{stringliteral}{derencodestring}
+\colorlet{charliteral}{derencodestring}
+\renewcommand{\DoxyChecked}{\rlap{\raisebox{0.3ex}{\hspace{0.4ex}\tiny\derenCheck}}$\square$}
+\newif\ifderen@infigure
+\let\deren@origincludegraphics\includegraphics
+\renewcommand{\includegraphics}[2][]{%
+  \ifderen@infigure
+    \adjustbox{max width=\linewidth,max height=0.38\textheight}{\deren@origincludegraphics[#1]{#2}}%
+  \else
+    \deren@origincludegraphics[#1]{#2}%
+  \fi}
+\AddToHook{env/figure/before}{\global\deren@infiguretrue}
+\AddToHook{env/figure/after}{\global\deren@infigurefalse}
+
+\RequirePackage{tcolorbox}
+\tcbuselibrary{breakable}
+\newenvironment{derenverbatim}{%
+  \par\begingroup\setlength{\parskip}{0bp}\setlength{\parindent}{0bp}%
+  \derenMono\fontsize{8.8bp}{11.5bp}\selectfont\color{derenink}\raggedright
+}{\par\endgroup}
+\newcommand{\derenverbline}[1]{\noindent #1\par}
+\newenvironment{derenflowtable}[1]{%
+  \par\begingroup\setlength{\parskip}{2.5bp}\setlength{\parindent}{0bp}%
+  \noindent{\color{derenhair}\rule{\linewidth}{0.35bp}}\par\addvspace{3bp}%
+}{\par\endgroup}
+\newcommand{\derenflowcaption}[1]{%
+  \par\noindent{\derenHeading\fontsize{11bp}{14bp}\selectfont\color{derenink}#1}\par
+}
+\newcommand{\derenflowrowstart}{\par\addvspace{5bp}}
+\newcommand{\derenflowcell}[2]{%
+  \par\noindent{\derenMono\fontsize{8.7bp}{11bp}\selectfont\bfseries\color{derenaccent}#1}\par\nopagebreak
+  #2\par
+}
+\newcommand{\derenflowrowend}{%
+  \par\noindent{\color{derenhair}\rule{\linewidth}{0.25bp}}\par
+}
+% Section numbers already consume the hanging indent of the title.
+\newcommand{\derentypeheading}[4]{%
+  \begin{minipage}[t]{.84\linewidth}
+    \raggedright\normalfont
+    {\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenaccent}#4%
+      \hfill\color{derenmuted}#3\par}%
+    \vspace{5bp}{\derenCodeMono\bfseries\fontsize{#1bp}{\dimexpr#1bp+4bp\relax}\selectfont\color{derenink}#2\par}%
+  \end{minipage}}
+% The default Doxygen box is sized against the entire line, even in a
+% hanging list. Let XeTeX break the displayed label at its existing hints.
+\renewcommand{\doxymbox}[1]{#1}
+\newcommand{\deren@rowrule}{%
+  \par\nobreak\vskip 3bp{\color{derenhair}\hrule height .3bp}\vskip 3bp}
+\newcommand{\deren@apicolumns}[3]{%
+  \noindent
+  \begin{minipage}[t]{0.19\linewidth}\raggedright\color{derenmuted}#1\strut\end{minipage}\hfill
+  \begin{minipage}[t]{0.27\linewidth}\raggedright\bfseries\color{derenaccent}#2\strut\end{minipage}\hfill
+  \begin{minipage}[t]{0.50\linewidth}\raggedright\color{derenink}#3\strut\end{minipage}%
+  \deren@rowrule}
+\newenvironment{derenapisummary}[3]{%
+  \par\begingroup\setlength{\parskip}{0bp}\setlength{\parindent}{0bp}%
+  \derenCodeMono\fontsize{9.5bp}{12bp}\selectfont
+  {\fontsize{8bp}{10bp}\selectfont\deren@apicolumns{#1}{#2}{#3}}\nobreak
+}{\par\endgroup}
+\newcommand{\derenapisummaryrow}[3]{\deren@apicolumns{#1}{#2}{#3}}
+\newcommand{\derenapisummarylong}[3]{%
+  \par\noindent #1 {\bfseries\color{derenaccent}#2}\allowbreak{}#3\deren@rowrule}
+\newcommand{\derenapidesc}[1]{%
+  \par\nobreak\noindent{\normalfont\fontsize{12bp}{15bp}\selectfont\color{derenmuted}#1\par}\vskip 6bp}
+\newenvironment{derendeclaration}{%
+  \par\begingroup
+  \begin{tcolorbox}[colback=derencodebg,colframe=derencodebg,coltext=derenlight,boxrule=0bp,arc=0bp,
+    left=11bp,right=11bp,top=8bp,bottom=8bp,before skip=5bp,after skip=7bp]%
+  \let\ttfamily\derenCodeMono\hypersetup{linkcolor=derencodeLink}\derenCodeMono\fontsize{10bp}{13bp}\selectfont\color{derenlight}\raggedright
+}{\end{tcolorbox}\par\endgroup}
+\RenewDocumentEnvironment{DoxyTable}{m +m m m +b}{%
+  \par\small\def\hascaption{#2}\def\haslabel{#3}%
+  \ifx\hascaption\empty
+    \SetTblrOuter[longtblr]{theme=DoxyTableBareTheme,entry=none}%
+  \else
+    \ifx\haslabel\empty
+      \SetTblrOuter[longtblr]{theme=DoxyTableCaptionTheme,caption={#2}}%
+    \else
+      \SetTblrOuter[longtblr]{theme=DoxyTableCaptionTheme,caption={#2},label={#3}}%
+    \fi
+  \fi
+  \begingroup
+  \doxycalculatetablewidth
+  \sbox0{\begin{tblr}{hlines,measure=vbox,colspec={*{#1}{l}}}#5\end{tblr}}\endgroup
+  \ifdim\doxytablewidth>\linewidth
+    \begin{longtblr}{hlines,measure=vbox,colspec={*{#1}{X[-1]}},rowhead=#4}#5\end{longtblr}
+  \else
+    \begin{longtblr}{hlines,measure=vbox,colspec={*{#1}{l}},rowhead=#4}#5\end{longtblr}
+  \fi
+}{}
+\RenewDocumentCommand{\DoxyParamTable}{m m +m +m}{%
+  \SetTblrOuter[longtblr]{theme=DoxyTableBareTheme,entry=none}%
+  \begingroup
+  \doxycalculatetablewidth
+  \sbox0{\begin{tblr}{measure=vbox,colspec={*{#1}{l}}}%
+    \SetCell[c=#1]{l} \tf{#3} \\[1ex] #4\end{tblr}}\endgroup
+  \ifdim\doxytablewidth>\linewidth
+    \edef\DoxyTableColSpec{#2X[-1]}%
+  \else
+    \edef\DoxyTableColSpec{#2l}%
+  \fi
+  \expanded{\noexpand\begin{longtblr}[l,theme=DoxyTableBareTheme]{hlines,measure=vbox,colspec=\DoxyTableColSpec}}%
+  \SetCell[c=#1]{l} \tf{#3} \\\nopagebreak
+  #4
+  \end{longtblr}
+  \par\addvspace{6bp}%
+}
+\let\deren@origDoxyCode\DoxyCode
+\let\deren@origendDoxyCode\endDoxyCode
+\let\deren@origDoxyCodeLine\DoxyCodeLine
+\renewcommand{\DoxyCodeLine}[1]{\deren@origDoxyCodeLine{{\color{derenlight}#1}}}
+\RenewDocumentEnvironment{DoxyCode}{m}{%
+  \begin{tcolorbox}[breakable,colback=derencodebg,colframe=derencodebg,coltext=derenlight,
+    boxrule=0bp,arc=0bp,left=13bp,right=13bp,top=10bp,bottom=11bp,
+    before skip=8bp,after skip=10bp]%
+  \hypersetup{linkcolor=derencodeLink,urlcolor=derencodeLink,citecolor=derencodeLink}%
+  \color{derenlight}%
+  \deren@origDoxyCode{#1}%
+  \let\deren@codeunderscore\_
+  \renewcommand{\_}{\deren@codeunderscore\allowbreak}%
+  \derenCodeMono
+  \catcode`\-\active
+  \let\deren@codedoxylink\doxylink
+  \renewcommand{\doxylink}[2]{{\color{derencodeLink}\deren@codedoxylink{##1}{##2}}\color{derenlight}}%
+  \let\deren@codetextcolor\textcolor
+  \renewcommand{\textcolor}[2]{{\color{##1}##2}\color{derenlight}}%
+  \color{derenlight}\fontsize{10.3bp}{14bp}\selectfont
+  \settowidth{\DoxyCodeWidth}{000000}%
+}{\deren@origendDoxyCode\end{tcolorbox}}
+
+\RenewDocumentEnvironment{DoxyDesc}{m +b}{%
+  \par\addvspace{5bp}%
+  \begin{tcolorbox}[colback=derenpanel,colframe=derenaccent,
+    boxrule=0bp,arc=0bp,leftrule=1.1bp,rightrule=0bp,toprule=0bp,bottomrule=0bp,
+    left=12bp,right=9bp,top=7bp,bottom=7bp,before skip=0bp,after skip=5bp]%
+  {\derenMono\fontsize{9.5bp}{12bp}\selectfont\bfseries\color{derenaccent}#1}\quad #2%
+  \end{tcolorbox}\par\addvspace{4bp}%
+}{}
+
+\newcommand{\derencoverpage}{%
+  \thispagestyle{empty}%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=south west,inner sep=0] at (current page.south west)
+      {\includegraphics[width=\paperwidth,height=\paperheight]{cover-background.pdf}};
+    \node[anchor=base west,inner sep=0,text=derenkeyword]
+      at ([xshift=45bp,yshift=-53bp]current page.north west)
+      {\derenMono\fontsize{10bp}{12bp}\selectfont REAL-TIME RENDERING};
+    \node[anchor=base east,inner sep=0,text=derenkeyword]
+      at ([xshift=-45bp,yshift=-53bp]current page.north east)
+      {\derenMono\fontsize{10bp}{12bp}\selectfont VERSION \derenversion};
+    \node[anchor=base west,inner sep=0,text=derenlight]
+      at ([xshift=45bp,yshift=-187bp]current page.north west)
+      {\derenBodoniBold\fontsize{46bp}{52bp}\selectfont deren};
+    \node[anchor=base west,inner sep=0,text=derenlight]
+      at ([xshift=45bp,yshift=-240bp]current page.north west)
+      {\derenHeading\fontsize{43bp}{48bp}\selectfont Reference Manual};
+    \node[anchor=base west,inner sep=0,text=derenlight]
+      at ([xshift=45bp,yshift=-795bp]current page.north west)
+      {\derenMono\fontsize{13bp}{15bp}\selectfont {\bfseries\color{derenkeyword}modern}\enspace C++};
+    \node[anchor=base west,inner sep=0,text=derenlight]
+      at ([xshift=205bp,yshift=-795bp]current page.north west)
+      {\derenMono\fontsize{13bp}{15bp}\selectfont {\bfseries\color{derenkeyword}modern}\enspace C\#};
+    \node[anchor=base east,inner sep=0,text=derenlight]
+      at ([xshift=-45bp,yshift=-795bp]current page.north east)
+      {\derenMono\fontsize{13bp}{15bp}\selectfont {\bfseries\color{derenkeyword}modern}\enspace render feature};
+  \end{tikzpicture}%
+  \clearpage
+}
+
+\newcommand{\deren@tocgroup}[1]{%
+  \par\vspace{1bp}\noindent
+  {\derenHeading\bfseries\fontsize{10.5bp}{10.5bp}\selectfont\color{derenaccent}#1}\par\vspace{0bp}%
+}
+\ExplSyntaxOn
+\cs_set_eq:NN \derenStreq \str_if_eq:eeTF
+\ExplSyntaxOff
+\newcommand{\deren@tocindexline}{%
+  \noindent{\fontsize{10.3bp}{10.5bp}\selectfont
+    \etoclink{\makebox[24bp][l]{}%
+      {\color{derenink}\etocname\nobreak
+        \leaders\hbox to 3bp{\hss\textcolor{derenhair}{.}\hss}\hfill
+        \makebox[22bp][r]{\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenink}\etocpage}}}%
+  }\par
+}
+\newcommand{\deren@tocline}{%
+  \etocifnumbered
+    {\noindent{\fontsize{10.3bp}{10.2bp}\selectfont
+     \etoclink{%
+       \makebox[24bp][l]{\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenaccent}\etocnumber}%
+       {\color{derenink}\etocname\nobreak
+         \leaders\hbox to 3bp{\hss\textcolor{derenhair}{.}\hss}\hfill
+         \makebox[22bp][r]{\derenMono\fontsize{9.5bp}{12bp}\selectfont\color{derenink}\etocpage}}%
+     }\par}}
+    {\derenStreq{\etocthename}{Index}{\deren@tocindexline}{%
+      \par\vspace{1bp}\noindent
+      {\derenHeading\bfseries\fontsize{10.5bp}{10.5bp}\selectfont\color{derenaccent}\etocname}\par\vspace{0bp}}}%
+}
+\newcommand{\deren@localtocline}{%
+  \hangindent=34bp\hangafter=1\relax
+  \noindent
+  \etoclink{%
+    \makebox[34bp][l]{\derenMono\fontsize{9.5bp}{13bp}\selectfont\color{derenaccent}\etocnumber}%
+    {\color{derenink}\etocname\nobreak
+      \leaders\hbox to 3bp{\hss\textcolor{derenhair}{.}\hss}\hfill
+      \makebox[22bp][r]{\derenHeading\fontsize{10bp}{12bp}\selectfont\color{derenink}\etocpage}}%
+  }\par
+}
+\let\deren@origtableofcontents\tableofcontents
+\renewcommand{\tableofcontents}{%
+  \begingroup
+    \noindent
+    \begin{minipage}[b]{0.72\linewidth}
+      {\derenHeading\fontsize{31bp}{35bp}\selectfont\color{derenink}Contents}
+    \end{minipage}\hfill
+    \raisebox{-4bp}{\includegraphics[width=64bp]{contents-saddle.pdf}}\par
+    \vspace{0bp}%
+    \etocsetnexttocdepth{section}%
+    \etocsetstyle{section}{}{}{\deren@tocline}{}%
+    \deren@origtableofcontents
+    \par
+    % Doxygen resets numbering to Arabic immediately after this macro.
+    \clearpage
+  \endgroup
+}
+\renewcommand{\contentsname}{Contents}
+\renewcommand{\indexname}{Index}
+\let\deren@origprintindex\printindex
+\renewcommand{\printindex}{%
+  \begingroup
+    \renewcommand{\indexname}{Index}%
+    % Break only printed index identifiers, never their keys or anchors.
+    \let\deren@indexunderscore\_
+    \renewcommand{\_}{\deren@indexunderscore\allowbreak}%
+    \renewcommand{\normalsize}{\@setfontsize\normalsize{11.5bp}{14bp}}%
+    \normalsize
+    \AddToHookNext{env/theindex/begin}{%
+      \raggedright\setlength{\columnseprule}{0.25bp}%
+      \renewcommand{\@idxitem}{\par\addvspace{3bp}\hangindent 12bp}%
+      \renewcommand{\subitem}{\par\hangindent 19bp\hspace*{9bp}}%
+      \renewcommand{\subsubitem}{\par\hangindent 25bp\hspace*{16bp}}%
+    }%
+    \deren@origprintindex
+  \endgroup
+}
+\newcommand{\derenindexentry}[3]{%
+  \noindent{\derenCodeMono\bfseries\fontsize{10bp}{12bp}\selectfont #2}%
+  \nobreak\hfill\mbox{\derenCodeMono\fontsize{9bp}{11bp}\selectfont #3}\par\nobreak
+  \noindent{\derenMono\fontsize{8.6bp}{10bp}\selectfont\color{derenmuted}#1\par}%
+}
+\newcommand{\derenindexletter}[1]{%
+  \par\vspace{10bp}\noindent
+  {\derenHeading\bfseries\fontsize{30bp}{33bp}\selectfont\color{derenaccent}#1}\par\vspace{4bp}%
+}
+
+\AtBeginDocument{%
+  % Doxygen inserts this after the index anchor. The preceding newpage
+  % already starts the index on a fresh page in this single-sided manual.
+  \let\clearemptydoublepage\relax%
+  \normalsize\selectfont\raggedright\pagestyle{derenfancy}%
+  \color{derenink}%
+  \hypersetup{bookmarksdepth=9}%
+}
+\pagecolor{derenpaper}
+\makeatother
+\endinput

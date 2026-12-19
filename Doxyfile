@@ -1,18 +1,19 @@
 # HOW TO REGENERATE THE REFERENCE MANUAL (this file is the Doxyfile at the repo root)
 #
-#   doxygen Doxyfile        -> docs/html (browsable) and docs/latex (LaTeX sources). ~17 s here.
+# The canonical entry point is:
 #
-# DOXYGEN DOES NOT BUILD THE PDF. It writes the LaTeX; the PDF needs a LaTeX toolchain, and on this
-# machine that is MiKTeX, installed but NOT on PATH:
+#   python scripts/build_helpers/build_docs.py
 #
-#   cd docs/latex
-#   "<MiKTeX>/pdflatex.exe"  -interaction=nonstopmode refman.tex
-#   "<MiKTeX>/makeindex.exe" refman.idx          (the index - only if refman.idx was produced)
-#   "<MiKTeX>/pdflatex.exe"  -interaction=nonstopmode refman.tex
+# It runs Doxygen in an isolated temporary tree, then builds the PDF with XeLaTeX by default. Select
+# the historical style with --latex-engine pdflatex; --pdf-only leaves HTML untouched; --dry-run
+# prints the effective configuration without writing anything. XeLaTeX runs makeindex when the index
+# input changes, keeps building until two rounds have a stable navigation state (at most eight),
+# and retries one matching generated-image read failure after regenerating Doxygen output.
 #
-# The second pdflatex pass is what settles the table of contents and the cross-references. `latexmk` is
-# shipped by MiKTeX too and FAILS in this tree for its reasons, so the explicit sequence above is
-# the one that works.
+# DOXYGEN ITSELF DOES NOT BUILD THE PDF. Running `doxygen Doxyfile` directly still writes the
+# gitignored docs/html and docs/latex trees, but their Makefile is an intermediate; use the Python
+# entry point for a complete build. It needs Doxygen and a TeX distribution with the selected engine
+# (xelatex or pdflatex) plus makeindex. Missing tools are errors, not a silent engine fallback.
 #
 # BOTH OUTPUT TREES ARE GITIGNORED, on purpose: the reference is a local build product, and the source
 # of truth is the doc comments in the tree. Regenerate after changing them, or the manual will describe
@@ -2349,11 +2350,11 @@ LATEX_FOOTER           =
 #
 # docs/latex_unicode.sty is required, not cosmetic: the doxygen input is not ASCII-only
 # (comments quote the reference toon graph by its node labels and the gltf loader
-# quotes model part names), and a pdflatex run aborts with "Unicode character ... not set
-# up for use with LaTeX" on such a character. source/tests/test_docs.cpp only forces the
-# markdown pages under docs/ to be ASCII, so the stylesheet is what keeps the PDF half of
-# `scripts/build_helpers/build_docs.py` buildable. The file documents which characters it
-# declares and how to extend it.
+# quotes model part names). Its pdfTeX branch installs CJKutf8 and explicit Unicode
+# declarations so a pdflatex run does not abort on "Unicode character ... not set up for
+# use with LaTeX". Its XeTeX branch skips that inputenc-only setup. The builder selects
+# the engine-specific branch and adds the LaTeX theme before the document starts.
+# source/tests/test_docs.cpp only forces the markdown pages under docs/ to be ASCII.
 
 LATEX_EXTRA_STYLESHEET = docs/latex_unicode.sty
 
