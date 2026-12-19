@@ -1,4 +1,5 @@
 module;
+#include <cmath>
 #define GLM_ENABLE_EXPERIMENTAL
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -10,6 +11,13 @@ import deren.utility;
 import deren.scripting.managed_host;
 
 namespace deren::app {
+    namespace {
+        float reduced_radians(float degrees) {
+            double const reduced = std::remainder(static_cast<double>(degrees), 360.0);
+            return static_cast<float>(reduced * 3.14159265358979323846 / 180.0);
+        }
+    } // namespace
+
     /** Marks a bind_asset() wrapper root and remembers the pipelines it may switch to. */
     struct pipeline_binding {
         utility::vessel::vector<std::string> pipelines;
@@ -34,9 +42,9 @@ namespace deren::app {
 
     glm::mat4 to_local_matrix(scripting::transform_value const& value) {
         glm::mat4 local = glm::translate(glm::mat4(1.0f), glm::vec3{value.position.x, value.position.y, value.position.z});
-        local = glm::rotate(local, glm::radians(value.rotation_degrees.y), glm::vec3{0.0f, 1.0f, 0.0f});
-        local = glm::rotate(local, glm::radians(value.rotation_degrees.x), glm::vec3{1.0f, 0.0f, 0.0f});
-        local = glm::rotate(local, glm::radians(value.rotation_degrees.z), glm::vec3{0.0f, 0.0f, 1.0f});
+        local = glm::rotate(local, reduced_radians(value.rotation_degrees.y), glm::vec3{0.0f, 1.0f, 0.0f});
+        local = glm::rotate(local, reduced_radians(value.rotation_degrees.x), glm::vec3{1.0f, 0.0f, 0.0f});
+        local = glm::rotate(local, reduced_radians(value.rotation_degrees.z), glm::vec3{0.0f, 0.0f, 1.0f});
         return glm::scale(local, glm::vec3{value.scale.x, value.scale.y, value.scale.z});
     }
 

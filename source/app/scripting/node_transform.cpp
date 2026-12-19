@@ -369,11 +369,17 @@ namespace deren::app {
             decltype(&script_scene::set_node_world_position) set_world_position;
             decltype(&script_scene::get_node_local_position) get_local_position;
             decltype(&script_scene::set_node_local_position) set_local_position;
+            decltype(&script_scene::get_node_local_rotation) get_local_rotation;
+            decltype(&script_scene::set_node_local_rotation) set_local_rotation;
+            decltype(&script_scene::get_node_world_rotation) get_world_rotation;
+            decltype(&script_scene::set_node_world_rotation) set_world_rotation;
         };
-        static_assert(sizeof(node_transform_api) == 7 * sizeof(void*));
+        static_assert(sizeof(node_transform_api) == 11 * sizeof(void*));
         static constexpr node_transform_api api{get_node_parent, get_node_local_matrix, get_node_world_matrix,
                                                 get_node_world_position, set_node_world_position,
-                                                get_node_local_position, set_node_local_position};
+                                                get_node_local_position, set_node_local_position,
+                                                get_node_local_rotation, set_node_local_rotation,
+                                                get_node_world_rotation, set_node_world_rotation};
         return {.address = &api, .size = static_cast<std::uint32_t>(sizeof(api))};
     }
 } // namespace deren::app

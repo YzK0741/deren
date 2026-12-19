@@ -649,6 +649,94 @@ namespace deren {
             return status == script_status.success;
         }
 
+        private static bool finite_quaternion(quaternion value) =>
+            float.IsFinite(value.x) && float.IsFinite(value.y) &&
+            float.IsFinite(value.z) && float.IsFinite(value.w);
+
+        /// <summary>Reads the logical local rotation from the placement or a decomposable matrix.</summary>
+        public bool try_get_local_rotation(out quaternion rotation) => try_get_local_rotation(out rotation, out _);
+
+        public unsafe bool try_get_local_rotation(out quaternion rotation, out script_status status) {
+            rotation = default;
+            if (!try_get_query_context(out _, out var tree, out status)) {
+                return false;
+            }
+            var value = default(quaternion);
+            status = node_transform_api.read_local_rotation(tree, handle, (float*)&value);
+            if (status != script_status.success) {
+                return false;
+            }
+            if (!finite_quaternion(value)) {
+                status = script_status.script_failure;
+                return false;
+            }
+            rotation = value;
+            return true;
+        }
+
+        /// <summary>Writes the local rotation, preserving position, signed scale and shear checks.</summary>
+        public bool try_set_local_rotation(quaternion rotation) => try_set_local_rotation(rotation, out _);
+
+        public unsafe bool try_set_local_rotation(quaternion rotation, out script_status status) {
+            if (!finite_quaternion(rotation)) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            var unit = rotation.normalized;
+            if (!finite_quaternion(unit)) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            if (!try_get_query_context(out _, out var tree, out status)) {
+                return false;
+            }
+            var value = unit;
+            status = node_transform_api.write_local_rotation(tree, handle, (float*)&value);
+            return status == script_status.success;
+        }
+
+        /// <summary>Reads the quaternion product of local rotations from the node to the root.</summary>
+        public bool try_get_world_rotation(out quaternion rotation) => try_get_world_rotation(out rotation, out _);
+
+        public unsafe bool try_get_world_rotation(out quaternion rotation, out script_status status) {
+            rotation = default;
+            if (!try_get_query_context(out _, out var tree, out status)) {
+                return false;
+            }
+            var value = default(quaternion);
+            status = node_transform_api.read_world_rotation(tree, handle, (float*)&value);
+            if (status != script_status.success) {
+                return false;
+            }
+            if (!finite_quaternion(value)) {
+                status = script_status.script_failure;
+                return false;
+            }
+            rotation = value;
+            return true;
+        }
+
+        /// <summary>Writes the logical world rotation without changing positions or signed scales.</summary>
+        public bool try_set_world_rotation(quaternion rotation) => try_set_world_rotation(rotation, out _);
+
+        public unsafe bool try_set_world_rotation(quaternion rotation, out script_status status) {
+            if (!finite_quaternion(rotation)) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            var unit = rotation.normalized;
+            if (!finite_quaternion(unit)) {
+                status = script_status.invalid_argument;
+                return false;
+            }
+            if (!try_get_query_context(out _, out var tree, out status)) {
+                return false;
+            }
+            var value = unit;
+            status = node_transform_api.write_world_rotation(tree, handle, (float*)&value);
+            return status == script_status.success;
+        }
+
         /// <summary>
         /// Inverts the current world matrix. Singular, non-finite, or numerically unusable matrices
         /// fail with invalid_argument and a default output; no unverified approximation is returned.

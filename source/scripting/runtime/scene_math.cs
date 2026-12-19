@@ -8,8 +8,7 @@ internal static class scene_math {
         Matrix4x4.CreateTranslation(vector(value.position));
 
     internal static Matrix4x4 rotation(vector_3 value) =>
-        Matrix4x4.CreateRotationZ(value.z * mathf.deg_to_rad) * Matrix4x4.CreateRotationX(value.x * mathf.deg_to_rad) *
-        Matrix4x4.CreateRotationY(value.y * mathf.deg_to_rad);
+        Matrix4x4.CreateFromQuaternion(quaternion.euler(value).native_unit);
 
     internal static Vector3 vector(vector_3 value) => value.native;
 

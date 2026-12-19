@@ -1338,8 +1338,9 @@ Status values are returned through the ABI; no exception crosses the native boun
   local matrix, world matrix and world position read queries. It is prefix-compatible, carries
   function pointers only, adds no payload record and leaves `managed_abi_version` at 48.
   Phase 6B-2C.1 appends `set_world_position`, `get_local_position` and `set_local_position`
-  as entries 4..6 (seven entries, 56 bytes on x64). See "Node transform module" above for the
-  table order, layout, fallback and error contract.
+  as entries 4..6, and Phase 6B-2C.2 appends `get_local_rotation`, `set_local_rotation`,
+  `get_world_rotation` and `set_world_rotation` as entries 7..10 (eleven entries, 88 bytes on
+  x64). See "Node transform module" above for the table order, layout, fallback and error contract.
 
 ## Audio module
 
@@ -1549,18 +1550,21 @@ record, leaves the scene table and `managed_abi_version` unchanged at 48, and is
 | 4 | `set_world_position` | tree, node handle, input `vector_3` position | Solve and commit world position |
 | 5 | `get_local_position` | tree, node handle, output `vector_3` position | Local translation column |
 | 6 | `set_local_position` | tree, node handle, input `vector_3` position | Replace local translation only |
+| 7 | `get_local_rotation` | tree, node handle, output `float[4]` x,y,z,w | Local logical rotation |
+| 8 | `set_local_rotation` | tree, node handle, input `float[4]` x,y,z,w | Write local logical rotation |
+| 9 | `get_world_rotation` | tree, node handle, output `float[4]` x,y,z,w | World logical rotation |
+| 10 | `set_world_rotation` | tree, node handle, input `float[4]` x,y,z,w | Write world logical rotation |
 
-The x64 table is seven pointers (56 bytes). The current implementation publishes exactly these
-seven entries (the four 6B-2B query entries followed by the three 6B-2C.1 position entries); it
-does not reserve future setter slots. The rotation entries will append after these in 6B-2C.2.
-The entry order is append-only:
+The x64 table is eleven pointers (88 bytes). The current implementation publishes exactly these
+eleven entries: four 6B-2B queries, three 6B-2C.1 position entries, and four 6B-2C.2 rotation
+entries. The entry order is append-only:
 
 - `byte_size` must be a multiple of pointer width, the table pointer must be pointer-aligned,
   and `byte_size` must cover at least one pointer before the table is accepted as a prefix.
 - Every present entry in the published prefix must be non-null. A null entry makes the whole
   table `module_invalid`, not "absent".
 - Entries beyond the caller's known prefix are ignored, including a null unknown trailing
-  entry. A valid prefix with fewer than seven entries keeps the capabilities it contains and
+  entry. A valid prefix with fewer than eleven entries keeps the capabilities it contains and
   reports `module_unavailable` for a missing capability.
 - A missing optional module (the host's `get_module` answers `module_unavailable`) and a
   valid shorter prefix are the only states that may fall back. `module_invalid`, native
@@ -1601,7 +1605,8 @@ Root and error contract:
 C# exposes the native table through internal `deren.scripting.node_transform_api` and the
 public `node_id` methods: `try_get_parent`, `try_get_local_matrix`, `try_get_world_matrix`,
 `try_get_world_position`, `try_get_world_to_local_matrix`, `try_get_local_position`,
-`try_set_local_position` and `try_set_world_position`, each with an
+`try_set_local_position`, `try_set_world_position`, `try_get_local_rotation`,
+`try_set_local_rotation`, `try_get_world_rotation` and `try_set_world_rotation`, each with an
 `out script_status` overload. `try_get_world_to_local_matrix` has no native entry in this
 phase: it obtains the world matrix and calls `matrix_4x4.try_inverse`. A singular, non-finite
 or numerically unusable inverse returns `false`, `invalid_argument`, and a default matrix.
@@ -1621,6 +1626,35 @@ stored float local position cannot reach (for example a 1e8 parent with target x
 `invalid_argument`. Non-finite targets or world positions never pass validation. Renderer notification uses the existing `scene_transforms_changed`
 callback only after a committed change in an active tree.
 
+Rotation semantics: the logical world rotation is the quaternion product of the local rotations
+from the node to the root (`world = parent_world * local`; `A * B` applies B first). Parent
+scale is not part of this product, so non-uniform and negative parent scales do not change the
+logical world rotation. Locals are read from placement Euler degrees (Y * X * Z) when a
+placement exists, after verifying that the placement rotation plus signed scale reproduces the
+actual local 3x3 linear part. That verification is per-axis: each normalized basis row is
+checked for orthogonality (1e-4 dot tolerance), and the matrix error is compared against the
+individual row's magnitude (never a `max(1, ...)` floor), so a tiny axis cannot hide shear.
+Euler degrees are reduced modulo 360 in double precision before both the native matrix and
+quaternion conversions; the managed `quaternion.euler` path uses the same reduction, and the
+stored Euler value itself is not rewritten. `scene_math.rotation` and
+`scene_math.local_matrix` reuse `quaternion.euler` and its row-vector composition order, so
+camera, light and trigger matrix paths share the same angle semantics. Otherwise the imported matrix must be finite and affine with
+orthogonal normalized rows; for a negative determinant the mirror sign is assigned
+deterministically to the largest absolute scale axis (X, then Y, then Z on ties). A local matrix
+with unresolvable shear is rejected for both rotation reads and writes. Ancestor shear does not
+block the logical world rotation when each ancestor local rotation is resolvable.
+
+Quaternion ABI components are always `float[4]` in `x, y, z, w` order; native code writes the
+four components explicitly. The managed setter checks finite input, treats a default zero
+quaternion as identity, and normalizes other finite non-zero inputs through the math library's
+double fallback before calling native; the native entry independently rejects zero-length input
+and normalizes with double/scale-safe arithmetic. Local writes preserve position, signed scale,
+translation and shear checks; they convert the target to canonical Euler degrees, rebuild the
+candidate matrix, and verify actual readback against the same local/world composition rules.
+Write acceptance uses a maximum 0.001 degree local error and 0.005 degree world error (shortest
+quaternion angle, `q`/`-q` equivalent). Equivalent target rotations avoid rewriting Euler or
+notifying the renderer. Failed writes leave local matrix, placement and renderer unchanged.
+
 Compatibility matrix:
 
 | Capability | node_transform has the entry | only node_bounds.space exists | neither exists |
@@ -1630,6 +1664,8 @@ Compatibility matrix:
 | World matrix | native | `node_bounds.space` fallback | `module_unavailable` |
 | World position | native | `node_bounds.space` fallback | `module_unavailable` |
 | World to local | managed inverse | `node_bounds.space` + inverse | `module_unavailable` |
+| Local rotation get/set | native | `module_unavailable` | `module_unavailable` |
+| World rotation get/set | native | `module_unavailable` | `module_unavailable` |
 
 `world` and `world_position` fall back to `node_bounds.space` only when the module is absent
 or a valid prefix lacks that specific entry. The legacy query's original failure (for
@@ -1637,7 +1673,7 @@ example `script_failure`) is returned unchanged. A missing parent or local-matri
 is never substituted with a decomposed `transform_value`. Invalid module tables never use
 fallback. On a nonblocking or wrong managed thread, `node_id` refuses before the native
 module or the old fallback is called; the dedicated thread-refusal tests assert zero native
-callbacks for all five methods.
+callbacks for all query and position/rotation write methods.
 
 ### Asset catalog module
 

@@ -37,9 +37,14 @@ namespace deren {
         public static quaternion operator *(quaternion a, quaternion b) => from(Quaternion.Normalize(a.unit * b.unit));
         public static vector_3 operator *(quaternion q, vector_3 v) => vector_3.from(Vector3.Transform(v.native, q.unit));
 
+        private static float reduced_radians(float degrees) {
+            double reduced = Math.IEEERemainder(degrees, 360.0);
+            return (float)(reduced * (Math.PI / 180.0));
+        }
+
         /// <summary>Local Z, then X, then Y. All three arguments are degrees.</summary>
         public static quaternion euler(float x, float y, float z) =>
-            from(Quaternion.CreateFromYawPitchRoll(y * mathf.deg_to_rad, x * mathf.deg_to_rad, z * mathf.deg_to_rad));
+            from(Quaternion.CreateFromYawPitchRoll(reduced_radians(y), reduced_radians(x), reduced_radians(z)));
 
         public static quaternion euler(vector_3 degrees) => euler(degrees.x, degrees.y, degrees.z);
 
@@ -68,7 +73,7 @@ namespace deren {
         public static quaternion angle_axis(float degrees, vector_3 axis) {
             var direction = axis.normalized;
             return direction == vector_3.zero ? identity :
-                from(Quaternion.CreateFromAxisAngle(direction.native, degrees * mathf.deg_to_rad));
+                from(Quaternion.CreateFromAxisAngle(direction.native, reduced_radians(degrees)));
         }
 
         public static quaternion look_rotation(vector_3 forward) => look_rotation_core(forward, vector_3.up);

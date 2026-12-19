@@ -130,6 +130,7 @@ target_sources(app_support PRIVATE
     source/app/scripting/lighting.cpp
     source/app/scripting/material.cpp
     source/app/scripting/modules.cpp
+    source/app/scripting/node_rotation.cpp
     source/app/scripting/node_transform.cpp
     source/app/scripting/rendering.cpp
     source/app/scripting/scene.cpp

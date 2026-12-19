@@ -20,6 +20,10 @@ namespace deren.scripting {
         private static delegate* unmanaged<ulong, node_handle, vector_3*, script_status> set_world_position_fn;
         private static delegate* unmanaged<ulong, node_handle, vector_3*, script_status> get_local_position_fn;
         private static delegate* unmanaged<ulong, node_handle, vector_3*, script_status> set_local_position_fn;
+        private static delegate* unmanaged<ulong, node_handle, float*, script_status> get_local_rotation_fn;
+        private static delegate* unmanaged<ulong, node_handle, float*, script_status> set_local_rotation_fn;
+        private static delegate* unmanaged<ulong, node_handle, float*, script_status> get_world_rotation_fn;
+        private static delegate* unmanaged<ulong, node_handle, float*, script_status> set_world_rotation_fn;
 
         internal static bool is_ready() {
             if (!host_call_guard.host_calls_allowed) {
@@ -47,6 +51,10 @@ namespace deren.scripting {
             set_world_position_fn = null;
             get_local_position_fn = null;
             set_local_position_fn = null;
+            get_local_rotation_fn = null;
+            set_local_rotation_fn = null;
+            get_world_rotation_fn = null;
+            set_world_rotation_fn = null;
             present_entries = 0;
             initialized = false;
             initialization_status = script_status.module_unavailable;
@@ -67,7 +75,7 @@ namespace deren.scripting {
                 initialization_status = script_status.module_invalid;
                 return script_status.module_invalid;
             }
-            var count = (int)Math.Min(7u, byte_size / (uint)sizeof(nint));
+            var count = (int)Math.Min(11u, byte_size / (uint)sizeof(nint));
             if (count <= 0) {
                 initialized = true;
                 initialization_status = script_status.module_invalid;
@@ -102,6 +110,18 @@ namespace deren.scripting {
             }
             if (count > 6) {
                 set_local_position_fn = (delegate* unmanaged<ulong, node_handle, vector_3*, script_status>)entries[6];
+            }
+            if (count > 7) {
+                get_local_rotation_fn = (delegate* unmanaged<ulong, node_handle, float*, script_status>)entries[7];
+            }
+            if (count > 8) {
+                set_local_rotation_fn = (delegate* unmanaged<ulong, node_handle, float*, script_status>)entries[8];
+            }
+            if (count > 9) {
+                get_world_rotation_fn = (delegate* unmanaged<ulong, node_handle, float*, script_status>)entries[9];
+            }
+            if (count > 10) {
+                set_world_rotation_fn = (delegate* unmanaged<ulong, node_handle, float*, script_status>)entries[10];
             }
             present_entries = count;
             initialized = true;
@@ -156,6 +176,26 @@ namespace deren.scripting {
         internal static script_status write_local_position(ulong tree, node_handle node, vector_3* position) {
             var status = capability_status(6);
             return status == script_status.success ? set_local_position_fn(tree, node, position) : status;
+        }
+
+        internal static script_status read_local_rotation(ulong tree, node_handle node, float* rotation) {
+            var status = capability_status(7);
+            return status == script_status.success ? get_local_rotation_fn(tree, node, rotation) : status;
+        }
+
+        internal static script_status write_local_rotation(ulong tree, node_handle node, float* rotation) {
+            var status = capability_status(8);
+            return status == script_status.success ? set_local_rotation_fn(tree, node, rotation) : status;
+        }
+
+        internal static script_status read_world_rotation(ulong tree, node_handle node, float* rotation) {
+            var status = capability_status(9);
+            return status == script_status.success ? get_world_rotation_fn(tree, node, rotation) : status;
+        }
+
+        internal static script_status write_world_rotation(ulong tree, node_handle node, float* rotation) {
+            var status = capability_status(10);
+            return status == script_status.success ? set_world_rotation_fn(tree, node, rotation) : status;
         }
 
         internal static void shutdown() {
